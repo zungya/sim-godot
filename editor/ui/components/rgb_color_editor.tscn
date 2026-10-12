@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/components/rgb_color_editor.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="RGBColorEditor" type="Button"]
+custom_minimum_size = Vector2(112, 30)
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="Swatch" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 7.0
+offset_top = 7.0
+offset_right = -7.0
+offset_bottom = -7.0
+mouse_filter = 2
+
+[node name="Picker" type="PopupPanel" parent="."]
+size = Vector2i(294, 185)
+min_size = Vector2i(294, 185)
+theme = ExtResource("theme")
+
+[node name="Content" type="VBoxContainer" parent="Picker"]
+custom_minimum_size = Vector2(278, 169)
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 286.0
+offset_bottom = 177.0
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Picker/Content"]
+text = "颜色 · RGB"
+
+[node name="Preview" type="HBoxContainer" parent="Picker/Content"]
+
+[node name="Swatch" type="ColorRect" parent="Picker/Content/Preview"]
+custom_minimum_size = Vector2(64, 22)
+mouse_filter = 2
+
+[node name="Hex" type="Label" parent="Picker/Content/Preview"]
+size_flags_horizontal = 3
+horizontal_alignment = 2
+text = "#FFFFFF"
+
+[node name="R" type="HBoxContainer" parent="Picker/Content"]
+
+[node name="Title" type="Label" parent="Picker/Content/R"]
+custom_minimum_size = Vector2(18, 0)
+theme_override_colors/font_color = Color(0.98, 0.48, 0.48, 1)
+text = "R"
+
+[node name="Slider" type="HSlider" parent="Picker/Content/R"]
+custom_minimum_size = Vector2(100, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 255.0
+step = 1.0
+
+[node name="Value" type="SpinBox" parent="Picker/Content/R"]
+custom_minimum_size = Vector2(65, 0)
+max_value = 255.0
+value = 255.0
+
+[node name="G" type="HBoxContainer" parent="Picker/Content"]
+
+[node name="Title" type="Label" parent="Picker/Content/G"]
+custom_minimum_size = Vector2(18, 0)
+theme_override_colors/font_color = Color(0.55, 0.85, 0.57, 1)
+text = "G"
+
+[node name="Slider" type="HSlider" parent="Picker/Content/G"]
+custom_minimum_size = Vector2(100, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 255.0
+step = 1.0
+
+[node name="Value" type="SpinBox" parent="Picker/Content/G"]
+custom_minimum_size = Vector2(65, 0)
+max_value = 255.0
+value = 255.0
+
+[node name="B" type="HBoxContainer" parent="Picker/Content"]
+
+[node name="Title" type="Label" parent="Picker/Content/B"]
+custom_minimum_size = Vector2(18, 0)
+theme_override_colors/font_color = Color(0.51, 0.71, 1, 1)
+text = "B"
+
+[node name="Slider" type="HSlider" parent="Picker/Content/B"]
+custom_minimum_size = Vector2(100, 0)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 255.0
+step = 1.0
+
+[node name="Value" type="SpinBox" parent="Picker/Content/B"]
+custom_minimum_size = Vector2(65, 0)
+max_value = 255.0
+value = 255.0

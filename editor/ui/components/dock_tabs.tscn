@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/components/dock_tabs.gd" id="1"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/dock_strip.tscn" id="strip"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="DockTabs" type="VBoxContainer"]
+theme = ExtResource("editor_theme")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+script = ExtResource("1")
+
+[node name="Strip" parent="." instance=ExtResource("strip")]
+layout_mode = 2
+
+[node name="Body" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = "DockBody"

@@ -1,0 +1,398 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/workspace/grid_init_window.gd" id="script"]
+[ext_resource type="PackedScene" path="res://editor/ui/canvas/map_view.tscn" id="view"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[sub_resource type="StyleBoxFlat" id="canvas_panel"]
+bg_color = Color(0.204, 0.224, 0.275, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.29, 0.32, 0.4, 1)
+
+[sub_resource type="StyleBoxFlat" id="form_panel"]
+content_margin_left = 18.0
+content_margin_top = 18.0
+content_margin_right = 18.0
+content_margin_bottom = 18.0
+bg_color = Color(0.145, 0.161, 0.212, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_left = 6
+corner_radius_bottom_right = 6
+
+[sub_resource type="StyleBoxFlat" id="status_panel"]
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+bg_color = Color(0.1255, 0.1373, 0.1765, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="action_normal"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.204, 0.224, 0.275, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.3, 0.34, 0.42, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="action_hover"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.25, 0.29, 0.36, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.7, 0.95, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="action_pressed"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.24, 0.32, 0.43, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.7, 0.95, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[sub_resource type="StyleBoxFlat" id="action_disabled"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.16, 0.18, 0.23, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.26, 0.33, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[node name="GridInitWindow" type="Window"]
+title = "Grid 初始化 · 底图校准"
+size = Vector2i(1280, 840)
+min_size = Vector2i(1100, 740)
+visible = false
+transient = true
+exclusive = true
+force_native = true
+content_scale_size = Vector2i(1280, 840)
+content_scale_mode = 1
+content_scale_aspect = 4
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.1255, 0.1373, 0.1765, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="VBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Margin/Layout/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Grid 初始化"
+
+[node name="ImageTitle" type="Label" parent="Margin/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text_overrun_behavior = 3
+theme_type_variation = "DimLabel"
+text = "底图"
+
+[node name="Body" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="CanvasPanel" type="PanelContainer" parent="Margin/Layout/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("canvas_panel")
+
+[node name="CanvasLayout" type="VBoxContainer" parent="Margin/Layout/Body/CanvasPanel"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="ToolbarMargin" type="MarginContainer" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Toolbar" type="HBoxContainer" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CanvasTitle" type="Label" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "底图预览"
+
+[node name="ZoomOutButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(36, 34)
+text = "−"
+tooltip_text = "缩小"
+
+[node name="ZoomLabel" type="Label" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(58, 0)
+horizontal_alignment = 1
+text = "100%"
+
+[node name="ZoomInButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(36, 34)
+text = "+"
+tooltip_text = "放大"
+
+[node name="ActualSizeButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(56, 34)
+text = "100%"
+tooltip_text = "按原图像素比例显示"
+
+[node name="FitButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 34)
+text = "适配画布"
+
+[node name="MapView" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout" instance=ExtResource("view")]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(360, 300)
+size_flags_vertical = 3
+
+[node name="Sidebar" type="PanelContainer" parent="Margin/Layout/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+theme_override_styles/panel = SubResource("form_panel")
+
+[node name="SidebarLayout" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="FormScroll" type="ScrollContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Form" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll"]
+layout_mode = 2
+custom_minimum_size = Vector2(268, 0)
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="Measure" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "1  测量底图"
+
+[node name="MeasureButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+theme_override_styles/normal = SubResource("action_normal")
+theme_override_styles/hover = SubResource("action_hover")
+theme_override_styles/pressed = SubResource("action_pressed")
+theme_override_styles/disabled = SubResource("action_disabled")
+toggle_mode = true
+text = "测量 / 重画"
+
+[node name="Hint" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+layout_mode = 2
+custom_minimum_size = Vector2(268, 36)
+theme_type_variation = "DimLabel"
+autowrap_mode = 3
+text = "在底图上按住左键画一条直线。
+重画会清空已填写的长度。"
+
+[node name="Lengths" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "2  设置长度"
+
+[node name="RealLabel" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "测量线对应的真实长度"
+
+[node name="RealRow" type="HBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RealLength" type="LineEdit" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/RealRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 42)
+size_flags_horizontal = 3
+editable = false
+placeholder_text = "完成测量后输入"
+
+[node name="Unit" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/RealRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(20, 0)
+text = "m"
+
+[node name="CellLabel" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "单元格长度"
+
+[node name="CellRow" type="HBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CellLength" type="LineEdit" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/CellRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 42)
+size_flags_horizontal = 3
+text = "1"
+
+[node name="Unit" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/CellRow"]
+layout_mode = 2
+custom_minimum_size = Vector2(20, 0)
+text = "m"
+
+[node name="Alignment" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "3  预览与对齐"
+
+[node name="PreviewButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+theme_override_styles/normal = SubResource("action_normal")
+theme_override_styles/hover = SubResource("action_hover")
+theme_override_styles/pressed = SubResource("action_pressed")
+theme_override_styles/disabled = SubResource("action_disabled")
+text = "预览网格"
+disabled = true
+
+[node name="OffsetButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+theme_override_styles/normal = SubResource("action_normal")
+theme_override_styles/hover = SubResource("action_hover")
+theme_override_styles/pressed = SubResource("action_pressed")
+theme_override_styles/disabled = SubResource("action_disabled")
+toggle_mode = true
+text = "图片偏移"
+disabled = true
+
+[node name="NavigationHint" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(268, 36)
+theme_type_variation = "DimLabel"
+autowrap_mode = 3
+text = "预览后可拖动底图对齐网格。
+Ctrl + 左键拖动始终移动摄像头。"
+
+[node name="Status" type="PanelContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("status_panel")
+
+[node name="Message" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(244, 80)
+theme_type_variation = "DimLabel"
+autowrap_mode = 3
+max_lines_visible = 4
+text = "点击测量按钮，在底图上画一条直线。"
+
+[node name="Actions" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Hint" type="Label" parent="Margin/Layout/Actions"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = "DimLabel"
+text = "确认后进入项目工作区"
+
+[node name="CancelButton" type="Button" parent="Margin/Layout/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(100, 44)
+text = "取消"
+
+[node name="CreateButton" type="Button" parent="Margin/Layout/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(168, 44)
+theme_type_variation = "CreateMapButton"
+text = "确认创建地图"
+disabled = true

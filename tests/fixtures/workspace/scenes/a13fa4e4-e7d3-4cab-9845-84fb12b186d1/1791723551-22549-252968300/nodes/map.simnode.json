@@ -1,0 +1,11 @@
+{
+	"format": "sim-node",
+	"version": 1,
+	"id": "map",
+	"type": "Map",
+	"parent": "",
+	"properties": {
+		"visible": true,
+		"name": "example"
+	}
+}

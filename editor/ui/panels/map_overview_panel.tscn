@@ -1,0 +1,34 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/panels/map_overview_panel.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="MapOverviewPanel" type="VBoxContainer"]
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="EmptyState" type="Label" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "No map open."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Body" type="VBoxContainer" parent="."]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Summary" type="Label" parent="Body"]
+layout_mode = 2
+
+[node name="Image" type="Label" parent="Body"]
+layout_mode = 2
+text_overrun_behavior = 3
+
+[node name="Hint" type="Label" parent="Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+theme_type_variation = "DimLabel"
+text = "当前地图由底图与校准网格组成，未设置单元格内容。"
+autowrap_mode = 3

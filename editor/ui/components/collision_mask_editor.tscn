@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/components/collision_mask_editor.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/chevron_right.svg" id="arrow"]
+
+[node name="CollisionMaskEditor" type="VBoxContainer"]
+theme = ExtResource("theme")
+theme_override_constants/separation = 3
+script = ExtResource("script")
+
+[node name="First" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 5
+
+[node name="Bits1" type="GridContainer" parent="First"]
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 1
+
+[node name="Bits9" type="GridContainer" parent="First"]
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 1
+
+[node name="More" type="HBoxContainer" parent="."]
+visible = false
+theme_override_constants/separation = 5
+
+[node name="Bits17" type="GridContainer" parent="More"]
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 1
+
+[node name="Bits25" type="GridContainer" parent="More"]
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 1
+theme_override_constants/v_separation = 1
+
+[node name="Expand" type="Button" parent="."]
+size_flags_horizontal = 8
+focus_mode = 0
+toggle_mode = true
+icon = ExtResource("arrow")
+text = "17–32"
+theme_override_font_sizes/font_size = 11

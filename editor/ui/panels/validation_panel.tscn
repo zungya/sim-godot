@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/validation_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="ValidationPanel" type="VBoxContainer"]
+theme = ExtResource("editor_theme")
+layout_mode = 2
+script = ExtResource("1")
+
+[node name="Summary" type="Label" parent="."]
+layout_mode = 2
+text = "Map validation"
+
+[node name="Details" type="RichTextLabel" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+text = "创建地图后校验底图比例与网格尺寸。"

@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/workspace/new_map_dialog.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="NewMapDialog" type="AcceptDialog"]
+theme = ExtResource("theme")
+title = "创建新地图 · 选择底图"
+min_size = Vector2i(500, 230)
+dialog_hide_on_ok = false
+script = ExtResource("script")
+
+[node name="Margin" type="MarginContainer" parent="."]
+custom_minimum_size = Vector2(460, 150)
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="Form" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Margin/Form"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "从底图建立地图"
+
+[node name="Hint" type="Label" parent="Margin/Form"]
+layout_mode = 2
+custom_minimum_size = Vector2(420, 0)
+theme_type_variation = "DimLabel"
+text = "推荐使用 CAD 设计图导出的 PNG，也可选择 JPEG、WebP 或 BMP。\n打开后，在独立画布窗口里测量实际长度并初始化网格。"
+autowrap_mode = 3
+
+[node name="Error" type="Label" parent="Margin/Form"]
+layout_mode = 2
+custom_minimum_size = Vector2(420, 22)
+theme_override_colors/font_color = Color(0.9, 0.7, 0.49, 1)
+autowrap_mode = 3
+
+[node name="ImageDialog" type="FileDialog" parent="."]
+title = "选择底图（推荐 CAD 设计图导出的 PNG）"
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png ; PNG 底图（推荐）", "*.jpg, *.jpeg ; JPEG 底图", "*.webp ; WebP 底图", "*.bmp ; BMP 底图")
+use_native_dialog = true

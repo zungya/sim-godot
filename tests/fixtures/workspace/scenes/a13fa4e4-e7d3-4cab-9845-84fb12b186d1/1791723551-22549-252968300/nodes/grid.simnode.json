@@ -1,0 +1,16 @@
+{
+	"format": "sim-node",
+	"version": 1,
+	"id": "grid",
+	"type": "Grid",
+	"parent": "map",
+	"properties": {
+		"visible": true,
+		"w": 45,
+		"h": 45,
+		"cell": 24.533333333333335,
+		"cell_m": 20.0,
+		"meters_per_pixel": 0.8152173913043478,
+		"grid_visible": true
+	}
+}

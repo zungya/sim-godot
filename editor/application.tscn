@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/application.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="Script" path="res://editor/ui/window_controller.gd" id="window"]
+[ext_resource type="PackedScene" path="res://editor/ui/project/project_manager.tscn" id="manager"]
+[ext_resource type="PackedScene" path="res://editor/workspace.tscn" id="workspace"]
+
+[node name="EditorApplication" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="WindowController" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("window")
+
+[node name="ProjectManager" parent="." instance=ExtResource("manager")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="ProjectArea" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+process_mode = 4
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="ProjectHeader" type="PanelContainer" parent="ProjectArea"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+theme_type_variation = "PanelHeader"
+
+[node name="Row" type="HBoxContainer" parent="ProjectArea/ProjectHeader"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="ProjectArea/ProjectHeader/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Close this project and return to the project manager"
+text = "← Projects"
+
+[node name="Separator" type="VSeparator" parent="ProjectArea/ProjectHeader/Row"]
+layout_mode = 2
+
+[node name="ProjectTitle" type="Label" parent="ProjectArea/ProjectHeader/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 0)
+theme_override_colors/font_color = Color(0.55, 0.71, 0.95, 1)
+text_overrun_behavior = 3
+
+[node name="ProjectPath" type="Label" parent="ProjectArea/ProjectHeader/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = "DimLabel"
+text_overrun_behavior = 3
+
+[node name="SaveButton" type="Button" parent="ProjectArea/ProjectHeader/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "保存所有场景与节点文件"
+text = "Save project"
+
+[node name="EditorWorkspace" parent="ProjectArea" instance=ExtResource("workspace")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+window_controller_path = NodePath("../../WindowController")
+
+[node name="WindowController" parent="ProjectArea/EditorWorkspace"]
+enabled = false
+
+[node name="UnsavedDialog" type="ConfirmationDialog" parent="."]
+title = "未保存的修改"
+size = Vector2i(530, 180)
+min_size = Vector2i(480, 180)
+ok_button_text = "保存并继续"
+cancel_button_text = "取消"
+
+[node name="RevertDialog" type="ConfirmationDialog" parent="."]
+title = "重新读取项目"
+size = Vector2i(480, 180)
+min_size = Vector2i(440, 180)
+ok_button_text = "放弃修改并重新读取"
+cancel_button_text = "取消"

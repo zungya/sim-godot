@@ -1,0 +1,139 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/canvas/map_view.gd" id="1_mv"]
+[ext_resource type="Script" path="res://editor/ui/canvas/map_ruler.gd" id="2_ruler"]
+[ext_resource type="Script" path="res://editor/ui/canvas/map_scene.gd" id="3_scene"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/plus.svg" id="icon_plus"]
+
+[node name="MapView" type="Control"]
+theme = ExtResource("editor_theme")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_mv")
+
+[node name="TopRuler" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+mouse_filter = 2
+offset_bottom = 20.0
+script = ExtResource("2_ruler")
+horizontal = true
+
+[node name="LeftRuler" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+grow_vertical = 2
+mouse_filter = 2
+offset_right = 20.0
+offset_bottom = -26.0
+script = ExtResource("2_ruler")
+horizontal = false
+
+[node name="Canvas" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = 20.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+clip_contents = true
+
+[node name="MapScene" type="Control" parent="Canvas"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_scene")
+
+[node name="EmptyState" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="EmptyState"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="EmptyState/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Empty workspace"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="EmptyState/Content"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "No project or map open."
+horizontal_alignment = 1
+
+[node name="CreateMapButton" type="Button" parent="EmptyState/Content"]
+layout_mode = 2
+size_flags_horizontal = 4
+custom_minimum_size = Vector2(184, 44)
+theme_type_variation = "CreateMapButton"
+theme_override_font_sizes/font_size = 14
+text = "点击创建新地图"
+icon = ExtResource("icon_plus")
+icon_max_width = 18
+disabled = true
+
+[node name="NavigationBar" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -26.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = "Toolbar"
+mouse_default_cursor_shape = 0
+
+[node name="Row" type="HBoxContainer" parent="NavigationBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Hint" type="Label" parent="NavigationBar/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_type_variation = "DimLabel"
+theme_override_font_sizes/font_size = 12
+text = "平移与缩放"
+text_overrun_behavior = 3
+
+[node name="TerrainCellCount" type="Label" parent="NavigationBar/Row"]
+visible = false
+custom_minimum_size = Vector2(104, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = "DimLabel"
+theme_override_font_sizes/font_size = 12
+text = "已选 0 格"
+horizontal_alignment = 2

@@ -1,0 +1,10 @@
+{
+	"format": "sim-node",
+	"version": 1,
+	"id": "dynamicEntity",
+	"type": "Layer",
+	"parent": "entity",
+	"properties": {
+		"visible": true
+	}
+}

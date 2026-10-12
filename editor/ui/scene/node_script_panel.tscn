@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/scene/node_script_panel.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="NodeScriptPanel" type="VBoxContainer"]
+theme = ExtResource("theme")
+theme_override_constants/separation = 6
+script = ExtResource("script")
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Path" type="Label" parent="Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "选择场景节点，打开对应的文本文件"
+text_overrun_behavior = 3
+theme_type_variation = "DimLabel"
+
+[node name="Status" type="Label" parent="Header"]
+layout_mode = 2
+text = "无节点"
+theme_type_variation = "DimLabel"
+
+[node name="Editor" type="CodeEdit" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+editable = false
+gutters_draw_line_numbers = true
+highlight_current_line = true
+gutters_draw_fold_gutter = true
+auto_brace_completion_enabled = true
+line_folding = true
+theme_override_font_sizes/font_size = 13
+
+[node name="Actions" type="HFlowContainer" parent="."]
+layout_mode = 2
+
+[node name="Apply" type="Button" parent="Actions"]
+layout_mode = 2
+text = "校验 / 应用"
+tooltip_text = "校验结构并更新节点属性 · Ctrl/Cmd + Enter"
+disabled = true
+
+[node name="Discard" type="Button" parent="Actions"]
+layout_mode = 2
+text = "放弃文本修改"
+tooltip_text = "恢复为当前 Inspector 对应的有效文本"
+disabled = true
+
+[node name="Reload" type="Button" parent="Actions"]
+layout_mode = 2
+text = "重新读取文件"
+tooltip_text = "重新读取整个项目并校验；未保存修改将需要确认"
+disabled = true
+
+[node name="Save" type="Button" parent="Actions"]
+layout_mode = 2
+text = "保存项目"
+disabled = true

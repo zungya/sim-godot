@@ -1,0 +1,118 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://editor/ui/panels/toolbar_panel.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://editor/ui/canvas/map_view.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://editor/ui/docks/bottom_dock.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://editor/ui/scene/node_script_panel.tscn" id="script_panel"]
+[ext_resource type="Script" path="res://editor/ui/workspace/viewport_workspace.gd" id="4"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/expand.svg" id="icon_expand"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="ViewportWorkspace" type="VBoxContainer"]
+theme = ExtResource("editor_theme")
+custom_minimum_size = Vector2(510, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+script = ExtResource("4")
+
+[node name="SceneHeader" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_type_variation = "PanelHeader"
+
+[node name="HBox" type="HBoxContainer" parent="SceneHeader"]
+layout_mode = 2
+
+[node name="MapTabs" type="TabBar" parent="SceneHeader/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+theme_type_variation = "DockTabBar"
+theme_override_font_sizes/font_size = 13
+tab_alignment = 0
+clip_tabs = true
+deselect_enabled = true
+max_tab_width = 240
+tab_count = 1
+current_tab = -1
+tab_0/title = "+"
+tab_0/disabled = true
+
+[node name="ScenePath" type="Label" parent="SceneHeader/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.64, 0.68, 0.75, 1)
+text = "No map open"
+
+[node name="FocusButton" type="Button" parent="SceneHeader/HBox"]
+icon = ExtResource("icon_expand")
+icon_max_width = 16
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(24, 24)
+focus_mode = 0
+tooltip_text = "Distraction-free mode (Tab)"
+
+[node name="ViewportSplit" type="VSplitContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+split_offset = -174
+
+[node name="MainWorkspace" type="Control" parent="ViewportSplit"]
+custom_minimum_size = Vector2(0, 238)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="CanvasWorkspace" type="Control" parent="ViewportSplit/MainWorkspace"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Toolbar" parent="ViewportSplit/MainWorkspace/CanvasWorkspace" instance=ExtResource("1")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 38.0
+grow_horizontal = 2
+custom_minimum_size = Vector2(0, 38)
+
+[node name="MapView" parent="ViewportSplit/MainWorkspace/CanvasWorkspace" instance=ExtResource("2")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 38.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NodeScriptPanel" parent="ViewportSplit/MainWorkspace" instance=ExtResource("script_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BottomDock" parent="ViewportSplit" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2

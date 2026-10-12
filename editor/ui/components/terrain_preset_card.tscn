@@ -1,0 +1,84 @@
+[gd_scene format=3 uid="uid://iotetm5vr0f5"]
+
+[ext_resource type="Script" path="res://editor/ui/terrain/terrain_preset_card.gd" id="script"]
+[ext_resource type="Theme" uid="uid://ka7tqtk5u5u6" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[sub_resource type="StyleBoxFlat" id="normal"]
+bg_color = Color(0.145, 0.161, 0.208, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.22, 0.25, 0.31, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="selected"]
+bg_color = Color(0.195, 0.255, 0.35, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.549, 0.706, 0.949, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="hover"]
+bg_color = Color(0.19, 0.215, 0.275, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.47, 0.59, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="TerrainPresetCard" type="Button" unique_id=420194025]
+custom_minimum_size = Vector2(120, 84)
+theme = ExtResource("theme")
+theme_override_styles/normal = SubResource("normal")
+theme_override_styles/pressed = SubResource("selected")
+theme_override_styles/hover = SubResource("hover")
+theme_override_styles/hover_pressed = SubResource("selected")
+toggle_mode = true
+script = ExtResource("script")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1198276648]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="Margin" unique_id=1022091914]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="SwatchCenter" type="CenterContainer" parent="Margin/Content" unique_id=1610459254]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Swatch" type="ColorRect" parent="Margin/Content/SwatchCenter" unique_id=453105601]
+custom_minimum_size = Vector2(44, 44)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.78039217, 0.79607844, 0.8235294, 1)
+
+[node name="Name" type="Label" parent="Margin/Content" unique_id=161051061]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ground_preset"
+horizontal_alignment = 1

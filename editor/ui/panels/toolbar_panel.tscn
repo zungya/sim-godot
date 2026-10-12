@@ -1,0 +1,153 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/toolbar_panel.gd" id="1_toolbar"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/select.svg" id="2_46dyj"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/grid.svg" id="7_nid1o"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/coords.svg" id="8_ltf1y"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/minus.svg" id="9_lirjr"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/plus.svg" id="10_k2ax4"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_brush.svg" id="brush"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_rect.svg" id="rect"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_line.svg" id="line"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_rect_outline.svg" id="rect_outline"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_erase.svg" id="erase"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_erase_rect.svg" id="erase_rect"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_bui26"]
+resource_local_to_scene = true
+
+[node name="ToolbarPanel" type="PanelContainer"]
+theme = ExtResource("editor_theme")
+theme_type_variation = &"Toolbar"
+script = ExtResource("1_toolbar")
+
+[node name="HBox" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SelectBtn" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+tooltip_text = "选择工具 · 查看画布"
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("2_46dyj")
+
+[node name="TerrainBrush" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("brush")
+tooltip_text = "涂选 · 左键拖动添加单元格"
+
+[node name="TerrainLine" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("line")
+tooltip_text = "直线添加 · 从起点到终点添加一格宽的直线；松开确认，Esc 取消"
+
+[node name="TerrainRect" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("rect")
+tooltip_text = "矩形添加 · 左键框选，松开确认；Esc 取消"
+
+[node name="TerrainRectOutline" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("rect_outline")
+tooltip_text = "矩形边缘 · 只添加一格宽的四条边；松开确认，Esc 取消"
+
+[node name="TerrainErase" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("erase")
+tooltip_text = "擦除 · 左键拖动移除当前 terrain 的单元格"
+
+[node name="TerrainEraseRect" type="Button" parent="HBox"]
+visible = false
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+button_group = SubResource("ButtonGroup_bui26")
+icon = ExtResource("erase_rect")
+tooltip_text = "矩形擦除 · 左键框选，松开确认；Esc 取消"
+
+[node name="Spacer" type="Control" parent="HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="GridBtn" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+tooltip_text = "Show grid (G)"
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+icon = ExtResource("7_nid1o")
+
+[node name="CoordsBtn" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(28, 26)
+layout_mode = 2
+tooltip_text = "Show coords (C)"
+focus_mode = 0
+toggle_mode = true
+icon = ExtResource("8_ltf1y")
+
+[node name="ZoomOut" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(24, 26)
+layout_mode = 2
+tooltip_text = "Zoom out"
+focus_mode = 0
+icon = ExtResource("9_lirjr")
+
+[node name="ZoomBtn" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(54, 0)
+layout_mode = 2
+tooltip_text = "Fit map to viewport (Home)"
+theme_override_colors/font_color = Color(0.57254905, 0.60784316, 0.6784314, 1)
+theme_override_colors/font_pressed_color = Color(0.54901963, 0.7058824, 0.9490196, 1)
+theme_override_colors/font_hover_color = Color(0.8627451, 0.88235295, 0.9254902, 1)
+theme_override_font_sizes/font_size = 12
+text = "—"
+
+[node name="ZoomIn" type="Button" parent="HBox"]
+disabled = true
+custom_minimum_size = Vector2(24, 26)
+layout_mode = 2
+tooltip_text = "Zoom in"
+focus_mode = 0
+icon = ExtResource("10_k2ax4")
+
+[node name="MapSizeLbl" type="Label" parent="HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.588, 0.592, 0.616, 1)
+theme_override_font_sizes/font_size = 11
+text = "No map"

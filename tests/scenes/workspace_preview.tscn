@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/scenes/workspace_preview.gd" id="preview"]
+[ext_resource type="PackedScene" path="res://editor/application.tscn" id="application"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="WorkspacePreview" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("theme")
+script = ExtResource("preview")
+
+[node name="Application" parent="." instance=ExtResource("application")]
+layout_mode = 1
+
+[node name="StartupError" type="AcceptDialog" parent="."]
+title = "工作区测试初始化失败"
+min_size = Vector2i(460, 180)

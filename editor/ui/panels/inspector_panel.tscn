@@ -1,0 +1,143 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/panels/inspector_panel.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/search.svg" id="search"]
+[ext_resource type="PackedScene" path="res://editor/ui/terrain/terrain_inspector.tscn" id="terrain"]
+
+[node name="InspectorPanel" type="VBoxContainer"]
+theme = ExtResource("theme")
+theme_override_constants/separation = 12
+script = ExtResource("script")
+
+[node name="ObjectRow" type="HBoxContainer" parent="."]
+visible = false
+
+[node name="ObjectName" type="Label" parent="ObjectRow"]
+size_flags_horizontal = 3
+text_overrun_behavior = 3
+
+[node name="Script" type="Button" parent="ObjectRow"]
+text = "文本"
+tooltip_text = "打开此节点对应的 JSON 文档"
+disabled = true
+
+[node name="FilterEdit" type="LineEdit" parent="."]
+editable = false
+right_icon = ExtResource("search")
+placeholder_text = "Filter Properties"
+clear_button_enabled = true
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+visible = false
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Form" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Terrain" parent="Scroll/Form" instance=ExtResource("terrain")]
+visible = false
+
+[node name="NodeName" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "节点名称 Node Name"
+
+[node name="Title" type="Label" parent="Scroll/Form/NodeName"]
+text = "节点名称"
+theme_type_variation = "DimLabel"
+
+[node name="Value" type="LineEdit" parent="Scroll/Form/NodeName"]
+editable = false
+
+[node name="NodeVisibility" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "可见性 Node Visibility"
+
+[node name="Value" type="CheckBox" parent="Scroll/Form/NodeVisibility"]
+text = "Visible"
+disabled = true
+
+[node name="NodeFields" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "结构属性 Script Properties"
+
+[node name="Title" type="Label" parent="Scroll/Form/NodeFields"]
+text = "结构属性 · 文本可编辑"
+theme_type_variation = "DimLabel"
+
+[node name="Value" type="Label" parent="Scroll/Form/NodeFields"]
+custom_minimum_size = Vector2(160, 0)
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 12
+
+[node name="Name" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "地图名称 Name"
+
+[node name="Title" type="Label" parent="Scroll/Form/Name"]
+text = "地图名称"
+theme_type_variation = "DimLabel"
+
+[node name="MapName" type="Label" parent="Scroll/Form/Name"]
+unique_name_in_owner = true
+text_overrun_behavior = 3
+
+[node name="Size" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "网格尺寸 Size"
+
+[node name="Title" type="Label" parent="Scroll/Form/Size"]
+text = "网格尺寸"
+theme_type_variation = "DimLabel"
+
+[node name="MapSize" type="Label" parent="Scroll/Form/Size"]
+unique_name_in_owner = true
+
+[node name="Cell" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "单元格长度 Cell"
+
+[node name="Title" type="Label" parent="Scroll/Form/Cell"]
+text = "单元格长度"
+theme_type_variation = "DimLabel"
+
+[node name="CellSize" type="Label" parent="Scroll/Form/Cell"]
+unique_name_in_owner = true
+
+[node name="Count" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "单元格数量 Count"
+
+[node name="Title" type="Label" parent="Scroll/Form/Count"]
+text = "单元格数量"
+theme_type_variation = "DimLabel"
+
+[node name="CellCount" type="Label" parent="Scroll/Form/Count"]
+unique_name_in_owner = true
+
+[node name="Image" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "底图尺寸 Image"
+
+[node name="Title" type="Label" parent="Scroll/Form/Image"]
+text = "底图尺寸"
+theme_type_variation = "DimLabel"
+
+[node name="ImageSize" type="Label" parent="Scroll/Form/Image"]
+unique_name_in_owner = true
+
+[node name="Offset" type="VBoxContainer" parent="Scroll/Form"]
+metadata/title = "图片偏移 Offset"
+
+[node name="Title" type="Label" parent="Scroll/Form/Offset"]
+text = "图片偏移"
+theme_type_variation = "DimLabel"
+
+[node name="ImageOffset" type="Label" parent="Scroll/Form/Offset"]
+unique_name_in_owner = true
+
+[node name="ResourcePath" type="Label" parent="."]
+visible = false
+text_overrun_behavior = 3
+theme_type_variation = "DimLabel"
+
+[node name="EmptyState" type="Label" parent="."]
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "Nothing to inspect."
+horizontal_alignment = 1
+vertical_alignment = 1

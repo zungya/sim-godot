@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/components/dock_tabs.gd" id="1"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/dock_strip.tscn" id="strip"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/map_overview_panel.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/validation_panel.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://editor/ui/terrain/terrain_panel.tscn" id="terrain"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/output_panel.tscn" id="output"]
+
+[node name="BottomDock" type="VBoxContainer"]
+script = ExtResource("1")
+theme = ExtResource("editor_theme")
+theme_override_constants/separation = 0
+custom_minimum_size = Vector2(0, 154)
+layout_mode = 2
+collapsible = true
+current_index = 2
+
+[node name="Body" type="PanelContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = "DockBody"
+
+[node name="OutputPanel" parent="Body" instance=ExtResource("output")]
+unique_name_in_owner = true
+layout_mode = 2
+metadata/dock_title = "Output"
+
+[node name="ValidationPanel" parent="Body" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MapOverviewPanel" parent="Body" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="TerrainPanel" parent="Body" instance=ExtResource("terrain")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+metadata/dock_enabled = false
+metadata/dock_title = "Terrain"
+
+[node name="Strip" parent="." instance=ExtResource("strip")]
+layout_mode = 2
+
+[node name="Tabs" parent="Strip/HBox" index=0]
+layout_mode = 2
+theme_type_variation = "BottomTabBar"
+current_tab = 2
+tab_count = 3
+tab_0/title = "Output"
+tab_1/title = "Validation"
+tab_2/title = "Map overview"

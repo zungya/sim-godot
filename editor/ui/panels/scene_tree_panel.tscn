@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/scene_tree_panel.gd" id="1_tree"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/search.svg" id="icon_search"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="SceneTreePanel" type="VBoxContainer"]
+theme = ExtResource("editor_theme")
+script = ExtResource("1_tree")
+
+[node name="FilterEdit" type="LineEdit" parent="."]
+right_icon = ExtResource("icon_search")
+size_flags_horizontal = 3
+placeholder_text = "Filter Nodes"
+clear_button_enabled = true
+editable = false
+
+[node name="Tree" type="Tree" parent="."]
+visible = false
+size_flags_vertical = 3
+allow_rmb_select = true
+
+[node name="EmptyState" type="Label" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "No map open."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ContextMenu" type="PopupMenu" parent="."]
+theme = ExtResource("editor_theme")

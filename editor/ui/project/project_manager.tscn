@@ -1,0 +1,310 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/project/project_manager.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/map.svg" id="map"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/plus.svg" id="plus"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/folder.svg" id="folder"]
+
+[sub_resource type="StyleBoxFlat" id="Card"]
+bg_color = Color(0.145, 0.161, 0.212, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.26, 0.32, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_left = 10
+corner_radius_bottom_right = 10
+content_margin_left = 26.0
+content_margin_top = 26.0
+content_margin_right = 26.0
+content_margin_bottom = 26.0
+
+[sub_resource type="StyleBoxFlat" id="PrimaryButton"]
+bg_color = Color(0.28, 0.42, 0.62, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="SecondaryButton"]
+bg_color = Color(0.19, 0.22, 0.28, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[node name="ProjectManager" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("theme")
+script = ExtResource("script")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.1255, 0.1373, 0.1765, 1)
+
+[node name="Layout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="Header" type="MarginContainer" parent="Layout"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 22
+
+[node name="Row" type="HBoxContainer" parent="Layout/Header"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Logo" type="TextureRect" parent="Layout/Header/Row"]
+layout_mode = 2
+custom_minimum_size = Vector2(24, 24)
+texture = ExtResource("map")
+modulate = Color(0.55, 0.71, 0.95, 1)
+expand_mode = 1
+stretch_mode = 4
+
+[node name="Brand" type="Label" parent="Layout/Header/Row"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "sim-front"
+
+[node name="Tag" type="Label" parent="Layout/Header/Row"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "  /  GRID MAP EDITOR"
+
+[node name="Spacer" type="Control" parent="Layout/Header/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="QuitButton" type="Button" parent="Layout/Header/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = "DimButton"
+text = "Quit"
+
+[node name="Content" type="CenterContainer" parent="Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Main" type="VBoxContainer" parent="Layout/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(780, 0)
+theme_override_constants/separation = 18
+
+[node name="Eyebrow" type="Label" parent="Layout/Content/Main"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.71, 0.95, 1)
+theme_override_font_sizes/font_size = 12
+text = "YOUR WORKSPACE STARTS HERE"
+
+[node name="Title" type="Label" parent="Layout/Content/Main"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Project manager"
+
+[node name="Subtitle" type="Label" parent="Layout/Content/Main"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+theme_override_font_sizes/font_size = 15
+text = "Create a project folder or open an existing one to start editing."
+
+[node name="Gap" type="Control" parent="Layout/Content/Main"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 6)
+
+[node name="Actions" type="HBoxContainer" parent="Layout/Content/Main"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="CreateCard" type="PanelContainer" parent="Layout/Content/Main/Actions"]
+layout_mode = 2
+custom_minimum_size = Vector2(381, 238)
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Card")
+
+[node name="Body" type="VBoxContainer" parent="Layout/Content/Main/Actions/CreateCard"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Start a new project"
+
+[node name="Description" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "Choose a name and a parent folder.\nA new folder will be created for your project."
+autowrap_mode = 3
+
+[node name="CreateButton" type="Button" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+theme_override_styles/normal = SubResource("PrimaryButton")
+icon = ExtResource("plus")
+text = "Create project"
+
+[node name="OpenCard" type="PanelContainer" parent="Layout/Content/Main/Actions"]
+layout_mode = 2
+custom_minimum_size = Vector2(381, 238)
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Card")
+
+[node name="Body" type="VBoxContainer" parent="Layout/Content/Main/Actions/OpenCard"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Open a project"
+
+[node name="Description" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "Select a project folder on your computer.\nIt opens in an empty map workspace."
+autowrap_mode = 3
+
+[node name="OpenButton" type="Button" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+theme_override_styles/normal = SubResource("SecondaryButton")
+icon = ExtResource("folder")
+text = "Open project folder"
+
+[node name="Hint" type="Label" parent="Layout/Content/Main"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "Scenes and node documents are saved inside the project folder."
+
+[node name="Footer" type="MarginContainer" parent="Layout"]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="Text" type="Label" parent="Layout/Footer"]
+layout_mode = 2
+theme_type_variation = "DimLabel"
+text = "Local projects   ·   No project open"
+
+[node name="CreateDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Create project"
+min_size = Vector2i(580, 360)
+dialog_hide_on_ok = false
+
+[node name="Margin" type="MarginContainer" parent="CreateDialog"]
+custom_minimum_size = Vector2(540, 260)
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Form" type="VBoxContainer" parent="CreateDialog/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="CreateDialog/Margin/Form"]
+layout_mode = 2
+text = "Project name"
+
+[node name="ProjectName" type="LineEdit" parent="CreateDialog/Margin/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "My project"
+max_length = 100
+
+[node name="ParentLabel" type="Label" parent="CreateDialog/Margin/Form"]
+layout_mode = 2
+text = "Parent folder"
+
+[node name="ParentRow" type="HBoxContainer" parent="CreateDialog/Margin/Form"]
+layout_mode = 2
+
+[node name="ParentPath" type="LineEdit" parent="CreateDialog/Margin/Form/ParentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+editable = false
+placeholder_text = "Choose where to create the project"
+
+[node name="BrowseButton" type="Button" parent="CreateDialog/Margin/Form/ParentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Browse…"
+icon = ExtResource("folder")
+
+[node name="TargetLabel" type="Label" parent="CreateDialog/Margin/Form"]
+layout_mode = 2
+text = "Project folder"
+
+[node name="TargetPath" type="Label" parent="CreateDialog/Margin/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+theme_type_variation = "DimLabel"
+text = "Choose a parent folder and enter a project name."
+text_overrun_behavior = 3
+
+[node name="CreateError" type="Label" parent="CreateDialog/Margin/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(500, 0)
+theme_override_colors/font_color = Color(0.9, 0.7, 0.49, 1)
+text = "Enter a project name."
+autowrap_mode = 3
+
+[node name="ParentFolderDialog" type="FileDialog" parent="CreateDialog"]
+unique_name_in_owner = true
+title = "Choose a parent folder"
+file_mode = 2
+access = 2
+
+[node name="OpenFolderDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "Open project folder"
+file_mode = 2
+access = 2
+
+[node name="ErrorDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Could not open project"
+min_size = Vector2i(460, 160)

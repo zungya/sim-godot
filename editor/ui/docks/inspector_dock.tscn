@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://editor/ui/components/dock_tabs.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/inspector_panel.tscn" id="2"]
+
+[node name="InspectorDock" instance=ExtResource("1")]
+custom_minimum_size = Vector2(276, 0)
+layout_mode = 2
+size_flags_horizontal = 1
+
+[node name="InspectorPanel" parent="Body" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="NodePage" type="VBoxContainer" parent="Body"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Body/NodePage"]
+layout_mode = 2
+text = "Node"
+
+[node name="Signals" type="Label" parent="Body/NodePage"]
+layout_mode = 2
+modulate = Color(0.57, 0.79, 0.63, 1)
+text = "No node selected."
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Tabs" parent="Strip/HBox" index=0]
+layout_mode = 2
+current_tab = 0
+tab_count = 2
+tab_0/title = "Inspector"
+tab_1/title = "Node"

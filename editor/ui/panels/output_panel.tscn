@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/output_panel.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="OutputPanel" type="VBoxContainer"]
+script = ExtResource("script")
+theme = ExtResource("theme")
+metadata/dock_title = "Output"
+theme_override_constants/separation = 4
+
+[node name="Tools" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Summary" type="Label" parent="Tools"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "0 错误 · 0 警告"
+theme_type_variation = "DimLabel"
+
+[node name="Info" type="CheckBox" parent="Tools"]
+layout_mode = 2
+button_pressed = true
+text = "信息"
+
+[node name="Warning" type="CheckBox" parent="Tools"]
+layout_mode = 2
+button_pressed = true
+text = "警告"
+
+[node name="Error" type="CheckBox" parent="Tools"]
+layout_mode = 2
+button_pressed = true
+text = "错误"
+
+[node name="Clear" type="Button" parent="Tools"]
+layout_mode = 2
+text = "清空日志"
+tooltip_text = "清空活动日志，当前节点诊断仍保留"
+
+[node name="OutputPage" type="RichTextLabel" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+scroll_following = true
+selection_enabled = true
+context_menu_enabled = true
+theme_override_font_sizes/normal_font_size = 12

@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/terrain/terrain_panel.gd" id="script"]
+[ext_resource type="PackedScene" path="res://editor/ui/terrain/terrain_preset_card.tscn" id="card"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/plus.svg" id="plus"]
+
+[sub_resource type="ButtonGroup" id="presets"]
+resource_local_to_scene = true
+allow_unpress = true
+
+[node name="TerrainPanel" type="VBoxContainer"]
+theme = ExtResource("theme")
+theme_override_constants/separation = 8
+script = ExtResource("script")
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Header"]
+layout_mode = 2
+text = "地形种类库"
+
+[node name="SelectionLabel" type="Label" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = "DimLabel"
+text = "未选择"
+text_overrun_behavior = 3
+horizontal_alignment = 2
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
+
+[node name="Presets" type="HBoxContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_vertical = 0
+theme_override_constants/separation = 12
+
+[node name="GroundPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+unique_name_in_owner = true
+layout_mode = 2
+button_group = SubResource("presets")
+tooltip_text = "ground_preset · 淡灰色；Layer 1，Mask 全不选，单元格地形不可摧毁；再次点击取消选择"
+preset_id = "ground_preset"
+preset_color = Color(0.78, 0.796, 0.824, 1)
+
+[node name="FloorPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+unique_name_in_owner = true
+layout_mode = 2
+button_group = SubResource("presets")
+tooltip_text = "floor_preset · 淡白色；再次点击取消选择"
+preset_id = "floor_preset"
+preset_color = Color(0.929, 0.941, 0.957, 1)
+
+[node name="WallPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+unique_name_in_owner = true
+layout_mode = 2
+button_group = SubResource("presets")
+tooltip_text = "wall_preset · 灰色；Layer 2，Mask 全不选，单元格地形可摧毁；再次点击取消选择"
+preset_id = "wall_preset"
+preset_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="CustomPreset" type="Button" parent="Scroll/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(52, 84)
+disabled = true
+theme_override_colors/icon_disabled_color = Color(0.573, 0.608, 0.678, 1)
+icon = ExtResource("plus")
+icon_max_width = 20
+tooltip_text = "创建自定义地形种类（预留入口）"

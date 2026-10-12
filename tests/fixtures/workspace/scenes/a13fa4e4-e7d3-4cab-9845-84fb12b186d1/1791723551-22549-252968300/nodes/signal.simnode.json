@@ -1,0 +1,8 @@
+{
+	"format": "sim-node",
+	"version": 1,
+	"id": "signal",
+	"type": "Layer",
+	"parent": "map",
+	"properties": {}
+}

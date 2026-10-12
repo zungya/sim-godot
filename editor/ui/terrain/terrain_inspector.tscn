@@ -1,0 +1,245 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/terrain/terrain_inspector.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/rgb_color_editor.tscn" id="color"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/collision_mask_editor.tscn" id="mask"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/chevron_down.svg" id="down"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/chevron_right.svg" id="right"]
+
+[sub_resource type="StyleBoxFlat" id="header"]
+bg_color = Color(0.205, 0.227, 0.278, 1)
+content_margin_left = 7.0
+content_margin_top = 6.0
+content_margin_right = 7.0
+content_margin_bottom = 6.0
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[node name="TerrainInspector" type="VBoxContainer"]
+theme = ExtResource("theme")
+theme_override_constants/separation = 12
+script = ExtResource("script")
+
+[node name="Binding" type="PanelContainer" parent="."]
+theme_type_variation = "PanelHeader"
+tooltip_text = "Terrain 节点 + 地形种类"
+
+[node name="Content" type="VBoxContainer" parent="Binding"]
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="Binding/Content"]
+text = "Terrain · 地形实体群"
+
+[node name="Kind" type="Label" parent="Binding/Content"]
+theme_type_variation = "DimLabel"
+text_overrun_behavior = 3
+text = "未加载地形"
+
+[node name="NoKind" type="Label" parent="."]
+theme_type_variation = "DimLabel"
+text = "选择下方预设以编辑地形属性"
+text_overrun_behavior = 3
+
+[node name="Name" type="HBoxContainer" parent="."]
+metadata/title = "名称 name"
+
+[node name="Title" type="Label" parent="Name"]
+custom_minimum_size = Vector2(72, 0)
+text = "名称"
+
+[node name="Value" type="LineEdit" parent="Name"]
+size_flags_horizontal = 3
+text = "terrain"
+tooltip_text = "地形群节点名称；回车或离开输入框提交"
+
+[node name="Cells" type="VBoxContainer" parent="."]
+metadata/title = "选中单元格 坐标列表 cells coordinates x y"
+
+[node name="Header" type="Button" parent="Cells"]
+focus_mode = 0
+toggle_mode = true
+text = "选中单元格 (0)"
+icon = ExtResource("right")
+alignment = 0
+theme_override_styles/normal = SubResource("header")
+theme_override_styles/pressed = SubResource("header")
+
+[node name="Body" type="VBoxContainer" parent="Cells"]
+visible = false
+
+[node name="List" type="ItemList" parent="Cells/Body"]
+custom_minimum_size = Vector2(0, 132)
+focus_mode = 0
+allow_select = false
+theme_override_font_sizes/font_size = 12
+
+[node name="Empty" type="Label" parent="Cells/Body"]
+theme_type_variation = "DimLabel"
+text = "尚未选择单元格"
+
+[node name="Visibility" type="VBoxContainer" parent="."]
+metadata/title = "visibility 可见性 visible 透明度 opacity 颜色 color rgb"
+
+[node name="Header" type="Button" parent="Visibility"]
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+text = "Visibility"
+icon = ExtResource("down")
+alignment = 0
+theme_override_styles/normal = SubResource("header")
+theme_override_styles/pressed = SubResource("header")
+
+[node name="Body" type="VBoxContainer" parent="Visibility"]
+theme_override_constants/separation = 7
+
+[node name="Visible" type="HBoxContainer" parent="Visibility/Body"]
+
+[node name="Title" type="Label" parent="Visibility/Body/Visible"]
+custom_minimum_size = Vector2(72, 0)
+text = "Visible"
+
+[node name="Value" type="CheckBox" parent="Visibility/Body/Visible"]
+size_flags_horizontal = 3
+button_pressed = true
+text = "启用"
+
+[node name="Transparency" type="HBoxContainer" parent="Visibility/Body"]
+
+[node name="Title" type="Label" parent="Visibility/Body/Transparency"]
+custom_minimum_size = Vector2(72, 0)
+text = "透明度"
+
+[node name="Value" type="SpinBox" parent="Visibility/Body/Transparency"]
+size_flags_horizontal = 3
+step = 1.0
+suffix = "%"
+tooltip_text = "0% 不透明，100% 完全透明；选区高亮仍用于编辑提示"
+
+[node name="Color" type="HBoxContainer" parent="Visibility/Body"]
+
+[node name="Title" type="Label" parent="Visibility/Body/Color"]
+custom_minimum_size = Vector2(72, 0)
+text = "颜色"
+
+[node name="Value" parent="Visibility/Body/Color" instance=ExtResource("color")]
+size_flags_horizontal = 3
+
+[node name="Collision" type="VBoxContainer" parent="."]
+metadata/title = "碰撞占位冲突 collision layer mask 优先度 priority"
+
+[node name="Header" type="Button" parent="Collision"]
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+text = "Collision · 占位冲突"
+icon = ExtResource("down")
+alignment = 0
+theme_override_styles/normal = SubResource("header")
+theme_override_styles/pressed = SubResource("header")
+
+[node name="Body" type="VBoxContainer" parent="Collision"]
+theme_override_constants/separation = 9
+
+[node name="Layer" type="VBoxContainer" parent="Collision/Body"]
+
+[node name="Title" type="Label" parent="Collision/Body/Layer"]
+mouse_filter = 1
+text = "Layer"
+tooltip_text = "模拟层次；有共同 Layer 的不同 terrain 不能占用同一单元格"
+
+[node name="Value" parent="Collision/Body/Layer" instance=ExtResource("mask")]
+
+[node name="Mask" type="VBoxContainer" parent="Collision/Body"]
+
+[node name="Title" type="Label" parent="Collision/Body/Mask"]
+mouse_filter = 1
+text = "Mask"
+tooltip_text = "暂只保存参数，不影响同层占位限制"
+
+[node name="Value" parent="Collision/Body/Mask" instance=ExtResource("mask")]
+
+[node name="Priority" type="HBoxContainer" parent="Collision/Body"]
+
+[node name="Title" type="Label" parent="Collision/Body/Priority"]
+custom_minimum_size = Vector2(72, 0)
+text = "Priority"
+
+[node name="Value" type="SpinBox" parent="Collision/Body/Priority"]
+size_flags_horizontal = 3
+step = 0.1
+value = 1.0
+allow_greater = true
+tooltip_text = "暂只保存参数，不用于覆盖已有地形"
+
+[node name="Placeholder" type="Label" parent="Collision/Body"]
+theme_type_variation = "DimLabel"
+text = "Layer 同层互斥；Mask / Priority 待接入"
+text_overrun_behavior = 3
+
+[node name="Destroy" type="VBoxContainer" parent="."]
+metadata/title = "destory destroy 摧毁 canBeDestoryed can_be_destroyed Timecost tick eventTrigger destroy_timecost destroy_event_trigger"
+
+[node name="Header" type="Button" parent="Destroy"]
+focus_mode = 0
+toggle_mode = true
+text = "destory"
+icon = ExtResource("right")
+alignment = 0
+theme_override_styles/normal = SubResource("header")
+theme_override_styles/pressed = SubResource("header")
+
+[node name="Body" type="VBoxContainer" parent="Destroy"]
+visible = false
+theme_override_constants/separation = 7
+
+[node name="CanBeDestroyed" type="HBoxContainer" parent="Destroy/Body"]
+
+[node name="Title" type="Label" parent="Destroy/Body/CanBeDestroyed"]
+custom_minimum_size = Vector2(116, 0)
+text = "canBeDestoryed"
+
+[node name="Value" type="CheckBox" parent="Destroy/Body/CanBeDestroyed"]
+size_flags_horizontal = 3
+text = "启用"
+tooltip_text = "允许移除该 terrain 群内单个单元格上的 terrain 属性"
+
+[node name="Timecost" type="HBoxContainer" parent="Destroy/Body"]
+
+[node name="Title" type="Label" parent="Destroy/Body/Timecost"]
+custom_minimum_size = Vector2(116, 0)
+text = "Timecost"
+
+[node name="Value" type="SpinBox" parent="Destroy/Body/Timecost"]
+size_flags_horizontal = 3
+step = 1.0
+value = 5.0
+allow_greater = true
+suffix = "tick"
+tooltip_text = "摧毁单元格上此 terrain 属性所需时间，按整数 tick 保存"
+
+[node name="EventTrigger" type="HBoxContainer" parent="Destroy/Body"]
+
+[node name="Title" type="Label" parent="Destroy/Body/EventTrigger"]
+custom_minimum_size = Vector2(116, 0)
+text = "eventTrigger"
+
+[node name="Value" type="Button" parent="Destroy/Body/EventTrigger"]
+size_flags_horizontal = 3
+text = "<空>"
+icon = ExtResource("down")
+alignment = 0
+icon_alignment = 2
+text_overrun_behavior = 3
+tooltip_text = "点击箭头选择当前地图中的 eventTrigger"
+
+[node name="Menu" type="PopupMenu" parent="Destroy/Body/EventTrigger/Value"]
+
+[node name="EmptyMenu" type="PopupPanel" parent="Destroy/Body/EventTrigger/Value"]
+
+[node name="Content" type="Control" parent="Destroy/Body/EventTrigger/Value/EmptyMenu"]
+custom_minimum_size = Vector2(100, 20)
+mouse_filter = 2

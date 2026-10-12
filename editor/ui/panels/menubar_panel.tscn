@@ -1,0 +1,197 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/menubar_panel.gd" id="1_menubar"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/node.svg" id="2_shf2d"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/play.svg" id="3_1qa00"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/pause.svg" id="4_00136"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/stop.svg" id="5_uiam4"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="MenuBarPanel" type="PanelContainer"]
+theme = ExtResource("editor_theme")
+theme_type_variation = &"MenuBarBar"
+script = ExtResource("1_menubar")
+
+[node name="HBox" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Menus" type="MenuBar" parent="HBox"]
+layout_mode = 2
+prefer_global_menu = false
+
+[node name="Project" type="PopupMenu" parent="HBox/Menus"]
+item_count = 4
+item_0/text = "Save Project"
+item_0/id = 1
+item_0/disabled = true
+item_1/id = -1
+item_1/separator = true
+item_2/text = "Close Project"
+item_2/id = 2
+item_2/disabled = true
+item_3/text = "Revert Project to Saved"
+item_3/id = 3
+item_3/disabled = true
+
+[node name="Scene" type="PopupMenu" parent="HBox/Menus"]
+item_count = 8
+item_0/text = "New Map…"
+item_0/id = 1
+item_0/disabled = true
+item_1/text = "Open…"
+item_1/id = 2
+item_1/disabled = true
+item_2/text = "Save"
+item_2/id = 3
+item_2/disabled = true
+item_3/text = "Save As…"
+item_3/id = 4
+item_3/disabled = true
+item_4/id = -1
+item_4/separator = true
+item_5/text = "Export JSON…"
+item_5/id = 5
+item_5/disabled = true
+item_6/id = -1
+item_6/separator = true
+item_7/text = "Quit"
+item_7/id = 9
+
+[node name="Edit" type="PopupMenu" parent="HBox/Menus"]
+item_count = 4
+item_0/text = "Undo"
+item_0/id = 1
+item_0/disabled = true
+item_1/text = "Redo"
+item_1/id = 2
+item_1/disabled = true
+item_2/id = -1
+item_2/disabled = true
+item_2/separator = true
+item_3/text = "Delete Selected"
+item_3/id = 3
+item_3/disabled = true
+
+[node name="View" type="PopupMenu" parent="HBox/Menus"]
+item_count = 6
+item_0/text = "Show Grid"
+item_0/disabled = true
+item_0/checkable = 1
+item_0/checked = true
+item_0/id = 1
+item_1/text = "Show Coords"
+item_1/disabled = true
+item_1/checkable = 1
+item_1/id = 2
+item_2/id = -1
+item_2/separator = true
+item_3/text = "Fullscreen"
+item_3/checkable = 1
+item_3/id = 3
+item_4/text = "Window mode"
+item_4/id = 4
+item_5/text = "Window size"
+item_5/id = 5
+
+[node name="WindowMode" type="PopupMenu" parent="HBox/Menus/View"]
+item_count = 3
+item_0/text = "Windowed"
+item_0/checkable = 2
+item_0/id = 0
+item_1/text = "Maximized"
+item_1/checkable = 2
+item_1/id = 2
+item_2/text = "Fullscreen"
+item_2/checkable = 2
+item_2/id = 3
+
+[node name="WindowSize" type="PopupMenu" parent="HBox/Menus/View"]
+item_count = 4
+item_0/text = "16:9   ·   1280 × 720"
+item_0/id = 0
+item_1/text = "16:10   ·   1440 × 900"
+item_1/id = 1
+item_2/text = "4:3   ·   1024 × 768"
+item_2/id = 2
+item_3/text = "21:9   ·   1680 × 720"
+item_3/id = 3
+
+[node name="Run" type="PopupMenu" parent="HBox/Menus"]
+item_count = 1
+item_0/text = "Test Run"
+item_0/id = 1
+item_0/disabled = true
+
+[node name="Help" type="PopupMenu" parent="HBox/Menus"]
+item_count = 1
+item_0/text = "Shortcuts"
+item_0/id = 1
+
+[node name="LeftSpacer" type="Control" parent="HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WorkspaceBox" type="HBoxContainer" parent="HBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="EditTab" type="Button" parent="HBox/WorkspaceBox"]
+layout_mode = 2
+tooltip_text = "Map editing workspace"
+theme_type_variation = &"WorkspaceTab"
+toggle_mode = true
+button_pressed = true
+text = "2D"
+icon = ExtResource("2_shf2d")
+
+[node name="ThreeDTab" type="Button" parent="HBox/WorkspaceBox"]
+layout_mode = 2
+theme_type_variation = &"WorkspaceTab"
+disabled = true
+toggle_mode = true
+text = "3D"
+
+[node name="ScriptTab" type="Button" parent="HBox/WorkspaceBox"]
+layout_mode = 2
+tooltip_text = "编辑所选节点对应的 JSON 文档"
+theme_type_variation = &"WorkspaceTab"
+disabled = true
+toggle_mode = true
+text = "Script"
+
+[node name="AssetTab" type="Button" parent="HBox/WorkspaceBox"]
+layout_mode = 2
+tooltip_text = "Browse project resources in FileSystem"
+theme_type_variation = &"WorkspaceTab"
+disabled = true
+text = "AssetLib"
+
+[node name="RightSpacer" type="Control" parent="HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RunBtn" type="Button" parent="HBox"]
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+tooltip_text = "Map simulation is not connected"
+focus_mode = 0
+theme_type_variation = &"RunButton"
+disabled = true
+icon = ExtResource("3_1qa00")
+
+[node name="PauseBtn" type="Button" parent="HBox"]
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+tooltip_text = "Pause simulation"
+focus_mode = 0
+disabled = true
+icon = ExtResource("4_00136")
+
+[node name="StopBtn" type="Button" parent="HBox"]
+custom_minimum_size = Vector2(30, 26)
+layout_mode = 2
+tooltip_text = "Stop simulation"
+focus_mode = 0
+disabled = true
+icon = ExtResource("5_uiam4")

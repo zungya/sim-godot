@@ -1,0 +1,28 @@
+{
+	"assets": [
+		"assets/6ef1d50c0efec8fb9bbc869b6d6ae332899014f82c59eadd0a13043aa032ea8a.png"
+	],
+	"current_index": 0,
+	"format": "sim-project",
+	"revision": "1791723551-22549-252968300",
+	"scenes": [
+		{
+			"image_path": "assets/6ef1d50c0efec8fb9bbc869b6d6ae332899014f82c59eadd0a13043aa032ea8a.png",
+			"name": "example",
+			"nodes": {
+				"dynamicEntity": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/dynamicEntity.simnode.json",
+				"entity": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/entity.simnode.json",
+				"grid": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/grid.simnode.json",
+				"image": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/image.simnode.json",
+				"item:terrain": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/item-terrain-04ed093dcc10.simnode.json",
+				"map": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/map.simnode.json",
+				"semantic": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/semantic.simnode.json",
+				"signal": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/signal.simnode.json",
+				"staticEntity": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/staticEntity.simnode.json",
+				"trigger": "scenes/a13fa4e4-e7d3-4cab-9845-84fb12b186d1/1791723551-22549-252968300/nodes/trigger.simnode.json"
+			},
+			"scene_uid": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1"
+		}
+	],
+	"version": 1
+}

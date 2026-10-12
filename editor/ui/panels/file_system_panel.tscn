@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/file_system_panel.gd" id="1_fs"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/search.svg" id="icon_search"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+
+[node name="FileSystemPanel" type="VBoxContainer"]
+theme = ExtResource("editor_theme")
+script = ExtResource("1_fs")
+
+[node name="PathEdit" type="LineEdit" parent="."]
+size_flags_horizontal = 3
+placeholder_text = "No project open"
+editable = false
+alignment = 0
+
+[node name="FilterEdit" type="LineEdit" parent="."]
+right_icon = ExtResource("icon_search")
+placeholder_text = "Filter Files"
+clear_button_enabled = true
+editable = false
+
+[node name="Tree" type="Tree" parent="."]
+visible = false
+size_flags_vertical = 3
+
+[node name="EmptyState" type="Label" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = "DimLabel"
+text = "No project open."
+horizontal_alignment = 1
+vertical_alignment = 1

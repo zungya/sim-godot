@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/workspace/grid_size_dialog.gd" id="script"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
+
+[node name="GridSizeDialog" type="ConfirmationDialog"]
+theme = ExtResource("theme")
+title = "重新自定义 Grid"
+min_size = Vector2i(480, 300)
+dialog_hide_on_ok = false
+script = ExtResource("script")
+
+[node name="Margin" type="MarginContainer" parent="."]
+custom_minimum_size = Vector2(440, 220)
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Form" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MapName" type="Label" parent="Margin/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "地图"
+text_overrun_behavior = 3
+
+[node name="Hint" type="Label" parent="Margin/Form"]
+layout_mode = 2
+custom_minimum_size = Vector2(408, 0)
+theme_type_variation = "DimLabel"
+text = "调整网格的列数与行数，保留现有格长、底图比例、测量线及图片偏移。"
+autowrap_mode = 3
+
+[node name="Dimensions" type="HBoxContainer" parent="Margin/Form"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ColumnField" type="VBoxContainer" parent="Margin/Form/Dimensions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Margin/Form/Dimensions/ColumnField"]
+layout_mode = 2
+text = "列数 n（X 方向）"
+
+[node name="Columns" type="LineEdit" parent="Margin/Form/Dimensions/ColumnField"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 5
+placeholder_text = "n"
+
+[node name="Times" type="Label" parent="Margin/Form/Dimensions"]
+layout_mode = 2
+text = "×"
+vertical_alignment = 1
+
+[node name="RowField" type="VBoxContainer" parent="Margin/Form/Dimensions"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Label" type="Label" parent="Margin/Form/Dimensions/RowField"]
+layout_mode = 2
+text = "行数 m（Y 方向）"
+
+[node name="Rows" type="LineEdit" parent="Margin/Form/Dimensions/RowField"]
+unique_name_in_owner = true
+layout_mode = 2
+max_length = 5
+placeholder_text = "m"
+
+[node name="Summary" type="Label" parent="Margin/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(408, 30)
+autowrap_mode = 3

@@ -1,0 +1,116 @@
+[gd_scene format=3 uid="uid://h7diiwpw1ed3"]
+
+[ext_resource type="Script" uid="uid://b5smjn7tlpsnq" path="res://editor/workspace.gd" id="1"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/menubar_panel.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://editor/ui/panels/statusbar_panel.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://editor/ui/docks/left_dock.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://editor/ui/workspace/viewport_workspace.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://editor/ui/docks/inspector_dock.tscn" id="7"]
+[ext_resource type="Script" uid="uid://5ny2iq1ji0a5" path="res://editor/ui/window_controller.gd" id="8"]
+[ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
+[ext_resource type="PackedScene" path="res://editor/ui/workspace/grid_init_window.tscn" id="grid_init_window"]
+[ext_resource type="PackedScene" path="res://editor/ui/workspace/grid_size_dialog.tscn" id="grid_size_dialog"]
+[ext_resource type="PackedScene" path="res://editor/ui/workspace/new_map_dialog.tscn" id="new_map_dialog"]
+[ext_resource type="Script" path="res://editor/controllers/terrain_controller.gd" id="terrain_controller"]
+
+[ext_resource type="Script" path="res://editor/controllers/scene_document_controller.gd" id="scene_documents"]
+
+[node name="EditorWorkspace" type="Control" unique_id=277142436]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("editor_theme")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="." unique_id=729976931]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.1255, 0.1373, 0.1765, 1)
+
+[node name="Layout" type="VBoxContainer" parent="." unique_id=663289707]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBar" parent="Layout" unique_id=848691415 instance=ExtResource("2")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+
+[node name="WorkspaceMargin" type="MarginContainer" parent="Layout" unique_id=457706615]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="WorkspaceColumns" type="HSplitContainer" parent="Layout/WorkspaceMargin" unique_id=1685129840]
+unique_name_in_owner = true
+layout_mode = 2
+split_offsets = PackedInt32Array(238)
+split_offset = 238
+
+[node name="LeftDock" parent="Layout/WorkspaceMargin/WorkspaceColumns" unique_id=154324286 instance=ExtResource("5")]
+unique_name_in_owner = true
+split_offsets = PackedInt32Array(90)
+
+[node name="InspectorSplit" type="HSplitContainer" parent="Layout/WorkspaceMargin/WorkspaceColumns" unique_id=1511928509]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+split_offsets = PackedInt32Array(-310)
+split_offset = -310
+
+[node name="ViewportWorkspace" parent="Layout/WorkspaceMargin/WorkspaceColumns/InspectorSplit" unique_id=693846527 instance=ExtResource("6")]
+unique_name_in_owner = true
+
+[node name="InspectorDock" parent="Layout/WorkspaceMargin/WorkspaceColumns/InspectorSplit" unique_id=141481921 instance=ExtResource("7")]
+unique_name_in_owner = true
+
+[node name="StatusBar" parent="Layout" unique_id=1149126582 instance=ExtResource("4")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_type_variation = &"StatusBarBar"
+
+[node name="WindowController" type="Node" parent="." unique_id=1551923114]
+unique_name_in_owner = true
+script = ExtResource("8")
+
+[node name="TerrainController" type="Node" parent="."]
+script = ExtResource("terrain_controller")
+
+[node name="InfoDialog" type="AcceptDialog" parent="." unique_id=448658790]
+size = Vector2i(440, 220)
+min_size = Vector2i(440, 220)
+
+[node name="NewMapDialog" parent="." unique_id=1324551070 instance=ExtResource("new_map_dialog")]
+size = Vector2i(500, 230)
+
+[node name="GridInitWindow" parent="." unique_id=1653681022 instance=ExtResource("grid_init_window")]
+
+[node name="GridSizeDialog" parent="." unique_id=80141296 instance=ExtResource("grid_size_dialog")]
+size = Vector2i(480, 300)
+
+[node name="DeleteMapDialog" type="ConfirmationDialog" parent="." unique_id=1591407895]
+title = "删除地图"
+size = Vector2i(420, 180)
+min_size = Vector2i(420, 180)
+theme = ExtResource("editor_theme")
+ok_button_text = "删除"
+cancel_button_text = "取消"
+
+[node name="SceneDocumentController" type="Node" parent="."]
+script = ExtResource("scene_documents")
