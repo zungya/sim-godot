@@ -31,7 +31,9 @@ static func spec(type: StringName, path: String) -> PropertySpec:
 	return null
 
 static func has_prop(type: StringName, name: String) -> bool:
-	return spec(type, name) != null
+	for property in props(type):
+		if property.name == name: return true
+	return false
 
 static func item_types_for(parent_id: String) -> PackedStringArray:
 	var result := PackedStringArray()

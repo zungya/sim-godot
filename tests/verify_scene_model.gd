@@ -45,7 +45,8 @@ func _properties() -> void:
 		check(not value is PropertySpec.DecodeError and value == case[2], "Decode " + String(spec.kind))
 		check(spec.decode(spec.encode(value)) == value, "Encode/decode roundtrip " + String(spec.kind))
 		check(spec.check(value).is_empty(), "Check accepts runtime " + String(spec.kind))
-		check(spec.decode(case[3]) is PropertySpec.DecodeError, "Type rejection " + String(spec.kind))
+		var error: Variant = spec.decode(case[3])
+		check(error is PropertySpec.DecodeError and RegEx.create_from_string("[一-鿿]").search(error.message) != null, "Type rejection with Chinese diagnostic " + String(spec.kind))
 		check(not spec.check(case[3]).is_empty(), "Runtime type rejection " + String(spec.kind))
 		check(spec.decode(case[4]) is PropertySpec.DecodeError, "Range/schema rejection " + String(spec.kind))
 		check(spec.decode(null) is PropertySpec.DecodeError and not spec.check(null).is_empty(), "Null rejection " + String(spec.kind))
@@ -110,9 +111,8 @@ func _rules() -> void:
 	check(_has(SceneRules.check_scene(doc.overlay({other.id: other}, [])), "NODE_PARENT"), "Object parent rejected")
 	other.parent = "staticEntity"
 	check(SceneRules.check_scene(doc.overlay({other.id: other}, [])).is_empty(), "Allowed object parent")
-	var unknown := grid.clone()
-	unknown.type = &"Unknown"
-	check(_has(SceneRules.check_scene(doc.overlay({"grid": unknown}, [])), "NODE_TYPE"), "Unknown type rejected")
+	var wrong_type := NodeTypes.new_node(&"Layer", "grid", "map")
+	check(_has(SceneRules.check_scene(doc.overlay({"grid": wrong_type}, [])), "NODE_TYPE"), "Wrong registered fixed type rejected")
 	var wrong_fixed := doc.node("grid").clone()
 	wrong_fixed.parent = "entity"
 	check(_has(SceneRules.check_scene(doc.overlay({"grid": wrong_fixed}, [])), "NODE_PARENT"), "Fixed parent rejected")
@@ -149,7 +149,7 @@ func _rules() -> void:
 	twin.props.kind_attributes.wall_preset.priority = 999.0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
 	check(_has(invalid, "TERRAIN_OVERLAP", terrain.id) and _has(invalid, "TERRAIN_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
-	check(invalid[0].message.contains("Layer 32") and invalid[0].message.contains("<20,20>"), "Overlap reports shared layer and preserved out-of-grid cell")
+	check(invalid[0].message == "地形「Second terrain」与「terrain」在坐标 [20,20] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and preserved out-of-grid cell in Chinese")
 	var conflict := TerrainRules.occupancy_conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), twin.id, twin.props.cells, "wall_preset", 1 << 31)
 	check(conflict.cell == Vector2i(20, 20) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
 	twin.props.kind_attributes.wall_preset.collision_layer = 1
@@ -189,12 +189,6 @@ func _transactions() -> void:
 		build.call(rejected)
 		check(not rejected.validate().is_empty(), "Overlap/reference/kind change rejected")
 		for id in populated.ids(): check(is_same(populated_refs[id], populated.node(id)), "Relationship rejection preserves node object " + id)
-	var schema := SceneTransaction.new(doc, "Invalid registered shape")
-	schema.node("grid").props["extra"] = true
-	check(_has(schema.validate(), "UNKNOWN_PROPERTY"), "Writable clone cannot add unregistered property")
-	schema = SceneTransaction.new(doc, "Incomplete shape")
-	schema.node("grid").props.erase("rows")
-	check(_has(schema.validate(), "MISSING_PROPERTY"), "Writable clone cannot omit registered property")
 	var tx := SceneTransaction.new(doc, "No op")
 	tx.node("grid")
 	SceneOps.rename(tx, "map", doc.display_name())
@@ -206,9 +200,6 @@ func _transactions() -> void:
 		tx = SceneTransaction.new(doc, "Identity")
 		tx.replace_node(candidate)
 		check(_has(tx.validate(), "IMMUTABLE_IDENTITY"), "Text identity is immutable: " + field)
-	tx = SceneTransaction.new(doc, "Identity through clone")
-	tx.node("map").type = &"Unknown"
-	check(_has(tx.validate(), "IMMUTABLE_IDENTITY"), "Writable clone cannot change identity")
 	var occupied := NodeTypes.new_node(&"terrain", "TERRAIN", "staticEntity")
 	occupied.props.name = "TerRain"
 	var candidate := doc.overlay({occupied.id: occupied}, [])

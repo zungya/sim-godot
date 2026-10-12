@@ -85,3 +85,28 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 - 没有已知运行失败。需验收方确认列出的 API 补充、固定节点顺序解释和自然增加的资源检查数。
 - 本阶段以 `refactor-p1` 标记，审查范围为 `git diff refactor-p0..refactor-p1`；下一阶段是项目存储 v2，尚未开始。
+
+## 返工
+
+依据 [阶段 0–1 验收意见](../reviews/phase-0-1.md) 修复 R1–R5，并完成可选的 R6。本节更新前文对应结论，原实施记录保留。
+
+- **R1：已修复。** `NodeTypes.has_prop` 仅精确匹配顶层属性名，嵌套路径仍由 `spec` 查询。新增回归验证：顶层 `kind_attributes/wall_preset/opacity` 被拒绝，节点为 null，诊断为 `UNKNOWN_PROPERTY`，包含该未知键的字段路径。
+- **R2：已清理。** 明确 `tx.node` 的只读契约；删除 `validate` 中重复的身份和属性键检查，保留写入入口的验证。删除 3 项直接改写事务节点的测试。`SceneRules` 删除未注册类型和重复检查固定父节点缺失的不可达分支；`NODE_TYPE` 的场景测试改为已注册但不符合固定节点要求的类型，未知类型仍由 Codec 的原有测试覆盖。
+- **R3：已完成。** `StrictJson`、`PropertySpec`、`NodeCodec`、`SceneRules`、`SceneTransaction` 的用户诊断消息均改为中文，code 保持英文常量。地形冲突消息包含双方名称、坐标和 Layer 序号；既有拒绝测试同时检查中文消息，冲突测试验证完整中文措辞。
+- **R4：已修复。** `outline` 的 id 始终保留清单键。声明 id 不匹配时返回 `ok = false`，type / parent 为空；新增回归覆盖该结果。
+- **R5：已修复。** `field_line` 在路径为空时结束查找，无匹配项返回 1。新增回归覆盖空行号表、无相关祖先或根条目、存在祖先但无根条目的情况。
+- **R6：已完成。** `PropertySpec` 运行时类型表改为常量，节点引用与资产路径正则改为静态缓存，移除每次调用时的构造和编译。
+- 验收方对 `design.md`、`phases.md` 的修订与 `reviews/phase-0-1.md` 随返工一并提交；没有修改阶段 0 的已接受实现，也没有开始阶段 2。
+
+返工验证：
+
+```sh
+SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
+```
+
+- 导入及 **24 组全部 PASS，共 5254 checks，0 failures**，最终统一验证日志没有 `SCRIPT ERROR:` / `ERROR:`。
+- `strict_json`：61 → 61；`scene_model`：372 → 369（按 R2 删除 3 项检查）；`node_codec`：373 → 381（新增 8 项回归检查）。21 组旧测试全部通过，检查数与首次阶段 1 报告一致，`project` 为 3137。
+- `git diff --check` 通过。静态复核确认 R2 指定分支与直接写事务节点的测试已删除，五个指定模块的诊断消息均已中文化。
+- `verify.sh --native` 未运行：本次修改仍限于纯数据核心与测试，不涉及 UI 或原生输入。
+- 最终日志：`.godot/refactor-phase-1-rework.log`；单组日志：`.godot/refactor-phase-1-rework-{strict,model,codec}.log`；统一验证的逐组日志位于 `.godot/verification/`。
+- 返工提交后重新标记 `refactor-p1`；等待验收方复核，未遗留已知运行失败。

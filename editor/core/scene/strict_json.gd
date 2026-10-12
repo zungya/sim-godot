@@ -23,7 +23,7 @@ class Reader extends RefCounted:
 		result.value = _value("", 0)
 		_space()
 		if result.message.is_empty() and pos != source.length():
-			_error("Unexpected content after JSON value")
+			_error("JSON 值后存在多余内容")
 		result.ok = result.message.is_empty()
 		if not result.ok:
 			result.value = null
@@ -48,7 +48,7 @@ class Reader extends RefCounted:
 		var token := _peek()
 		if token in ["{", "["]:
 			if depth == 64:
-				_error("JSON nesting exceeds 64 levels")
+				_error("JSON 嵌套不能超过 64 层")
 				return null
 			return _object(path, depth + 1) if token == "{" else _array(path, depth + 1)
 		if token == "\"": return _string()
@@ -58,7 +58,7 @@ class Reader extends RefCounted:
 			if source.substr(pos, literal.length()) == literal:
 				pos += literal.length()
 				return {"true": true, "false": false, "null": null}[literal]
-		_error("Expected a JSON value")
+		_error("此处应为 JSON 值")
 		return null
 
 	func _object(path: String, depth: int) -> Dictionary:
@@ -70,17 +70,17 @@ class Reader extends RefCounted:
 			return value
 		while result.message.is_empty():
 			if _peek() != "\"":
-				_error("Expected a double-quoted object key")
+				_error("对象键必须使用双引号")
 				break
 			var key_line := line
 			var key := _string()
 			if not result.message.is_empty(): break
 			if value.has(key):
-				_error("Duplicate object key: " + key)
+				_error("对象键重复：" + key)
 				break
 			_space()
 			if _peek() != ":":
-				_error("Expected ':' after object key")
+				_error("对象键后缺少冒号")
 				break
 			pos += 1
 			var child := key if path.is_empty() else path + "." + key
@@ -91,7 +91,7 @@ class Reader extends RefCounted:
 				pos += 1
 				break
 			if _peek() != ",":
-				_error("Expected ',' or '}'")
+				_error("此处应为逗号或右花括号")
 				break
 			pos += 1
 			_space()
@@ -111,7 +111,7 @@ class Reader extends RefCounted:
 				pos += 1
 				break
 			if _peek() != ",":
-				_error("Expected ',' or ']'")
+				_error("此处应为逗号或右方括号")
 				break
 			pos += 1
 		return value
@@ -119,11 +119,11 @@ class Reader extends RefCounted:
 	func _hex4() -> int:
 		var digits := source.substr(pos, 4)
 		if digits.length() != 4:
-			_error("Incomplete Unicode escape")
+			_error("Unicode 转义不完整")
 			return 0
 		for digit in digits:
 			if not digit in "0123456789abcdefABCDEF":
-				_error("Invalid Unicode escape")
+				_error("Unicode 转义无效")
 				return 0
 		pos += 4
 		return digits.hex_to_int()
@@ -137,7 +137,7 @@ class Reader extends RefCounted:
 				pos += 1
 				return JSON.parse_string(source.substr(start, pos - start))
 			if source.unicode_at(pos) < 32:
-				_error("Control character in string")
+				_error("字符串中不能包含未转义的控制字符")
 				return ""
 			pos += 1
 			if token != "\\": continue
@@ -147,47 +147,47 @@ class Reader extends RefCounted:
 				var code := _hex4()
 				if code >= 0xd800 and code <= 0xdbff:
 					if source.substr(pos, 2) != "\\u":
-						_error("High surrogate requires a low surrogate")
+						_error("Unicode 高代理项后必须有低代理项")
 						return ""
 					pos += 2
 					var low := _hex4()
-					if low < 0xdc00 or low > 0xdfff: _error("Invalid low surrogate")
+					if low < 0xdc00 or low > 0xdfff: _error("Unicode 低代理项无效")
 				elif code >= 0xdc00 and code <= 0xdfff:
-					_error("Unexpected low surrogate")
+					_error("Unicode 低代理项缺少对应的高代理项")
 			elif not escape in ["\"", "\\", "/", "b", "f", "n", "r", "t"]:
-				_error("Invalid string escape")
+				_error("字符串转义无效")
 			if not result.message.is_empty(): return ""
-		_error("Unterminated string")
+		_error("字符串缺少结束双引号")
 		return ""
 
 	func _number() -> Variant:
 		var start := pos
 		if _peek() == "-": pos += 1
 		if not _digit():
-			_error("Invalid JSON number")
+			_error("JSON 数值格式无效")
 			return null
 		if _peek() == "0": pos += 1
 		else:
 			while _digit(): pos += 1
 		if _peek() == ".":
 			pos += 1
-			if not _digit(): _error("Expected digits after decimal point")
+			if not _digit(): _error("小数点后必须有数字")
 			while _digit(): pos += 1
 		if _peek() in ["e", "E"]:
 			pos += 1
 			if _peek() in ["+", "-"]: pos += 1
-			if not _digit(): _error("Expected exponent digits")
+			if not _digit(): _error("指数部分必须有数字")
 			while _digit(): pos += 1
 		var digits := source.substr(start, pos - start)
 		if not digits.contains(".") and not digits.to_lower().contains("e"):
 			var magnitude := digits.trim_prefix("-")
 			var limit := "9223372036854775808" if digits.begins_with("-") else "9223372036854775807"
 			if magnitude.length() > limit.length() or (magnitude.length() == limit.length() and magnitude > limit):
-				_error("Integer exceeds int64 range")
+				_error("整数超出 64 位有符号整数范围")
 				return null
 			return digits.to_int()
 		var value := digits.to_float()
-		if not is_finite(value): _error("Non-finite JSON number")
+		if not is_finite(value): _error("JSON 数值必须为有限数")
 		return value
 
 	func _digit() -> bool:

@@ -21,7 +21,10 @@
    环境没有桌面时，在报告中注明未运行 `--native`，由验收方补跑。
 4. 写阶段报告 `docs/refactor/reports/phase-N.md`（模板见文末）。
 5. 提交 `refactor: phase N - <标题>`，并打标签 `refactor-pN`。阶段内可以有多个提交，标签打在最后一个提交上。
-6. 验收方审查 `git diff refactor-p(N-1)..refactor-pN`，逐条核对验收标准，给出「通过」或问题清单。问题修复后重新打标签（`git tag -f refactor-pN`），再进入下一阶段。
+6. 验收方审查 `git diff refactor-p(N-1)..refactor-pN`，逐条核对验收标准，把结论写入 `docs/refactor/reviews/phase-N.md`：「通过」或问题清单。有问题时：
+   - 实施方按清单返工，并在阶段报告末尾追加「返工」一节；
+   - 重新打标签（`git tag -f refactor-pN`）；
+   - 验收通过后再进入下一阶段。
 
 ## 所有阶段的通用规则
 
@@ -36,7 +39,7 @@
 
 ## 基线
 
-重构前 `verify.sh`（headless）全部通过，各组检查数：
+重构前 `verify.sh`（headless）全部通过，各组检查数如下。`project` 组会扫描全部资源，检查数随脚本数量自然变化，不参与比较；其余组用于判断迁移是否丢失检查。
 
 | 组 | 检查数 | 组 | 检查数 |
 | --- | --- | --- | --- |

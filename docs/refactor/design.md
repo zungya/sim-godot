@@ -360,15 +360,18 @@ NodeTypes.new_node(type, id, parent) -> SceneNode          # 使用默认值
 ```gdscript
 class_name SceneTransaction extends RefCounted
 func _init(doc: SceneDocument, label: String) -> void
-func node(id: String) -> SceneNode                 # 首次访问时克隆，返回可写克隆体
-func set_value(id: String, path: String, value: Variant) -> void   # 用 PropertySpec.check 记录错误
+func node(id: String) -> SceneNode                 # 只读：事务中该节点的当前状态（首次访问时克隆）
+func set_value(id: String, path: String, value: Variant) -> bool   # 用 PropertySpec.check 校验；失败记录错误并返回 false
 func add_node(parent: String, type: StringName) -> SceneNode       # 生成 id 与名称
-func replace_node(node: SceneNode) -> void          # 文本应用：用解析出的节点整体替换
+func replace_node(node: SceneNode) -> void          # 文本应用：用解析出的节点整体替换；入口处检查 id / type / parent 不变
+func remove_node(id: String) -> void
+func grid_size() -> Vector2i                         # 事务中的当前网格尺寸
 func preview() -> SceneDocument                     # 叠加视图
-func validate() -> Array[Diagnostic]                # 已记录的 spec 错误 + 被触及节点的节点规则 + 叠加视图的场景规则
+func validate() -> Array[Diagnostic]                # 已记录的错误 + 被触及节点的节点规则 + 叠加视图的场景规则
 func commit() -> SceneEdit                          # 仅在 validate() 为空时调用；没有实际变化时返回 null
 ```
 
+- **写入契约**：只能通过 `set_value`、`add_node`、`replace_node`、`remove_node` 写入事务。`node(id)` 的返回值只用于读取，不得直接修改其 `props` / `type` / `parent`。因此 `validate()` 不再重复检查属性键集合或节点身份。
 - 新 id：先用类型名，冲突时用 `type_2`、`type_3`…，跳过保留 id 和不区分大小写的冲突。新名称：类型名，冲突时为 `type (2)`…
 - 被触及节点的 props 与原节点深度相等（Godot 4 的 Dictionary `==` 为深比较）时视为没有变化。全部无变化时 `commit()` 返回 null，不进历史，也不改变修改标记。
 - 原文档在整个事务期间不被修改，所以「失败不修改模型」由结构保证。
@@ -459,9 +462,11 @@ static func text(node: SceneNode) -> String
 static func parse_node(source: String, file := "") -> NodeParseResult       # node 或 null，加 diagnostics
 static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) -> SceneDecodeResult
 	# sources / files 的键是清单中的节点 id；解析出的 id 必须等于键（NODE_ID）
-	# 依次：逐节点 parse_node → 结构与场景规则 → 按清单顺序 put_node
+	# 依次：逐节点 parse_node → 结构与场景规则 → put_node（固定节点按注册顺序，对象按清单顺序）
 static func outline(sources: Dictionary) -> Array[Dictionary]
 	# 损坏场景树用：[{id, type, parent, ok}]，只做严格 JSON 解析与外层字段读取，不推测类型
+	# id 始终是清单键（文件身份）；文本中声明的 id 与键不一致时 ok = false
+static func field_line(lines: Dictionary, path: String) -> int   # 最近父路径的行号；找不到时为 1
 ```
 
 诊断的 `line` 来自 `StrictJson.lines` 中对应字段路径的行号；找不到时取最近的父路径行号。不再使用全文 `find` 匹配字段名。
@@ -481,6 +486,8 @@ var field: String                        # "properties.kind_attributes.wall_pres
 ```
 
 只保留这八个字段，删除 `node_key`、`path` 兼容别名。信息级消息是日志，不是诊断。
+
+`message` 面向用户，使用中文，与界面和旧诊断保持一致；`code` 使用英文大写常量，供测试和程序判断。
 
 ## 7. 项目存储 v2（`core/project`）
 

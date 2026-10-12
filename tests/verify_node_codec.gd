@@ -28,7 +28,7 @@ func _reject(value: Dictionary, code: String, title: String) -> NodeCodec.NodePa
 	var result := NodeCodec.parse_node(JSON.stringify(value, "\t", false, true) + "\n", "nodes/test.simnode.json")
 	check(result.node == null and _has(result.diagnostics, code), title)
 	for diagnostic in result.diagnostics:
-		check(diagnostic.file == "nodes/test.simnode.json" and diagnostic.line >= 1 and not diagnostic.field.is_empty(), "Parse diagnostic contains precise file/field/line")
+		check(diagnostic.file == "nodes/test.simnode.json" and diagnostic.line >= 1 and not diagnostic.field.is_empty() and RegEx.create_from_string("[一-鿿]").search(diagnostic.message) != null, "Parse diagnostic contains precise file/field/line and Chinese message")
 	return result
 
 func _sources(doc: SceneDocument) -> Dictionary:
@@ -64,6 +64,11 @@ func _init() -> void:
 		extra.properties.unregistered = "Never drop this"
 		_reject(extra, "UNKNOWN_PROPERTY", "Unknown properties rejected for " + id)
 	var sources := _sources(doc)
+	var path_key := NodeCodec.encode(doc.node("terrain"))
+	path_key.properties["kind_attributes/wall_preset/opacity"] = 0.5
+	var path_error := _reject(path_key, "UNKNOWN_PROPERTY", "Top-level keys containing a nested property path are rejected")
+	check(path_error.diagnostics.size() == 1 and path_error.diagnostics[0].field == "properties.kind_attributes/wall_preset/opacity", "Unknown path key is diagnosed without silently dropping data")
+	check(NodeTypes.has_prop(&"terrain", "kind_attributes") and not NodeTypes.has_prop(&"terrain", "kind_attributes/wall_preset/opacity") and NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/opacity").name == "opacity", "Top-level property names and nested lookup paths have distinct contracts")
 	var files := {}
 	for id in sources: files[id] = "nodes/" + id + ".simnode.json"
 	var scene := NodeCodec.decode_scene(doc.uid, sources, files)
@@ -158,10 +163,15 @@ func _init() -> void:
 	result = NodeCodec.parse_node(raw)
 	check(result.diagnostics[0].field == "properties.cells[0][1]" and result.diagnostics[0].line == _line(raw, "bad-coordinate"), "Cell array component line is exact")
 	check(NodeCodec.field_line({"": 1, "properties": 7}, "properties.missing.deep[0]") == 7, "Missing field uses nearest parent line")
+	check(NodeCodec.field_line({}, "properties.x") == 1, "Empty line table terminates with line 1")
+	check(NodeCodec.field_line({"unrelated": 7}, "properties.x") == 1, "Line table without matching parent or root defaults to line 1")
+	check(NodeCodec.field_line({"properties": 7}, "properties.x") == 7, "Nearest parent works without a root entry")
 	var outlined := NodeCodec.outline({"map": sources.map, "terrain": "{broken}", "future": "{\"id\":\"future\",\"type\":\"unregistered\",\"parent\":\"staticEntity\",\"properties\":null}", "invalid": "{\"id\":1,\"type\":\"terrain\",\"parent\":\"map\"}"})
 	check(outlined[0].ok and outlined[0].type == "Map", "Outline reads actual identity")
 	check(not outlined[1].ok and outlined[1].type.is_empty() and outlined[1].parent.is_empty(), "Broken outline never infers type from filename")
 	check(outlined[2].ok and outlined[2].type == "unregistered" and outlined[2].parent == "staticEntity", "Outline ignores property schema and preserves declared unknown type")
 	check(not outlined[3].ok, "Outline requires typed outer identity")
+	var mismatched := NodeCodec.outline({"terrain-file": sources.terrain})[0]
+	check(mismatched.id == "terrain-file" and not mismatched.ok and mismatched.type.is_empty() and mismatched.parent.is_empty(), "Outline preserves manifest identity and clears metadata when declared id differs")
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
 	finish("Node codec")

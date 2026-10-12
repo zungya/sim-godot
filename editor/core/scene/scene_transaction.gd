@@ -11,6 +11,7 @@ func _init(doc: SceneDocument, label: String) -> void:
 	_label = label
 
 func node(id: String) -> SceneNode:
+	# Callers only read this view; all writes go through the transaction's entry points.
 	if not _replaced.has(id): _replaced[id] = _document.node(id).clone()
 	return _replaced[id]
 
@@ -18,7 +19,7 @@ func set_value(id: String, path: String, value: Variant) -> bool:
 	var item := node(id)
 	var spec := NodeTypes.spec(item.type, path)
 	if spec == null:
-		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "Unregistered property: " + path, id, "properties." + path.replace("/", ".")))
+		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "未登记的属性：" + path, id, "properties." + path.replace("/", ".")))
 		return false
 	var error := spec.check_error(value)
 	if error != null:
@@ -32,7 +33,7 @@ func set_value(id: String, path: String, value: Variant) -> bool:
 
 func add_node(parent: String, type: StringName) -> SceneNode:
 	if not NodeTypes.is_item_type(type):
-		_errors.append(Diagnostic.create("NODE_TYPE", "Only registered object types can be added", "", "type"))
+		_errors.append(Diagnostic.create("NODE_TYPE", "只能新增已登记的对象类型", "", "type"))
 		return null
 	var view := preview()
 	var used_ids := {}
@@ -64,7 +65,7 @@ func replace_node(item: SceneNode) -> void:
 	elif original.type != item.type: field = "type"
 	elif original.parent != item.parent: field = "parent"
 	if not field.is_empty():
-		_errors.append(Diagnostic.create("IMMUTABLE_IDENTITY", "Text cannot change id, type or parent", item.id, field))
+		_errors.append(Diagnostic.create("IMMUTABLE_IDENTITY", "节点文本不能修改 id、type 或 parent", item.id, field))
 		return
 	_replaced[item.id] = item.clone()
 
@@ -80,16 +81,6 @@ func preview() -> SceneDocument:
 
 func validate() -> Array[Diagnostic]:
 	var result: Array[Diagnostic] = _errors.duplicate()
-	for id in _replaced:
-		var item: SceneNode = _replaced[id]
-		var original := _document.node(id)
-		if item.id != id or (original != null and (item.type != original.type or item.parent != original.parent)):
-			result.append(Diagnostic.create("IMMUTABLE_IDENTITY", "Node identity is immutable", id, "id"))
-			continue
-		for field in item.props:
-			if not NodeTypes.has_prop(item.type, field): result.append(Diagnostic.create("UNKNOWN_PROPERTY", "Unregistered property", id, "properties." + field))
-		for spec in NodeTypes.props(item.type):
-			if not item.props.has(spec.name): result.append(Diagnostic.create("MISSING_PROPERTY", "Missing property", id, "properties." + spec.name))
 	if result.is_empty():
 		for id in _replaced: result.append_array(SceneRules.check_node(_replaced[id]))
 	if result.is_empty(): result.append_array(SceneRules.check_scene(preview()))
