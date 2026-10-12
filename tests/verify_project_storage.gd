@@ -213,6 +213,11 @@ func _failures(source: String, original: ProjectSnapshot) -> void:
 	DirAccess.make_dir_absolute(directory_manifest.path_join(ProjectStorage.MANIFEST))
 	loaded = ProjectStorage.load_project(directory_manifest)
 	check(not loaded.manifest_ok and _has(loaded.diagnostics, "READ_MANIFEST"), "A directory cannot be read as the manifest")
+	refused = ProjectStorage.save_project(directory_manifest, [], "", ProjectStorage.fingerprint(directory_manifest))
+	check(not refused.ok and _has(refused.diagnostics, "COMMIT_MANIFEST"), "Manifest directory forces an actual atomic commit failure")
+	var root_files := DirAccess.open(directory_manifest)
+	root_files.include_hidden = true
+	check(root_files.get_files().is_empty() and DirAccess.dir_exists_absolute(directory_manifest.path_join(ProjectStorage.MANIFEST)), "Failed commit removes its temporary manifest and preserves the target")
 	if OS.get_name() in ["macOS", "Linux"]:
 		var project := temp_dir("storage_node_links")
 		check(ProjectStorage.import_asset(project, source).ok, "Import asset before symlink read tests")
@@ -309,9 +314,11 @@ func _init() -> void:
 	check(ProjectStorage.fingerprint(project) != stable.fingerprint, "Deleted node changes fingerprint")
 	var missing := ProjectStorage.load_project(project)
 	check(missing.manifest_ok and missing.scenes[0].document == null and missing.scenes[0].texts.terrain == "" and _has(missing.scenes[0].diagnostics, "READ_NODE", "terrain") and missing.scenes[1].document != null, "Missing node preserves its scene as pure text and other scene stays valid")
+	check(missing.diagnostics.is_empty() and missing.scenes[0].diagnostics.size() == 1, "Read failure stays in the scene without redundant JSON syntax or project diagnostics")
 	_text(terrain_path, "{ broken node\n")
 	var broken := ProjectStorage.load_project(project)
 	check(broken.manifest_ok and broken.scenes[0].document == null and broken.scenes[1].document != null, "One corrupt scene does not hide healthy scenes")
+	check(broken.diagnostics.is_empty() and not broken.scenes[0].diagnostics.is_empty(), "Corrupt node diagnostics belong only to its scene")
 	for id in stable.scenes[0].texts:
 		check(broken.scenes[0].texts[id] == ("{ broken node\n" if id == "terrain" else stable.scenes[0].texts[id]), "Broken scene retains every exact disk text")
 	check(broken.fingerprint == ProjectStorage.fingerprint(project), "Broken node snapshot fingerprint remains exact")

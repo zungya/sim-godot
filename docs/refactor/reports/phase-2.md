@@ -84,3 +84,9 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 - 没有已知验证失败。需要验收方确认上述指纹计算和未明定字段的解释。
 - 本阶段以 `refactor-p2` 标记，审查范围为 `git diff refactor-p1..refactor-p2`。按协作流程，阶段 2 验收通过后再开始阶段 3。
+
+## 阶段 3 前的 follow-up
+
+按 `reviews/phase-2.md` 的 S1–S3 完成小修复：场景诊断只留在 `SceneSnapshot`；清单重命名失败会删除临时清单；三个调用方统一使用缓存正则的 `NodeTypes.is_valid_id`。同时处理 S4：有读取失败时保留整包原文和读取诊断，不把缺失文件的空文本再报成 JSON 错误。
+
+新增诊断归属、实际清单提交失败及临时文件清理、ID 长度和路径边界回归。`verify.sh` 的 25 组全部 PASS，`scene_model` 379、`project_storage` 479，其他组不变，共 5757 checks、0 failures。日志：`.godot/refactor-phase-2-follow-up.log`。提交信息为 `refactor: phase 2 follow-up`，保留原阶段 2 标签。

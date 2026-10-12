@@ -4,7 +4,6 @@ const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLO
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
 	&"asset_path": TYPE_STRING, &"struct_map": TYPE_DICTIONARY}
-static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
 class DecodeError extends RefCounted:
@@ -137,7 +136,7 @@ func _runtime_error(value: Variant) -> DecodeError:
 				if typeof(cell) != TYPE_VECTOR2I or typeof(value[cell]) != TYPE_BOOL: return _error("PROPERTY_TYPE", "格子集合必须以整数坐标为键、布尔值为值")
 				if cell.x < 0 or cell.y < 0 or not value[cell]: return _error("PROPERTY_RANGE", "格子坐标必须非负，且对应值必须为 true")
 		&"node_ref":
-			if not value.is_empty() and not _valid_id(value): return _error("PROPERTY_RANGE", "节点 id 格式无效")
+			if not value.is_empty() and not NodeTypes.is_valid_id(value): return _error("PROPERTY_RANGE", "节点 id 格式无效")
 		&"asset_path":
 			if _asset_pattern.search(value) == null:
 				return _error("PROPERTY_RANGE", "资产路径必须为项目内按内容哈希命名的相对路径")
@@ -165,9 +164,6 @@ func _range(value: Variant, lower: float, upper: float) -> String:
 	if not is_finite(value) or abs(value) > 1e15: return "数值必须为有限数，且绝对值不能超过 1e15"
 	if value < lower or (exclusive_min and value == lower) or value > upper: return "数值超出允许范围"
 	return ""
-
-func _valid_id(value: String) -> bool:
-	return value not in [".", ".."] and _id_pattern.search(value) != null
 
 func _error(code: String, message: String, path := "") -> DecodeError:
 	var result := DecodeError.new()

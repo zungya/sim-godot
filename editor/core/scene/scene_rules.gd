@@ -29,10 +29,9 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		if not doc.has(entry.id): result.append(Diagnostic.create("MISSING_NODE", "缺少固定节点：" + entry.id, entry.id, "id"))
 	var identities := {}
 	var names := {}
-	var pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 	for id in doc.ids():
 		var node := doc.node(id)
-		if id in [".", ".."] or pattern.search(id) == null:
+		if not NodeTypes.is_valid_id(id):
 			result.append(Diagnostic.create("NODE_IDENTITY", "节点 id 格式无效", id, "id"))
 		var folded := id.to_lower()
 		if identities.has(folded):

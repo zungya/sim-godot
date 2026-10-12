@@ -6,7 +6,6 @@ const VERSION := 2
 const MANIFEST := "project.sim.json"
 const EMPTY_FINGERPRINT := "sim-project:v2:manifest-missing"
 static var _uid_pattern := RegEx.create_from_string("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
-static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 
 class FileRead extends RefCounted:
 	var ok := false
@@ -62,11 +61,11 @@ static func load_project(root: String) -> ProjectSnapshot:
 			if not node_content.ok:
 				scene.diagnostics.append(_diagnostic("READ_NODE", node_content.message, node_path, scene.uid, id))
 			else: scene.texts[id] = node_content.bytes.get_string_from_utf8()
-		var decoded := NodeCodec.decode_scene(scene.uid, scene.texts, absolute_files)
-		scene.diagnostics.append_array(decoded.diagnostics)
-		if scene.diagnostics.is_empty(): scene.document = decoded.document
+		if scene.diagnostics.is_empty():
+			var decoded := NodeCodec.decode_scene(scene.uid, scene.texts, absolute_files)
+			scene.diagnostics = decoded.diagnostics
+			scene.document = decoded.document
 		result.scenes.append(scene)
-		result.diagnostics.append_array(scene.diagnostics)
 	result.manifest_ok = true
 	result.current_scene = parsed.value.current_scene
 	# Hash the exact bytes just read, so subsequent external changes cannot become our baseline.
@@ -137,6 +136,7 @@ static func save_project(root: String, scenes: Array[SceneSnapshot], current_sce
 		return result
 	var error := DirAccess.rename_absolute(temporary, manifest_path)
 	if error != OK:
+		DirAccess.remove_absolute(temporary)
 		result.diagnostics.append(_diagnostic("COMMIT_MANIFEST", "无法提交项目清单：%s。" % error_string(error), manifest_path))
 		return result
 	result.ok = true
@@ -295,7 +295,7 @@ static func _manifest(text: String, file: String) -> ManifestRead:
 		for id in entry.nodes:
 			var relative: Variant = entry.nodes[id]
 			var field: String = path + ".nodes." + id
-			if id in [".", ".."] or _id_pattern.search(id) == null:
+			if not NodeTypes.is_valid_id(id):
 				_schema(result, "节点键必须为合法的稳定 id。", field, file)
 			if typeof(relative) != TYPE_STRING:
 				_schema(result, "节点路径必须为字符串。", field, file)

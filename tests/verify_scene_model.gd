@@ -83,6 +83,10 @@ func _properties() -> void:
 		check(second.opacity == 1.0, "Kind defaults are independent copies")
 
 func _rules() -> void:
+	for id in ["a", "A_0.-", "a".repeat(128)]:
+		check(NodeTypes.is_valid_id(id), "Central id rule accepts portable ids including the 128 character boundary")
+	for id in ["", ".", "..", "a".repeat(129), "a/b", "a:b", "中文"]:
+		check(not NodeTypes.is_valid_id(id), "Central id rule rejects unsafe and overlong ids")
 	var doc := _document()
 	check(SceneRules.check_scene(doc).is_empty(), "Valid fixed structure")
 	check(doc.ids().size() == 9 and doc.uid[14] == "4" and doc.uid[19] in "89ab", "Nine fixed nodes and UUID v4")

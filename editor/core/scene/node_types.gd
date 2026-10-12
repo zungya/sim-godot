@@ -15,6 +15,7 @@ const ITEM_TYPES := {
 	&"character": "dynamicEntity", &"camera": "dynamicEntity", &"laser": "dynamicEntity",
 	&"area": "semantic", &"jump": "semantic", &"timer": "trigger", &"detection": "trigger",
 	&"eventTrigger": "trigger", &"noticeCli": "signal"}
+static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _registry := _build()
 
 static func props(type: StringName) -> Array[PropertySpec]:
@@ -51,6 +52,9 @@ static func is_reserved_id(id: String) -> bool:
 	for fixed in FIXED_NODES:
 		if fixed.id.to_lower() == id.to_lower(): return true
 	return false
+
+static func is_valid_id(id: String) -> bool:
+	return id not in [".", ".."] and _id_pattern.search(id) != null
 
 static func new_node(type: StringName, id: String, parent: String) -> SceneNode:
 	var node := SceneNode.new()

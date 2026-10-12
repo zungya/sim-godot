@@ -324,6 +324,7 @@ NodeTypes.has_prop(type, name) -> bool
 NodeTypes.item_types_for(parent_id) -> PackedStringArray   # 树右键菜单
 NodeTypes.is_item_type(type) -> bool
 NodeTypes.is_reserved_id(id) -> bool
+NodeTypes.is_valid_id(id) -> bool                          # 节点 id 规则的唯一实现；规则、存储、属性检查都调用它
 NodeTypes.new_node(type, id, parent) -> SceneNode          # 使用默认值
 ```
 
@@ -542,8 +543,8 @@ static func fingerprint(root: String) -> String
 
 结果使用小型 RefCounted 类，不使用带大量可选键的 Dictionary：
 
-- `ProjectSnapshot`：`manifest_ok`、`fingerprint`、`current_scene`、`scenes: Array[SceneSnapshot]`、`diagnostics`。
-- `SceneSnapshot`：`uid`、`name`、`document`（损坏时为 null）、`files`（id → 相对路径）、`texts`（id → 原文）、`diagnostics`。
+- `ProjectSnapshot`：`manifest_ok`、`fingerprint`、`current_scene`、`scenes: Array[SceneSnapshot]`、`diagnostics`（只含项目目录与清单级诊断）。
+- `SceneSnapshot`：`uid`、`name`、`document`（损坏时为 null）、`files`（id → 相对路径）、`texts`（id → 原文）、`diagnostics`（该场景的读取与解码诊断，不复制到项目级列表）。
 - `ProjectSaveResult`：`ok`、`fingerprint`、`scenes`（新的 files / texts）、`diagnostics`。
 
 ### 7.4 读取
