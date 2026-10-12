@@ -54,7 +54,7 @@ if [[ "$task_failures" -ne 0 ]]; then
   exit 1
 fi
 
-task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy scene_codec project_store node_document_ui scene_documents document_edgecases strict_json scene_model node_codec)
+task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy scene_codec project_store node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage)
 for task_check in "${task_checks[@]}"; do
   run_check "$task_check" --headless -s "res://tests/verify_$task_check.gd"
 done
