@@ -1,5 +1,7 @@
 # sim-front 开发约定
 
+**重构进行中。** 在 `docs/refactor/` 的全部阶段完成前，`docs/refactor/design.md` 与 `docs/refactor/phases.md` 优先于本文件及 `docs/` 中绑定旧实现的条款（例如 `mark_map_changed`、`SceneDocumentController`、`SceneDocumentSession`、`UNREGISTERED_PROPERTY`、`MapLayers`、v1 字段名、Script 模式解绑 G / C accelerator）。本文件中关于数据完整往返、失败不修改模型、结构化诊断、2D / Script 常驻实例、BottomDock 独立、保存与关闭流程的原则继续有效。每次只实施 `phases.md` 中当前阶段的范围。
+
 这是 Godot 4.7 的兵棋场景编辑器。先阅读 `docs/architecture.md`、`docs/development.md` 与 `docs/scene_format.md`，通过静态 `.tscn` 场景理解面板组成。用户项目的节点描述是 JSON 数据，不执行用户提供的 GDScript。
 
 ## 新功能必须进入节点文本体系
