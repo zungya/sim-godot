@@ -1,0 +1,246 @@
+class_name EditorContext extends Node
+
+signal project_changed
+signal documents_changed
+signal active_document_changed
+signal document_replaced(session: DocumentSession)
+signal document_edited(session: DocumentSession, edit: SceneEdit, reverted: bool)
+signal edit_rejected(diagnostics: Array[Diagnostic])
+signal selection_changed(id: String)
+signal tool_changed(tool: StringName)
+signal commit_pending_requested
+signal notice(message: String)
+signal log_message(message: String, severity: StringName)
+
+class DraftValidation extends RefCounted:
+	var transaction: SceneTransaction
+	var diagnostics: Array[Diagnostic] = []
+
+var project_root: String
+var documents: Array[DocumentSession] = []
+var active: DocumentSession
+var tool: StringName = &"select"
+var diagnostics := DiagnosticStore.new()
+var basemaps := BasemapCache.new()
+var actions: EditorActions
+var _saved_order := PackedStringArray()
+
+func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
+	project_root = root
+	documents = sessions.duplicate()
+	_saved_order = _document_order()
+	active = null
+	for session in documents:
+		session.saved_state = session.history.state_id()
+		if session.uid == current_uid: active = session
+	set_tool(&"select")
+	project_changed.emit()
+	documents_changed.emit()
+	active_document_changed.emit()
+	selection_changed.emit(selected_id())
+
+func close_project() -> void:
+	project_root = ""
+	documents.clear()
+	_saved_order.clear()
+	active = null
+	diagnostics.clear_prefix("")
+	basemaps.clear()
+	set_tool(&"select")
+	project_changed.emit()
+	documents_changed.emit()
+	active_document_changed.emit()
+	selection_changed.emit("")
+
+func add_document(session: DocumentSession) -> void:
+	documents.append(session)
+	documents_changed.emit()
+	activate(session)
+
+func remove_document(session: DocumentSession) -> void:
+	var index := documents.find(session)
+	documents.remove_at(index)
+	diagnostics.set_channel("scene:" + session.uid, [])
+	diagnostics.set_channel("draft:" + session.uid, [])
+	if active == session:
+		activate(null if documents.is_empty() else documents[mini(index, documents.size() - 1)])
+	documents_changed.emit()
+
+func move_document(session: DocumentSession, index: int) -> void:
+	var previous := documents.find(session)
+	if previous == index: return
+	documents.remove_at(previous)
+	documents.insert(index, session)
+	documents_changed.emit()
+
+func activate(session: DocumentSession) -> void:
+	if active == session: return
+	active = session
+	active_document_changed.emit()
+	selection_changed.emit(selected_id())
+
+func select(id: String) -> void:
+	if active.selection == id: return
+	active.selection = id
+	selection_changed.emit(id)
+
+func selected_id() -> String:
+	return "" if active == null else active.selection
+
+func selected_node() -> SceneNode:
+	return null if active == null or active.is_broken() else active.document.node(active.selection)
+
+func set_tool(value: StringName) -> void:
+	if tool == value: return
+	tool = value
+	tool_changed.emit(tool)
+
+func edit(label: String, build: Callable) -> Array[Diagnostic]:
+	return edit_in(active, label, build)
+
+func edit_in(session: DocumentSession, label: String, build: Callable) -> Array[Diagnostic]:
+	var tx := SceneTransaction.new(session.document, label)
+	build.call(tx)
+	var errors := tx.validate()
+	if not errors.is_empty():
+		_reject(errors)
+		return errors
+	var change := tx.commit()
+	if change != null: _commit(session, change)
+	return []
+
+func validate_drafts(session: DocumentSession) -> Array[Diagnostic]:
+	if session.is_broken():
+		var errors := _decode_repair(session).diagnostics
+		diagnostics.set_channel("scene:" + session.uid, errors)
+		return errors
+	var errors: Array[Diagnostic] = []
+	if not session.drafts.is_empty(): errors = _draft_transaction(session).diagnostics
+	diagnostics.set_channel("draft:" + session.uid, errors)
+	return errors
+
+func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
+	if session.drafts.is_empty(): return []
+	if session.is_broken():
+		var repaired := _decode_repair(session)
+		if not repaired.diagnostics.is_empty():
+			diagnostics.set_channel("scene:" + session.uid, repaired.diagnostics)
+			return repaired.diagnostics
+		session.document = repaired.document
+		session.history.clear()
+		session.saved_state = -1
+		session.drafts.clear()
+		diagnostics.set_channel("draft:" + session.uid, [])
+		var image_error := basemaps.load(project_root, session.document)
+		var image_errors: Array[Diagnostic] = []
+		if image_error != null: image_errors.append(image_error)
+		diagnostics.set_channel("scene:" + session.uid, image_errors)
+		document_replaced.emit(session)
+		_restore_selection(session)
+		documents_changed.emit()
+		return []
+	var validation := _draft_transaction(session)
+	if not validation.diagnostics.is_empty():
+		diagnostics.set_channel("draft:" + session.uid, validation.diagnostics)
+		return validation.diagnostics
+	var change := validation.transaction.commit()
+	session.drafts.clear()
+	diagnostics.set_channel("draft:" + session.uid, [])
+	if change != null: _commit(session, change)
+	else: documents_changed.emit()
+	return []
+
+func undo() -> void:
+	if active == null or active.is_broken(): return
+	var change := active.history.undo(active.document)
+	if change != null: _edited(active, change, true)
+
+func redo() -> void:
+	if active == null or active.is_broken(): return
+	var change := active.history.redo(active.document)
+	if change != null: _edited(active, change, false)
+
+func is_project_dirty() -> bool:
+	if _document_order() != _saved_order: return true
+	for session in documents:
+		if session.is_dirty(): return true
+	return false
+
+func mark_saved(result: ProjectSaveResult) -> void:
+	var snapshots := {}
+	for scene in result.scenes: snapshots[scene.uid] = scene
+	for session in documents:
+		var scene: SceneSnapshot = snapshots[session.uid]
+		session.files = scene.files.duplicate()
+		session.disk_texts = scene.texts.duplicate()
+		session.manifest_name = scene.name
+		session.saved_state = session.history.state_id()
+	_saved_order = _document_order()
+	diagnostics.set_channel("project", [])
+	documents_changed.emit()
+
+func _document_order() -> PackedStringArray:
+	var result := PackedStringArray()
+	for session in documents: result.append(session.uid)
+	return result
+
+func _reject(errors: Array[Diagnostic]) -> void:
+	edit_rejected.emit(errors)
+	notice.emit(errors[0].message)
+
+func _commit(session: DocumentSession, change: SceneEdit) -> void:
+	session.history.push(change)
+	change.apply(session.document)
+	_edited(session, change, false)
+
+func _edited(session: DocumentSession, change: SceneEdit, reverted: bool) -> void:
+	document_edited.emit(session, change, reverted)
+	_restore_selection(session)
+	documents_changed.emit()
+	for id in change.changed_ids():
+		if session.drafts.has(id):
+			validate_drafts(session)
+			break
+
+func _restore_selection(session: DocumentSession) -> void:
+	if session.document.has(session.selection): return
+	session.selection = "map"
+	if active == session: selection_changed.emit("map")
+
+func _source_file(session: DocumentSession, id: String) -> String:
+	return project_root.path_join(session.files[id]) if session.files.has(id) else ""
+
+func _draft_transaction(session: DocumentSession) -> DraftValidation:
+	var result := DraftValidation.new()
+	result.transaction = SceneTransaction.new(session.document, "应用文本")
+	var lines := {}
+	for id in session.drafts.ids():
+		var parsed := NodeCodec.parse_node(session.drafts.text(id), _source_file(session, id))
+		lines[id] = parsed.lines
+		for issue in parsed.diagnostics:
+			issue.scene_uid = session.uid
+			issue.node_id = id
+		result.diagnostics.append_array(parsed.diagnostics)
+		if parsed.node == null: continue
+		# The binding id belongs to the session; the transaction checks type and parent.
+		if parsed.node.id != id:
+			var issue := Diagnostic.create("IMMUTABLE_IDENTITY", "节点文本不能修改 id、type 或 parent", id, "id")
+			result.diagnostics.append(issue)
+		else: result.transaction.replace_node(parsed.node)
+	var transaction_errors := result.transaction.validate()
+	result.diagnostics.append_array(transaction_errors)
+	for id in session.drafts.ids():
+		if not session.document.has(id) or session.drafts.base(id) != NodeCodec.text(session.document.node(id)):
+			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", "节点已在草稿建立后修改，请放弃草稿或保留内容另行处理。", id))
+	for issue in result.diagnostics:
+		issue.scene_uid = session.uid
+		issue.file = _source_file(session, issue.node_id)
+		if not issue.field.is_empty() and lines.has(issue.node_id): issue.line = NodeCodec.field_line(lines[issue.node_id], issue.field)
+	return result
+
+func _decode_repair(session: DocumentSession) -> NodeCodec.SceneDecodeResult:
+	var sources := session.disk_texts.duplicate()
+	for id in session.drafts.ids(): sources[id] = session.drafts.text(id)
+	var files := {}
+	for id in sources: files[id] = _source_file(session, id)
+	return NodeCodec.decode_scene(session.uid, sources, files)

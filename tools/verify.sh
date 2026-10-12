@@ -54,7 +54,7 @@ if [[ "$task_failures" -ne 0 ]]; then
   exit 1
 fi
 
-task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy scene_codec project_store node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage)
+task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy scene_codec project_store node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state)
 for task_check in "${task_checks[@]}"; do
   run_check "$task_check" --headless -s "res://tests/verify_$task_check.gd"
 done
@@ -73,6 +73,7 @@ if [[ "$task_native" == true ]]; then
   run_check native_node_document_ui -s res://tests/verify_node_document_ui.gd -- --native
   run_check native_scene_documents -s res://tests/verify_scene_documents.gd
   run_check native_display -s res://tests/verify_display.gd -- --native
+  run_check native_editor_state -s res://tests/verify_editor_state.gd
 fi
 
 printf 'Verification complete: %s failed suites. Logs: %s\n' "$task_failures" "$task_log_dir"
