@@ -13,13 +13,14 @@ const MIN_SIZE := Vector2i(1100, 740)
 @onready var offset_button: Button = %OffsetButton
 @onready var create_button: Button = %CreateButton
 @onready var message: Label = %Message
+var measure_tool := CanvasTools.create(&"measure") as MeasureTool
+var offset_tool := CanvasTools.create(&"offset") as OffsetTool
 var _draft: SceneDocument
 var _source_path := ""
 var _calculation := {}
 var _measured_px := 0.0
 
 func _ready() -> void:
-	map_view.calibration_mode = true
 	%NavigationHint.text = "预览后可拖动底图对齐网格。\n%s + 左键拖动始终移动摄像头。" % MapView.navigation_modifier_name()
 	close_requested.connect(cancel)
 	%CancelButton.pressed.connect(cancel)
@@ -29,15 +30,15 @@ func _ready() -> void:
 	%ZoomInButton.pressed.connect(func() -> void: map_view.zoom_step(1.15))
 	map_view.zoom_changed.connect(func(value: float) -> void: %ZoomLabel.text = "%.0f%%" % (value * 100))
 	measure_button.toggled.connect(func(on: bool) -> void:
-		map_view.set_interaction("measure" if on else "select"))
+		map_view.set_tool(measure_tool if on else CanvasTools.create(&"select")))
 	offset_button.toggled.connect(func(on: bool) -> void:
-		map_view.set_interaction("offset" if on else "select"))
-	map_view.interaction_changed.connect(func(mode: String) -> void:
+		map_view.set_tool(offset_tool if on else CanvasTools.create(&"select")))
+	map_view.tool_changed.connect(func(mode: StringName) -> void:
 		measure_button.set_pressed_no_signal(mode == "measure")
 		offset_button.set_pressed_no_signal(mode == "offset"))
-	map_view.measurement_started.connect(_on_measurement_started)
-	map_view.measurement_finished.connect(_on_measurement_finished)
-	map_view.offset_changed.connect(func(offset: Vector2) -> void: _edit_draft(func(tx: SceneTransaction) -> void: tx.set_value("image", "offset", offset)))
+	measure_tool.started.connect(_on_measurement_started)
+	measure_tool.finished.connect(_on_measurement_finished)
+	offset_tool.changed.connect(func(offset: Vector2) -> void: _edit_draft(func(tx: SceneTransaction) -> void: tx.set_value("image", "offset", offset)))
 	real_length.text_changed.connect(func(_value: String) -> void: _recalculate())
 	cell_length.text_changed.connect(func(_value: String) -> void: _recalculate())
 	preview_button.pressed.connect(preview_grid)
@@ -87,7 +88,7 @@ func _clear_preview() -> void:
 	offset_button.disabled = true
 	offset_button.set_pressed_no_signal(false)
 	create_button.disabled = true
-	if map_view.interaction == "offset": map_view.set_interaction("select")
+	if map_view.tool.id == &"offset": map_view.set_tool(CanvasTools.create(&"select"))
 	map_view.refresh_grid()
 
 func _on_measurement_started() -> void:
@@ -102,6 +103,7 @@ func _on_measurement_started() -> void:
 	message.text = "松开鼠标完成测量；重新测量会清空之前的长度与网格预览。"
 
 func _on_measurement_finished(start: Vector2, end: Vector2) -> void:
+	map_view.set_tool(CanvasTools.create(&"select"))
 	_measured_px = start.distance_to(end)
 	if _measured_px >= 1.0:
 		_edit_draft(func(tx: SceneTransaction) -> void:

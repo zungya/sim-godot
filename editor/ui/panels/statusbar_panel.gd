@@ -68,7 +68,7 @@ var _has_document := false
 func bind(context: EditorContext) -> void:
 	_context = context
 	context.notice.connect(flash)
-	context.tool_changed.connect(func(tool: StringName) -> void: set_tool_name(ToolbarPanel.TOOL_NAMES[tool]))
+	context.tool_changed.connect(func(tool: StringName) -> void: set_tool_name(CanvasTools.title(tool)))
 	context.project_changed.connect(_refresh_project)
 	context.documents_changed.connect(_refresh_document)
 	context.active_document_changed.connect(_refresh_document)

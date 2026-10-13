@@ -82,7 +82,7 @@ func _wire() -> void:
 		status_bar.set_zoom(value)
 		toolbar.set_zoom_text(value))
 	context.selection_changed.connect(func(_id: String) -> void:
-		context.set_tool(ToolbarPanel.default_for(context.selected_node(), context.tool)))
+		context.set_tool(CanvasTools.default_for(context.selected_node(), context.tool)))
 	grid_size_dialog.size_confirmed.connect(func(columns: int, rows: int) -> void:
 		context.edit("修改网格行列", SceneOps.resize_grid.bind(columns, rows)))
 	tree_panel.context_action_requested.connect(func(_id: String, action: String) -> void:

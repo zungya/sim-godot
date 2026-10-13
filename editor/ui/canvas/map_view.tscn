@@ -128,7 +128,7 @@ theme_override_font_sizes/font_size = 12
 text = "平移与缩放"
 text_overrun_behavior = 3
 
-[node name="TerrainCellCount" type="Label" parent="NavigationBar/Row"]
+[node name="SelectionCellCount" type="Label" parent="NavigationBar/Row"]
 visible = false
 custom_minimum_size = Vector2(104, 0)
 layout_mode = 2

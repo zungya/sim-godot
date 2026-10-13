@@ -1,21 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://editor/ui/panels/toolbar_panel.gd" id="1_toolbar"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/select.svg" id="2_46dyj"]
 [ext_resource type="Texture2D" path="res://editor/ui/icons/grid.svg" id="7_nid1o"]
 [ext_resource type="Texture2D" path="res://editor/ui/icons/coords.svg" id="8_ltf1y"]
 [ext_resource type="Texture2D" path="res://editor/ui/icons/minus.svg" id="9_lirjr"]
 [ext_resource type="Texture2D" path="res://editor/ui/icons/plus.svg" id="10_k2ax4"]
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_brush.svg" id="brush"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_rect.svg" id="rect"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_line.svg" id="line"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_rect_outline.svg" id="rect_outline"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_erase.svg" id="erase"]
-[ext_resource type="Texture2D" path="res://editor/ui/icons/terrain_erase_rect.svg" id="erase_rect"]
-
-[sub_resource type="ButtonGroup" id="ButtonGroup_bui26"]
-resource_local_to_scene = true
 
 [node name="ToolbarPanel" type="PanelContainer"]
 theme = ExtResource("editor_theme")
@@ -26,75 +16,9 @@ script = ExtResource("1_toolbar")
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="SelectBtn" type="Button" parent="HBox"]
-disabled = true
-custom_minimum_size = Vector2(30, 26)
+[node name="Tools" type="HBoxContainer" parent="HBox"]
 layout_mode = 2
-tooltip_text = "选择工具 · 查看画布"
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("2_46dyj")
-
-[node name="TerrainBrush" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("brush")
-tooltip_text = "涂选 · 左键拖动添加单元格"
-
-[node name="TerrainLine" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("line")
-tooltip_text = "直线添加 · 从起点到终点添加一格宽的直线；松开确认，Esc 取消"
-
-[node name="TerrainRect" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("rect")
-tooltip_text = "矩形添加 · 左键框选，松开确认；Esc 取消"
-
-[node name="TerrainRectOutline" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("rect_outline")
-tooltip_text = "矩形边缘 · 只添加一格宽的四条边；松开确认，Esc 取消"
-
-[node name="TerrainErase" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("erase")
-tooltip_text = "擦除 · 左键拖动移除当前 terrain 的单元格"
-
-[node name="TerrainEraseRect" type="Button" parent="HBox"]
-visible = false
-custom_minimum_size = Vector2(30, 26)
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-button_group = SubResource("ButtonGroup_bui26")
-icon = ExtResource("erase_rect")
-tooltip_text = "矩形擦除 · 左键框选，松开确认；Esc 取消"
+theme_override_constants/separation = 4
 
 [node name="Spacer" type="Control" parent="HBox"]
 layout_mode = 2

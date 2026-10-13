@@ -76,16 +76,14 @@ func _init() -> void:
 		if measure_values.size() == 4:
 			var start := Vector2(float(measure_values[0]), float(measure_values[1]))
 			var end := Vector2(float(measure_values[2]), float(measure_values[3]))
-			window.map_view.measurement_started.emit()
-			window.map_view.measure_start = start
-			window.map_view.measure_end = end
-			window.map_view.measurement_finished.emit(start, end)
+			window.measure_tool.started.emit()
+			window.measure_tool.finished.emit(start, end)
 			window.real_length.text = real_m
 			window.real_length.text_changed.emit(real_m)
 			window.cell_length.text = cell_m
 			window.cell_length.text_changed.emit(cell_m)
 			window.preview_grid()
-			window.map_view.offset_changed.emit(image_offset)
+			window.offset_tool.changed.emit(image_offset)
 		if "--commit-grid" in arguments:
 			window.finish()
 		else:

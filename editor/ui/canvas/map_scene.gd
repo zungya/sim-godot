@@ -13,13 +13,14 @@ var selected: String:
 const TERRAIN_FILL := Color(1.0, 0.9, 0.95, 0.22)
 const TERRAIN_EDGE := Color(1.0, 0.48, 0.73, 0.95)
 var _terrain_geometry := {}
-var _preview_active := false
+var _preview_cells := {}
 var _preview_geometry := {}
 
 func clear_geometry() -> void:
 	hover = Vector2i(-1, -1)
 	_terrain_geometry.clear()
-	clear_terrain_preview()
+	_preview_cells.clear()
+	_preview_geometry.clear()
 	queue_redraw()
 
 func canvas_pos_to_cell(p: Vector2) -> Vector2i:
@@ -39,27 +40,15 @@ func terrain_geometry(item: SceneNode) -> Dictionary:
 	return _terrain_geometry[item.id].geometry
 
 func terrain_selection_cell_count() -> int:
-	var item := null if view.context == null else view.context.selected_node()
-	if item == null or item.type != &"terrain": return 0
-	return _preview_cells.size() if _preview_active else item.props.cells.size()
+	return maxi(0, view.tool.selection_count())
 
-var _preview_cells: Dictionary = {}
-
-func set_terrain_preview(cells: Array[Vector2i], erase: bool) -> void:
-	var item := view.context.selected_node()
-	_preview_cells = item.props.cells.duplicate()
-	for cell in cells:
-		if erase: _preview_cells.erase(cell)
-		else: _preview_cells[cell] = true
-	_preview_active = true
-	_preview_geometry = TerrainGeometry.build(_preview_cells)
-	queue_redraw()
-
-func clear_terrain_preview() -> void:
-	_preview_active = false
-	_preview_cells.clear()
-	_preview_geometry.clear()
-	queue_redraw()
+func _selection_geometry(item: SceneNode) -> Dictionary:
+	if not view.tool.preview_active: return terrain_geometry(item)
+	var cells := view.tool.preview_cells()
+	if _preview_geometry.is_empty() or cells != _preview_cells:
+		_preview_cells = cells.duplicate()
+		_preview_geometry = TerrainGeometry.build(cells)
+	return _preview_geometry
 
 func _draw() -> void:
 	if view == null or document == null:
@@ -91,26 +80,30 @@ func _draw() -> void:
 		draw_line(Vector2(0, zero.y), Vector2(size.x, zero.y), Color(0.65, 0.40, 0.44, 0.55))
 		draw_line(Vector2(zero.x, 0), Vector2(zero.x, size.y), Color(0.40, 0.63, 0.48, 0.55))
 	if view.has_measurement() and image_visible:
-		var a := view.cam + (view.measure_start + image_offset) * view.zoom
-		var b := view.cam + (view.measure_end + image_offset) * view.zoom
-		draw_line(a, b, Color("91c7ff"), 2.0, true)
-		draw_circle(a, 4.0, Color("91c7ff"))
-		draw_circle(b, 4.0, Color("91c7ff"))
-		var label := "%.1f px" % view.measure_start.distance_to(view.measure_end)
-		draw_string(get_theme_default_font(), (a + b) * 0.5 + Vector2(8, -8), label,
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8d9ff"))
+		var image := document.node("image")
+		draw_measurement(image.props.measure_start, image.props.measure_end)
+	view.tool.draw(self)
+
+func draw_measurement(start: Vector2, end: Vector2) -> void:
+	var a := view.image_to_canvas(start)
+	var b := view.image_to_canvas(end)
+	draw_line(a, b, Color("91c7ff"), 2.0, true)
+	draw_circle(a, 4.0, Color("91c7ff"))
+	draw_circle(b, 4.0, Color("91c7ff"))
+	draw_string(get_theme_default_font(), (a + b) * 0.5 + Vector2(8, -8), "%.1f px" % start.distance_to(end),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8d9ff"))
 
 func _draw_terrain() -> void:
 	for id in document.children("staticEntity"):
 		var item := document.node(id)
 		if item.type == &"terrain" and document.is_visible(id) and not item.props.kind.is_empty():
-			var geometry := _preview_geometry if id == selected and _preview_active else terrain_geometry(item)
+			var geometry := _selection_geometry(item) if id == selected else terrain_geometry(item)
 			_draw_terrain_fill(geometry, Color(item.props.color, item.props.opacity))
 
 func _draw_terrain_selection() -> void:
 	var active := null if selected.is_empty() else document.node(selected)
 	if active != null and active.type == &"terrain" and document.is_visible(selected):
-		var geometry := _preview_geometry if _preview_active else terrain_geometry(active)
+		var geometry := _selection_geometry(active)
 		_draw_terrain_fill(geometry, TERRAIN_FILL)
 		var step := document.cell_px() * view.zoom
 		for contour: PackedVector2Array in geometry.contours:

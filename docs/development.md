@@ -4,13 +4,15 @@
 
 后续实现遵循项目根目录的 [AGENTS.md 开发约定](../AGENTS.md)，新增节点和属性必须完整接入文本、Inspector、校验与持久化。
 
-## 重构阶段 5
+## 重构阶段 6
 
 当前应用全面使用 `SceneDocument`、[EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 只负责组装；各面板自行绑定 context。Inspector 按注册表生成属性行，画布笔划与文本应用经过事务并可撤销。旧核心模块及 v1 工作区 fixture 已删除。下面仍有旧实现的扩展说明，最终文档整理属于阶段 9；重构期间以 [design.md](refactor/design.md) 与 [phases.md](refactor/phases.md) 为准。
 
-运行 `./tools/verify.sh --native` 验证全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。迁移覆盖见 [阶段 4 报告](refactor/reports/phase-4.md)，损坏恢复与诊断验证见 [阶段 5 报告](refactor/reports/phase-5.md)。
+运行 `./tools/verify.sh --native` 验证全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。迁移覆盖见 [阶段 4 报告](refactor/reports/phase-4.md)，损坏恢复与诊断验证见 [阶段 5 报告](refactor/reports/phase-5.md)，工具拆分与 Y1–Y6 回归见 [阶段 6 报告](refactor/reports/phase-6.md)。
 
 F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。正常与损坏文档均可编辑 Script 草稿；损坏文档使用整场景磁盘原文叠加草稿修复，放弃恢复原文。Validation 显示项目及当前场景诊断，按节点分组并定位；底图加载失败保留有效文档与网格。
+
+画布工具集中在 [CanvasTools](../editor/ui/canvas/tools/canvas_tools.gd) 注册，新增工具只需子类与登记项；按钮、名称、可用范围和默认规则由注册表提供。MapView 负责相机、输入路由和提示，工具负责手势；校准工具把结果回调给窗口，由窗口事务修改私有草稿。
 
 ## 修改入口
 
@@ -31,9 +33,9 @@ F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://w
 | 树节点右键、类型子节点、删除地图、修改网格行列 | 同上及 [workspace.gd](../editor/workspace.gd)、[grid_size_dialog](../editor/ui/workspace/grid_size_dialog.tscn) |
 | Terrain 编辑操作 | [scene_ops.gd](../editor/core/scene/scene_ops.gd)、[editor_context.gd](../editor/state/editor_context.gd) |
 | Terrain 条件页签与预设种类选择 | [terrain_panel](../editor/ui/terrain/terrain_panel.tscn)、[terrain_preset_card](../editor/ui/terrain/terrain_preset_card.tscn)、[dock_tabs.gd](../editor/ui/components/dock_tabs.gd) |
-| Terrain 坐标集合、工具输入与选区多边形 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[terrain_geometry.gd](../editor/core/terrain/terrain_geometry.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd)、[map_view.gd](../editor/ui/canvas/map_view.gd)、[map_scene.gd](../editor/ui/canvas/map_scene.gd)、[toolbar_panel](../editor/ui/panels/toolbar_panel.tscn) |
+| Terrain 坐标集合、工具输入与选区多边形 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[terrain_geometry.gd](../editor/core/terrain/terrain_geometry.gd)、[terrain_paint_tool.gd](../editor/ui/canvas/tools/terrain_paint_tool.gd)、[map_view.gd](../editor/ui/canvas/map_view.gd)、[map_scene.gd](../editor/ui/canvas/map_scene.gd)、[toolbar_panel](../editor/ui/panels/toolbar_panel.tscn) |
 | 通用 Inspector、RGB 选色与碰撞位 UI | [inspector_property_row](../editor/ui/components/inspector_property_row.tscn)、[inspector_property_group](../editor/ui/components/inspector_property_group.tscn)、[rgb_color_editor](../editor/ui/components/rgb_color_editor.tscn)、[collision_mask_editor](../editor/ui/components/collision_mask_editor.tscn)、[inspector_panel.gd](../editor/ui/panels/inspector_panel.gd) |
-| Terrain 同层占位、操作拒绝与提示 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[scene_rules.gd](../editor/core/scene/scene_rules.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd) |
+| Terrain 同层占位、操作拒绝与提示 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[scene_rules.gd](../editor/core/scene/scene_rules.gd)、[terrain_paint_tool.gd](../editor/ui/canvas/tools/terrain_paint_tool.gd) |
 | 地形默认属性与各种类预设 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd) |
 | 地图概览 | [map_overview_panel.gd/.tscn](../editor/ui/panels/map_overview_panel.tscn) |
 | 底图选项、校准表单和按钮状态 | [new_map_dialog](../editor/ui/workspace/new_map_dialog.tscn)、[grid_init_window](../editor/ui/workspace/grid_init_window.tscn) |

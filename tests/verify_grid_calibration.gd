@@ -102,6 +102,36 @@ func _navigation(f: UIFixture, view: MapView) -> bool:
 	view.reset_view()
 	return good
 
+func _cancel_measurement(f: UIFixture, view: MapView) -> void:
+	var window := f.workspace.grid_init_window
+	var before := f.snapshot(view.document)
+	await f.click(window.measure_button)
+	var a := view.global_position + MapView.ORIGIN + view.image_to_canvas(Vector2(50, 50))
+	var b := view.global_position + MapView.ORIGIN + view.image_to_canvas(Vector2(150, 50))
+	await f.move(a, window)
+	f.mouse_button(a, true, window)
+	await f.move(b, window, b - a, true)
+	await frames()
+	var preview_visible := true
+	if f.native:
+		var pixel := _pixel(window, view, Vector2(100, 50))
+		preview_visible = pixel.b > 0.95 and pixel.g > 0.7
+	check(view.tool.active and f.snapshot(view.document) == before and preview_visible,
+		"MeasureTool draws its preview while the entire valid draft stays unchanged")
+	f.key(KEY_ESCAPE, 0, false, window)
+	f.mouse_button(b, false, window)
+	check(not view.tool.active and f.snapshot(view.document) == before and not view.measurement_enabled
+		and not window.real_length.editable, "Esc cancels measurement without returning endpoints or changing the draft")
+	await f.click(window.measure_button)
+	await f.click(window.measure_button)
+	await f.move(a, window)
+	f.mouse_button(a, true, window)
+	var outside := view.global_position + Vector2(view.size.x + 20, a.y - view.global_position.y)
+	f.mouse_button(outside, false, window)
+	await frames()
+	check(not view.tool.active and view.document.node("image").props.measure_end.x == view.document.node("image").props.size.x
+		and view.measurement_enabled, "Releasing measurement outside the canvas clamps the image endpoint and finishes once")
+
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start(false, Vector2i(641, 481))
@@ -117,6 +147,7 @@ func _run() -> void:
 	if f.native: check(not window.is_embedded() and window.get_window_id() != root.get_window_id(), "Calibration is an independent OS window")
 	check(not view.grid_enabled and not view.measurement_enabled and not window.real_length.editable and window.preview_button.disabled and window.create_button.disabled, "Placeholder calibration is valid data but neither grid nor measurement is displayed")
 	check(await _navigation(f, view), "Held platform navigation, modifier release, outside release, fractional wheel and gestures preserve calibration")
+	await _cancel_measurement(f, view)
 	await f.click(window.measure_button)
 	await _drag_image(f, view, Vector2(50, 50), Vector2(150, 50))
 	check(view.measurement_enabled and window.real_length.editable and not window.measure_button.button_pressed and view.document.node("image").props.measure_start.is_equal_approx(Vector2(50, 50)), "A completed image-pixel line is committed through the draft transaction")

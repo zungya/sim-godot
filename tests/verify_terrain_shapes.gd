@@ -35,6 +35,13 @@ func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
 	var id := f.add_node(&"terrain")
+	var tools := CanvasTools.available_for(f.context.selected_node())
+	check(tools == [&"select", &"terrain_brush", &"terrain_line", &"terrain_rect", &"terrain_rect_outline", &"terrain_erase", &"terrain_erase_rect"]
+		and CanvasTools.available_for(f.context.active.document.node("grid")) == [&"select"]
+		and CanvasTools.default_for(f.context.selected_node(), &"measure") == &"terrain_brush"
+		and CanvasTools.default_for(f.context.selected_node(), &"terrain_line") == &"terrain_line"
+		and CanvasTools.default_for(f.context.selected_node(), &"select") == &"select"
+		and CanvasTools.default_for(null, &"terrain_line") == &"select", "Registry supplies available tools and the single compatible/default selection rule")
 	await frames()
 	var view := f.workspace.map_view
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_line)
@@ -54,7 +61,7 @@ func _run() -> void:
 		await f.move(f.cell_point(view, Vector2i(8, 15)), root, Vector2.ZERO, true)
 		f.key(KEY_ESCAPE)
 		f.mouse_button(point, false)
-		check(f.context.selected_node() == original and not view.terrain_tool.active, "Esc cancels the complete " + tool + " preview")
+		check(f.context.selected_node() == original and not view.tool.active, "Esc cancels the complete " + tool + " preview")
 	var cancelled := true
 	for tool in ["terrain_line", "terrain_rect_outline"]:
 		f.context.set_tool(tool)
@@ -64,7 +71,7 @@ func _run() -> void:
 		await f.move(f.cell_point(view, Vector2i(8, 15)), root, Vector2.ZERO, true)
 		f.key(KEY_META if OS.get_name() == "macOS" else KEY_CTRL)
 		f.mouse_button(point, false)
-		cancelled = cancelled and f.context.selected_node() == original and not view.terrain_tool.active
+		cancelled = cancelled and f.context.selected_node() == original and not view.tool.active
 	check(cancelled, "Beginning camera navigation cancels either shape preview without adding cells")
 	f.context.edit("Kind", SceneOps.set_terrain_kind.bind(id, "wall_preset"))
 	check(f.workspace.project_controller.save(), "Line and outline data save through the controller")
@@ -73,7 +80,7 @@ func _run() -> void:
 	f.context.edit("Hide", SceneOps.set_visible.bind("staticEntity", false))
 	check(f.workspace.toolbar.tool_buttons.terrain_line.disabled and f.workspace.toolbar.tool_buttons.terrain_rect_outline.disabled, "Inherited hiding disables both shape controls")
 	f.context.select("grid")
-	check(not f.workspace.toolbar.tool_buttons.terrain_line.visible and view.interaction == "select", "Leaving terrain removes shape tools and resets the interaction")
+	check(not f.workspace.toolbar.tool_buttons.terrain_line.visible and view.tool.id == &"select", "Leaving terrain removes shape tools and resets the interaction")
 	f.context.select(id)
 	f.context.edit("Widest dimensions", SceneOps.resize_grid.bind(10000, 1))
 	var toolbar := f.workspace.toolbar

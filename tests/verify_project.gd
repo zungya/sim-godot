@@ -65,8 +65,10 @@ func _init() -> void:
 	check(workspace.bottom_dock.get_node("Body").get_index() < workspace.bottom_dock.get_node("Strip").get_index(), "Bottom tabs are authored below their pages")
 	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(4)) == workspace.menu_bar.get_node("HBox/Menus/View/WindowMode"), "Native window mode submenu is connected")
 	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(5)) == workspace.menu_bar.get_node("HBox/Menus/View/WindowSize"), "Native window size submenu is connected")
-	var toolbar_copy: Control = load("res://editor/ui/panels/toolbar_panel.tscn").instantiate()
-	check(toolbar_copy.get_node("HBox/SelectBtn").button_group != workspace.toolbar.get_node("HBox/SelectBtn").button_group,
+	var toolbar_copy: ToolbarPanel = load("res://editor/ui/panels/toolbar_panel.tscn").instantiate()
+	root.add_child(toolbar_copy)
+	await frames()
+	check(toolbar_copy.tool_buttons.select.button_group != workspace.toolbar.tool_buttons.select.button_group,
 		"Instanced toolbars do not share selection groups")
 	toolbar_copy.free()
 	for path in paths:

@@ -80,15 +80,86 @@ func _rendering(f: UIFixture) -> void:
 	await frames()
 	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK.blend(Color(Color("734c92"), 0.65))), "An unselected loaded group renders its edited color and opacity without selection tint")
 
+func _empty_preview(f: UIFixture) -> void:
+	f.add_map("Empty preview")
+	var id := f.add_node(&"terrain")
+	f.edit_cells(id, [Vector2i(4, 4)])
+	await frames()
+	var view := f.workspace.map_view
+	var original := f.context.selected_node()
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_erase)
+	var point := f.cell_point(view, Vector2i(4, 4))
+	await f.move(point)
+	f.mouse_button(point, true)
+	await frames()
+	check(view.tool.preview_active and view.tool.preview_cells().is_empty() and view.scene.terrain_selection_cell_count() == 0
+		and f.context.selected_node() == original, "Erasing the last cell shows an empty preview without changing the model")
+	f.mouse_button(point, false)
+	check(f.context.selected_node().props.cells.is_empty() and not view.tool.preview_active, "Release commits the empty selection and clears its preview")
+	f.context.undo()
+	check(f.context.selected_node() == original, "One undo restores the last erased cell exactly")
+
+func _edit_cancellation(f: UIFixture) -> void:
+	var view := f.workspace.map_view
+	var id := f.context.selected_id()
+	f.context.set_tool(&"terrain_brush")
+	var point := f.cell_point(view, Vector2i(7, 7))
+	await f.move(point)
+	f.mouse_button(point, true)
+	await f.move(f.cell_point(view, Vector2i(9, 7)), root, Vector2.ZERO, true)
+	f.context.edit("During gesture", SceneOps.rename.bind(id, "Changed during gesture"))
+	f.mouse_button(point, false)
+	check(not view.tool.active and f.context.selected_node().props.cells == {Vector2i(4, 4): true}, "A document edit cancels the unfinished brush before release")
+	await f.move(point)
+	f.mouse_button(point, true)
+	f.context.undo()
+	f.mouse_button(point, false)
+	check(not view.tool.active and f.context.selected_node().props.name == "terrain"
+		and f.context.selected_node().props.cells == {Vector2i(4, 4): true}, "Undo cancels the brush and restores only the committed edit")
+
+func _switch_cancellation(f: UIFixture) -> void:
+	var session := f.context.active
+	var id := f.context.selected_id()
+	var original := f.context.selected_node()
+	var view := f.workspace.map_view
+	var failed := PackedStringArray()
+	var reasons := ["selection", "tool", "document"]
+	if f.native: reasons.append("focus")
+	for reason in reasons:
+		f.context.select(id)
+		f.context.set_tool(&"terrain_brush")
+		var tool := view.tool
+		var point := f.cell_point(view, Vector2i(7, 7))
+		await f.move(point)
+		f.mouse_button(point, true)
+		await f.move(f.cell_point(view, Vector2i(9, 7)), root, Vector2.ZERO, true)
+		if not tool.active: failed.append(reason + " start")
+		match reason:
+			"selection": f.context.select("grid")
+			"tool": f.context.set_tool(&"terrain_line")
+			"document":
+				f.add_map("Cancel switch")
+				f.context.activate(session)
+			"focus":
+				f.workspace.new_map_dialog.load_basemap(f.image_path)
+				f.workspace.grid_init_window.grab_focus()
+				await frames()
+				f.workspace.grid_init_window.cancel()
+				root.grab_focus()
+				await frames()
+		f.mouse_button(point, false)
+		if tool.active or tool.preview_active or session.document.node(id) != original: failed.append(reason)
+	check(failed.is_empty(), "Selection/tool/document/focus changes cancel without committing; failing triggers: " + str(failed))
+
 func _run() -> void:
 	_topology()
 	var f := UIFixture.new(self)
 	await f.start()
 	var view := f.workspace.map_view
-	check(not f.workspace.toolbar.tool_buttons.terrain_brush.visible and not view.terrain_cell_count.visible, "Terrain tools and count stay absent outside terrain")
+	check(not f.workspace.toolbar.tool_buttons.terrain_brush.visible and not view.selection_count_label.visible, "Terrain tools and count stay absent outside terrain")
 	var id := f.add_node(&"terrain")
 	await frames()
-	check(view.terrain_cell_count.text == "已选 0 格" and not f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "An unloaded group enables selection tools with an empty count")
+	check(view.selection_count_label.text == "已选 0 格" and not f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "An unloaded group enables selection tools with an empty count")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
 	var events := {"edit": 0}
 	f.context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: events.edit += 1)
@@ -129,7 +200,7 @@ func _run() -> void:
 	check(f.context.selected_node().props.kind.is_empty() and not f.workspace.toolbar.tool_buttons.terrain_rect.disabled, "Unloading retains coordinates and keeps paint tools available")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_rect)
 	await f.drag(view, [Vector2i(12, 10), Vector2i(14, 12)], true)
-	check(f.context.selected_node().props.cells.size() == 10 and not view.terrain_tool.active, "Release outside the canvas commits the last valid preview")
+	check(f.context.selected_node().props.cells.size() == 10 and not view.tool.active, "Release outside the canvas commits the last valid preview")
 	var first := f.context.active
 	var first_cells: Dictionary = f.context.selected_node().props.cells
 	var other := f.add_node(&"terrain", "wall_preset")
@@ -143,8 +214,11 @@ func _run() -> void:
 	f.add_map("Second")
 	f.add_node(&"terrain", "ground_preset")
 	f.context.activate(first)
-	check(f.context.selected_id() == other and view.terrain_cell_count.text == "已选 1 格", "Map switching restores the selected group's count and data")
+	check(f.context.selected_id() == other and view.selection_count_label.text == "已选 1 格", "Map switching restores the selected group's count and data")
 	f.context.select("grid")
-	check(not f.workspace.toolbar.tool_buttons.terrain_rect.visible and view.interaction == "select" and not view.terrain_cell_count.visible, "Leaving terrain hides tools and resets incompatible interactions")
+	check(not f.workspace.toolbar.tool_buttons.terrain_rect.visible and view.tool.id == &"select" and not view.selection_count_label.visible, "Leaving terrain hides tools and resets incompatible interactions")
+	await _empty_preview(f)
+	await _edit_cancellation(f)
+	await _switch_cancellation(f)
 	if f.native: await _rendering(f)
 	await f.finish("Terrain editing")

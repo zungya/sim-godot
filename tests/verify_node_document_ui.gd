@@ -26,7 +26,7 @@ func _run() -> void:
 	var original_node := f.context.selected_node()
 	viewport.show_script()
 	f.mouse_button(point, false)
-	check(not view.terrain_tool.active and f.context.selected_node() == original_node, "Entering Script cancels an unfinished canvas preview without committing it")
+	check(not view.tool.active and f.context.selected_node() == original_node, "Entering Script cancels an unfinished canvas preview without committing it")
 	await f.tree_click(id, MOUSE_BUTTON_LEFT, SceneTreePanel.SCRIPT_BUTTON)
 	check(viewport.is_script_active() and panel.editor.text == NodeCodec.text(f.context.selected_node()), "A real tree text-button click reveals the selected node")
 	f.context.reveal(f.context.active.uid, id, 3)
