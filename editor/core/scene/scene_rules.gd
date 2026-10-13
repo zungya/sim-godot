@@ -16,9 +16,6 @@ static func check_node(node: SceneNode) -> Array[Diagnostic]:
 				var point: Vector2 = node.props[endpoint]
 				if point.x < 0 or point.y < 0 or point.x > size.x or point.y > size.y:
 					result.append(Diagnostic.create("CALIBRATION", "测量线端点必须位于底图范围内", node.id, "properties." + endpoint))
-		&"terrain":
-			if not node.props.kind.is_empty() and not node.props.kind_attributes.has(node.props.kind):
-				result.append(Diagnostic.create("MISSING_KIND", "已加载的地形种类必须有完整属性副本", node.id, "properties.kind_attributes"))
 	return result
 
 static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
@@ -29,6 +26,7 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		if not doc.has(entry.id): result.append(Diagnostic.create("MISSING_NODE", "缺少固定节点：" + entry.id, entry.id, "id"))
 	var identities := {}
 	var names := {}
+	var grid := doc.node("grid")
 	for id in doc.ids():
 		var node := doc.node(id)
 		if not NodeTypes.is_valid_id(id):
@@ -46,7 +44,7 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 			if NodeTypes.is_reserved_id(id): result.append(Diagnostic.create("RESERVED_ID", "对象不能使用固定节点的保留 id", id, "id"))
 			if not NodeTypes.is_item_type(node.type):
 				result.append(Diagnostic.create("NODE_TYPE", "固定节点类型不能用于对象节点", id, "type"))
-			elif node.parent != NodeTypes.ITEM_TYPES[node.type]:
+			elif node.parent != NodeTypes.item_parent(node.type):
 				result.append(Diagnostic.create("NODE_PARENT", "对象的父节点不符合类型要求", id, "parent"))
 		if NodeTypes.is_item_type(node.type):
 			var name: String = node.props.name
@@ -55,11 +53,13 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		for property in NodeTypes.props(node.type):
 			if property.kind == &"node_ref":
 				_reference(doc, node, property, node.props[property.name], "properties." + property.name, result)
-			elif property.kind == &"struct_map":
-				for key in node.props[property.name]:
-					for field in property.fields:
-						if field.kind == &"node_ref":
-							_reference(doc, node, field, node.props[property.name][key][field.name], "properties." + property.name + "." + key + "." + field.name, result)
+		if node.type == &"terrain" and grid != null and grid.type == &"Grid":
+			var size := Vector2i(grid.props.columns, grid.props.rows)
+			var outside := 0
+			for cell in node.props.cells:
+				if not TerrainRules.contains(size, cell): outside += 1
+			if outside > 0:
+				result.append(Diagnostic.create("CELLS_RANGE", "%d 个地形格子超出当前网格范围。" % outside, id, "properties.cells"))
 	for name in names:
 		if names[name].size() < 2: continue
 		for id in names[name]: result.append(Diagnostic.create("DUPLICATE_NAME", "对象名称重复：" + name, id, "properties.name"))
@@ -77,7 +77,7 @@ static func _terrain_overlaps(doc: SceneDocument, result: Array[Diagnostic]) -> 
 	for id in doc.ids():
 		var node := doc.node(id)
 		if node.type != &"terrain" or node.props.kind.is_empty(): continue
-		var bits: int = node.props.kind_attributes[node.props.kind].collision_layer
+		var bits: int = node.props.collision_layer
 		if bits == 0: continue
 		for cell in node.props.cells:
 			if not occupied.has(cell): occupied[cell] = []

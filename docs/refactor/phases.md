@@ -201,23 +201,111 @@
 
 ---
 
+## 阶段 3b：设计修订返工（核心与状态层）
+
+**目标**：把 design.md 的修订（D6–D9，2026-10-13）落实到阶段 1–3 已完成的 core 与 state 代码。旧 UI 路径不动，应用仍运行旧实现。标签 `refactor-p3b`，报告 `docs/refactor/reports/phase-3b.md`，审查范围 `refactor-p3..refactor-p3b`。
+
+**范围**
+
+1. **注册表与属性**（design.md 3.1、4.1、4.3、4.4）
+   - `PropertySpec`：删除 `struct_map` kind、`fields`、`active_key`；新增 `requires`、`sim`。
+   - `NodeTypes`：
+     - 对象类型登记表改为每个类型一条（parent 加完整属性列表），构建代码不按类型名分支；
+     - terrain 的八个种类属性改为顶层属性，设 `requires = "kind"`；
+     - 按 design.md 4.2、4.3 设置 `sim`；
+     - 新增 `item_parent(type)`；`spec(type, name)` 不再解析路径。
+   - `SceneNode`：删除 `value()`，新增 `freeze()`。`freeze()` 按属性的 kind 找到容器值，不用 `is Dictionary` 判断。
+2. **事务、规则与操作**（design.md 3.3、4.5、5.1、5.3）
+   - `SceneTransaction.set_value(id, name, value)` 不再解析路径；`commit()` 冻结进入编辑的节点。
+   - `SceneDocument.create` 与 `NodeCodec.decode_scene` 返回前冻结全部节点。
+   - `SceneRules`：删除 `MISSING_KIND` 和 struct_map 内的引用扫描；新增 `CELLS_RANGE`。
+   - `SceneRules` 的占位检查与 `TerrainRules.occupancy_conflict` 直接读取节点的 `collision_layer`。
+   - `SceneOps`：按 design.md 5.3 改写 `set_terrain_kind`、`edit_cells`、`resize_grid`；删除 `set_kind_attribute`。
+3. **规范文本与读取**（design.md 6.1、6.3、6.5、7.3）
+   - 新增 `NodeCodec.write`，`text()` 改用它。项目清单的写法不变。
+   - `parse_node` 增加 `fill_missing` 与 `warnings`；`decode_scene` 以 `fill_missing = true` 解析并汇总 warnings。
+   - `SceneSnapshot.warnings`，由 `ProjectStorage.load_project` 填写。
+4. **状态层**（design.md 8.1、8.2、8.5）
+   - `EditorContext.open_project` 不再改写各会话的 `saved_state`。
+   - 修复损坏文档成功后，把解码的 warnings 写入 `load:<uid>`。
+   - `mark_saved` 清除所有 `load:` 通道；`remove_document` 同时清除该文档的 `load:<uid>`。
+   - 连续编辑合并：`SceneEdit.merge`，`CommandHistory.push` 的 `merge_key` 与 `seal()`，`EditorContext.edit` / `edit_in` 的 `merge_key` 参数及封口时机（design.md 5.2、8.1、8.3）。
+   - 界面意图：`EditorContext` 新增 `reveal`、`source_requested`、`output_requested`、`project_saved`（design.md 8.1）。`output_requested` 的发出方是阶段 4 的 controller，本阶段只声明信号。
+5. **阶段 3 验收的修复**（`docs/refactor/reviews/phase-3.md` 的 T1–T3）
+   - T1：带草稿的节点不能被移除（design.md 8.1、8.3）。`CommandHistory` 新增 `next_undo` / `next_redo`；`EditorContext` 在提交编辑、撤销、重做之前检查，拒绝时报 `DRAFT_PENDING`。删除 `_draft_transaction` 中「草稿对应的节点已不存在」的分支。
+   - T2：`BasemapCache.texture(doc)` 与 `load` 的缓存规则（design.md 8.6）。
+   - T3：`SceneTransaction.replace_node` 拒绝修改 `readonly` 属性，报 `READONLY_PROPERTY`（design.md 4.1、5.1、6.1）。
+6. **测试**：同步改写 `verify_strict_json`、`verify_scene_model`、`verify_node_codec`、`verify_project_storage`、`verify_editor_state`。
+
+**不做**：不修改任何 UI、旧 controller 或旧模块；不实现导出（阶段 8）；`TerrainPresets.attributes()` 保留到阶段 4。
+
+**验收标准**
+
+- [ ] `grep -rnE 'struct_map|active_key|set_kind_attribute|MISSING_KIND|props\.kind_attributes|"kind_attributes' editor tests` 无结果。
+- [ ] `grep -rn "ITEM_TYPES" editor tests` 只出现在 `node_types.gd`；注册表构建代码中没有按类型名的分支。
+- [ ] 规范文本：
+  - 坐标与颜色各占一行，例如 `[1, 1]`、`[0.5, 0.5, 0.5]`；空 `cells` 写成 `[]`；浮点数带小数点或指数；
+  - 10,000 格 terrain 的文本行数不超过格子数加 50；
+  - 包含所有节点类型的文档经「文本 → 解析」深度相等，重复编码逐字节一致。
+- [ ] 补默认值：
+  - 缺少登记属性的文本经 `decode_scene` 得到正常文档，缺失处为注册表默认值，每处一条 `PROPERTY_DEFAULTED`（severity 为 warning，带 `node_id`、`field`、`file`）；
+  - 同样的文本经 `parse_node`（`fill_missing = false`）报 `MISSING_PROPERTY`；
+  - 未知属性在两种模式下都是错误。
+- [ ] `load_project`：含缺失属性的场景 `document` 非空、`diagnostics` 为空、`warnings` 非空；保存后重新读取，`warnings` 为空，磁盘文本等于规范文本。
+- [ ] 冻结：
+  - `create`、`decode_scene`、提交编辑之后，文档中每个节点的 `props` 及 terrain 的 `cells` 都是只读；
+  - `clone()` 的副本与事务中的节点可写；
+  - 撤销 / 重做之后，文档中的节点与编辑记录中的对象 `is_same`，并且仍是只读。
+- [ ] `set_terrain_kind`：加载时写入预设值；切换时覆盖原值；卸载时保留属性值与格子；做 → 撤销 → 重做深度相等。
+- [ ] `resize_grid`：缩小时删除所有 terrain 在范围外的格子，一次撤销同时恢复行列与格子。
+- [ ] `CELLS_RANGE`：
+  - `edit_cells` 传入范围外的格子时事务被拒绝，文档不变；
+  - 只缩小 Grid 行列的文本草稿在有范围外格子时被拒绝，诊断归属到对应的 terrain 节点。
+- [ ] `TERRAIN_OVERLAP` 的原有覆盖点保留：第 32 位、未加载种类不占位、Mask / Priority / 隐藏不影响、为两个节点各生成诊断。
+- [ ] 状态层：
+  - `open_project` 保留会话的 `saved_state`，`saved_state == -1` 的会话打开后 `is_dirty()` 为真；
+  - 修复成功后 `load:<uid>` 含 warnings；
+  - `mark_saved` 与 `remove_document` 清除 `load:` 通道；`mark_saved` 发出一次 `project_saved`；
+  - `reveal` 依次激活文档、选择节点，并发出一次 `source_requested(line)`。
+- [ ] 连续编辑合并：
+  - 同一 `merge_key` 的 255 次连续编辑只占一个撤销步骤，一次撤销回到最初的值，此前的编辑仍然可以撤销，`document_edited` 发出 255 次；
+  - `seal()`、`select`、`undo` 之后，同一 key 的编辑另起一步；
+  - `mark_saved` 之后同一 key 的编辑也另起一步，撤销它回到保存点时修改标记消失。
+- [ ] T1：
+  - 节点带草稿时，撤销新建它的编辑被拒绝：文档、`history.state_id()`、草稿都不变，`edit_rejected` 与 `notice` 各发一次，诊断为 `DRAFT_PENDING`；
+  - 放弃草稿后同一次撤销成功；
+  - 用 `tx.remove_node` 删除带草稿的节点、以及会删除带草稿节点的重做，同样被拒绝。
+- [ ] T2：两篇文档引用同一资产、其中一篇声明了错误的 `size` 时，无论加载顺序，正确的那篇 `texture(doc)` 非空，错误的那篇为 null 并得到 `IMAGE_SIZE`。
+- [ ] T3：草稿修改 Basemap 的 `path` 或 `size` 时报 `READONLY_PROPERTY`，文档不变；`set_value` 仍可写入这两个属性（创建地图时使用）。
+- [ ] 新代码中没有 design.md 1.1 节禁止的写法。
+- [ ] 旧测试全部通过，检查数不变。
+
+---
+
 ## 阶段 4：切换到新核心
 
 **目标**：应用全面改用 `SceneDocument`、`ProjectStorage`、`EditorContext`，删除旧模块。这是最大的阶段，建议在分支上按下列顺序推进，阶段内可以多次提交。
 
+**检查点 4a（竖切）**：新核心此前只被单元测试验证过，先用一条完整路径检验状态层接口，再铺开其余面板。
+
+- 完成下面的第 1、2 步，以及让这条路径跑通所需的最少面板改动：打开项目 → 场景树显示节点 → 选择节点 → Inspector 修改一个属性 → 撤销 / 重做 → 保存 → 重新打开后深度相等。
+- 用一个新的集成测试 `tests/verify_workspace_slice.gd` 固定这条路径，并加入 `verify.sh`。
+- 提交并打标签 `refactor-p4a`，在阶段报告中写明状态层接口的缺口和为此做的改动。此时其余旧 UI 测试允许失败。
+- 验收方审查通过后再继续其余步骤。最终验收仍以 `refactor-p4` 为准，竖切测试保留。
+
 **范围**（建议顺序）
 
 1. **Workspace 组装根**：放置 `EditorContext`、`EditorActions`、`ProjectController`、`ScriptController`；面板改为 `bind(context)`；删除 `mark_map_changed`、`maps`、`_map_states`、`_dirty`、`current_map_index`、`_grid_target`、`_delete_target`。
-2. **ProjectController**：实现 design.md 9.1 节全部方法。`Application` 的未保存决定与 Revert 确认改用 `context.is_project_dirty()` 和 `ProjectController.save()`。
+2. **ProjectController**：实现 design.md 9.1 节除 `export_scene` 以外的方法（导出在阶段 8）。`Application` 的未保存决定与 Revert 确认改用 `context.is_project_dirty()` 和 `ProjectController.save()`。
 3. **ScriptController**（只针对正常文档）：按 design.md 9.2 节实现绑定、编辑、防抖调用 `validate_drafts`、`apply_drafts`、放弃。
 4. **面板**：
    - SceneTreePanel、InspectorPanel（含注册表驱动的通用属性行与 terrain 分组，见 design.md 10.3）、TerrainPanel、ToolbarPanel、StatusBarPanel、MapOverviewPanel、OutputPanel、ViewportWorkspace 按 design.md 10.2 节改写；
    - `TerrainInspector` 的专用逻辑并入通用 Inspector；
    - 本阶段树的「删除地图」「修改行列」仍以信号交给 workspace 打开对话框，菜单与快捷键保持旧的连接方式。阶段 7 才统一改为触发动作。
 5. **MapView / MapScene**：
-   - 读取 `SceneDocument` 与 `BasemapCache`；几何缓存改用 `(id, revision)`；
+   - 读取 `SceneDocument` 与 `BasemapCache`；几何缓存以节点 id 为键，`cells` 不变时复用（design.md 10.4）；
    - 现有 `TerrainCanvasTool` 改为预览后一次提交 `SceneOps.edit_cells`，包括刷子擦除（B3）；
-   - 测量 / 偏移交互暂留在 MapView 内，但改为操作校准窗口的草稿 `SceneDocument`（design.md 10.6）。
+   - 测量 / 偏移交互暂留在 MapView 内，结果交给校准窗口，由窗口通过草稿事务写入；同时加入 `grid_enabled` 与 `measurement_enabled` 两个显示开关（design.md 10.4、10.6）。
 6. **损坏场景（临时形态）**：显示为页签；画布显示损坏提示；Script 以只读方式显示磁盘原文；禁止保存。完整的修复功能在阶段 5 完成。
 7. **删除旧模块**：
    - 脚本：`SceneCodec`、`ProjectStore`、`SceneDocumentSession`、`SceneDocumentController`、`TerrainController`、`MapLayers`、`TerrainRegion`、`MapValidation`；
@@ -229,12 +317,13 @@
 9. **测试**：
    - 删除 `verify_scene_codec.gd`、`verify_project_store.gd`（已由阶段 1、2 的测试取代）；
    - 改写其余 UI / 集成测试，使其只使用公共 API；
-   - 原有覆盖点逐条保留，只有与行为变化 B1–B11 冲突的断言按新行为修改。
+   - 原有覆盖点逐条保留，只有与行为变化 B1–B18 冲突的断言按新行为修改。
 
 **验收标准**
 
 - [ ] `grep -rnE "SceneCodec|ProjectStore\b|SceneDocumentSession|SceneDocumentController|TerrainController|MapLayers|TerrainRegion|MapValidation|mark_map_changed|make_draft" editor tests tools` 无结果。
 - [ ] `grep -rnE "\b[a-z_]+\._[a-z]" tests/*.gd` 无结果，只允许套件访问自身成员。
+- [ ] 检查点 `refactor-p4a` 已经过验收方审查；竖切测试保留在最终测试集中。
 - [ ] `workspace.gd` ≤ 250 行，不持有文档状态。
 - [ ] 面板之间没有相互引用；controller 只调用面板的公共方法；`state/` 不引用 `Control`。
 - [ ] 每次画布编辑、Inspector 修改、文本应用都形成一个撤销步骤（测试中通过 `context.undo()` / `redo()` 验证），撤销后画布、树、Inspector、Script 文本与模型一致。
@@ -243,6 +332,16 @@
 - [ ] 以下流程有集成测试：保存 → 关闭 → 重新打开后深度相等；Revert；外部修改（项目干净时自动重新读取，有修改时报 `EXTERNAL_CHANGE`）；未保存关闭的三个选项；保存失败时不继续关闭。
 - [ ] 中心模式要求（design.md 10.7）的原有测试继续通过：常驻实例、后台 process、输入隔离、Script 中 resize、相机与纹理保留、删除最后一张地图或关闭项目后回到 2D。
 - [ ] 两个文档之间选择、视图、撤销历史相互独立。
+- [ ] 读取缺少属性的节点文件：文档正常打开并显示为已修改，Output 有 `PROPERTY_DEFAULTED` warning，树节点不标红；保存后 warning 消失，修改标记清除。
+- [ ] 修改行列：缩小网格时范围外的格子被删除，一次撤销同时恢复行列与格子。
+- [ ] terrain：加载或切换种类写入预设值；`kind == ""` 时 Inspector 禁用种类属性。
+- [ ] 校准窗口不直接修改草稿节点，所有写入都经过事务（审查代码确认）；测量之前不显示测量线，预览之前不显示网格。
+- [ ] 拖动一次颜色滑条只形成一个撤销步骤，一次撤销回到拖动前的颜色（原生输入测试）。
+- [ ] 界面协调按 design.md 10.1、10.2 的归属实现：
+  - Output 诊断、树的文本图标、Inspector 的「文本」按钮、FileSystem 中的节点文件都经 `context.reveal` 定位，面板之间没有为此互相引用；
+  - 保存失败、应用文本失败、发现外部修改时显示 Output 页，输入过程中的防抖校验不切换页签；
+  - 保存成功后 FileSystem 重新扫描；
+  - Script 面板隐藏时，画布与 Inspector 的编辑不触发文本生成（审查代码确认）。
 - [ ] `verify.sh` 与 `verify.sh --native` 全部通过。
 
 ---
@@ -285,7 +384,7 @@
   - `measure_tool.gd`
   - `offset_tool.gd`
 - 删除 `terrain_canvas_tool.gd`，以及 MapView 中的 `interaction` 字符串分支、测量 / 偏移字段与逻辑。
-- 校准窗口改用 `MeasureTool` / `OffsetTool`；`MapView.grid_enabled` 控制网格显示。
+- 校准窗口改用 `MeasureTool` / `OffsetTool`：两个工具只把结果回调给窗口，不持有也不修改文档；显示开关沿用阶段 4 加入的 `grid_enabled` / `measurement_enabled`。
 - `hover_changed` 只携带格子坐标。
 - 工具栏按钮由 `CanvasTools.available_for` 决定；默认工具规则只在 `CanvasTools.default_for` 一处。
 
@@ -304,7 +403,7 @@
 
 **范围**
 
-- Workspace 注册 design.md 8.7 表中的全部动作；Application 注册 `project.close`、`app.quit`。
+- Workspace 注册 design.md 8.7 表中的全部动作（`scene.export` 在阶段 8 注册）；Application 注册 `project.close`、`app.quit`。每个动作的 `enabled` / `checked` 按表中的可用条件实现。
 - MenuBarPanel 由动作驱动，包括文字、可用状态、勾选状态和快捷键文本；`MenuBar.set_process_shortcut_input(false)`。
 - 删除 `application.gd._input`、`workspace.gd._unhandled_key_input`、`NodeScriptPanel._on_editor_input` 中的快捷键处理，以及 `window_controller.gd._input` 中的 F10 / F11 处理（改为动作）；删除 `set_workspace_mode` 中增删 G / C accelerator 的代码。
 - 启用 Edit → Undo / Redo；菜单项可用状态跟随 `can_undo` / `can_redo`。
@@ -312,7 +411,7 @@
 
 **验收标准**
 
-- [ ] `grep -rnE "_unhandled_key_input|_shortcut_input|func _input" editor` 只剩 `editor_actions.gd`、`map_view.gd`（相机修饰键与画布外释放）和 `window_controller.gd`（若仍需监听窗口事件，需在报告中说明）。
+- [ ] `grep -rnE "_unhandled_key_input|_shortcut_input|func _input" editor` 只剩 `editor_actions.gd`、`map_view.gd`（相机修饰键、Esc 取消手势与画布外释放）和 `window_controller.gd`（若仍需监听窗口事件，需在报告中说明）。
 - [ ] 原生输入测试：
   - Script 中按 G / C / Home 不影响画布，Mod+Enter 应用，Mod+S 保存；
   - Script 中 Mod+Z 只撤销文本框内容，不撤销场景；
@@ -320,11 +419,48 @@
   - 任一模态窗口打开时快捷键全部不生效；
   - 每次按键只触发一次（用计数断言）。
 - [ ] Undo / Redo 菜单在无可撤销内容时禁用。
+- [ ] 没有当前文档或当前文档损坏时，表中要求「当前文档正常」的动作都不可用，按对应的快捷键不报错。
 - [ ] `verify.sh` 与 `--native` 全部通过。
 
 ---
 
-## 阶段 8：文档改写与最终清理
+## 阶段 8：场景导出与 schema
+
+**目标**：实现 design.md 第 15 节。导出文件是对外契约（D6）。
+
+**范围**
+
+- 新增 `editor/core/scene/scene_export.gd`：`encode`、`text`、`save`、`schema`。
+- `ProjectController.export_scene`；Workspace 注册 `scene.export` 并持有导出文件对话框；菜单 Scene → Export 由该动作驱动。
+- 新增 `tools/export_scene.gd` 与 `tools/dump_schema.gd`。
+- 新增测试 `verify_scene_export.gd`，加入 `verify.sh`。命令行工具在测试中用 `OS.execute` 调用当前 Godot 可执行文件，针对临时项目运行。
+
+**不做**：不实现仿真、端口或任何运行期接口（design.md 第 16 节）；不为它们建类。
+
+**验收标准**
+
+- [ ] 导出包含所有对象类型的文档，结构与 design.md 15.1 一致：
+  - 不出现任何 `sim == false` 的属性（`visible`、`opacity`、`color`、Basemap 的属性）；
+  - 未加载种类的 terrain 只有 `name`、`kind`、`cells`；
+  - 隐藏的对象照常输出；固定节点不出现在 `nodes` 中。
+- [ ] `SceneExport.encode` 中没有按类型名的分支（审查代码确认）。测试按注册表逐类型核对：每个对象导出的属性集合，恰好等于该类型中 `sim == true` 且 `requires` 条件满足的属性。
+- [ ] 同一文档两次导出逐字节一致；导出文本能被 `StrictJson` 解析。
+- [ ] 编辑器内导出：
+  - 不改变 `is_project_dirty()`、撤销历史和 `disk_texts`；
+  - 有草稿时先应用，应用失败则不写文件；
+  - 当前文档损坏时动作不可用。
+- [ ] `save` 写入失败时返回消息，不留下临时文件，已有的目标文件保持原样。
+- [ ] 命令行：
+  - 列表模式输出每个场景的 uid、名称和是否可导出；
+  - 导出模式写出的文件与编辑器内导出同一文档的结果逐字节一致；
+  - 名称匹配多个场景、找不到场景、场景损坏时以非零退出码结束。
+- [ ] `schema()` 覆盖全部固定节点类型与对象类型；每个属性的 `default` 能被对应的 `PropertySpec.decode` 解码回默认值；`dump_schema.gd` 的输出能被 `StrictJson` 解析。
+- [ ] `scene_export.gd` 不引用 `state/` 或任何 `Control`。
+- [ ] `verify.sh` 与 `--native` 全部通过。
+
+---
+
+## 阶段 9：文档改写与最终清理
 
 **目标**：完成 design.md 第 14 节，并做一次全库清理检查。
 
@@ -335,8 +471,8 @@
   - `README.md`；
   - `docs/architecture.md`；
   - `docs/development.md`；
-  - `docs/scene_format.md`（v2）；
-  - `docs/roadmap.md`（移除已完成的撤销 / 重做，补充基于注册表的对象类型扩展流程）。
+  - `docs/scene_format.md`（v2，含格式演进规则；导出文件格式单独成章，写给外部读取方）；
+  - `docs/roadmap.md`（移除已完成的撤销 / 重做与导出，补充基于注册表的对象类型扩展流程，写入 design.md 第 16 节的仿真方向）。
 - 全库清理，逐条处理以下检查的结果：
 
   ```sh
@@ -352,7 +488,7 @@
 **验收标准**
 
 - [ ] 文档中不再出现已删除的类名、v1 字段名、像素级或计时级实现细节（例如「26 逻辑像素」「六秒」只能出现在代码常量中）。
-- [ ] `AGENTS.md` 覆盖 design.md 第 14 节列出的全部要点，并能指导「新增一种对象类型」：给出需要修改的文件清单与测试要求。
+- [ ] `AGENTS.md` 覆盖 design.md 第 14 节列出的全部要点，并能指导「新增一种对象类型」与「给类型加一个属性」：给出需要修改的文件清单、`sim` 的取舍、格式演进规则（design.md 6.5）与测试要求。
 - [ ] 清理检查的剩余结果都有保留理由。
 - [ ] `editor/` 下除 `node_codec.gd` 与 `strict_json.gd` 外，没有超过 400 行的脚本；超出的在报告中说明。
 - [ ] `verify.sh` 与 `--native` 全部通过。

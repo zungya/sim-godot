@@ -15,20 +15,17 @@ func node(id: String) -> SceneNode:
 	if not _replaced.has(id): _replaced[id] = _document.node(id).clone()
 	return _replaced[id]
 
-func set_value(id: String, path: String, value: Variant) -> bool:
+func set_value(id: String, name: String, value: Variant) -> bool:
 	var item := node(id)
-	var spec := NodeTypes.spec(item.type, path)
+	var spec := NodeTypes.spec(item.type, name)
 	if spec == null:
-		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "未登记的属性：" + path, id, "properties." + path.replace("/", ".")))
+		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "未登记的属性：" + name, id, "properties." + name))
 		return false
 	var error := spec.check_error(value)
 	if error != null:
-		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + path.replace("/", ".") + error.path))
+		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + name + error.path))
 		return false
-	var parts := path.split("/")
-	var target: Dictionary = item.props
-	for index in parts.size() - 1: target = target[parts[index]]
-	target[parts[-1]] = value.duplicate(true) if spec.kind in [&"cells", &"struct_map"] else value
+	item.props[name] = value.duplicate(true) if spec.kind == &"cells" else value
 	return true
 
 func add_node(parent: String, type: StringName) -> SceneNode:
@@ -67,6 +64,9 @@ func replace_node(item: SceneNode) -> void:
 	if not field.is_empty():
 		_errors.append(Diagnostic.create("IMMUTABLE_IDENTITY", "节点文本不能修改 id、type 或 parent", item.id, field))
 		return
+	for spec in NodeTypes.props(item.type):
+		if spec.editor == &"readonly" and original.props[spec.name] != item.props[spec.name]:
+			_errors.append(Diagnostic.create("READONLY_PROPERTY", "节点文本不能修改只读属性：" + spec.name, item.id, "properties." + spec.name))
 	_replaced[item.id] = item.clone()
 
 func remove_node(id: String) -> void:
@@ -102,5 +102,6 @@ func commit() -> SceneEdit:
 		edit.before[id] = original
 		edit.after[id] = replacement
 		replacement.revision = _document.next_revision()
+		replacement.freeze()
 		edit.structural = edit.structural or original == null
 	return null if edit.after.is_empty() else edit

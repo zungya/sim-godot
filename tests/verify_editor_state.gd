@@ -18,6 +18,7 @@ func _sources(doc: SceneDocument) -> Dictionary:
 func _context(sessions: Array[DocumentSession], current := "") -> EditorContext:
 	var context := EditorContext.new()
 	root.add_child(context)
+	for session in sessions: session.saved_state = session.history.state_id()
 	context.open_project(_project, sessions, current if not current.is_empty() else sessions[0].uid)
 	return context
 
@@ -137,7 +138,7 @@ func _edits() -> void:
 	context.basemaps.put(_asset.relative_path, _asset.image)
 	context.close_project()
 	check(context.documents.is_empty() and context.active == null and context.selected_id().is_empty() and context.selected_node() == null and context.project_root.is_empty() and not context.is_project_dirty(), "Closing resets project state and selection")
-	check(context.diagnostics.all().is_empty() and context.basemaps.texture(_asset.relative_path) == null and context.tool == &"select", "Closing clears diagnostics, cache and tool")
+	check(context.diagnostics.all().is_empty() and context.basemaps.texture(session.document) == null and context.tool == &"select", "Closing clears diagnostics, cache and tool")
 	context.open_project(_project, [], "")
 	check(context.active == null and not context.is_project_dirty(), "An empty project has no active document and is clean")
 	context.undo()
@@ -274,10 +275,20 @@ func _drafts() -> void:
 	value = NodeCodec.encode(session.document.node("terrain"))
 	value.properties.name = "删除前的草稿"
 	_draft(session, "terrain", value)
-	context.edit("删除带草稿的节点", func(tx: SceneTransaction): tx.remove_node("terrain"))
-	check(_has(context.diagnostics.for_scene(session.uid), "SOURCE_CONFLICT", "terrain"), "Deleting a draft-bearing node preserves the draft as a conflict")
+	var deletion_before := _sources(session.document)
+	state = session.history.state_id()
+	var deletion_rejects: int = counts.reject
+	var deletion_notices: int = counts.notice
+	var source_before := session.drafts.text("terrain")
+	errors = context.edit("删除带草稿的节点", func(tx: SceneTransaction):
+		tx.remove_node("terrain")
+		SceneOps.rename(tx, "map", "不应提交"))
+	check(_has(errors, "DRAFT_PENDING", "terrain") and counts.reject == deletion_rejects + 1 and counts.notice == deletion_notices + 1, "Deleting a draft-bearing node rejects the entire edit with one rejection and notice")
+	check(_sources(session.document) == deletion_before and session.history.state_id() == state and session.drafts.text("terrain") == source_before, "Rejected deletion leaves document, history and draft unchanged")
+	session.drafts.remove("terrain")
+	check(context.edit("放弃后删除", func(tx: SceneTransaction): tx.remove_node("terrain")).is_empty() and not session.document.has("terrain"), "Discarding draft allows the same node deletion")
 	context.undo()
-	check(not _has(context.diagnostics.for_scene(session.uid), "SOURCE_CONFLICT"), "Undo deletion restores the base without losing the draft")
+	check(session.document.has("terrain"), "Accepted deletion remains undoable")
 	context.free()
 
 func _repair() -> void:
@@ -308,7 +319,7 @@ func _repair() -> void:
 	check(context.apply_drafts(session).is_empty() and session.document != null and counts.replace == 1 and counts.edit == 0 and counts.list == 1, "Successful repair replaces the entire document and emits replacement once")
 	check(session.saved_state == -1 and session.history.state_id() == 0 and not session.history.can_undo() and session.is_dirty() and session.drafts.is_empty(), "Repair has no undo history, is unsaved and clears drafts")
 	check(session.disk_texts == disk and session.display_name() == "修复后的名称" and context.diagnostics.for_scene(session.uid).is_empty(), "Repair retains disk baseline, uses model name and clears decoding channels")
-	check(context.basemaps.texture(_asset.relative_path) != null, "Repair loads basemap through the state cache")
+	check(context.basemaps.texture(session.document) != null, "Repair loads basemap through the state cache")
 	_save(context)
 	check(not context.is_project_dirty() and session.disk_texts == _sources(session.document), "Saving repair replaces the broken disk baseline with canonical texts")
 	context.close_project()
@@ -350,18 +361,28 @@ func _diagnostics() -> void:
 func _basemaps() -> void:
 	var cache := BasemapCache.new()
 	var doc := _session().document
-	check(cache.texture(_asset.relative_path) == null, "Unavailable texture returns null")
-	check(cache.load(_project, doc) == null and cache.texture(_asset.relative_path).get_size() == Vector2(32, 24), "Valid content-addressed asset loads its texture")
+	check(cache.texture(doc) == null, "Unavailable texture returns null")
+	check(cache.load(_project, doc) == null and cache.texture(doc).get_size() == Vector2(32, 24), "Valid content-addressed asset loads its texture")
 	var path := _project.path_join(_asset.relative_path)
 	var bytes := FileAccess.get_file_as_bytes(path)
 	_write(path, "modified".to_utf8_buffer())
 	var issue := cache.load(_project, doc)
-	check(issue.code == "ASSET_HASH" and issue.scene_uid == doc.uid and issue.node_id == "image" and issue.file == path and issue.field == "properties.path" and cache.texture(_asset.relative_path) == null, "Hash mismatch rejects asset with a located diagnostic and clears stale texture")
+	check(issue.code == "ASSET_HASH" and issue.scene_uid == doc.uid and issue.node_id == "image" and issue.file == path and issue.field == "properties.path" and cache.texture(doc) == null, "Hash mismatch rejects asset with a located diagnostic and clears stale texture")
 	_write(path, bytes)
 	var image := doc.node("image").clone()
 	image.props.size = Vector2i(64, 48)
 	issue = cache.load(_project, doc.overlay({"image": image}, []))
 	check(issue.code == "IMAGE_SIZE" and issue.field == "properties.size", "Decoded size must match model declaration")
+	var bad := doc.overlay({"image": image}, [])
+	for bad_first in [false, true]:
+		cache.clear()
+		if bad_first:
+			check(cache.load(_project, bad).code == "IMAGE_SIZE", "Wrong document reports its own size mismatch when loaded first")
+			check(cache.load(_project, doc) == null, "Correct document loads after the size mismatch")
+		else:
+			check(cache.load(_project, doc) == null, "Correct document loads first")
+			check(cache.load(_project, bad).code == "IMAGE_SIZE", "Wrong document reports its own size mismatch when loaded second")
+		check(cache.texture(doc) != null and cache.texture(bad) == null, "Shared asset remains available only for the correct document regardless of load order")
 	var junk := "this is not an image".to_utf8_buffer()
 	var relative := "assets/" + "this is not an image".sha256_text() + ".png"
 	_write(_project.path_join(relative), junk)
@@ -373,9 +394,9 @@ func _basemaps() -> void:
 	check(cache.load(_project, doc).code == "ASSET_MISSING", "Missing asset is an IO diagnostic")
 	_write(path, bytes)
 	cache.put(_asset.relative_path, _asset.image)
-	check(cache.texture(_asset.relative_path) != null, "Imported image can be cached without re-reading disk")
+	check(cache.texture(doc) != null, "Imported image can be cached without re-reading disk")
 	cache.clear()
-	check(cache.texture(_asset.relative_path) == null, "Cache clear releases every texture")
+	check(cache.texture(doc) == null, "Cache clear releases every texture")
 	if OS.get_name() in ["macOS", "Linux"]:
 		var unsafe := temp_dir("state_unsafe_asset")
 		var output: Array = []
@@ -464,6 +485,203 @@ func _actions() -> void:
 	text.free()
 	actions.free()
 
+func _pending_removal() -> void:
+	var session := _session()
+	var context := _context([session])
+	context.edit("创建", func(tx: SceneTransaction): SceneOps.add_node(tx, "staticEntity", &"terrain"))
+	context.select("terrain")
+	var creation := session.history.next_undo()
+	var value := NodeCodec.encode(session.document.node("terrain"))
+	value.properties.name = "草稿名称"
+	_draft(session, "terrain", value)
+	var original := _sources(session.document)
+	var draft := session.drafts.text("terrain")
+	var base := session.drafts.base("terrain")
+	var state := session.history.state_id()
+	var counts := _counts(context)
+	context.undo()
+	check(counts.reject == 1 and counts.notice == 1 and counts.edit == 0 and counts.list == 0, "Undo creation with pending draft emits only one rejection and notice")
+	var reported: Array[Diagnostic] = []
+	context.edit_rejected.connect(func(items: Array[Diagnostic]): reported.assign(items))
+	context.undo()
+	check(_has(reported, "DRAFT_PENDING", "terrain") and reported[0].scene_uid == session.uid, "Rejected history travel reports the pending node and scene")
+	check(_sources(session.document) == original and session.history.state_id() == state and session.history.next_undo() == creation and session.history.next_redo() == null, "Rejected undo preserves model and both history stacks")
+	check(context.selected_id() == "terrain" and session.drafts.text("terrain") == draft and session.drafts.base("terrain") == base, "Rejected undo preserves reachable selection, draft and base")
+	session.drafts.remove("terrain")
+	context.undo()
+	check(not session.document.has("terrain") and context.selected_id() == "map" and session.history.next_redo() == creation, "Discard permits the same undo and selection fallback")
+	context.redo()
+	context.edit("删除", func(tx: SceneTransaction): tx.remove_node("terrain"))
+	var deletion := session.history.next_undo()
+	context.undo()
+	_draft(session, "terrain", value)
+	original = _sources(session.document)
+	state = session.history.state_id()
+	var rejects: int = counts.reject
+	var notices: int = counts.notice
+	context.redo()
+	check(_has(reported, "DRAFT_PENDING", "terrain") and counts.reject == rejects + 1 and counts.notice == notices + 1, "Redo deleting a draft-bearing node is rejected exactly once")
+	check(_sources(session.document) == original and session.history.state_id() == state and session.history.next_redo() == deletion and session.drafts.text("terrain") == draft, "Rejected redo preserves model, redo entry and draft")
+	session.drafts.remove("terrain")
+	context.redo()
+	check(not session.document.has("terrain"), "Discard permits the same deletion redo")
+	context.free()
+
+func _readonly_drafts() -> void:
+	var session := _session()
+	var context := _context([session])
+	for name in ["path", "size"]:
+		var value := NodeCodec.encode(session.document.node("image"))
+		value.properties[name] = "assets/" + "f".repeat(64) + ".png" if name == "path" else [64, 48]
+		_draft(session, "image", value)
+		var original := session.document.node("image")
+		var state := session.history.state_id()
+		var errors := context.apply_drafts(session)
+		check(_has(errors, "READONLY_PROPERTY", "image") and errors[0].field == "properties." + name, "Text cannot change the readonly basemap property: " + name)
+		check(is_same(session.document.node("image"), original) and session.history.state_id() == state and session.drafts.has("image"), "Readonly text failure preserves original node, history and draft")
+		session.drafts.clear()
+		context.validate_drafts(session)
+	var errors := context.edit("创建时设置资产", func(tx: SceneTransaction):
+		tx.set_value("image", "path", "assets/" + "f".repeat(64) + ".png")
+		tx.set_value("image", "size", Vector2i(64, 48)))
+	check(errors.is_empty() and session.document.node("image").props.size == Vector2i(64, 48) and session.document.node("image").props.path.contains("ffff"), "Direct property entry remains available for map creation")
+	context.undo()
+	check(session.document.node("image").props.path == _asset.relative_path, "Readonly creation edit is still undoable")
+	context.free()
+
+func _range_drafts() -> void:
+	var session := _session()
+	var context := _context([session])
+	context.edit("边缘格子", func(tx: SceneTransaction):
+		SceneOps.add_node(tx, "staticEntity", &"terrain")
+		SceneOps.edit_cells(tx, "terrain", [Vector2i(7, 5)], []))
+	var value := NodeCodec.encode(session.document.node("grid"))
+	value.properties.columns = 4
+	value.properties.rows = 3
+	_draft(session, "grid", value)
+	var original := _sources(session.document)
+	var state := session.history.state_id()
+	var errors := context.apply_drafts(session)
+	check(_has(errors, "CELLS_RANGE", "terrain") and _sources(session.document) == original and session.history.state_id() == state, "Grid-only draft shrink rejects dangling terrain cells with the terrain's diagnosis")
+	value = NodeCodec.encode(session.document.node("terrain"))
+	value.properties.cells = []
+	_draft(session, "terrain", value)
+	check(context.apply_drafts(session).is_empty() and session.document.grid_size() == Vector2i(4, 3) and session.document.node("terrain").props.cells.is_empty(), "Coupled grid and terrain drafts can shrink atomically")
+	context.undo()
+	check(_sources(session.document) == original, "One undo restores grid and terrain after coupled text shrink")
+	context.free()
+
+func _load_state() -> void:
+	var normal := _session("读取默认值")
+	var sources := _sources(normal.document)
+	var value := NodeCodec.encode(normal.document.node("map"))
+	value.properties.erase("visible")
+	sources.map = NodeCodec.write(value)
+	var decoded := NodeCodec.decode_scene(normal.uid, sources, {})
+	var session := DocumentSession.new()
+	session.uid = normal.uid
+	session.document = decoded.document
+	session.disk_texts = sources.duplicate()
+	var context := EditorContext.new()
+	root.add_child(context)
+	context.diagnostics.set_channel("load:" + session.uid, decoded.warnings)
+	context.open_project(_project, [session], session.uid)
+	check(session.saved_state == -1 and session.is_dirty() and context.is_project_dirty(), "Open preserves unsaved state for a default-filled document")
+	check(_has(context.diagnostics.for_scene(session.uid), "PROPERTY_DEFAULTED"), "Open preserves load warnings prepared by its caller")
+	var events: Array[String] = []
+	context.documents_changed.connect(func(): events.append("documents"))
+	context.project_saved.connect(func(): events.append("saved"))
+	context.diagnostics.set_channel("load:another", decoded.warnings)
+	_save(context)
+	check(not context.is_project_dirty() and context.diagnostics.all().is_empty() and events == ["documents", "saved"], "Mark saved clears every load channel and emits project_saved once after baselines and list refresh")
+	var broken := DocumentSession.new()
+	broken.uid = _session().uid
+	broken.manifest_name = "修复补默认值"
+	broken.disk_texts = _sources(normal.document)
+	broken.disk_texts.map = sources.map
+	var correct_grid: String = broken.disk_texts.grid
+	broken.disk_texts.grid = "{ broken grid"
+	broken.drafts.set_text("grid", correct_grid, broken.disk_texts.grid)
+	context.add_document(broken)
+	check(context.apply_drafts(broken).is_empty() and not broken.is_broken() and _has(context.diagnostics.for_scene(broken.uid), "PROPERTY_DEFAULTED", "map"), "Repair writes default-filling warnings to the load channel")
+	check(broken.is_dirty(), "Default-filled repair remains unsaved")
+	context.remove_document(broken)
+	check(context.diagnostics.for_scene(broken.uid).is_empty(), "Removing a document clears its load warnings along with other channels")
+	context.free()
+
+func _reveal() -> void:
+	var first := _session("第一篇")
+	var second := _session("第二篇")
+	var context := _context([first, second], first.uid)
+	var events: Array[String] = []
+	context.active_document_changed.connect(func(): events.append("active:" + context.active.uid))
+	context.selection_changed.connect(func(id: String): events.append("select:" + id))
+	context.source_requested.connect(func(line: int):
+		check(context.active == second and context.selected_id() == "grid", "Source request sees the activated document and selected node")
+		events.append("source:%d" % line))
+	context.reveal(second.uid, "grid", 27)
+	check(events == ["active:" + second.uid, "select:map", "select:grid", "source:27"], "Reveal activates, selects and requests source in order")
+	events.clear()
+	context.reveal(second.uid, "grid")
+	check(events == ["source:0"], "Reveal of the current selection still emits source request once with default line")
+	context.free()
+
+func _merge_history() -> void:
+	var session := _session()
+	var context := _context([session])
+	context.edit("先前改名", func(tx: SceneTransaction): SceneOps.rename(tx, "map", "先前编辑"))
+	context.edit("先前创建", func(tx: SceneTransaction): SceneOps.add_node(tx, "staticEntity", &"terrain"))
+	_save(context)
+	var before := session.document.node("terrain")
+	var save_point := session.saved_state
+	var counts := _counts(context)
+	var state := session.history.state_id()
+	for index in 255:
+		var opacity := index / 255.0
+		var errors := context.edit("连续不透明度", func(tx: SceneTransaction): tx.set_value("terrain", "opacity", opacity), "terrain:opacity")
+		check(errors.is_empty() and session.history.state_id() > state, "Merged edit still gets a unique increasing state id")
+		state = session.history.state_id()
+	check(counts.edit == 255 and counts.list == 255, "All 255 continuous edits still notify observers")
+	var merged := session.history.next_undo()
+	check(is_same(merged.before.terrain, before) and is_same(merged.after.terrain, session.document.node("terrain")) and merged.after.terrain.props.is_read_only(), "Merged history retains first frozen before and last frozen after")
+	context.undo()
+	check(is_same(session.document.node("terrain"), before) and session.history.state_id() == save_point and not session.is_dirty(), "One undo restores the value and save point before the entire gesture")
+	check(session.history.can_undo(), "Continuous edits did not evict the preceding history")
+	context.undo()
+	context.undo()
+	check(not session.history.can_undo() and session.document.display_name() == "状态测试", "Edits preceding the merged gesture can still be undone")
+	context.redo()
+	context.redo()
+	context.redo()
+	check(session.history.state_id() == state and session.document.node("terrain").props.opacity == 254 / 255.0, "Redo restores the merged gesture's final value and original state id")
+	context.free()
+	for boundary in ["seal", "select", "activate", "tool", "apply", "save", "undo", "redo"]:
+		session = _session()
+		context = _context([session])
+		context.edit("创建", func(tx: SceneTransaction): SceneOps.add_node(tx, "staticEntity", &"terrain"))
+		context.edit("第一段", func(tx: SceneTransaction): tx.set_value("terrain", "opacity", 0.25), "terrain:opacity")
+		match boundary:
+			"seal": session.history.seal()
+			"select": context.select("terrain")
+			"activate": context.activate(session)
+			"tool": context.set_tool(&"paint")
+			"apply": context.apply_drafts(session)
+			"save": _save(context)
+			"undo":
+				context.edit("中间编辑", func(tx: SceneTransaction): SceneOps.rename(tx, "map", "中间"), "map:name")
+				context.undo()
+			"redo":
+				context.undo()
+				context.redo()
+		var sealed_state := session.history.state_id()
+		context.edit("第二段", func(tx: SceneTransaction): tx.set_value("terrain", "opacity", 0.5), "terrain:opacity")
+		context.undo()
+		check(session.document.node("terrain").props.opacity == 0.25 and session.history.state_id() == sealed_state, "Boundary seals the previous continuous edit: " + boundary)
+		if boundary == "save": check(not session.is_dirty(), "Undo after a saved gesture returns to a clean save point")
+		context.undo()
+		check(session.document.node("terrain").props.opacity == 1.0, "Earlier continuous step remains separately undoable: " + boundary)
+		context.free()
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -481,5 +699,11 @@ func _run() -> void:
 	_repair()
 	_diagnostics()
 	_basemaps()
+	_pending_removal()
+	_readonly_drafts()
+	_range_drafts()
+	_load_state()
+	_reveal()
+	_merge_history()
 	await _actions()
 	finish("Editor state")

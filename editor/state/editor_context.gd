@@ -11,6 +11,9 @@ signal tool_changed(tool: StringName)
 signal commit_pending_requested
 signal notice(message: String)
 signal log_message(message: String, severity: StringName)
+signal project_saved
+signal source_requested(line: int)
+signal output_requested
 
 class DraftValidation extends RefCounted:
 	var transaction: SceneTransaction
@@ -31,7 +34,6 @@ func open_project(root: String, sessions: Array[DocumentSession], current_uid: S
 	_saved_order = _document_order()
 	active = null
 	for session in documents:
-		session.saved_state = session.history.state_id()
 		if session.uid == current_uid: active = session
 	set_tool(&"select")
 	project_changed.emit()
@@ -62,6 +64,7 @@ func remove_document(session: DocumentSession) -> void:
 	documents.remove_at(index)
 	diagnostics.set_channel("scene:" + session.uid, [])
 	diagnostics.set_channel("draft:" + session.uid, [])
+	diagnostics.set_channel("load:" + session.uid, [])
 	if active == session:
 		activate(null if documents.is_empty() else documents[mini(index, documents.size() - 1)])
 	documents_changed.emit()
@@ -74,15 +77,36 @@ func move_document(session: DocumentSession, index: int) -> void:
 	documents_changed.emit()
 
 func activate(session: DocumentSession) -> void:
+	if active != null: active.history.seal()
+	if session != null: session.history.seal()
 	if active == session: return
 	active = session
 	active_document_changed.emit()
 	selection_changed.emit(selected_id())
 
 func select(id: String) -> void:
+	active.history.seal()
 	if active.selection == id: return
 	active.selection = id
 	selection_changed.emit(id)
+
+func reveal(uid: String, node_id: String, line := 0) -> void:
+	for session in documents:
+		if session.uid == uid:
+			activate(session)
+			select(node_id)
+			source_requested.emit(line)
+			return
+
+func _pending_drafts(session: DocumentSession, removed: PackedStringArray) -> Array[Diagnostic]:
+	var errors: Array[Diagnostic] = []
+	for id in removed:
+		if not session.drafts.has(id): continue
+		var issue := Diagnostic.create("DRAFT_PENDING", "节点「%s」有未应用草稿，请先应用或放弃再移除。" % id, id)
+		issue.scene_uid = session.uid
+		issue.file = _source_file(session, id)
+		errors.append(issue)
+	return errors
 
 func selected_id() -> String:
 	return "" if active == null else active.selection
@@ -91,22 +115,32 @@ func selected_node() -> SceneNode:
 	return null if active == null or active.is_broken() else active.document.node(active.selection)
 
 func set_tool(value: StringName) -> void:
+	if active != null: active.history.seal()
 	if tool == value: return
 	tool = value
 	tool_changed.emit(tool)
 
-func edit(label: String, build: Callable) -> Array[Diagnostic]:
-	return edit_in(active, label, build)
+func edit(label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
+	return edit_in(active, label, build, merge_key)
 
-func edit_in(session: DocumentSession, label: String, build: Callable) -> Array[Diagnostic]:
+func edit_in(session: DocumentSession, label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
 	var tx := SceneTransaction.new(session.document, label)
 	build.call(tx)
+	if not session.drafts.is_empty():
+		var removed := PackedStringArray()
+		var preview := tx.preview()
+		for id in session.drafts.ids():
+			if not preview.has(id): removed.append(id)
+		var pending := _pending_drafts(session, removed)
+		if not pending.is_empty():
+			_reject(pending)
+			return pending
 	var errors := tx.validate()
 	if not errors.is_empty():
 		_reject(errors)
 		return errors
 	var change := tx.commit()
-	if change != null: _commit(session, change)
+	if change != null: _commit(session, change, merge_key)
 	return []
 
 func validate_drafts(session: DocumentSession) -> Array[Diagnostic]:
@@ -120,6 +154,7 @@ func validate_drafts(session: DocumentSession) -> Array[Diagnostic]:
 	return errors
 
 func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
+	session.history.seal()
 	if session.drafts.is_empty(): return []
 	if session.is_broken():
 		var repaired := _decode_repair(session)
@@ -131,6 +166,7 @@ func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
 		session.saved_state = -1
 		session.drafts.clear()
 		diagnostics.set_channel("draft:" + session.uid, [])
+		diagnostics.set_channel("load:" + session.uid, repaired.warnings)
 		var image_error := basemaps.load(project_root, session.document)
 		var image_errors: Array[Diagnostic] = []
 		if image_error != null: image_errors.append(image_error)
@@ -151,14 +187,26 @@ func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
 	return []
 
 func undo() -> void:
-	if active == null or active.is_broken(): return
-	var change := active.history.undo(active.document)
-	if change != null: _edited(active, change, true)
+	_travel_history(true)
 
 func redo() -> void:
+	_travel_history(false)
+
+func _travel_history(reverted: bool) -> void:
 	if active == null or active.is_broken(): return
-	var change := active.history.redo(active.document)
-	if change != null: _edited(active, change, false)
+	var change := active.history.next_undo() if reverted else active.history.next_redo()
+	if change == null: return
+	var target: Dictionary = change.before if reverted else change.after
+	var removed := PackedStringArray()
+	for id in target:
+		if target[id] == null: removed.append(id)
+	var errors := _pending_drafts(active, removed)
+	if not errors.is_empty():
+		_reject(errors)
+		return
+	if reverted: active.history.undo(active.document)
+	else: active.history.redo(active.document)
+	_edited(active, change, reverted)
 
 func is_project_dirty() -> bool:
 	if _document_order() != _saved_order: return true
@@ -175,9 +223,12 @@ func mark_saved(result: ProjectSaveResult) -> void:
 		session.disk_texts = scene.texts.duplicate()
 		session.manifest_name = scene.name
 		session.saved_state = session.history.state_id()
+		session.history.seal()
 	_saved_order = _document_order()
 	diagnostics.set_channel("project", [])
+	diagnostics.clear_prefix("load:")
 	documents_changed.emit()
+	project_saved.emit()
 
 func _document_order() -> PackedStringArray:
 	var result := PackedStringArray()
@@ -188,8 +239,8 @@ func _reject(errors: Array[Diagnostic]) -> void:
 	edit_rejected.emit(errors)
 	notice.emit(errors[0].message)
 
-func _commit(session: DocumentSession, change: SceneEdit) -> void:
-	session.history.push(change)
+func _commit(session: DocumentSession, change: SceneEdit, merge_key := "") -> void:
+	session.history.push(change, merge_key)
 	change.apply(session.document)
 	_edited(session, change, false)
 
@@ -230,7 +281,7 @@ func _draft_transaction(session: DocumentSession) -> DraftValidation:
 	var transaction_errors := result.transaction.validate()
 	result.diagnostics.append_array(transaction_errors)
 	for id in session.drafts.ids():
-		if not session.document.has(id) or session.drafts.base(id) != NodeCodec.text(session.document.node(id)):
+		if session.drafts.base(id) != NodeCodec.text(session.document.node(id)):
 			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", "节点已在草稿建立后修改，请放弃草稿或保留内容另行处理。", id))
 	for issue in result.diagnostics:
 		issue.scene_uid = session.uid

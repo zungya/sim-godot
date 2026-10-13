@@ -33,12 +33,11 @@ func _properties() -> void:
 		[NodeTypes.spec(&"terrain", "kind"), "wall_preset", "wall_preset", false, "unknown"],
 		[NodeTypes.spec(&"Basemap", "measure_start"), [1.5, 2], Vector2(1.5, 2), "1,2", [-1, 0]],
 		[NodeTypes.spec(&"Basemap", "size"), [2, 3], Vector2i(2, 3), [2.0, 3], [0, 1]],
-		[NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/color"), [0.25, 0.5, 1.0], Color(0.25, 0.5, 1), [0, 0], [0, 2, 0]],
-		[NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/collision_layer"), 4294967295, 4294967295, 1.0, -1],
+		[NodeTypes.spec(&"terrain", "color"), [0.25, 0.5, 1.0], Color(0.25, 0.5, 1), [0, 0], [0, 2, 0]],
+		[NodeTypes.spec(&"terrain", "collision_layer"), 4294967295, 4294967295, 1.0, -1],
 		[NodeTypes.spec(&"terrain", "cells"), [[2, 3], [1, 0]], {Vector2i(2, 3): true, Vector2i(1, 0): true}, "cells", [[-1, 0]]],
-		[NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/destroy_event_trigger"), "eventTrigger", "eventTrigger", 1, "bad:id"],
-		[NodeTypes.spec(&"Basemap", "path"), ASSET, ASSET, false, "../image.png"],
-		[NodeTypes.spec(&"terrain", "kind_attributes"), {"wall_preset": {"opacity": 1.0, "color": [0.5, 0.5, 0.5], "collision_layer": 2, "collision_mask": 0, "priority": 1.0, "can_be_destroyed": true, "destroy_timecost": 5, "destroy_event_trigger": ""}}, {"wall_preset": TerrainPresets.kind_attributes("wall_preset")}, [], {"unknown": {}}]]
+		[NodeTypes.spec(&"terrain", "destroy_event_trigger"), "eventTrigger", "eventTrigger", 1, "bad:id"],
+		[NodeTypes.spec(&"Basemap", "path"), ASSET, ASSET, false, "../image.png"]]
 	for case in cases:
 		var spec: PropertySpec = case[0]
 		var value: Variant = spec.decode(case[1])
@@ -52,7 +51,7 @@ func _properties() -> void:
 		check(spec.decode(null) is PropertySpec.DecodeError and not spec.check(null).is_empty(), "Null rejection " + String(spec.kind))
 	check(not NodeTypes.spec(&"Grid", "columns").check(1.0).is_empty(), "Runtime int does not coerce float")
 	check(not NodeTypes.spec(&"Grid", "cell_m").check(1).is_empty(), "Runtime float does not coerce int")
-	check(NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/collision_layer").decode(4294967296) is PropertySpec.DecodeError, "Bitmask over 32 bits is rejected")
+	check(NodeTypes.spec(&"terrain", "collision_layer").decode(4294967296) is PropertySpec.DecodeError, "Bitmask over 32 bits is rejected")
 	check(NodeTypes.spec(&"Grid", "cell_m").decode(2) == 2.0, "JSON integer can decode into registered float")
 	for value in [INF, NAN, 1e16]: check(NodeTypes.spec(&"Grid", "cell_m").decode(value) is PropertySpec.DecodeError, "Reject nonfinite/excessive numbers")
 	var cells := NodeTypes.spec(&"terrain", "cells")
@@ -65,16 +64,8 @@ func _properties() -> void:
 	check(not cells.decode(many) is PropertySpec.DecodeError, "10000 coordinates allowed")
 	many.append([10000, 0])
 	check(cells.decode(many) is PropertySpec.DecodeError, "10001 coordinates rejected")
-	var attributes := NodeTypes.spec(&"terrain", "kind_attributes")
-	var copy: Dictionary = attributes.encode({"wall_preset": TerrainPresets.kind_attributes("wall_preset")})
-	copy.wall_preset["extra"] = true
-	check(attributes.decode(copy).code == "UNKNOWN_PROPERTY", "Struct rejects unknown field")
-	copy.wall_preset.erase("extra")
-	copy.wall_preset.erase("opacity")
-	check(attributes.decode(copy).code == "MISSING_PROPERTY", "Struct requires all fields")
-	check(attributes.decode({1: {}}) is PropertySpec.DecodeError and not attributes.check({"wall_preset": {1: true}}).is_empty(), "Struct keys have strict runtime types")
 	check(not cells.check({Vector2i.ZERO: false}).is_empty(), "Cell set cannot contain false entries")
-	check(not NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/color").check(Color(0, 0, 0, 0.5)).is_empty(), "Opacity is separate from RGB color")
+	check(not NodeTypes.spec(&"terrain", "color").check(Color(0, 0, 0, 0.5)).is_empty(), "Opacity is separate from RGB color")
 	for kind in TerrainPresets.KINDS:
 		var first := TerrainPresets.kind_attributes(kind)
 		var second := TerrainPresets.kind_attributes(kind)
@@ -106,11 +97,10 @@ func _rules() -> void:
 	image.props.measure_end = Vector2(101, 0)
 	check(_has(SceneRules.check_node(image), "CALIBRATION"), "Outside endpoint rejected")
 	var terrain := NodeTypes.new_node(&"terrain", "terrain", "staticEntity")
-	check(SceneRules.check_node(terrain).is_empty(), "Unloaded terrain does not require a copy")
+	check(SceneRules.check_node(terrain).is_empty(), "Unloaded terrain has complete registered properties")
 	terrain.props.kind = "wall_preset"
-	check(_has(SceneRules.check_node(terrain), "MISSING_KIND"), "Loaded terrain requires copy")
-	terrain.props.kind_attributes.wall_preset = TerrainPresets.kind_attributes("wall_preset")
-	check(SceneRules.check_node(terrain).is_empty(), "Loaded terrain with copy is valid")
+	check(SceneRules.check_node(terrain).is_empty(), "Loading a kind keeps top-level attributes structurally complete")
+	check(NodeTypes.spec(&"terrain", "color").requires == "kind", "Kind attributes declare their dependency")
 	var other := NodeTypes.new_node(&"object", "object", "map")
 	check(_has(SceneRules.check_scene(doc.overlay({other.id: other}, [])), "NODE_PARENT"), "Object parent rejected")
 	other.parent = "staticEntity"
@@ -133,30 +123,30 @@ func _rules() -> void:
 	twin.props.name = "Other"
 	check(SceneRules.check_scene(doc.overlay({other.id: other, twin.id: twin}, [])).is_empty(), "Distinct names allowed")
 	var event := NodeTypes.new_node(&"eventTrigger", "eventTrigger", "trigger")
-	terrain.props.kind_attributes.wall_preset.destroy_event_trigger = "eventTrigger"
+	terrain.props.destroy_event_trigger = "eventTrigger"
 	var view := doc.overlay({terrain.id: terrain, event.id: event}, [])
 	check(SceneRules.check_scene(view).is_empty(), "Typed node reference accepted")
 	terrain.props.kind = ""
-	check(_has(SceneRules.check_scene(doc.overlay({terrain.id: terrain}, [])), "NODE_REFERENCE"), "References in unloaded copy still checked")
-	terrain.props.kind_attributes.wall_preset.destroy_event_trigger = other.id
+	check(_has(SceneRules.check_scene(doc.overlay({terrain.id: terrain}, [])), "NODE_REFERENCE"), "References on unloaded terrain still checked")
+	terrain.props.destroy_event_trigger = other.id
 	check(_has(SceneRules.check_scene(doc.overlay({terrain.id: terrain, other.id: other}, [])), "NODE_REFERENCE"), "Wrong reference type rejected")
-	terrain.props.kind_attributes.wall_preset.destroy_event_trigger = ""
+	terrain.props.destroy_event_trigger = ""
 	terrain.props.kind = "wall_preset"
-	terrain.props.cells[Vector2i(20, 20)] = true
-	terrain.props.kind_attributes.wall_preset.collision_layer = 1 << 31
+	terrain.props.cells[Vector2i(7, 5)] = true
+	terrain.props.collision_layer = 1 << 31
 	twin = terrain.clone()
 	twin.id = "terrain_2"
 	twin.props.name = "Second terrain"
 	twin.props.visible = false
-	twin.props.kind_attributes.wall_preset.opacity = 0.0
-	twin.props.kind_attributes.wall_preset.collision_mask = 0
-	twin.props.kind_attributes.wall_preset.priority = 999.0
+	twin.props.opacity = 0.0
+	twin.props.collision_mask = 0
+	twin.props.priority = 999.0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
 	check(_has(invalid, "TERRAIN_OVERLAP", terrain.id) and _has(invalid, "TERRAIN_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
-	check(invalid[0].message == "地形「Second terrain」与「terrain」在坐标 [20,20] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and preserved out-of-grid cell in Chinese")
+	check(invalid[0].message == "地形「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
 	var conflict := TerrainRules.occupancy_conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), twin.id, twin.props.cells, "wall_preset", 1 << 31)
-	check(conflict.cell == Vector2i(20, 20) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
-	twin.props.kind_attributes.wall_preset.collision_layer = 1
+	check(conflict.cell == Vector2i(7, 5) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
+	twin.props.collision_layer = 1
 	check(SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, [])).is_empty(), "Different layer bits may share cells")
 	twin.props.kind = ""
 	check(SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, [])).is_empty(), "Unloaded terrain does not occupy")
@@ -187,7 +177,7 @@ func _transactions() -> void:
 	var populated_refs := {}
 	for id in populated.ids(): populated_refs[id] = populated.node(id)
 	for build in [func(transaction: SceneTransaction): SceneOps.set_terrain_kind(transaction, "terrain_2", "wall_preset"),
-		func(transaction: SceneTransaction): SceneOps.set_kind_attribute(transaction, "terrain", "destroy_event_trigger", "missing"),
+		func(transaction: SceneTransaction): transaction.set_value("terrain", "destroy_event_trigger", "missing"),
 		func(transaction: SceneTransaction): SceneOps.set_terrain_kind(transaction, "terrain", "unknown")]:
 		var rejected := SceneTransaction.new(populated, "Reject relationship edit")
 		build.call(rejected)
@@ -245,7 +235,7 @@ func _ops() -> void:
 		func(tx: SceneTransaction): SceneOps.rename(tx, "terrain", "  重命名  "),
 		func(tx: SceneTransaction): SceneOps.add_node(tx, "trigger", &"eventTrigger"),
 		func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", "wall_preset"),
-		func(tx: SceneTransaction): SceneOps.set_kind_attribute(tx, "terrain", "opacity", 0.25),
+		func(tx: SceneTransaction): tx.set_value("terrain", "opacity", 0.25),
 		func(tx: SceneTransaction): SceneOps.edit_cells(tx, "terrain", [Vector2i(0, 0), Vector2i(2, 1)], []),
 		func(tx: SceneTransaction): SceneOps.resize_grid(tx, 5, 4)]
 	for operation in operations:
@@ -263,13 +253,24 @@ func _ops() -> void:
 	check(not doc.is_visible("terrain") and doc.node("terrain").props.visible, "Inherited hidden state leaves child switch intact")
 	var retained := doc.node("terrain").props.duplicate(true)
 	_edit(doc, func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", ""))
-	check(doc.node("terrain").props.cells == retained.cells and doc.node("terrain").props.kind_attributes == retained.kind_attributes, "Unloading preserves cells and every copy")
+	retained.kind = ""
+	check(doc.node("terrain").props == retained, "Unloading preserves cells and all top-level attributes")
 	_edit(doc, func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", "ground_preset"))
 	_edit(doc, func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", "wall_preset"))
-	check(doc.node("terrain").props.kind_attributes.wall_preset.opacity == 0.25, "Reload restores edited copy")
-	_edit(doc, func(tx: SceneTransaction): tx.set_value("terrain", "cells", {Vector2i(20, 20): true, Vector2i.ZERO: true}))
-	_edit(doc, func(tx: SceneTransaction): SceneOps.edit_cells(tx, "terrain", [Vector2i(1, 1), Vector2i(100, 100)], [Vector2i.ZERO, Vector2i(20, 20)]))
-	check(doc.node("terrain").props.cells == {Vector2i(20, 20): true, Vector2i(1, 1): true}, "Cell edits stay in current grid and preserve outside cells")
+	check(doc.node("terrain").props.opacity == 1.0, "Reload writes preset values instead of restoring prior edits")
+	_edit(doc, func(tx: SceneTransaction): tx.set_value("terrain", "cells", {Vector2i(4, 3): true, Vector2i.ZERO: true}))
+	_edit(doc, func(tx: SceneTransaction): SceneOps.edit_cells(tx, "terrain", [Vector2i(1, 1)], [Vector2i.ZERO]))
+	check(doc.node("terrain").props.cells == {Vector2i(4, 3): true, Vector2i(1, 1): true}, "Cell editing adds and removes exactly the requested coordinates")
+	var before_range := _snapshot(doc)
+	var rejected := SceneTransaction.new(doc, "Outside cell")
+	SceneOps.edit_cells(rejected, "terrain", [Vector2i(100, 100)], [])
+	check(_has(rejected.validate(), "CELLS_RANGE", "terrain") and _snapshot(doc) == before_range, "Out-of-grid additions are rejected without silently filtering or modifying the document")
+	var resized := _edit(doc, func(tx: SceneTransaction): SceneOps.resize_grid(tx, 3, 2))
+	check(doc.grid_size() == Vector2i(3, 2) and doc.node("terrain").props.cells == {Vector2i(1, 1): true}, "Shrink deletes out-of-grid cells in the same edit")
+	resized.revert(doc)
+	check(_snapshot(doc) == before_range, "One resize undo restores both grid dimensions and every cell")
+	resized.apply(doc)
+	check(doc.node("terrain").props.cells == {Vector2i(1, 1): true}, "Resize redo removes outside cells again")
 	check(TerrainRules.line_cells(Vector2i.ZERO, Vector2i(3, 3), Vector2i(4, 4)) == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "Line includes both endpoints")
 	for end in [Vector2i(4, 1), Vector2i(1, 4), Vector2i(4, 4), Vector2i(0, 4), Vector2i(4, 0), Vector2i.ZERO]:
 		var line := TerrainRules.line_cells(Vector2i.ZERO, end, Vector2i(5, 5))
@@ -281,9 +282,105 @@ func _ops() -> void:
 	check(TerrainRules.rectangle_outline_cells(Vector2i.ZERO, Vector2i(0, 2), Vector2i(3, 3)).size() == 3, "Outline single column is not duplicated")
 	check(TerrainRules.line_cells(Vector2i(-1, 0), Vector2i(2, 0), Vector2i(2, 2)).size() == 2, "Line filters outside cells")
 
+func _registry_and_freeze() -> void:
+	var types := PackedStringArray(["Map", "Basemap", "Grid", "Layer", "LogicLayer"])
+	for fixed in NodeTypes.FIXED_NODES:
+		for type in NodeTypes.item_types_for(fixed.id):
+			types.append(type)
+			check(NodeTypes.is_item_type(type) and NodeTypes.item_parent(type) == fixed.id, "Registry owns each object's parent")
+	for type in types:
+		var names := PackedStringArray()
+		for spec in NodeTypes.props(type):
+			check(not names.has(spec.name) and NodeTypes.spec(type, spec.name) == spec and spec.check(spec.default).is_empty(), "Registered property has unique name and valid runtime default: " + type + "." + spec.name)
+			names.append(spec.name)
+			if spec.name == "visible" or type == "Basemap": check(not spec.sim, "Editor display properties are excluded from simulation")
+			if not spec.requires.is_empty(): check(NodeTypes.has_prop(type, spec.requires), "Property dependency is registered on the same node")
+	var terrain_specs := NodeTypes.props(&"terrain")
+	check(terrain_specs.size() == 12 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has eight flat kind attributes with explicit simulation metadata")
+	var doc := _document()
+	for id in doc.ids(): check(doc.node(id).props.is_read_only(), "Created document freezes node properties: " + id)
+	var edit := _edit(doc, func(tx: SceneTransaction):
+		SceneOps.add_node(tx, "staticEntity", &"terrain")
+		SceneOps.edit_cells(tx, "terrain", [Vector2i.ONE], []))
+	var original := doc.node("terrain")
+	check(original.props.is_read_only() and original.props.cells.is_read_only() and is_same(edit.after.terrain, original), "Commit freezes properties and cells without copying the edit's node")
+	var copy := original.clone()
+	check(not copy.props.is_read_only() and not copy.props.cells.is_read_only(), "Clone is writable including its nested cell dictionary")
+	copy.props.name = "副本"
+	copy.props.cells[Vector2i(2, 2)] = true
+	check(original.props.name == "terrain" and not original.props.cells.has(Vector2i(2, 2)), "Writable clone does not alias frozen source properties or cells")
+	var tx := SceneTransaction.new(doc, "可写事务")
+	check(not tx.node("terrain").props.is_read_only() and not tx.node("terrain").props.cells.is_read_only(), "Transaction clones remain writable before commit")
+	tx.set_value("terrain", "opacity", 0.25)
+	check(tx.validate().is_empty(), "Frozen document can be edited by transaction")
+	var second := tx.commit()
+	second.apply(doc)
+	check(is_same(second.after.terrain, doc.node("terrain")) and doc.node("terrain").props.is_read_only(), "Committed replacement is the same frozen node held in history")
+	second.revert(doc)
+	check(is_same(second.before.terrain, doc.node("terrain")) and is_same(original, doc.node("terrain")) and original.props.cells.is_read_only(), "Undo returns the original frozen node and cells")
+	second.apply(doc)
+	check(is_same(second.after.terrain, doc.node("terrain")) and doc.node("terrain").props.cells.is_read_only(), "Redo returns the exact frozen replacement")
+	var readonly := original.clone()
+	for name in ["path", "size"]:
+		readonly = doc.node("image").clone()
+		readonly.props[name] = "assets/" + "f".repeat(64) + ".png" if name == "path" else Vector2i(120, 100)
+		tx = SceneTransaction.new(doc, "只读属性文本")
+		tx.replace_node(readonly)
+		check(_has(tx.validate(), "READONLY_PROPERTY", "image"), "Replacement refuses readonly property: " + name)
+	var ranged := doc.node("terrain").clone()
+	ranged.props.cells = {Vector2i(10, 0): true, Vector2i(0, 8): true, Vector2i(9, 7): true}
+	var errors := SceneRules.check_scene(doc.overlay({ranged.id: ranged}, []))
+	check(_has(errors, "CELLS_RANGE", "terrain") and errors.size() == 1 and errors[0].message.contains("2"), "Range error counts all out-of-grid cells and reports once per terrain")
+	check(_has(SceneRules.check_scene(doc.overlay({}, ["grid"])), "MISSING_NODE", "grid"), "Missing grid with terrain reports structure failure without reading its absent dimensions")
+	ranged.props.cells = {Vector2i(9, 7): true}
+	check(not _has(SceneRules.check_scene(doc.overlay({ranged.id: ranged}, [])), "CELLS_RANGE"), "Last in-grid coordinate is allowed")
+	var renamed := _edit(doc, func(transaction: SceneTransaction): SceneOps.rename(transaction, "terrain", "待删除"))
+	var before_delete := doc.ids()
+	var removed := _edit(doc, func(transaction: SceneTransaction): transaction.remove_node("terrain"))
+	renamed.merge(removed)
+	renamed.revert(doc)
+	check(doc.ids() == before_delete and is_same(doc.node("terrain"), renamed.before.terrain), "Merging change and later deletion retains original node position and object")
+
+func _terrain_changes() -> void:
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction):
+		SceneOps.add_node(tx, "staticEntity", &"terrain")
+		SceneOps.add_node(tx, "staticEntity", &"terrain")
+		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
+		SceneOps.edit_cells(tx, "terrain", [Vector2i(9, 7)], [])
+		SceneOps.edit_cells(tx, "terrain_2", [Vector2i(9, 7), Vector2i.ONE], [])
+		tx.set_value("terrain", "opacity", 0.25)
+		tx.set_value("terrain", "collision_mask", 15))
+	var before := _snapshot(doc)
+	var switch := _edit(doc, func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", "ground_preset"))
+	var expected := TerrainPresets.kind_attributes("ground_preset")
+	for name in expected:
+		check(doc.node("terrain").props[name] == expected[name], "Switching kind overwrites each attribute from the new preset: " + name)
+	var after := _snapshot(doc)
+	switch.revert(doc)
+	check(_snapshot(doc) == before, "Undo kind switch restores prior edited values and cells")
+	switch.apply(doc)
+	check(_snapshot(doc) == after, "Redo kind switch restores exact preset values")
+	var retained := doc.node("terrain").props.duplicate(true)
+	var unload := _edit(doc, func(tx: SceneTransaction): SceneOps.set_terrain_kind(tx, "terrain", ""))
+	retained.kind = ""
+	check(doc.node("terrain").props == retained, "Unload retains every flat attribute and cell")
+	unload.revert(doc)
+	check(_snapshot(doc) == after, "Unloading remains undoable")
+	unload.apply(doc)
+	var before_resize := _snapshot(doc)
+	var resized := _edit(doc, func(tx: SceneTransaction): SceneOps.resize_grid(tx, 3, 2))
+	check(doc.node("terrain").props.cells.is_empty() and doc.node("terrain_2").props.cells == {Vector2i.ONE: true}, "Resize clips every terrain, including unloaded kinds")
+	resized.revert(doc)
+	check(_snapshot(doc) == before_resize and doc.grid_size() == Vector2i(10, 8), "Resize undo restores dimensions and both terrain cell sets")
+	resized.apply(doc)
+	check(doc.grid_size() == Vector2i(3, 2) and doc.node("terrain_2").props.cells == {Vector2i.ONE: true}, "Resize redo applies all clipping again")
+
 func _init() -> void:
 	_properties()
 	_rules()
 	_transactions()
 	_ops()
+	_registry_and_freeze()
+	_terrain_changes()
 	finish("Scene model")

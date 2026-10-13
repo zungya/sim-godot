@@ -64,6 +64,7 @@ static func load_project(root: String) -> ProjectSnapshot:
 		if scene.diagnostics.is_empty():
 			var decoded := NodeCodec.decode_scene(scene.uid, scene.texts, absolute_files)
 			scene.diagnostics = decoded.diagnostics
+			scene.warnings = decoded.warnings
 			scene.document = decoded.document
 		result.scenes.append(scene)
 	result.manifest_ok = true

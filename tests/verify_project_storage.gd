@@ -25,16 +25,17 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 	var scene := SceneSnapshot.new()
 	var doc := SceneDocument.create(name, asset.relative_path, asset.image.get_size(), Vector2.ZERO, Vector2(16, 0), 8.0, 2.0, 8, 6)
 	_edit(doc, func(tx: SceneTransaction):
-		for type in NodeTypes.ITEM_TYPES: SceneOps.add_node(tx, NodeTypes.ITEM_TYPES[type], type)
+		for fixed in NodeTypes.FIXED_NODES:
+			for type in NodeTypes.item_types_for(fixed.id): SceneOps.add_node(tx, NodeTypes.item_parent(type), type)
 		SceneOps.add_node(tx, "staticEntity", &"terrain"))
 	_edit(doc, func(tx: SceneTransaction):
 		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
-		SceneOps.set_kind_attribute(tx, "terrain", "collision_layer", 1 << 31)
-		SceneOps.set_kind_attribute(tx, "terrain", "collision_mask", 4294967295)
-		SceneOps.set_kind_attribute(tx, "terrain", "destroy_event_trigger", "eventTrigger")
-		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true, Vector2i(20, 20): true})
+		tx.set_value("terrain", "collision_layer", 1 << 31)
+		tx.set_value("terrain", "collision_mask", 4294967295)
+		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true})
 		SceneOps.set_terrain_kind(tx, "terrain_2", "ground_preset")
-		SceneOps.set_kind_attribute(tx, "terrain_2", "opacity", 0.25)
+		tx.set_value("terrain_2", "opacity", 0.25)
 		SceneOps.set_terrain_kind(tx, "terrain_2", "")
 		tx.set_value("terrain_2", "cells", {Vector2i(1, 1): true})
 		tx.set_value("image", "offset", Vector2(-2.5, 1.25))
@@ -241,6 +242,29 @@ func _failures(source: String, original: ProjectSnapshot) -> void:
 		check(not loaded.manifest_ok and loaded.scenes.is_empty() and _has(loaded.diagnostics, "UNSAFE_PATH") and loaded.fingerprint == ProjectStorage.fingerprint(manifest_link), "Manifest symlink is refused without reading its target")
 		check(FileAccess.get_file_as_string(sentinel) == "external secret", "All failed IO preserves the external target")
 
+func _defaults(source: String, original: ProjectSnapshot) -> void:
+	var project := temp_dir("storage_default_filling")
+	check(ProjectStorage.import_asset(project, source).ok, "Import image for missing-property disk fixture")
+	var saved := ProjectStorage.save_project(project, original.scenes, original.current_scene, ProjectStorage.fingerprint(project))
+	check(saved.ok, "Save isolated defaults fixture")
+	var scene := saved.scenes[0]
+	for pair in [["map", "visible"], ["terrain", "opacity"]]:
+		var value := NodeCodec.encode(scene.document.node(pair[0]))
+		value.properties.erase(pair[1])
+		_text(project.path_join(scene.files[pair[0]]), NodeCodec.write(value))
+	var loaded := ProjectStorage.load_project(project)
+	check(loaded.manifest_ok and loaded.diagnostics.is_empty() and loaded.scenes[0].document != null and loaded.scenes[0].diagnostics.is_empty() and loaded.scenes[0].warnings.size() == 2, "Missing disk properties produce a normal scene with warnings only")
+	check(loaded.scenes[1].warnings.is_empty() and loaded.scenes[0].texts.map != NodeCodec.text(loaded.scenes[0].document.node("map")), "Disk originals stay exact and warnings belong only to the affected scene")
+	for warning in loaded.scenes[0].warnings:
+		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == scene.uid and warning.file == project.path_join(scene.files[warning.node_id]) and warning.field in ["properties.visible", "properties.opacity"], "Storage preserves precise default warning metadata")
+	var normalized := ProjectStorage.save_project(project, loaded.scenes, loaded.current_scene, loaded.fingerprint)
+	check(normalized.ok, "Save default-filled normal documents")
+	var reopened := ProjectStorage.load_project(project)
+	check(reopened.scenes[0].warnings.is_empty() and reopened.scenes[0].diagnostics.is_empty() and reopened.scenes[0].document != null, "Saved canonical disk files no longer need defaults")
+	for id in reopened.scenes[0].texts:
+		check(reopened.scenes[0].texts[id] == NodeCodec.text(reopened.scenes[0].document.node(id)), "Saved disk text equals canonical text after normalization: " + id)
+	check(normalized.scenes[0].files.map != loaded.scenes[0].files.map and normalized.scenes[0].files.terrain != loaded.scenes[0].files.terrain and normalized.scenes[0].files.grid == loaded.scenes[0].files.grid, "Default filling creates new files only for normalized nodes")
+
 func _init() -> void:
 	_paths()
 	_assets()
@@ -332,4 +356,5 @@ func _init() -> void:
 	_schema(project, FileAccess.get_file_as_string(manifest_path))
 	check(ProjectStorage.load_project(project).manifest_ok, "Restored manifest reads normally")
 	_failures(source, stable)
+	_defaults(source, stable)
 	finish("Project storage")

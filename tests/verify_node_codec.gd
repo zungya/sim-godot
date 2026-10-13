@@ -5,15 +5,16 @@ const ASSET := "assets/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 func _document() -> SceneDocument:
 	var doc := SceneDocument.create("格式测试", ASSET, Vector2i(100, 80), Vector2(10, 10), Vector2(60, 10), 10.0, 2.0, 10, 8)
 	var tx := SceneTransaction.new(doc, "Every object type")
-	for type in NodeTypes.ITEM_TYPES: tx.add_node(NodeTypes.ITEM_TYPES[type], type)
+	for fixed in NodeTypes.FIXED_NODES:
+		for type in NodeTypes.item_types_for(fixed.id): tx.add_node(NodeTypes.item_parent(type), type)
 	check(tx.validate().is_empty(), "Every registered object type can be added")
 	tx.commit().apply(doc)
 	tx = SceneTransaction.new(doc, "Terrain values")
 	SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
 	SceneOps.edit_cells(tx, "terrain", [Vector2i(1, 1), Vector2i(2, 1)], [])
-	SceneOps.set_kind_attribute(tx, "terrain", "collision_layer", 1 << 31)
-	SceneOps.set_kind_attribute(tx, "terrain", "collision_mask", 4294967295)
-	SceneOps.set_kind_attribute(tx, "terrain", "destroy_event_trigger", "eventTrigger")
+	tx.set_value("terrain", "collision_layer", 1 << 31)
+	tx.set_value("terrain", "collision_mask", 4294967295)
+	tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("image", "offset", Vector2(-3.5, 2.25))
 	check(tx.validate().is_empty(), "Full terrain values and reference are valid")
 	tx.commit().apply(doc)
@@ -42,6 +43,62 @@ func _line(source: String, needle: String) -> int:
 		if lines[index].contains(needle): return index + 1
 	return 0
 
+func _canonical_and_defaults() -> void:
+	var value := {"coordinate": [1, 1], "color": [0.5, 0.5, 0.5], "float": 1.0, "large": 1e14, "empty_array": [], "empty_object": {}, "mixed": [true, "中文\\\"", {"key": null}]}
+	var text := NodeCodec.write(value)
+	check(text.contains('"coordinate": [1, 1]') and text.contains('"color": [0.5, 0.5, 0.5]'), "Pure numeric arrays occupy exactly one line")
+	check(text.contains('"empty_array": []') and text.contains('"empty_object": {}') and text.ends_with("\n") and not text.ends_with("\n\n"), "Empty containers are compact and text ends in one newline")
+	check(text.contains('"float": 1.0') and typeof(StrictJson.parse(text).value.float) == TYPE_FLOAT and typeof(StrictJson.parse(text).value.large) == TYPE_FLOAT, "Float writer preserves decimal or exponent type")
+	check(StrictJson.parse(text).value == value and NodeCodec.write(value) == text, "Generic writer handles nesting and escapes with stable roundtrip")
+	var doc := _document()
+	var sources := _sources(doc)
+	var files := {}
+	for id in sources: files[id] = "nodes/" + id + ".simnode.json"
+	var missing := sources.duplicate()
+	var map := NodeCodec.encode(doc.node("map"))
+	map.properties.erase("visible")
+	missing.map = NodeCodec.write(map)
+	var terrain := NodeCodec.encode(doc.node("terrain"))
+	terrain.properties.erase("opacity")
+	terrain.properties.erase("cells")
+	missing.terrain = NodeCodec.write(terrain)
+	var parsed := NodeCodec.parse_node(missing.terrain, files.terrain)
+	check(parsed.node == null and parsed.warnings.is_empty() and parsed.diagnostics.size() == 2 and _has(parsed.diagnostics, "MISSING_PROPERTY"), "Normal text parsing still rejects every missing property")
+	parsed = NodeCodec.parse_node(missing.terrain, files.terrain, true)
+	check(parsed.node != null and parsed.diagnostics.is_empty() and parsed.warnings.size() == 2 and parsed.node.props.cells.is_empty() and parsed.node.props.opacity == 1.0, "Fill mode uses registered scalar and container defaults")
+	parsed.node.props.cells[Vector2i.ZERO] = true
+	check(NodeTypes.spec(&"terrain", "cells").default.is_empty(), "Default-filled container is not shared with the registry")
+	var decoded := NodeCodec.decode_scene(doc.uid, missing, files)
+	check(decoded.document != null and decoded.diagnostics.is_empty() and decoded.warnings.size() == 3, "Scene decoding fills missing fields and aggregates warnings separately from errors")
+	for warning in decoded.warnings:
+		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == doc.uid and warning.file == files[warning.node_id] and warning.field in ["properties.visible", "properties.opacity", "properties.cells"] and warning.line == _line(missing[warning.node_id], '"properties"'), "Default warning locates the node, file and missing field's parent line")
+	for id in decoded.document.ids():
+		var node := decoded.document.node(id)
+		check(node.props.is_read_only(), "Decoded scene freezes property dictionary: " + id)
+		if node.type == &"terrain": check(node.props.cells.is_read_only(), "Decoded terrain freezes its cells")
+	terrain.properties["unknown"] = true
+	for fill_missing in [false, true]:
+		parsed = NodeCodec.parse_node(NodeCodec.write(terrain), files.terrain, fill_missing)
+		check(parsed.node == null and _has(parsed.diagnostics, "UNKNOWN_PROPERTY"), "Unknown property is rejected with and without default filling")
+	var large := _document()
+	var cells: Dictionary[Vector2i, bool] = {}
+	for y in 100:
+		for x in 100: cells[Vector2i(x, y)] = true
+	var tx := SceneTransaction.new(large, "10000 格规范文本")
+	SceneOps.resize_grid(tx, 100, 100)
+	SceneOps.add_node(tx, "staticEntity", &"terrain")
+	tx.set_value("terrain", "cells", cells)
+	check(tx.validate().is_empty(), "10000 terrain cells fit a 100 by 100 grid")
+	tx.commit().apply(large)
+	text = NodeCodec.text(large.node("terrain"))
+	check(text.split("\n").size() <= cells.size() + 50, "10000 cells stay within the text line bound")
+	check(text.contains("\t\t\t[0, 0],\n"), "Cell coordinate occupies one indented line")
+	check(text.contains('"color": [0.5, 0.5, 0.5]'), "RGB color occupies one line")
+	parsed = NodeCodec.parse_node(text)
+	check(parsed.node != null and parsed.node.props == large.node("terrain").props and NodeCodec.text(parsed.node) == text, "Large compact cell text roundtrips byte-stably")
+	var empty := NodeTypes.new_node(&"terrain", "terrain", "staticEntity")
+	check(NodeCodec.text(empty).contains('"cells": []'), "Unpainted terrain uses an empty one-line cell array")
+
 func _init() -> void:
 	var doc := _document()
 	for id in doc.ids():
@@ -65,10 +122,10 @@ func _init() -> void:
 		_reject(extra, "UNKNOWN_PROPERTY", "Unknown properties rejected for " + id)
 	var sources := _sources(doc)
 	var path_key := NodeCodec.encode(doc.node("terrain"))
-	path_key.properties["kind_attributes/wall_preset/opacity"] = 0.5
+	path_key.properties["appearance/opacity"] = 0.5
 	var path_error := _reject(path_key, "UNKNOWN_PROPERTY", "Top-level keys containing a nested property path are rejected")
-	check(path_error.diagnostics.size() == 1 and path_error.diagnostics[0].field == "properties.kind_attributes/wall_preset/opacity", "Unknown path key is diagnosed without silently dropping data")
-	check(NodeTypes.has_prop(&"terrain", "kind_attributes") and not NodeTypes.has_prop(&"terrain", "kind_attributes/wall_preset/opacity") and NodeTypes.spec(&"terrain", "kind_attributes/wall_preset/opacity").name == "opacity", "Top-level property names and nested lookup paths have distinct contracts")
+	check(path_error.diagnostics.size() == 1 and path_error.diagnostics[0].field == "properties.appearance/opacity", "Unknown path key is diagnosed without silently dropping data")
+	check(NodeTypes.has_prop(&"terrain", "opacity") and not NodeTypes.has_prop(&"terrain", "appearance/opacity") and NodeTypes.spec(&"terrain", "appearance/opacity") == null, "Property lookup accepts only registered top-level names")
 	var files := {}
 	for id in sources: files[id] = "nodes/" + id + ".simnode.json"
 	var scene := NodeCodec.decode_scene(doc.uid, sources, files)
@@ -82,8 +139,8 @@ func _init() -> void:
 		if not reordered.has(id): reordered[id] = sources[id]
 	var ordered := NodeCodec.decode_scene(doc.uid, reordered, files)
 	check(ordered.document.ids() == doc.ids(), "Fixed nodes retain registry order even when input order differs")
-	check(scene.document.node("terrain").props.kind_attributes.wall_preset.collision_layer == 1 << 31, "32nd layer bit survives scene decode")
-	check(scene.document.node("terrain").props.kind_attributes.wall_preset.collision_mask == 4294967295, "Full 32-bit mask survives scene decode")
+	check(scene.document.node("terrain").props.collision_layer == 1 << 31, "32nd layer bit survives scene decode")
+	check(scene.document.node("terrain").props.collision_mask == 4294967295, "Full 32-bit mask survives scene decode")
 	for field in NodeCodec.FIELDS:
 		var value := NodeCodec.encode(doc.node("map"))
 		value.erase(field)
@@ -136,27 +193,26 @@ func _init() -> void:
 	check(_has(NodeCodec.decode_scene(doc.uid, missing, files).diagnostics, "MISSING_NODE"), "Incomplete scene rejected")
 	var bad_ref := sources.duplicate()
 	value = NodeCodec.encode(doc.node("terrain"))
-	value.properties.kind_attributes.wall_preset.destroy_event_trigger = "missing"
+	value.properties.destroy_event_trigger = "missing"
 	bad_ref.terrain = JSON.stringify(value, "\t", false, true)
 	scene = NodeCodec.decode_scene(doc.uid, bad_ref, files)
 	check(scene.document == null and _has(scene.diagnostics, "NODE_REFERENCE"), "Cross-node reference rejected at decode boundary")
-	check(scene.diagnostics[0].field == "properties.kind_attributes.wall_preset.destroy_event_trigger" and scene.diagnostics[0].line == _line(bad_ref.terrain, "\"destroy_event_trigger\""), "Cross-node diagnostic points at nested reference")
+	check(scene.diagnostics[0].field == "properties.destroy_event_trigger" and scene.diagnostics[0].line == _line(bad_ref.terrain, "\"destroy_event_trigger\""), "Cross-node diagnostic points at the reference property")
 	value = NodeCodec.encode(doc.node("map"))
 	value.properties.name = ""
 	var raw := JSON.stringify(value, "\t", false, true)
 	var result := NodeCodec.parse_node(raw, "map.json")
 	check(result.diagnostics[0].field == "properties.name" and result.diagnostics[0].line == _line(raw, "\"name\""), "Top-level property line is exact")
 	value = NodeCodec.encode(doc.node("terrain"))
-	value.properties.kind_attributes.wall_preset.opacity = -0.25
+	value.properties.opacity = -0.25
 	raw = JSON.stringify(value, "\t", false, true)
 	result = NodeCodec.parse_node(raw)
-	check(result.diagnostics[0].field == "properties.kind_attributes.wall_preset.opacity" and result.diagnostics[0].line == _line(raw, "\"opacity\""), "Nested struct field line is exact")
+	check(result.diagnostics[0].field == "properties.opacity" and result.diagnostics[0].line == _line(raw, "\"opacity\""), "Flat terrain property line is exact")
 	value = NodeCodec.encode(doc.node("terrain"))
-	value.properties.kind_attributes["ground_preset"] = NodeTypes.spec(&"terrain", "kind_attributes").encode({"ground_preset": TerrainPresets.kind_attributes("ground_preset")}).ground_preset
-	value.properties.kind_attributes.wall_preset.opacity = "bad-wall-opacity"
-	raw = JSON.stringify(value, "\t", false, true)
-	result = NodeCodec.parse_node(raw)
-	check(result.diagnostics[0].line == _line(raw, "bad-wall-opacity"), "Repeated field names do not mislocate nested diagnostic")
+	value.properties.opacity = "bad-opacity"
+	raw = NodeCodec.write({"metadata": {"opacity": "unrelated"}, "node": value})
+	var nested := StrictJson.parse(raw)
+	check(nested.lines["node.properties.opacity"] == _line(raw, "bad-opacity"), "Repeated field names in separate objects have independent line paths")
 	value = NodeCodec.encode(doc.node("terrain"))
 	value.properties.cells[0][1] = "bad-coordinate"
 	raw = JSON.stringify(value, "\t", false, true)
@@ -174,4 +230,5 @@ func _init() -> void:
 	var mismatched := NodeCodec.outline({"terrain-file": sources.terrain})[0]
 	check(mismatched.id == "terrain-file" and not mismatched.ok and mismatched.type.is_empty() and mismatched.parent.is_empty(), "Outline preserves manifest identity and clears metadata when declared id differs")
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
+	_canonical_and_defaults()
 	finish("Node codec")

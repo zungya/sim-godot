@@ -3,7 +3,7 @@ class_name PropertySpec extends RefCounted
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"struct_map": TYPE_DICTIONARY}
+	&"asset_path": TYPE_STRING}
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
 class DecodeError extends RefCounted:
@@ -19,8 +19,8 @@ var max_value := INF
 var exclusive_min := false
 var options := PackedStringArray()
 var targets := PackedStringArray()
-var fields: Array[PropertySpec] = []
-var active_key := ""
+var requires := ""
+var sim := true
 var label := ""
 var group := ""
 var editor: StringName
@@ -63,26 +63,6 @@ func decode(json_value: Variant) -> Variant:
 				if cells.has(point): return _error("PROPERTY_RANGE", "格子坐标重复", "[%d]" % index)
 				cells[point] = true
 			return cells
-		&"struct_map":
-			if not value is Dictionary: return _error("PROPERTY_TYPE", "种类属性副本必须为对象")
-			var attributes: Dictionary[String, Dictionary] = {}
-			for key in value:
-				if typeof(key) != TYPE_STRING: return _error("PROPERTY_TYPE", "种类键必须为字符串")
-				if not key in options: return _error("UNKNOWN_PROPERTY", "未知地形种类：" + key, "." + key)
-				if not value[key] is Dictionary: return _error("PROPERTY_TYPE", "种类属性必须为对象", "." + key)
-				var decoded := {}
-				for field in value[key]:
-					if typeof(field) != TYPE_STRING: return _error("PROPERTY_TYPE", "属性键必须为字符串", "." + key)
-					if _field(field) == null: return _error("UNKNOWN_PROPERTY", "未知属性：" + field, "." + key + "." + field)
-				for spec in fields:
-					if not value[key].has(spec.name): return _error("MISSING_PROPERTY", "缺少属性：" + spec.name, "." + key + "." + spec.name)
-					var item: Variant = spec.decode(value[key][spec.name])
-					if item is DecodeError:
-						item.path = "." + key + "." + spec.name + item.path
-						return item
-					decoded[spec.name] = item
-				attributes[key] = decoded
-			return attributes
 	var error := _runtime_error(value)
 	return value if error == null else error
 
@@ -95,14 +75,6 @@ func encode(value: Variant) -> Variant:
 			cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 			var result: Array = []
 			for cell in cells: result.append([cell.x, cell.y])
-			return result
-		&"struct_map":
-			var result := {}
-			for key in options:
-				if not value.has(key): continue
-				var attributes := {}
-				for spec in fields: attributes[spec.name] = spec.encode(value[key][spec.name])
-				result[key] = attributes
 			return result
 	return value
 
@@ -140,24 +112,6 @@ func _runtime_error(value: Variant) -> DecodeError:
 		&"asset_path":
 			if _asset_pattern.search(value) == null:
 				return _error("PROPERTY_RANGE", "资产路径必须为项目内按内容哈希命名的相对路径")
-		&"struct_map":
-			for key in value:
-				if typeof(key) != TYPE_STRING or not key in options: return _error("UNKNOWN_PROPERTY", "未知地形种类")
-				if typeof(value[key]) != TYPE_DICTIONARY: return _error("PROPERTY_TYPE", "种类属性必须为对象", "." + key)
-				for field in value[key]:
-					if typeof(field) != TYPE_STRING: return _error("PROPERTY_TYPE", "属性键必须为字符串", "." + key)
-					if _field(field) == null: return _error("UNKNOWN_PROPERTY", "未知属性", "." + key + "." + field)
-				for spec in fields:
-					if not value[key].has(spec.name): return _error("MISSING_PROPERTY", "缺少属性", "." + key + "." + spec.name)
-					var error := spec._runtime_error(value[key][spec.name])
-					if error != null:
-						error.path = "." + key + "." + spec.name + error.path
-						return error
-	return null
-
-func _field(field_name: String) -> PropertySpec:
-	for spec in fields:
-		if spec.name == field_name: return spec
 	return null
 
 func _range(value: Variant, lower: float, upper: float) -> String:

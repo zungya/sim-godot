@@ -21,3 +21,15 @@ func revert(doc: SceneDocument) -> void:
 
 func changed_ids() -> PackedStringArray:
 	return PackedStringArray(after.keys())
+
+func merge(next: SceneEdit) -> void:
+	for id in next.before:
+		if not before.has(id):
+			before[id] = next.before[id]
+		if not positions.has(id) and next.positions.has(id) and before[id] != null:
+			positions[id] = next.positions[id]
+		after[id] = next.after[id]
+		if before[id] == null and after[id] == null:
+			before.erase(id)
+			after.erase(id)
+	structural = structural or next.structural

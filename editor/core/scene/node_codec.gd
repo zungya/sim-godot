@@ -7,11 +7,13 @@ const FIELDS := ["format", "version", "id", "type", "parent", "properties"]
 class NodeParseResult extends RefCounted:
 	var node: SceneNode
 	var diagnostics: Array[Diagnostic] = []
+	var warnings: Array[Diagnostic] = []
 	var lines: Dictionary = {}
 
 class SceneDecodeResult extends RefCounted:
 	var document: SceneDocument
 	var diagnostics: Array[Diagnostic] = []
+	var warnings: Array[Diagnostic] = []
 
 static func encode(node: SceneNode) -> Dictionary:
 	var properties := {}
@@ -19,9 +21,34 @@ static func encode(node: SceneNode) -> Dictionary:
 	return {"format": FORMAT, "version": VERSION, "id": node.id, "type": String(node.type), "parent": node.parent, "properties": properties}
 
 static func text(node: SceneNode) -> String:
-	return JSON.stringify(encode(node), "\t", false, true) + "\n"
+	return write(encode(node))
 
-static func parse_node(source: String, file := "") -> NodeParseResult:
+static func write(value: Variant) -> String:
+	return _write(value, 0) + "\n"
+
+static func _write(value: Variant, depth: int) -> String:
+	var indent := "\t".repeat(depth)
+	var child_indent := indent + "\t"
+	var parts := PackedStringArray()
+	match typeof(value):
+		TYPE_DICTIONARY:
+			if value.is_empty(): return "{}"
+			for key in value:
+				parts.append(child_indent + JSON.stringify(key, "", false, true) + ": " + _write(value[key], depth + 1))
+			return "{\n" + ",\n".join(parts) + "\n" + indent + "}"
+		TYPE_ARRAY:
+			if value.is_empty(): return "[]"
+			var numeric := true
+			for item in value:
+				if typeof(item) not in [TYPE_INT, TYPE_FLOAT]:
+					numeric = false
+					break
+			for item in value: parts.append(_write(item, depth + 1))
+			if numeric: return "[" + ", ".join(parts) + "]"
+			return "[\n" + child_indent + (",\n" + child_indent).join(parts) + "\n" + indent + "]"
+	return JSON.stringify(value, "", false, true)
+
+static func parse_node(source: String, file := "", fill_missing := false) -> NodeParseResult:
 	var result := NodeParseResult.new()
 	var parsed := StrictJson.parse(source)
 	result.lines = parsed.lines
@@ -60,7 +87,14 @@ static func parse_node(source: String, file := "") -> NodeParseResult:
 	for spec in NodeTypes.props(type):
 		var path := "properties." + spec.name
 		if not value.properties.has(spec.name):
-			_issue(result, "MISSING_PROPERTY", "缺少属性：" + spec.name, path, file, node.id)
+			if fill_missing:
+				node.props[spec.name] = spec.default.duplicate(true) if spec.kind == &"cells" else spec.default
+				var warning := Diagnostic.create("PROPERTY_DEFAULTED", "读取时缺少属性「%s」，已补默认值。" % spec.name, node.id, path)
+				warning.severity = &"warning"
+				warning.file = file
+				warning.line = field_line(result.lines, path)
+				result.warnings.append(warning)
+			else: _issue(result, "MISSING_PROPERTY", "缺少属性：" + spec.name, path, file, node.id)
 			continue
 		var decoded: Variant = spec.decode(value.properties[spec.name])
 		if decoded is PropertySpec.DecodeError: _issue(result, decoded.code, decoded.message, path + decoded.path, file, node.id)
@@ -79,11 +113,15 @@ static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) ->
 	var line_tables := {}
 	for id in sources:
 		var file: String = files[id] if files.has(id) else ""
-		var parsed := parse_node(sources[id], file)
+		var parsed := parse_node(sources[id], file, true)
 		line_tables[id] = parsed.lines
 		for diagnostic in parsed.diagnostics:
 			diagnostic.scene_uid = uid
 			diagnostic.node_id = id
+		for warning in parsed.warnings:
+			warning.scene_uid = uid
+			warning.node_id = id
+		result.warnings.append_array(parsed.warnings)
 		result.diagnostics.append_array(parsed.diagnostics)
 		if parsed.node == null: continue
 		if parsed.node.id != id:
@@ -104,7 +142,9 @@ static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) ->
 	for diagnostic in result.diagnostics:
 		diagnostic.file = files[diagnostic.node_id] if files.has(diagnostic.node_id) else ""
 		if line_tables.has(diagnostic.node_id): diagnostic.line = field_line(line_tables[diagnostic.node_id], diagnostic.field)
-	if result.diagnostics.is_empty(): result.document = document
+	if result.diagnostics.is_empty():
+		for id in document.ids(): document.node(id).freeze()
+		result.document = document
 	return result
 
 static func outline(sources: Dictionary) -> Array[Dictionary]:

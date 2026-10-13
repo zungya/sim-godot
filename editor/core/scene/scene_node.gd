@@ -15,7 +15,7 @@ func clone() -> SceneNode:
 	copy.revision = revision
 	return copy
 
-func value(path: String) -> Variant:
-	var result: Variant = props
-	for part in path.split("/"): result = result[part]
-	return result
+func freeze() -> void:
+	for spec in NodeTypes.props(type):
+		if spec.kind == &"cells": props[spec.name].make_read_only()
+	props.make_read_only()

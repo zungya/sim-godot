@@ -5,7 +5,7 @@ static func occupancy_conflict(doc: SceneDocument, node_id: String, cells: Dicti
 	for id in doc.ids():
 		var other := doc.node(id)
 		if id == node_id or other.type != &"terrain" or other.props.kind.is_empty(): continue
-		var bits: int = layer_bits & other.props.kind_attributes[other.props.kind].collision_layer
+		var bits: int = layer_bits & other.props.collision_layer
 		if bits == 0: continue
 		for cell in cells:
 			if other.props.cells.has(cell): return conflict_info(cell, bits, id, other.props.name)

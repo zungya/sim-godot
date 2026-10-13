@@ -12,25 +12,25 @@ static func add_node(tx: SceneTransaction, parent: String, type: StringName) -> 
 
 static func set_terrain_kind(tx: SceneTransaction, id: String, kind: String) -> void:
 	if not tx.set_value(id, "kind", kind): return
-	var node := tx.node(id)
-	if kind.is_empty() or node.props.kind_attributes.has(kind): return
-	var attributes: Dictionary = node.props.kind_attributes.duplicate(true)
-	attributes[kind] = TerrainPresets.kind_attributes(kind)
-	tx.set_value(id, "kind_attributes", attributes)
-
-static func set_kind_attribute(tx: SceneTransaction, id: String, field: String, value: Variant) -> void:
-	var node := tx.node(id)
-	tx.set_value(id, "kind_attributes/" + node.props.kind + "/" + field, value)
+	if kind.is_empty(): return
+	var attributes := TerrainPresets.kind_attributes(kind)
+	for name in attributes: tx.set_value(id, name, attributes[name])
 
 static func edit_cells(tx: SceneTransaction, id: String, add: Array[Vector2i], remove: Array[Vector2i]) -> void:
-	var size := tx.grid_size()
 	var cells: Dictionary = tx.node(id).props.cells.duplicate(true)
-	for cell in remove:
-		if TerrainRules.contains(size, cell): cells.erase(cell)
-	for cell in add:
-		if TerrainRules.contains(size, cell): cells[cell] = true
+	for cell in remove: cells.erase(cell)
+	for cell in add: cells[cell] = true
 	tx.set_value(id, "cells", cells)
 
 static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	tx.set_value("grid", "columns", columns)
 	tx.set_value("grid", "rows", rows)
+	var view := tx.preview()
+	var size := view.grid_size()
+	for id in view.ids():
+		var item := view.node(id)
+		if item.type != &"terrain": continue
+		var cells: Dictionary = item.props.cells.duplicate(true)
+		for cell in cells.keys():
+			if not TerrainRules.contains(size, cell): cells.erase(cell)
+		tx.set_value(id, "cells", cells)

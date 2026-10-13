@@ -28,6 +28,7 @@ static func create(name: String, basemap_path: String, image_size: Vector2i, mea
 	grid.props.cell_m = cell_m
 	grid.props.columns = columns
 	grid.props.rows = rows
+	for id in document.ids(): document.node(id).freeze()
 	return document
 
 func node(id: String) -> SceneNode:
