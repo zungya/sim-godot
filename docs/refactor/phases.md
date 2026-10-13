@@ -16,6 +16,7 @@
    ```sh
    SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
    SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh --native   # 阶段要求时
+   SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh scene_model editor_state   # 开发中只跑受影响的检查
    ```
 
    环境没有桌面时，在报告中注明未运行 `--native`，由验收方补跑。
@@ -35,9 +36,21 @@
 - 测试只使用公共 API 与真实输入事件。测试中不出现 `对象._成员`，测试套件自身的辅助方法除外。
 - 自动测试使用临时项目目录，不写入 `tests/fixtures/`。
 - 新增或删除检查脚本时，同步更新 `tools/verify.sh` 中的 `task_checks` 与原生检查列表。
+- 验证按需运行，不要每次都跑全套：
+  - 开发过程中只运行受影响的检查：`./tools/verify.sh <名称…>`；
+  - 阶段结束时运行一次完整的 `./tools/verify.sh`（headless，并行，约 10 秒）；
+  - `--native`（约 1 分钟，会弹出窗口并移动鼠标）只在本阶段修改了 `editor/ui`、`editor/workspace.gd`、`editor/application.gd` 或输入处理时运行；
+  - `--display`（约 1 分钟，窗口会反复进入全屏）只在修改了 `window_controller.gd` 或显示设置时运行。
+- 测试保持精简，只留能发现问题的断言：
+  - 每条验收标准用能证明它的最少断言覆盖；
+  - 同一性质取一个代表值加边界值，不为多组等价数据或多个窗口尺寸重复断言；
+  - 循环里的检查在循环结束后断言一次，不要每轮断言；
+  - 不输出截图；不为已删除或即将删除的旧模块写测试。
 - 每个阶段结束时，`verify.sh` 全部通过，日志中没有 `SCRIPT ERROR:` / `ERROR:`。
 
 ## 基线
+
+`scene_codec`、`project_store` 两组在阶段 3b 验收后删除：它们测试的旧模块已冻结并将在阶段 4 删除，对应行为由阶段 1、2 的新测试覆盖。
 
 重构前 `verify.sh`（headless）全部通过，各组检查数如下。`project` 组会扫描全部资源，检查数随脚本数量自然变化，不参与比较；其余组用于判断迁移是否丢失检查。
 
@@ -315,9 +328,10 @@
    - `tests/scenes/workspace_preview.gd` 改为通过 `ProjectController` 创建地图；
    - 删除 `tests/fixtures/workspace/` 下的 v1 `project.sim.json`、`scenes/`、`assets/`，保留 `example.png` 与 README，并更新 README。
 9. **测试**：
-   - 删除 `verify_scene_codec.gd`、`verify_project_store.gd`（已由阶段 1、2 的测试取代）；
+   - `verify_scene_codec.gd`、`verify_project_store.gd` 已在阶段 3b 验收后删除；
    - 改写其余 UI / 集成测试，使其只使用公共 API；
-   - 原有覆盖点逐条保留，只有与行为变化 B1–B18 冲突的断言按新行为修改。
+   - 每个套件覆盖的行为都要保留，只有与行为变化 B1–B19 冲突的断言按新行为修改；
+   - 改写时按通用规则精简：同一行为在多个窗口尺寸或多组等价数据上的重复断言，合并为一个代表用例加一个边界用例；删除截图输出。被合并或删除的覆盖点在阶段报告中列出。
 
 **验收标准**
 
@@ -420,7 +434,7 @@
   - 每次按键只触发一次（用计数断言）。
 - [ ] Undo / Redo 菜单在无可撤销内容时禁用。
 - [ ] 没有当前文档或当前文档损坏时，表中要求「当前文档正常」的动作都不可用，按对应的快捷键不报错。
-- [ ] `verify.sh` 与 `--native` 全部通过。
+- [ ] `verify.sh`、`--native` 与 `--display` 全部通过（本阶段修改了 F10 / F11 的处理）。
 
 ---
 

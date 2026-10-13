@@ -491,7 +491,7 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) -> SceneDecodeResult
 	# sources / files 的键是清单中的节点 id；解析出的 id 必须等于键（NODE_ID）
 	# 依次：逐节点 parse_node(fill_missing = true) → 结构与场景规则 → put_node（固定节点按注册顺序，对象按清单顺序）→ 冻结节点
-	# 结果含 document、diagnostics（错误）、warnings；有错误时 document 为 null
+	# 结果含 document、diagnostics（错误）、warnings；有错误时 document 为 null，warnings 为空
 static func outline(sources: Dictionary) -> Array[Dictionary]
 	# 损坏场景树用：[{id, type, parent, ok}]，只做严格 JSON 解析与外层字段读取，不推测类型
 	# id 始终是清单键（文件身份）；文本中声明的 id 与键不一致时 ok = false

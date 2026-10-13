@@ -4,15 +4,25 @@ set -euo pipefail
 
 task_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 task_native=false
+task_display=false
+task_selected=()
+
+task_usage() {
+  printf 'Usage: %s [--native] [--display] [suite ...]\n' "$0"
+  printf '  no suite names   run every headless suite, several at a time\n'
+  printf '  suite ...        run only the named suites, e.g. scene_model editor_state\n'
+  printf '  --native         also run the desktop-window variants of the selected suites\n'
+  printf '  --display        also run the window-mode transitions (slow; toggles fullscreen)\n'
+  printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
+}
+
 for task_arg in "$@"; do
   case "$task_arg" in
     --native) task_native=true ;;
-    --help|-h)
-      printf 'Usage: %s [--native]\n' "$0"
-      printf 'SIM_FRONT_GODOT selects the Godot executable; --native also checks desktop windows.\n'
-      exit 0
-      ;;
-    *) printf 'Unknown argument: %s\n' "$task_arg" >&2; exit 2 ;;
+    --display) task_display=true ;;
+    --help|-h) task_usage; exit 0 ;;
+    -*) printf 'Unknown argument: %s\n' "$task_arg" >&2; exit 2 ;;
+    *) task_selected+=("$task_arg") ;;
   esac
 done
 
@@ -28,16 +38,45 @@ if [[ ! -x "$task_godot" ]]; then
   exit 2
 fi
 
+task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state)
+# Suites with a desktop-window variant; names ending in ":flag" pass --native to the script.
+task_native_checks=(grid_calibration:flag grid_window_layout map_tabs scene_layers:flag scene_context:flag terrain_panel:flag terrain_editing:flag terrain_shapes:flag terrain_inspector:flag terrain_occupancy:flag node_document_ui:flag scene_documents editor_state)
+
+if [[ "${#task_selected[@]}" -gt 0 ]]; then
+  for task_name in "${task_selected[@]}"; do
+    if [[ " ${task_checks[*]} " != *" $task_name "* ]]; then
+      printf 'Unknown suite: %s\nAvailable: %s\n' "$task_name" "${task_checks[*]}" >&2
+      exit 2
+    fi
+  done
+  task_checks=("${task_selected[@]}")
+fi
+
+task_jobs="${SIM_FRONT_JOBS:-}"
+if [[ -z "$task_jobs" ]]; then
+  task_jobs="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf '4')"
+  if [[ "$task_jobs" -gt 6 ]]; then task_jobs=6; fi
+fi
+
 task_log_dir="$task_root/.godot/verification"
 mkdir -p "$task_log_dir"
 task_failures=0
 
-run_check() {
+# Runs one Godot invocation; the exit status is stored next to the log for later reporting.
+start_check() {
   local task_name="$1"
   shift
-  local task_log="$task_log_dir/$task_name.log"
   local task_status=0
-  "$task_godot" --path "$task_root" "$@" > "$task_log" 2>&1 || task_status=$?
+  "$task_godot" --path "$task_root" "$@" > "$task_log_dir/$task_name.log" 2>&1 || task_status=$?
+  printf '%s\n' "$task_status" > "$task_log_dir/$task_name.status"
+}
+
+report_check() {
+  local task_name="$1"
+  local task_log="$task_log_dir/$task_name.log"
+  local task_status
+  task_status="$(cat "$task_log_dir/$task_name.status")"
+  rm -f "$task_log_dir/$task_name.status"
   if [[ "$task_status" -ne 0 ]] || grep -Eq '(^|[[:space:]])(SCRIPT ERROR:|ERROR:)' "$task_log"; then
     printf 'FAIL %s (exit %s)\n' "$task_name" "$task_status" >&2
     cat "$task_log" >&2
@@ -48,32 +87,42 @@ run_check() {
   fi
 }
 
+run_check() {
+  local task_name="$1"
+  start_check "$@"
+  report_check "$task_name"
+}
+
 run_check import --headless --editor --import --quit
 if [[ "$task_failures" -ne 0 ]]; then
   printf 'Resource import failed; logs: %s\n' "$task_log_dir" >&2
   exit 1
 fi
 
-task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy scene_codec project_store node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state)
+# Headless suites are independent processes with their own temporary folders.
 for task_check in "${task_checks[@]}"; do
-  run_check "$task_check" --headless -s "res://tests/verify_$task_check.gd"
+  while [[ "$(jobs -rp | wc -l)" -ge "$task_jobs" ]]; do sleep 0.05; done
+  start_check "$task_check" --headless -s "res://tests/verify_$task_check.gd" &
+done
+wait
+for task_check in "${task_checks[@]}"; do
+  report_check "$task_check"
 done
 
 if [[ "$task_native" == true ]]; then
-  run_check native_grid_calibration -s res://tests/verify_grid_calibration.gd -- --native
-  run_check native_grid_window_layout -s res://tests/verify_grid_window_layout.gd
-  run_check native_map_tabs -s res://tests/verify_map_tabs.gd
-  run_check native_scene_layers -s res://tests/verify_scene_layers.gd -- --native
-  run_check native_scene_context -s res://tests/verify_scene_context.gd -- --native
-  run_check native_terrain_panel -s res://tests/verify_terrain_panel.gd -- --native
-  run_check native_terrain_editing -s res://tests/verify_terrain_editing.gd -- --native
-  run_check native_terrain_shapes -s res://tests/verify_terrain_shapes.gd -- --native
-  run_check native_terrain_inspector -s res://tests/verify_terrain_inspector.gd -- --native
-  run_check native_terrain_occupancy -s res://tests/verify_terrain_occupancy.gd -- --native
-  run_check native_node_document_ui -s res://tests/verify_node_document_ui.gd -- --native
-  run_check native_scene_documents -s res://tests/verify_scene_documents.gd
+  for task_entry in "${task_native_checks[@]}"; do
+    task_check="${task_entry%%:*}"
+    if [[ " ${task_checks[*]} " != *" $task_check "* ]]; then continue; fi
+    if [[ "$task_entry" == *":flag" ]]; then
+      run_check "native_$task_check" -s "res://tests/verify_$task_check.gd" -- --native
+    else
+      run_check "native_$task_check" -s "res://tests/verify_$task_check.gd"
+    fi
+  done
+fi
+
+if [[ "$task_display" == true ]]; then
   run_check native_display -s res://tests/verify_display.gd -- --native
-  run_check native_editor_state -s res://tests/verify_editor_state.gd
 fi
 
 printf 'Verification complete: %s failed suites. Logs: %s\n' "$task_failures" "$task_log_dir"

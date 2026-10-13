@@ -74,11 +74,13 @@ ProjectStore 保留旧 revision 与未使用资产，当前不进行垃圾回收
 项目根目录运行：
 
 ```sh
-./tools/verify.sh
-./tools/verify.sh --native
+./tools/verify.sh                            # 全部 headless 检查，并行运行
+./tools/verify.sh scene_model editor_state   # 只运行指定的检查
+./tools/verify.sh --native                   # 另外运行所选检查的桌面窗口版本
+./tools/verify.sh --native --display         # 再加上窗口模式切换检查
 ```
 
-[verify.sh](../tools/verify.sh) 先导入资源，再顺序运行全部二十一组 headless 检查。`--native` 额外运行十三组桌面窗口检查，会创建临时窗口、切换窗口模式，并移动鼠标验证原生树按钮、右键菜单、地形预设、单元格选区、检查器、同层占位、节点文本 UI 和文档保存流程，需要桌面环境。脚本可以从其他工作目录调用，自动定位项目根目录。
+[verify.sh](../tools/verify.sh) 先导入资源，再并行运行 headless 检查（并行数可用 `SIM_FRONT_JOBS` 设置）；给出检查名时只运行这些检查。`--display` 运行窗口模式切换检查，窗口会反复进入全屏，只在修改窗口控制或显示设置时需要。`--native` 额外运行所选检查的桌面窗口版本，会创建临时窗口，并移动鼠标验证原生树按钮、右键菜单、地形预设、单元格选区、检查器、同层占位、节点文本 UI 和文档保存流程，需要桌面环境。脚本可以从其他工作目录调用，自动定位项目根目录。
 
 可执行程序优先使用 `SIM_FRONT_GODOT`，其次使用 PATH 中的 `godot`；macOS 还会查找默认安装位置：
 
@@ -119,8 +121,6 @@ godot --path . -s res://tests/verify_node_document_ui.gd -- --native
 | [verify_terrain_shapes.gd](../tests/verify_terrain_shapes.gd) | 直线各方向与端点、空心矩形 / 退化形状 / 网格边界、固定起点预览替换、Esc / 相机取消、同层整次拒绝与内部占位、Inspector / 文本同步、本地保存往返和原生工具栏布局 |
 | [verify_terrain_inspector.gd](../tests/verify_terrain_inspector.gd) | 各种类的 Layer / Mask / 单元格地形摧毁默认值、组合属性隔离、种类切换与卸载恢复、名称、坐标折叠与更新、显隐双向同步、RGB 与透明度、Layer / Mask 32 位、Priority、摧毁参数和事件引用空菜单 / 选取 / 清除 / 类型与地图限制、筛选、跨地图状态及原生颜色和布局 |
 | [verify_terrain_occupancy.gd](../tests/verify_terrain_occupancy.gd) | Layer 位交集、第 32 位、种类与节点身份、隐藏 / 透明 / Mask / Priority、未加载选区、整笔划与矩形拒绝、加载 / 切换 / 改 Layer 的状态回滚、释放占位、缓存种类属性、网格外保留坐标、地图隔离及提示栏 |
-| [verify_scene_codec.gd](../tests/verify_scene_codec.gd) | 各节点往返、严格 JSON、类型 / 范围 / 必需字段、不可变身份、地形坐标 / RGB / 32 位掩码、事件引用、名称重复、同层占位、校准关系、多节点草稿统一验证、失败不修改模型 |
-| [verify_project_store.gd](../tests/verify_project_store.gd) | 清单与逐节点保存、资产复制 / 复用、便携重开、地图顺序、写入失败和外部内容修改、缺失 / 损坏文件、路径与符号链接约束、原始文本保留 |
 | [verify_node_document_ui.gd](../tests/verify_node_document_ui.gd) | CodeEdit 行号 / 光标保持、程序绑定不产生编辑信号、错误行、日志清空保留诊断、筛选、点击定位信号、节点错误颜色不受显隐影响；中心 Script / 2D 模式、画布常驻与输入隔离、独立 Output、原生大小窗口布局 |
 | [verify_scene_documents.gd](../tests/verify_scene_documents.gd) | 真实应用中的 Inspector / 文本双向同步、草稿验证 / 应用 / 放弃、保存及重新打开、所有地图修改标记、Output 定位、未保存关闭决定、全项目 Revert、外部修改冲突与损坏源文本恢复 |
 | [verify_document_edgecases.gd](../tests/verify_document_edgecases.gd) | 图片尺寸 Apply 拒绝、非当前地图的显隐与保存状态、损坏节点不被漏存、恢复模式全原文保留 / 放弃 / 修复、外部变化时干净项目自动重读和脏项目保留、删除损坏场景后的诊断退出 |
