@@ -61,3 +61,20 @@ func flash(msg: String) -> void:
 func set_dirty(dirty: bool) -> void:
 	$HBox/DirtyLbl.text = "● Modified" if dirty else "● Ready"
 	$HBox/DirtyLbl.add_theme_color_override("font_color", Color("dcc28e") if dirty else EditorStyle.GREEN)
+
+var _context: EditorContext
+
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.notice.connect(flash)
+	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
+	context.documents_changed.connect(_refresh_document)
+	context.active_document_changed.connect(_refresh_document)
+	_refresh_document()
+
+func _refresh_document() -> void:
+	set_map_active(_context.active != null)
+	set_dirty(_context.is_project_dirty())
+	if _context.active != null and not _context.active.is_broken():
+		var grid := _context.active.document.grid_size()
+		set_map_size(grid.x, grid.y)

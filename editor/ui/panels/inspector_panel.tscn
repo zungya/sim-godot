@@ -60,7 +60,7 @@ disabled = true
 metadata/title = "结构属性 Script Properties"
 
 [node name="Title" type="Label" parent="Scroll/Form/NodeFields"]
-text = "结构属性 · 文本可编辑"
+text = "节点属性"
 theme_type_variation = "DimLabel"
 
 [node name="Value" type="Label" parent="Scroll/Form/NodeFields"]

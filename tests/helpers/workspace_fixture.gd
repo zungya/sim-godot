@@ -14,3 +14,4 @@ static func isolate(preview: WorkspacePreview, suite: VerifySuite) -> void:
 		copy.store_buffer(FileAccess.get_file_as_bytes("res://tests/fixtures/workspace/example.png"))
 		copy.close()
 	preview.image_path = path
+	preview.project_root = folder

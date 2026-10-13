@@ -1,104 +1,92 @@
-class_name InspectorPanel
-extends VBoxContainer
-
-signal terrain_property_changed(id: String, preset: String, property: String, value: Variant)
-signal terrain_name_changed(id: String, value: String)
-signal script_requested(id: String)
-signal node_name_changed(id: String, value: String)
-signal node_visibility_changed(id: String, value: bool)
+## Name and visibility are the first property rows migrated to transactions.
+class_name InspectorPanel extends VBoxContainer
 
 @onready var filter_edit: LineEdit = $FilterEdit
-@onready var terrain: TerrainInspector = $Scroll/Form/Terrain
 @onready var name_edit: LineEdit = $Scroll/Form/NodeName/Value
 @onready var visible_check: CheckBox = $Scroll/Form/NodeVisibility/Value
 @onready var structured_fields: Label = $Scroll/Form/NodeFields/Value
-var _selected_id := ""
-var _terrain_active := false
-var _map_info := false
-var _map := {}
-var _node_name := ""
+var _context: EditorContext
+# Binding keys and immutable node reference belong to the displayed controls.
+var _session: DocumentSession
+var _node: SceneNode
 
 func _ready() -> void:
 	filter_edit.text_changed.connect(func(_text: String) -> void: _filter())
-	terrain.property_changed.connect(func(property: String, value: Variant) -> void:
-		terrain_property_changed.emit(_selected_id, terrain.preset_id, property, value))
-	terrain.name_submitted.connect(func(value: String) -> void: terrain_name_changed.emit(_selected_id, value))
-	$ObjectRow/Script.pressed.connect(func() -> void: script_requested.emit(_selected_id))
+	$ObjectRow/Script.pressed.connect(func() -> void: _context.reveal(_session.uid, _node.id))
 	name_edit.text_submitted.connect(func(_value: String) -> void: _submit_name())
 	name_edit.focus_exited.connect(_submit_name)
-	visible_check.toggled.connect(func(value: bool) -> void: node_visibility_changed.emit(_selected_id, value))
+	visible_check.toggled.connect(func(value: bool) -> void:
+		_context.edit_in(_session, "修改显隐", SceneOps.set_visible.bind(_node.id, value)))
 
-func inspect(m: Dictionary, id: String) -> void:
-	var changed := not is_same(_map, m) or _selected_id != id
-	_map = m
-	_selected_id = id if not m.is_empty() else ""
-	var item := MapLayers.find_item(m, id)
-	_terrain_active = TerrainRegion.is_terrain(item)
-	_map_info = id in ["", "map", "image", "grid"]
-	terrain.visible = _terrain_active
-	if _terrain_active:
-		terrain.bind(m, id)
-	else:
-		terrain.clear_context()
-	$ObjectRow.visible = not m.is_empty()
-	$ResourcePath.visible = not m.is_empty()
-	$Scroll.visible = not m.is_empty()
-	$EmptyState.visible = m.is_empty()
-	filter_edit.editable = not m.is_empty()
-	$ObjectRow/Script.disabled = m.is_empty()
-	if m.is_empty():
-		filter_edit.text = ""
-		$ResourcePath.text = ""
-		$ObjectRow/ObjectName.text = ""
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.project_changed.connect(_refresh)
+	context.active_document_changed.connect(_refresh)
+	context.selection_changed.connect(func(_id: String) -> void:
+		_submit_name()
+		_refresh())
+	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
+		if session == context.active: _refresh())
+	context.document_replaced.connect(func(session: DocumentSession) -> void:
+		if session == context.active: _refresh())
+	context.documents_changed.connect(_refresh)
+	context.edit_rejected.connect(func(_issues: Array[Diagnostic]) -> void: _refresh(true))
+	context.diagnostics.changed.connect(_refresh)
+	context.commit_pending_requested.connect(_submit_name)
+	_refresh()
+
+func _refresh(force := false) -> void:
+	var node := _context.selected_node()
+	var changed := force or node != _node or _session != _context.active
+	_session = _context.active
+	_node = node
+	$EmptyState.visible = node == null
+	$ObjectRow.visible = node != null
+	$ResourcePath.visible = node != null
+	$Scroll.visible = node != null
+	filter_edit.editable = node != null
+	$ObjectRow/Script.disabled = node == null
+	$Scroll/Form/Terrain.hide()
+	if node == null:
+		name_edit.editable = false
 		return
-	var key := "map" if id.is_empty() else id
-	var document: Dictionary = SceneCodec.encode_node(m, key)
-	var node_titles := {"image": "底图", "grid": "Grid (%d × %d)" % [m.w, m.h], "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "signal": "Signal"}
-	var properties: Dictionary = document.get("properties", {})
-	_node_name = str(properties.get("name", item.get("name", str(m.get("name", "")) if key == "map" else node_titles.get(key, key))))
-	$ObjectRow/ObjectName.text = str(item.name) if _terrain_active else _node_name
-	if changed:
-		$ResourcePath.text = "节点文档 · 尚未保存"
-		$ResourcePath.tooltip_text = "保存项目后生成与此节点对应的文本文件"
-	if changed or not name_edit.has_focus(): name_edit.text = _node_name
-	name_edit.editable = key == "map" or not item.is_empty()
-	var visibility_supported := MapLayers.supports_visibility(m, key)
-	visible_check.disabled = not visibility_supported
-	visible_check.set_pressed_no_signal(MapLayers.is_local_visible(m, key))
-	visible_check.tooltip_text = "节点自身可见性；父节点隐藏时不会覆盖此值" if visibility_supported else "此逻辑节点没有可见性属性"
-	structured_fields.text = JSON.stringify(document.get("properties", document), "  ")
-	%MapName.text = str(m.get("name", ""))
-	%MapSize.text = "%d × %d" % [m.w, m.h]
-	%CellSize.text = "%s m · %.3f px" % [str(m.cell_m), m.cell]
-	%CellCount.text = str(int(m.w) * int(m.h))
-	%ImageSize.text = "%d × %d px" % [m.image_size.x, m.image_size.y]
-	%ImageOffset.text = "(%.2f, %.2f) px" % [m.image_offset.x, m.image_offset.y]
-	_filter()
-
-func set_document_status(path: String, dirty: bool, diagnostics: Array[Dictionary]) -> void:
-	if _map.is_empty(): return
+	var has_name := NodeTypes.has_prop(node.type, "name")
+	$ObjectRow/ObjectName.text = node.props.name if has_name else node.id
+	name_edit.editable = has_name
+	if changed: name_edit.text = node.props.name if has_name else node.id
+	var has_visibility := NodeTypes.has_prop(node.type, "visible")
+	visible_check.disabled = not has_visibility
+	visible_check.set_pressed_no_signal(node.props.visible if has_visibility else false)
+	var fields := PackedStringArray()
+	for property in NodeTypes.props(node.type): fields.append("%s: %s" % [property.name, str(node.props[property.name])])
+	structured_fields.text = "\n".join(fields)
+	var document := _session.document
+	var grid := document.grid_size()
+	var image := document.node("image")
+	%MapName.text = document.display_name()
+	%MapSize.text = "%d × %d" % [grid.x, grid.y]
+	%CellSize.text = "%s m · %.3f px" % [str(document.node("grid").props.cell_m), document.cell_px()]
+	%CellCount.text = str(grid.x * grid.y)
+	%ImageSize.text = "%d × %d px" % [image.props.size.x, image.props.size.y]
+	%ImageOffset.text = "(%.2f, %.2f) px" % [image.props.offset.x, image.props.offset.y]
+	var path: String = _context.project_root.path_join(_session.files[node.id]) if _session.files.has(node.id) else "节点文档 · 尚未保存"
 	var errors := 0
-	for diagnostic in diagnostics:
-		if diagnostic.get("severity", "error") == "error": errors += 1
-	var status := " · %d 个错误" % errors if errors > 0 else (" (*)" if dirty else "")
-	$ResourcePath.text = (path if not path.is_empty() else "节点文档 · 尚未保存") + status
+	for issue in _context.diagnostics.for_node(_session.uid, node.id):
+		if issue.severity == &"error": errors += 1
+	$ResourcePath.text = path + (" · %d 个错误" % errors if errors > 0 else (" (*)" if _session.is_dirty() else ""))
 	$ResourcePath.tooltip_text = $ResourcePath.text
-	$ResourcePath.add_theme_color_override("font_color", Color("f08b8b") if errors > 0 else (Color("e6b47c") if dirty else EditorStyle.TEXT_DIM))
-	$ObjectRow/Script.tooltip_text = "打开此节点的 JSON 文档" + status
+	_filter()
 
 func _filter() -> void:
 	var query := filter_edit.text.strip_edges().to_lower()
 	for row in $Scroll/Form.get_children():
-		if row == terrain:
-			row.visible = _terrain_active
-			terrain.filter_properties(query)
-		else:
-			var applicable := not _terrain_active
-			if row.name not in ["NodeName", "NodeVisibility", "NodeFields"]:
-				applicable = applicable and _map_info
-			row.visible = applicable and (query.is_empty() or query in str(row.get_meta("title", "")).to_lower() or (row.name == "NodeFields" and query in structured_fields.text.to_lower()))
+		var applicable := _node != null and row.name != "Terrain"
+		if row.name == "NodeName": applicable = applicable and name_edit.editable
+		elif row.name == "NodeVisibility": applicable = applicable and not visible_check.disabled
+		elif row.name != "NodeFields": applicable = applicable and _node.id in ["map", "image", "grid"]
+		row.visible = applicable and (query.is_empty() or query in str(row.get_meta("title", "")).to_lower() or (row.name == "NodeFields" and query in structured_fields.text.to_lower()))
 
 func _submit_name() -> void:
-	if not _map.is_empty() and not _terrain_active and name_edit.editable and name_edit.text != _node_name:
-		node_name_changed.emit(_selected_id, name_edit.text)
-		name_edit.text = _node_name
+	if _node == null or not name_edit.editable: return
+	if name_edit.text.strip_edges() == _node.props.name: return
+	_context.edit_in(_session, "修改名称", SceneOps.rename.bind(_node.id, name_edit.text))

@@ -36,7 +36,7 @@ func _ready() -> void:
 	save_button.pressed.connect(func() -> void: save_requested.emit())
 	clear_context()
 
-func set_document(path: String, text: String, dirty: bool = false, diagnostics: Array[Dictionary] = []) -> void:
+func set_document(path: String, text: String, dirty: bool = false, diagnostics: Array[Diagnostic] = [], editable := true) -> void:
 	_path = path
 	_updating = true
 	if editor.text != text:
@@ -45,18 +45,18 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 		editor.text = text
 		editor.set_caret_line(mini(line, editor.get_line_count() - 1))
 		editor.set_caret_column(column)
-	editor.editable = true
+	editor.editable = editable
 	_updating = false
 	path_label.text = path if not path.is_empty() else "节点文档 · 尚未保存到磁盘"
 	path_label.tooltip_text = path_label.text
 	var errors := 0
 	for diagnostic in diagnostics:
-		if str(diagnostic.get("severity", "error")) == "error": errors += 1
+		if diagnostic.severity == "error": errors += 1
 	status_label.text = "%d 个错误" % errors if errors > 0 else ("未保存 (*)" if dirty else "已同步")
 	status_label.add_theme_color_override("font_color", Color("f08b8b") if errors > 0 else (Color("e6b47c") if dirty else EditorStyle.GREEN))
 	status_label.tooltip_text = "文本通过校验后才会更新 Inspector；保存项目将写入全部节点文档。"
-	apply_button.disabled = false
-	discard_button.disabled = not dirty and diagnostics.is_empty()
+	apply_button.disabled = not editable
+	discard_button.disabled = not editable or (not dirty and diagnostics.is_empty())
 	reload_button.disabled = path.is_empty()
 	save_button.disabled = false
 	_mark_diagnostics(diagnostics)
@@ -81,19 +81,19 @@ func focus_diagnostic(line: int) -> void:
 	editor.center_viewport_to_caret()
 	editor.grab_focus()
 
-func _mark_diagnostics(diagnostics: Array[Dictionary]) -> void:
+func _mark_diagnostics(diagnostics: Array[Diagnostic]) -> void:
 	for line in _diagnostic_lines:
 		if line < editor.get_line_count(): editor.set_line_background_color(line, Color.TRANSPARENT)
 	_diagnostic_lines.clear()
 	for diagnostic in diagnostics:
-		var line := int(diagnostic.get("line", 0)) - 1
+		var line := diagnostic.line - 1
 		if line >= 0 and line < editor.get_line_count():
-			editor.set_line_background_color(line, Color(0.8, 0.16, 0.16, 0.2) if diagnostic.get("severity", "error") == "error" else Color(0.8, 0.5, 0.16, 0.15))
+			editor.set_line_background_color(line, Color(0.8, 0.16, 0.16, 0.2) if diagnostic.severity == "error" else Color(0.8, 0.5, 0.16, 0.15))
 			_diagnostic_lines.append(line)
 
 func _on_editor_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.is_command_or_control_pressed():
-		if event.keycode == KEY_ENTER:
+		if event.keycode == KEY_ENTER and editor.editable:
 			apply_requested.emit()
 			editor.accept_event()
 		elif event.keycode == KEY_S:

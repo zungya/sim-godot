@@ -4,6 +4,14 @@
 
 后续实现遵循项目根目录的 [AGENTS.md 开发约定](../AGENTS.md)，新增节点和属性必须完整接入文本、Inspector、校验与持久化。
 
+## 重构检查点 4a
+
+当前应用的文档状态与项目 IO 已接入 [EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 是组装根；场景树、Inspector 的名称 / 显隐、页签、修改标记与保存流程已迁移。其余面板和画布继续按 [phases.md](refactor/phases.md) 的阶段 4 实施，下面绑定旧实现的条款在重构完成前由 [design.md](refactor/design.md) 覆盖。
+
+竖切验证运行 `./tools/verify.sh --native workspace_slice`，覆盖实际应用中的节点选择、Inspector 编辑、撤销 / 重做、保存重开，以及关闭、Revert 和外部修改处理。其他旧 UI 测试尚待改写，4a 的失败清单见 [阶段报告](refactor/reports/phase-4a.md)。
+
+F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。4a 的 Script 为只读文本，画布与校准入口待后续迁移。
+
 ## 修改入口
 
 | 修改内容 | 入口 |

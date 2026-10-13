@@ -3,6 +3,7 @@ class_name WorkspacePreview
 extends Control
 
 @export_file("*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp") var image_path := "res://tests/fixtures/workspace/example.png"
+@export_dir var project_root := "user://workspace_preview_v2"
 @export var measure_start := Vector2(110, 330)
 @export var measure_end := Vector2(110, 514)
 @export var real_length_m := 150.0
@@ -25,25 +26,25 @@ func _ready() -> void:
 	if not calculated.ok:
 		_fail(calculated.error)
 		return
-	var folder := ProjectSettings.globalize_path(image_path).get_base_dir()
-	if not application.project_manager.open_project(folder):
-		_fail("无法打开测试底图所在目录。")
+	var folder := ProjectSettings.globalize_path(project_root)
+	if DirAccess.make_dir_recursive_absolute(folder) != OK or not application.project_manager.open_project(folder):
+		_fail("无法打开预览项目目录。")
 		return
-	if FileAccess.file_exists(folder.path_join(ProjectStore.MANIFEST)):
-		application.workspace.viewport_workspace.output_panel.log_message("Development preview · restored saved project")
-		get_window().title = "sim-front — Workspace Preview"
-		return
-	var draft := GridCalibration.make_draft(image_path, ImageTexture.create_from_image(image))
-	for key in ["w", "h", "cell", "cell_m", "meters_per_pixel"]:
-		draft[key] = calculated[key]
-	draft.grid_visible = true
-	draft.measure_start = measure_start
-	draft.measure_end = measure_end
-	draft.real_length_m = real_length_m
-	draft.image_offset = image_offset
-	application.workspace.set_map(draft)
-	application.workspace.map_view.reset_view.call_deferred()
-	application.workspace.viewport_workspace.output_panel.log_message("Development preview · %s · %d × %d · %s m / cell" % [draft.name, draft.w, draft.h, str(draft.cell_m)])
+	var workspace := application.workspace
+	if workspace.context.documents.is_empty():
+		var draft := SceneDocument.create(image_path.get_file().get_basename(), NodeTypes.spec(&"Basemap", "path").default,
+			image.get_size(), measure_start, measure_end, real_length_m, cell_length_m, calculated.w, calculated.h)
+		var tx := SceneTransaction.new(draft, "底图偏移")
+		tx.set_value("image", "offset", image_offset)
+		var errors := tx.validate()
+		if not errors.is_empty():
+			_fail(errors[0].message)
+			return
+		var change := tx.commit()
+		if change != null: change.apply(draft)
+		if not workspace.project_controller.create_map(draft, ProjectSettings.globalize_path(image_path)):
+			_fail("无法创建预览地图。")
+			return
 	get_window().title = "sim-front — Workspace Preview"
 
 func _fail(message: String) -> void:

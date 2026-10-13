@@ -25,9 +25,7 @@ const MAP_ICON = preload("res://editor/ui/icons/file_scene.svg")
 const INFO_ICON = preload("res://editor/ui/icons/help.svg")
 var _bottom_height := 174.0
 var _script_active := false
-var _map_count := 0
-var _current_map := -1
-var _project_active := false
+var _context: EditorContext
 var _terrain_return_index := 2
 var _terrain_return_collapsed := false
 
@@ -36,60 +34,42 @@ func _ready() -> void:
 		return
 	map_tabs.tab_selected.connect(_on_map_tab_selected)
 	map_tabs.tab_button_pressed.connect(func(index: int) -> void:
-		if index == _current_map:
+		if index == _context.documents.find(_context.active):
 			info_requested.emit())
 	%FocusButton.pressed.connect(func() -> void: focus_requested.emit())
 	bottom_dock.collapsed_changed.connect(_on_bottom_collapsed)
 
-func set_maps(maps: Array[Dictionary], states: Array[Dictionary], current: int) -> void:
-	_map_count = maps.size()
-	_current_map = current
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.project_changed.connect(_update_tabs)
+	context.documents_changed.connect(_update_tabs)
+	context.active_document_changed.connect(_update_tabs)
+	context.source_requested.connect(func(_line: int) -> void: show_script())
+	context.output_requested.connect(show_output)
+	_update_tabs()
+
+func _update_tabs() -> void:
 	map_tabs.set_block_signals(true)
 	map_tabs.clear_tabs()
-	map_tabs.deselect_enabled = maps.is_empty()
-	for index in maps.size():
-		map_tabs.add_tab(_tab_title(maps[index], states[index].get("dirty", false)), MAP_ICON)
+	map_tabs.deselect_enabled = _context.active == null
+	for session in _context.documents:
+		var index := map_tabs.tab_count
+		map_tabs.add_tab(session.display_name() + (" (*)" if session.is_dirty() else ""), MAP_ICON)
 		map_tabs.set_tab_icon_max_width(index, 16)
-		update_map_details(index, maps[index])
-		if index == current:
-			map_tabs.set_tab_button_icon(index, INFO_ICON)
+		map_tabs.set_tab_tooltip(index, session.display_name())
+		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
 	map_tabs.add_tab("+")
-	map_tabs.set_tab_tooltip(_map_count, "创建新地图")
-	map_tabs.set_tab_disabled(_map_count, not _project_active)
-	map_tabs.current_tab = current
+	map_tabs.set_tab_tooltip(_context.documents.size(), "创建新地图")
+	# Calibration is migrated after checkpoint 4a.
+	map_tabs.set_tab_disabled(_context.documents.size(), true)
+	map_tabs.current_tab = _context.documents.find(_context.active)
 	map_tabs.set_block_signals(false)
-	if current >= 0:
-		map_tabs.ensure_tab_visible(current)
-	$SceneHeader/HBox/ScenePath.visible = maps.is_empty()
-	if maps.is_empty():
-		show_2d()
-
-func set_project_active(active: bool) -> void:
-	_project_active = active
-	if map_tabs.tab_count > _map_count:
-		map_tabs.set_tab_disabled(_map_count, not active)
-
-func set_dirty(index: int, map_name: String, value: bool) -> void:
-	if index >= 0 and index < _map_count:
-		map_tabs.set_tab_title(index, map_name + (" (*)" if value else ""))
-
-func update_map_details(index: int, m: Dictionary) -> void:
-	if index >= 0 and index < _map_count:
-		map_tabs.set_tab_tooltip(index, "%s\n%d × %d · 每格 %s m" % [m.name, m.w, m.h, str(m.cell_m)])
-
-func _tab_title(m: Dictionary, dirty: bool) -> String:
-	return str(m.get("name", "Untitled map")) + (" (*)" if dirty else "")
+	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)
+	$SceneHeader/HBox/ScenePath.visible = _context.documents.is_empty()
+	if _context.documents.is_empty(): show_2d()
 
 func _on_map_tab_selected(index: int) -> void:
-	if index == _map_count:
-		# The + tab is an action; it never replaces the current map selection.
-		map_tabs.set_block_signals(true)
-		map_tabs.current_tab = _current_map
-		map_tabs.set_block_signals(false)
-		if _project_active:
-			new_map_requested.emit()
-	elif index >= 0 and index != _current_map:
-		map_selected.emit(index)
+	_context.activate(_context.documents[index])
 
 func set_distraction_free(enabled: bool) -> void:
 	bottom_dock.visible = not enabled

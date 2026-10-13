@@ -1,0 +1,143 @@
+class_name ProjectController extends Node
+
+var _context: EditorContext
+var _fingerprint := ""
+var _manifest_ok := false
+
+func setup(context: EditorContext) -> void:
+	_context = context
+
+func open(root: String) -> void:
+	_context.diagnostics.clear_prefix("")
+	_context.basemaps.clear()
+	var project := ProjectStorage.load_project(root)
+	_fingerprint = project.fingerprint
+	_manifest_ok = project.manifest_ok
+	_context.diagnostics.set_channel("project", project.diagnostics)
+	var sessions: Array[DocumentSession] = []
+	for scene in project.scenes:
+		var session := DocumentSession.new()
+		session.uid = scene.uid
+		session.document = scene.document
+		session.manifest_name = scene.name
+		session.files = scene.files.duplicate()
+		session.disk_texts = scene.texts.duplicate()
+		var issues := scene.diagnostics.duplicate()
+		if not session.is_broken():
+			session.saved_state = session.history.state_id() if scene.warnings.is_empty() else -1
+			var asset_error := _context.basemaps.load(root, session.document)
+			if asset_error != null: issues.append(asset_error)
+		_context.diagnostics.set_channel("scene:" + session.uid, issues)
+		_context.diagnostics.set_channel("load:" + session.uid, scene.warnings)
+		sessions.append(session)
+	_context.open_project(root, sessions, project.current_scene)
+	_context.log_message.emit("项目已打开 · " + root, &"info")
+
+func save() -> bool:
+	_context.commit_pending_requested.emit()
+	if not _manifest_ok:
+		_context.output_requested.emit()
+		return false
+	for session in _context.documents:
+		if session.is_broken():
+			_context.notice.emit("场景已损坏，修复后才能保存项目。")
+			_context.output_requested.emit()
+			return false
+	for session in _context.documents:
+		if not _context.apply_drafts(session).is_empty():
+			_context.output_requested.emit()
+			return false
+	var scenes: Array[SceneSnapshot] = []
+	for session in _context.documents:
+		var scene := SceneSnapshot.new()
+		scene.uid = session.uid
+		scene.document = session.document
+		scene.files = session.files
+		scene.texts = session.disk_texts
+		scenes.append(scene)
+	var current := "" if _context.active == null else _context.active.uid
+	var result := ProjectStorage.save_project(_context.project_root, scenes, current, _fingerprint)
+	if not result.ok:
+		_failure(result.diagnostics)
+		return false
+	_fingerprint = result.fingerprint
+	_context.mark_saved(result)
+	_context.log_message.emit("项目已保存", &"info")
+	_context.notice.emit("项目已保存")
+	return true
+
+func revert() -> void:
+	open(_context.project_root)
+
+func check_external_changes() -> void:
+	if _context.project_root.is_empty(): return
+	if ProjectStorage.fingerprint(_context.project_root) == _fingerprint: return
+	_context.commit_pending_requested.emit()
+	if not _context.is_project_dirty():
+		revert()
+		return
+	var disk := ProjectStorage.load_project(_context.project_root)
+	var previous := {}
+	for session in _context.documents: previous[session.uid] = session
+	var errors: Array[Diagnostic] = []
+	for scene in disk.scenes:
+		if not previous.has(scene.uid):
+			for id in scene.texts: errors.append(_external(scene.uid, id, scene.files[id]))
+			continue
+		var session: DocumentSession = previous[scene.uid]
+		var ids := session.disk_texts.keys()
+		for id in scene.texts:
+			if not id in ids: ids.append(id)
+		for id in ids:
+			if not session.disk_texts.has(id) or not scene.texts.has(id) or session.disk_texts[id] != scene.texts[id]:
+				errors.append(_external(scene.uid, id, scene.files[id] if scene.files.has(id) else session.files[id]))
+		previous.erase(scene.uid)
+	for session: DocumentSession in previous.values():
+		for id in session.disk_texts: errors.append(_external(session.uid, id, session.files[id]))
+	if errors.is_empty(): errors.append(_external("", "", ProjectStorage.MANIFEST))
+	_failure(errors)
+
+func create_map(draft: SceneDocument, source_path: String) -> bool:
+	var asset := ProjectStorage.import_asset(_context.project_root, source_path)
+	if not asset.ok:
+		_failure(asset.diagnostics)
+		return false
+	var names := PackedStringArray()
+	for session in _context.documents: names.append(session.display_name())
+	var name := draft.display_name()
+	var suffix := 2
+	while name in names:
+		name = "%s (%d)" % [draft.display_name(), suffix]
+		suffix += 1
+	var tx := SceneTransaction.new(draft, "创建地图")
+	tx.set_value("image", "path", asset.relative_path)
+	SceneOps.rename(tx, "map", name)
+	var errors := tx.validate()
+	if not errors.is_empty():
+		_failure(errors)
+		return false
+	var change := tx.commit()
+	if change != null: change.apply(draft)
+	_context.basemaps.put(asset.relative_path, asset.image)
+	var session := DocumentSession.new()
+	session.uid = draft.uid
+	session.document = draft
+	session.manifest_name = name
+	_context.add_document(session)
+	_context.log_message.emit("地图已创建 · " + name, &"info")
+	return true
+
+func delete_map(session: DocumentSession) -> void:
+	_context.remove_document(session)
+
+func _external(uid: String, id: String, relative: String) -> Diagnostic:
+	var issue := Diagnostic.create("EXTERNAL_CHANGE", "项目文件已被外部修改，请重新读取后再保存。", id)
+	issue.scene_uid = uid
+	issue.file = _context.project_root.path_join(relative)
+	return issue
+
+func _failure(errors: Array[Diagnostic]) -> void:
+	_context.diagnostics.set_channel("project", errors)
+	_context.log_message.emit(errors[0].message, &"error")
+	_context.notice.emit(errors[0].message)
+	_context.output_requested.emit()

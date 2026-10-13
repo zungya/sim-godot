@@ -11,9 +11,11 @@
 [ext_resource type="PackedScene" path="res://editor/ui/workspace/grid_init_window.tscn" id="grid_init_window"]
 [ext_resource type="PackedScene" path="res://editor/ui/workspace/grid_size_dialog.tscn" id="grid_size_dialog"]
 [ext_resource type="PackedScene" path="res://editor/ui/workspace/new_map_dialog.tscn" id="new_map_dialog"]
-[ext_resource type="Script" path="res://editor/controllers/terrain_controller.gd" id="terrain_controller"]
+[ext_resource type="Script" path="res://editor/state/editor_context.gd" id="context"]
+[ext_resource type="Script" path="res://editor/state/editor_actions.gd" id="actions"]
+[ext_resource type="Script" path="res://editor/controllers/project_controller.gd" id="project_controller"]
 
-[ext_resource type="Script" path="res://editor/controllers/scene_document_controller.gd" id="scene_documents"]
+[ext_resource type="Script" path="res://editor/controllers/script_controller.gd" id="script_controller"]
 
 [node name="EditorWorkspace" type="Control" unique_id=277142436]
 layout_mode = 3
@@ -89,8 +91,14 @@ theme_type_variation = &"StatusBarBar"
 unique_name_in_owner = true
 script = ExtResource("8")
 
-[node name="TerrainController" type="Node" parent="."]
-script = ExtResource("terrain_controller")
+[node name="EditorContext" type="Node" parent="."]
+script = ExtResource("context")
+
+[node name="EditorActions" type="Node" parent="."]
+script = ExtResource("actions")
+
+[node name="ProjectController" type="Node" parent="."]
+script = ExtResource("project_controller")
 
 [node name="InfoDialog" type="AcceptDialog" parent="." unique_id=448658790]
 size = Vector2i(440, 220)
@@ -112,5 +120,5 @@ theme = ExtResource("editor_theme")
 ok_button_text = "删除"
 cancel_button_text = "取消"
 
-[node name="SceneDocumentController" type="Node" parent="."]
-script = ExtResource("scene_documents")
+[node name="ScriptController" type="Node" parent="."]
+script = ExtResource("script_controller")

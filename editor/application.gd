@@ -14,24 +14,24 @@ var _pending_action := ""
 func _ready() -> void:
 	project_manager.project_opened.connect(_enter_project)
 	%BackButton.pressed.connect(request_project_manager)
-	%SaveButton.pressed.connect(func() -> void: workspace.save_project())
+	%SaveButton.pressed.connect(func() -> void: workspace.project_controller.save())
 	workspace.menu_bar.project_manager_requested.connect(request_project_manager)
-	workspace.menu_bar.save_project_requested.connect(func() -> void: workspace.save_project())
+	workspace.menu_bar.save_project_requested.connect(func() -> void: workspace.project_controller.save())
 	workspace.menu_bar.quit_requested.connect(request_quit)
 	workspace.discard_project_requested.connect(request_revert)
-	workspace.reload_project_requested.connect(request_revert)
-	workspace.project_dirty_changed.connect(func(dirty: bool) -> void:
+	workspace.context.documents_changed.connect(func() -> void:
+		var dirty := workspace.context.is_project_dirty()
 		%SaveButton.text = "Save project *" if dirty else "Save project"
 		%SaveButton.tooltip_text = "保存所有场景和节点文件 · Command/Ctrl+S")
 	unsaved_dialog.add_button("放弃修改并继续", false, "discard")
 	unsaved_dialog.confirmed.connect(func() -> void:
-		if workspace.save_project(): _continue_pending())
+		if workspace.project_controller.save(): _continue_pending())
 	unsaved_dialog.custom_action.connect(func(action: StringName) -> void:
 		if action == &"discard":
 			unsaved_dialog.hide()
 			_continue_pending())
 	unsaved_dialog.canceled.connect(func() -> void: _pending_action = "")
-	revert_dialog.confirmed.connect(workspace.discard_project)
+	revert_dialog.confirmed.connect(workspace.project_controller.revert)
 	get_tree().auto_accept_quit = false
 	get_window().close_requested.connect(request_quit)
 	show_project_manager()
@@ -57,8 +57,8 @@ func request_quit() -> void:
 	_request_transition("quit")
 
 func _request_transition(action: String) -> void:
-	workspace.scene_documents.flush_inspector_edits()
-	if not current_project.is_empty() and workspace.has_unsaved_changes():
+	workspace.context.commit_pending_requested.emit()
+	if not current_project.is_empty() and workspace.context.is_project_dirty():
 		_pending_action = action
 		unsaved_dialog.dialog_text = "项目有未保存的场景或文本修改。\n保存后继续、放弃修改，或取消当前操作。"
 		unsaved_dialog.popup_centered()
@@ -76,12 +76,12 @@ func _continue_pending() -> void:
 
 func request_revert() -> void:
 	if current_project.is_empty(): return
-	workspace.scene_documents.flush_inspector_edits()
-	if workspace.has_unsaved_changes():
+	workspace.context.commit_pending_requested.emit()
+	if workspace.context.is_project_dirty():
 		revert_dialog.dialog_text = "放弃全部未保存修改，并重新读取磁盘上的项目？\n新建但未保存的场景也会移除。"
 		revert_dialog.popup_centered()
 	else:
-		workspace.discard_project()
+		workspace.project_controller.revert()
 
 func show_project_manager() -> void:
 	unsaved_dialog.hide()
@@ -102,5 +102,5 @@ func _input(event: InputEvent) -> void:
 		return
 	var primary: bool = event.meta_pressed if OS.get_name() == "macOS" else event.ctrl_pressed
 	if primary and not event.alt_pressed and event.keycode == KEY_S:
-		workspace.save_project()
+		workspace.project_controller.save()
 		get_viewport().set_input_as_handled()

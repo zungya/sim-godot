@@ -38,9 +38,9 @@ if [[ ! -x "$task_godot" ]]; then
   exit 2
 fi
 
-task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state)
+task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state workspace_slice)
 # Suites with a desktop-window variant; names ending in ":flag" pass --native to the script.
-task_native_checks=(grid_calibration:flag grid_window_layout map_tabs scene_layers:flag scene_context:flag terrain_panel:flag terrain_editing:flag terrain_shapes:flag terrain_inspector:flag terrain_occupancy:flag node_document_ui:flag scene_documents editor_state)
+task_native_checks=(grid_calibration:flag grid_window_layout map_tabs scene_layers:flag scene_context:flag terrain_panel:flag terrain_editing:flag terrain_shapes:flag terrain_inspector:flag terrain_occupancy:flag node_document_ui:flag scene_documents editor_state workspace_slice:flag)
 
 if [[ "${#task_selected[@]}" -gt 0 ]]; then
   for task_name in "${task_selected[@]}"; do
