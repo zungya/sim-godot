@@ -106,3 +106,9 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh -
 
 - 没有已知验证失败。应用接入仍属于阶段 4，导出属于阶段 8。
 - 标签 `refactor-p3b`；审查范围 `git diff refactor-p3..refactor-p3b`。本提交包含验收方的设计修订和阶段 3 审查记录；阶段 3b 通过后再进入检查点 4a。
+
+## 阶段 4 首次提交：U1 返工
+
+- `decode_scene` 的解析失败与场景约束失败两条路径均清空 warnings，损坏场景不会提示“已补默认值”。
+- 增加缺少 map.visible 与损坏 Grid JSON / 错误 Grid 类型组合的回归，覆盖两个错误返回位置。
+- `./tools/verify.sh node_codec`：456 checks，0 failures；`git diff --check` 通过。

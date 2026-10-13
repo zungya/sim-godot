@@ -131,7 +131,9 @@ static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) ->
 			diagnostic.line = field_line(parsed.lines, "id")
 			result.diagnostics.append(diagnostic)
 		else: parsed_nodes[id] = parsed.node
-	if not result.diagnostics.is_empty(): return result
+	if not result.diagnostics.is_empty():
+		result.warnings.clear()
+		return result
 	var document := SceneDocument.new()
 	document.uid = uid
 	for id in sources:
@@ -145,6 +147,7 @@ static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) ->
 	if result.diagnostics.is_empty():
 		for id in document.ids(): document.node(id).freeze()
 		result.document = document
+	else: result.warnings.clear()
 	return result
 
 static func outline(sources: Dictionary) -> Array[Dictionary]:

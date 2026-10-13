@@ -70,6 +70,11 @@ func _canonical_and_defaults() -> void:
 	check(NodeTypes.spec(&"terrain", "cells").default.is_empty(), "Default-filled container is not shared with the registry")
 	var decoded := NodeCodec.decode_scene(doc.uid, missing, files)
 	check(decoded.document != null and decoded.diagnostics.is_empty() and decoded.warnings.size() == 3, "Scene decoding fills missing fields and aggregates warnings separately from errors")
+	for damaged_grid in ["{ broken grid", NodeCodec.write(NodeCodec.encode(NodeTypes.new_node(&"Layer", "grid", "map")))]:
+		var broken_sources := missing.duplicate()
+		broken_sources.grid = damaged_grid
+		var broken_scene := NodeCodec.decode_scene(doc.uid, broken_sources, files)
+		check(broken_scene.document == null and not broken_scene.diagnostics.is_empty() and broken_scene.warnings.is_empty(), "Failed parse or scene validation never claims to have filled defaults")
 	for warning in decoded.warnings:
 		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == doc.uid and warning.file == files[warning.node_id] and warning.field in ["properties.visible", "properties.opacity", "properties.cells"] and warning.line == _line(missing[warning.node_id], '"properties"'), "Default warning locates the node, file and missing field's parent line")
 	for id in decoded.document.ids():
