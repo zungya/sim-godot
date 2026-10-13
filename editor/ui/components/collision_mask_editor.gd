@@ -45,7 +45,7 @@ func _style(color: Color) -> StyleBoxFlat:
 	return style
 
 func set_value(next: int) -> void:
-	value = next & 0xFFFFFFFF
+	value = next
 	for bit in buttons.size():
 		buttons[bit].set_pressed_no_signal(bool(value & (1 << bit)))
 

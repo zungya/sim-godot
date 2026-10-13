@@ -1,172 +1,106 @@
-## Document UI must preserve drafts/caret and live diagnostics without owning the model.
+## Source binding, native text operations, retained canvas and independent bottom dock.
 extends VerifySuite
 
-const WorkspaceFixture = preload("res://tests/helpers/workspace_fixture.gd")
+func _init() -> void: call_deferred("_run")
 
-func _type_letter(key: int, unicode_value: int) -> void:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.physical_keycode = key
-	event.unicode = unicode_value
-	event.pressed = true
-	root.push_input(event, true)
-	event.pressed = false
-	root.push_input(event, true)
-	await frames(2)
-
-func _init() -> void:
-	var panel: NodeScriptPanel = load("res://editor/ui/scene/node_script_panel.tscn").instantiate()
-	root.add_child(panel)
-	await process_frame
-	check(bool(panel.editor.get("gutters_draw_line_numbers")), "Document text has visible line numbers")
-	var edits: Array[String] = []
-	panel.text_edited.connect(func(text: String) -> void: edits.append(text))
-	var diagnostics: Array[Dictionary] = [{"severity": "error", "code": "JSON_SYNTAX", "message": "Invalid JSON", "node_id": "map", "file": "/scene/map.json", "line": 2}]
-	panel.set_document("/scene/map.json", "{\n  \"name\": \"Map\"\n}", true, diagnostics)
-	check(edits.is_empty(), "Binding document text does not emit an edit")
-	panel.editor.set_caret_line(1)
-	panel.editor.set_caret_column(4)
-	panel.set_document("/scene/map.json", panel.editor.text, true, diagnostics)
-	check(panel.editor.get_caret_line() == 1 and panel.editor.get_caret_column() == 4, "Refreshing unchanged text preserves the caret")
-	check(panel.status_label.text == "1 个错误" and panel.editor.get_line_background_color(1).a > 0, "Errors are reported and the diagnostic line is colored")
-	panel.focus_diagnostic(2)
-	check(panel.editor.get_caret_line() == 1, "Output diagnostic navigation uses one-based document lines")
-	panel.clear_context()
-	check(not panel.editor.editable and panel.save_button.disabled and panel.editor.text.is_empty(), "Closing context disables editing and clears its text")
-	var output: OutputPanel = load("res://editor/ui/panels/output_panel.tscn").instantiate()
-	root.add_child(output)
-	await process_frame
-	output.output_label.append_text("Legacy editor ready\n")
-	output.set_diagnostics(diagnostics)
-	check("Legacy editor ready" in output.output_label.get_parsed_text() and "Invalid JSON" in output.output_label.get_parsed_text(), "The first structured render retains legacy output")
-	output.log_message("Project saved")
-	output.clear_log()
-	check("Invalid JSON" in output.output_label.get_parsed_text() and "Project saved" not in output.output_label.get_parsed_text() and "Legacy editor ready" not in output.output_label.get_parsed_text(), "Clearing activity logs retains current errors")
-	output.get_node("Tools/Error").button_pressed = false
-	check("Invalid JSON" not in output.output_label.get_parsed_text(), "Error filtering only hides diagnostic display")
-	output.get_node("Tools/Error").button_pressed = true
-	check("Invalid JSON" in output.output_label.get_parsed_text(), "Showing errors restores retained diagnostics")
-	var selected: Array[Dictionary] = []
-	output.diagnostic_selected.connect(func(entry: Dictionary) -> void: selected.append(entry))
-	output.output_label.meta_clicked.emit(diagnostics[0])
-	check(selected.size() == 1 and selected[0].node_id == "map", "Clicking a diagnostic forwards its structured location")
-	output.set_diagnostics([])
-	check("Invalid JSON" not in output.output_label.get_parsed_text(), "Resolved diagnostics disappear")
-	var tree_panel: SceneTreePanel = load("res://editor/ui/panels/scene_tree_panel.tscn").instantiate()
-	root.add_child(tree_panel)
-	await process_frame
-	var m := {"name": "Map", "w": 4, "h": 4, "cell_m": 1, "image_path": "", "scene_items": [], "visibility": {}}
-	tree_panel.refresh(m)
-	var root_row := tree_panel.tree.get_root()
-	check(root_row.get_button_count(0) == 2 and tree_panel._find_by_meta(root_row, "trigger").get_button_count(0) == 1, "Every node offers text while nonvisual rows omit visibility")
-	tree_panel.set_node_diagnostics(diagnostics)
-	MapLayers.set_visible(m, "map", false)
-	tree_panel.update_visibility()
-	check(root_row.get_custom_color(0) == SceneTreePanel.ERROR_COLOR and "Invalid JSON" in root_row.get_tooltip_text(0), "Hidden errored nodes remain red and expose errors")
-	tree_panel.set_node_diagnostics([])
-	check(root_row.get_custom_color(0) != SceneTreePanel.ERROR_COLOR and "Invalid JSON" not in root_row.get_tooltip_text(0), "Resolving an error restores visibility styling and tooltip")
-	var script_ids: Array[String] = []
-	tree_panel.script_requested.connect(func(id: String) -> void: script_ids.append(id))
-	tree_panel._on_visibility_button(root_row, 0, SceneTreePanel.SCRIPT_BUTTON, MOUSE_BUTTON_LEFT)
-	check(script_ids == [""], "Root text button preserves the scene selection key")
-	panel.queue_free()
-	output.queue_free()
-	tree_panel.queue_free()
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start()
+	var id := f.add_node(&"terrain", "wall_preset")
+	f.edit_cells(id, [Vector2i(3, 3)])
 	await frames()
-	var native := "--native" in OS.get_cmdline_user_args()
-	var preview: WorkspacePreview = WorkspaceFixture.create_preview(self)
-	root.add_child(preview)
-	await frames(20)
-	if native:
-		root.mode = Window.MODE_WINDOWED
-	root.size = Vector2i(1440, 900)
-	await frames()
-	var workspace := preview.application.workspace
-	var viewport := workspace.viewport_workspace
-	var view := workspace.map_view
-	var menu := workspace.menu_bar
-	var original_map := view.map
-	var original_texture: Texture2D = view.map.image_texture
-	var view_id := view.get_instance_id()
-	workspace.select_entity("")
-	var manual_view := view.capture_view_state()
-	manual_view.fit = false
-	manual_view.cam = Vector2(72, -18)
-	manual_view.zoom = 0.85
-	view.restore_view_state(manual_view)
-	await frames()
-	var camera := view.capture_view_state()
-	var mode_events: Array[bool] = []
-	viewport.workspace_mode_changed.connect(func(active: bool) -> void: mode_events.append(active))
-	var bottom_height := viewport.bottom_dock.size.y
-	menu.script_tab.pressed.emit()
-	await frames()
-	check(viewport.is_script_active() and viewport.script_panel.is_visible_in_tree() and not view.is_visible_in_tree(), "The top Script button switches the center from canvas to text")
-	check(menu.script_tab.button_pressed and not menu.edit_tab.button_pressed and mode_events == [true], "Script mode synchronizes top button state and reports its mode")
-	check(view.get_instance_id() == view_id and is_same(view.map, original_map) and view.map.image_texture == original_texture, "Entering Script retains the canvas instance, map dictionary and loaded texture")
-	check(view.capture_view_state() == camera and is_equal_approx(viewport.bottom_dock.size.y, bottom_height), "Entering Script preserves camera, selection, view flags and bottom dock height")
-	check(view.is_processing() and view.can_process(), "The hidden canvas remains able to process")
-	view.show_terrain_conflict({"cell": Vector2i(1, 1), "layer": 1, "other_name": "Process probe"})
-	var notice_time: float = view._terrain_notice_time
-	await frames()
-	check(view._terrain_notice_time < notice_time and not view.navigation_hint.tooltip_text.is_empty(), "The hidden canvas actually advances its process timer")
-	view.clear_terrain_notice()
-	check(menu.view_menu.get_item_accelerator(menu.view_menu.get_item_index(1)) == 0 and menu.view_menu.get_item_accelerator(menu.view_menu.get_item_index(2)) == 0, "Script disables the plain G and C menu accelerators")
-	var editor := viewport.script_panel.editor
-	editor.set_caret_line(editor.get_line_count() - 1)
-	editor.set_caret_column(editor.get_line(editor.get_caret_line()).length())
-	editor.grab_focus()
-	var old_text := editor.text
-	await _type_letter(KEY_G, 103)
-	await _type_letter(KEY_C, 99)
-	check(editor.text == old_text + "gc" and view.show_grid == camera.show_grid and view.show_coords == camera.show_coords, "Typing g and c reaches CodeEdit without toggling the background grid or coordinates")
-	var draft := editor.text
-	var caret := Vector2i(editor.get_caret_column(), editor.get_caret_line())
-	menu.edit_tab.pressed.emit()
-	await frames()
-	check(not viewport.is_script_active() and view.is_visible_in_tree() and not viewport.script_panel.visible and menu.edit_tab.button_pressed and not menu.script_tab.button_pressed, "The top 2D button returns to the retained canvas")
-	check(view.get_instance_id() == view_id and view.capture_view_state() == camera and is_same(view.map, original_map) and view.map.image_texture == original_texture, "Returning to 2D restores the same instance, camera, map and texture without rebuilding")
-	check(editor.text == draft and Vector2i(editor.get_caret_column(), editor.get_caret_line()) == caret and root.gui_get_focus_owner() != editor, "Leaving Script preserves its draft and caret while releasing text focus")
-	check(menu.view_menu.get_item_accelerator(menu.view_menu.get_item_index(1)) == KEY_G and menu.view_menu.get_item_accelerator(menu.view_menu.get_item_index(2)) == KEY_C and mode_events == [true, false], "2D restores the grid and coordinate menu accelerators")
+	var viewport := f.workspace.viewport_workspace
+	var panel := viewport.script_panel
+	var view := f.workspace.map_view
+	var texture := view.texture
+	view.zoom_step(1.3)
+	var camera := view.capture_view()
+	var dock := f.workspace.bottom_dock
+	dock.set_current_index(1)
+	var bottom := [dock.current_index, dock.collapsed, dock.size.y]
+	f.context.set_tool(&"terrain_brush")
+	var point := f.cell_point(view, Vector2i(6, 6))
+	await f.move(point)
+	f.mouse_button(point, true)
+	await f.move(f.cell_point(view, Vector2i(8, 6)), root, Vector2.ZERO, true)
+	var original_node := f.context.selected_node()
 	viewport.show_script()
+	f.mouse_button(point, false)
+	check(not view.terrain_tool.active and f.context.selected_node() == original_node, "Entering Script cancels an unfinished canvas preview without committing it")
+	await f.tree_click(id, MOUSE_BUTTON_LEFT, SceneTreePanel.SCRIPT_BUTTON)
+	check(viewport.is_script_active() and panel.editor.text == NodeCodec.text(f.context.selected_node()), "A real tree text-button click reveals the selected node")
+	f.context.reveal(f.context.active.uid, id, 3)
 	await frames()
-	check(editor.text == draft and Vector2i(editor.get_caret_column(), editor.get_caret_line()) == caret, "Returning to Script keeps its unapplied text and caret")
-	workspace.scene_documents.discard_active()
-	if native:
-		DirAccess.make_dir_recursive_absolute("res://.godot/previews")
-	var canvas_resized := false
-	for dimensions in [Vector2i(1440, 900), Vector2i(960, 600), Vector2i(1280, 720)]:
-		var before_resize := view.capture_view_state()
-		var world_center := (Vector2(before_resize.canvas_size) * 0.5 - Vector2(before_resize.cam)) / float(before_resize.zoom)
-		root.size = dimensions
-		await frames(12)
-		var bounds := viewport.script_panel.get_global_rect()
-		var main_workspace: Control = viewport.script_panel.get_parent()
-		for button in viewport.script_panel.get_node("Actions").get_children():
-			check(bounds.grow(1).encloses(button.get_global_rect()), "Script actions fit at " + str(dimensions))
-		check(viewport.script_panel.editor.size.y >= 120, "Script editor has usable center height at " + str(dimensions))
-		check(main_workspace.get_global_rect().grow(1).encloses(bounds) and not bounds.intersects(viewport.bottom_dock.get_global_rect()), "Script occupies the center and leaves bottom diagnostics independent at " + str(dimensions))
-		var resized_view := view.capture_view_state()
-		canvas_resized = canvas_resized or resized_view.canvas_size != before_resize.canvas_size
-		var resized_world_center := (Vector2(resized_view.canvas_size) * 0.5 - Vector2(resized_view.cam)) / float(resized_view.zoom)
-		check(view.get_instance_id() == view_id and is_same(view.map, original_map) and view.map.image_texture == original_texture and world_center.is_equal_approx(resized_world_center) and view.zoom == camera.zoom, "Resizing in Script retains the canvas and the manual camera's map center at " + str(dimensions))
-		check(absf(view.size.x - main_workspace.size.x) < 1 and absf(view.size.y + viewport.toolbar.size.y - main_workspace.size.y) < 1, "The hidden canvas follows central workspace dimensions at " + str(dimensions))
-		if native:
-			root.get_texture().get_image().save_png("res://.godot/previews/node-script-%d.png" % dimensions.x)
-	check(canvas_resized, "A different window aspect ratio changes the hidden canvas layout while Script is active")
-	root.size = Vector2i(1440, 900)
-	await frames()
-	viewport.output_panel.set_diagnostics(diagnostics)
-	workspace.tree_panel.set_node_diagnostics(diagnostics)
+	check(viewport.is_script_active() and panel.editor.editable and panel.editor.text == NodeCodec.text(f.context.selected_node()) and panel.editor.get_caret_line() == 2, "Reveal binds canonical text and source line to the retained editable panel")
+	check(view.is_processing() and view.texture == texture and view.cam == camera.cam and bottom == [dock.current_index, dock.collapsed, dock.size.y], "Script retains canvas processing, camera and texture without changing BottomDock")
+	var edited := {"count": 0}
+	panel.text_edited.connect(func(_text: String) -> void: edited.count += 1)
+	panel.set_document("example", panel.editor.text)
+	check(edited.count == 0 and panel.editor.get_caret_line() == 2, "Unchanged programmatic source binding preserves the caret and emits no edits")
+	var text := NodeCodec.encode(f.context.selected_node())
+	text.properties.name = "Draft terrain"
+	await f.type_text(panel.editor, NodeCodec.write(text))
+	check(f.context.active.drafts.has(id) and panel.editor.text.contains("Draft terrain") and not panel.apply_button.disabled, "Real CodeEdit input creates a draft and enables Apply")
+	await create_timer(0.4).timeout
+	check(f.context.diagnostics.for_node(f.context.active.uid, id).is_empty() and dock.current_index == bottom[0], "Debounced valid input does not switch the bottom page")
+	await f.click(panel.apply_button)
+	check(f.context.selected_node().props.name == "Draft terrain" and f.workspace.inspector.name_edit.text == "Draft terrain", "Apply refreshes model, tree and Inspector")
+	f.context.undo()
+	check(f.context.selected_node().props.name == "terrain" and panel.editor.text == NodeCodec.text(f.context.selected_node()), "Undo keeps visible Script and model synchronized")
+	f.context.redo()
+	viewport.show_2d()
+	await f.click(f.workspace.inspector.get_node("ObjectRow/Script"))
+	check(viewport.is_script_active() and panel.editor.text == NodeCodec.text(f.context.selected_node()), "The Inspector text button uses the same source reveal path")
+	text.properties.name = "Conflict draft"
+	await f.type_text(panel.editor, NodeCodec.write(text))
+	var pending := panel.editor.text
+	await f.type_text(f.workspace.inspector.name_edit, "Inspector change", true)
+	check(f.has_issue("SOURCE_CONFLICT", id) and panel.editor.text == pending and f.context.selected_node().props.name == "Inspector change", "Concurrent Inspector edits preserve the draft and expose a source conflict")
+	await f.click(panel.apply_button)
+	check(f.context.active.drafts.has(id) and f.context.selected_node().props.name == "Inspector change" and viewport.output_panel.is_visible_in_tree(), "Applying a conflicting draft keeps both versions and displays Output")
+	await f.click(panel.discard_button)
+	f.context.undo()
+	var grid_visible := view.show_grid
+	var coords := view.show_coords
+	var zoom := view.zoom
+	panel.editor.release_focus()
+	for code in [KEY_G, KEY_C, KEY_HOME]: f.key(code)
+	check(view.show_grid == grid_visible and view.show_coords == coords and view.zoom == zoom, "Hidden canvas ignores G, C and Home even without text focus")
+	await f.type_text(panel.editor, "{\n bad source")
+	await create_timer(0.4).timeout
+	check(f.has_issue("JSON_SYNTAX", id) and f.row(id).get_custom_color(0) == SceneTreePanel.ERROR_COLOR and f.context.selected_node().props.name == "Draft terrain", "Bad text retains a valid model and marks its row with a located error")
+	var diagnostic := f.context.diagnostics.for_node(f.context.active.uid, id)[0]
+	f.context.reveal(diagnostic.scene_uid, diagnostic.node_id, diagnostic.line)
+	check(panel.editor.get_caret_line() == diagnostic.line - 1, "Diagnostic reveal positions the source caret")
+	var output := viewport.output_panel
+	output.clear_log()
+	check(output.output_label.get_parsed_text().contains("JSON_SYNTAX"), "Clearing activity retains current errors")
+	await f.click(output.get_node("Tools/Error"))
+	check(not output.output_label.get_parsed_text().contains("JSON_SYNTAX") and f.has_issue("JSON_SYNTAX", id), "The error filter hides presentation while retaining the diagnostic")
+	await f.click(output.get_node("Tools/Error"))
+	check(output.output_label.get_parsed_text().contains("JSON_SYNTAX"), "Restoring the error filter shows the retained issue")
+	f.context.select("map")
+	viewport.show_2d()
 	viewport.show_output()
 	await frames()
-	check(viewport.is_script_active() and viewport.script_panel.is_visible_in_tree() and viewport.output_panel.is_visible_in_tree() and viewport.bottom_dock.get_page_count() == 3, "Output remains visible alongside Script without changing the central mode")
-	if native:
-		root.get_texture().get_image().save_png("res://.godot/previews/node-output-1440.png")
-	var before_2d := view.capture_view_state()
+	var label := output.output_label
+	await f.pointer(label.global_position + Vector2(25, label.get_line_offset(1) + 6))
+	check(f.context.selected_id() == id and viewport.is_script_active() and panel.editor.get_caret_line() == diagnostic.line - 1, "Clicking an Output diagnostic reveals its node and source line")
+	await f.click(panel.discard_button)
+	check(not f.context.active.drafts.has(id) and not f.has_issue("JSON_SYNTAX") and panel.editor.text == NodeCodec.text(f.context.selected_node()), "Discard restores current canonical text and clears draft diagnostics")
 	viewport.show_2d()
+	var retained_source := panel.editor.text
+	f.context.edit("Hidden text", SceneOps.rename.bind(id, "Canvas edit"))
+	check(panel.editor.text == retained_source, "Editing with Script hidden does not generate or replace source")
+	viewport.show_script()
+	var center := view.canvas_to_world(view.capture_view().canvas_size * 0.5)
+	var old_size := view.size
+	root.size = Vector2i(960, 640)
 	await frames()
-	check(view.capture_view_state() == before_2d and view.is_visible_in_tree() and viewport.output_panel.is_visible_in_tree(), "Returning to 2D after resizing preserves the updated camera and independent Output")
-	preview.queue_free()
-	await frames()
-	finish("Document UI")
+	check(panel.editor.text == NodeCodec.text(f.context.selected_node()) and panel.editor.size.y > 80 and view.texture == texture, "Showing and resizing Script refreshes text while retaining the canvas resource")
+	check(view.size != old_size and view.canvas_to_world(view.capture_view().canvas_size * 0.5).is_equal_approx(center), "The hidden canvas resizes in Script while retaining the world point at its manual view center")
+	viewport.show_2d()
+	check(view == f.workspace.map_view and view.texture == texture and root.gui_get_focus_owner() != panel.editor, "Returning to 2D keeps the same canvas and releases source focus")
+	f.application.show_project_manager()
+	check(not viewport.is_script_active() and panel.editor.text.is_empty() and view.document == null, "Project close returns to 2D and clears source context")
+	await f.finish("Node document UI")

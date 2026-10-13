@@ -1,0 +1,19 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/inspector_property_group.gd" id="script"]
+[sub_resource type="StyleBoxFlat" id="header"]
+bg_color = Color(0.205, 0.227, 0.278, 1)
+content_margin_left = 7.0
+content_margin_top = 6.0
+content_margin_right = 7.0
+content_margin_bottom = 6.0
+[node name="PropertyGroup" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Header" type="Button" parent="."]
+focus_mode = 0
+toggle_mode = true
+button_pressed = true
+alignment = 0
+theme_override_styles/normal = SubResource("header")
+theme_override_styles/pressed = SubResource("header")
+[node name="Body" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 9

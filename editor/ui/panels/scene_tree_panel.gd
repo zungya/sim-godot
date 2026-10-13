@@ -68,7 +68,12 @@ func _add_branch(parent: TreeItem, id: String) -> void:
 	for child in doc.children(id): _add_branch(row, child)
 
 func _title(node: SceneNode) -> String:
-	return node.props.name if NodeTypes.has_prop(node.type, "name") else node.id
+	if NodeTypes.has_prop(node.type, "name"): return node.props.name
+	if node.id == "grid":
+		var size := _context.active.document.grid_size()
+		return "Grid (%d × %d)" % [size.x, size.y]
+	var titles := {"image": "底图", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "signal": "Signal"}
+	return titles[node.id] if titles.has(node.id) else node.id
 
 func _item(parent: TreeItem, id: String, title: String, visible_property: bool) -> TreeItem:
 	var item := tree.create_item(parent)
@@ -76,7 +81,7 @@ func _item(parent: TreeItem, id: String, title: String, visible_property: bool) 
 	item.set_text(0, title)
 	item.set_metadata(0, id)
 	item.set_meta("state_key", id)
-	item.set_icon(0, EIcons.tex("map" if id == "map" else "node", 16))
+	item.set_icon(0, EIcons.tex("map" if id == "map" else ("file_scene" if id == "image" else ("grid" if id == "grid" else "node")), 16))
 	item.set_text_overrun_behavior(0, TextServer.OVERRUN_TRIM_ELLIPSIS)
 	item.set_custom_minimum_height(25)
 	item.collapsed = _collapsed[id] if _collapsed.has(id) else false
@@ -95,8 +100,19 @@ func _update_rows() -> void:
 			if session.document.supports_visibility(id):
 				var visible: bool = session.document.node(id).props.visible
 				item.set_button(0, VISIBILITY_BUTTON, EIcons.tex("eye" if visible else "eye_off", 16))
+				var inherited := visible and not session.document.is_visible(id)
+				item.set_button_color(0, VISIBILITY_BUTTON, Color(EditorStyle.TEXT_DIM, 0.4) if inherited else EditorStyle.TEXT_DIM)
+				item.set_button_tooltip_text(0, VISIBILITY_BUTTON, ("隐藏" if visible else "显示") + ("（父层已隐藏）" if inherited else ""))
 				color = Color("d6dce8") if session.document.is_visible(id) else Color(EditorStyle.TEXT_DIM, 0.4)
-		var messages := PackedStringArray([item.get_text(0)])
+		var tooltip := item.get_text(0)
+		if not session.is_broken():
+			if id == "map":
+				var size := session.document.grid_size()
+				tooltip += " · %d × %d · %s m / cell" % [size.x, size.y, str(session.document.node("grid").props.cell_m)]
+			elif id == "image": tooltip = session.document.node(id).props.path
+			elif id in ["staticEntity", "dynamicEntity"]: tooltip += " · " + ("静态实体" if id == "staticEntity" else "动态实体")
+			elif session.document.node(id).type == &"terrain": tooltip += " · 地形实体群"
+		var messages := PackedStringArray([tooltip])
 		for issue in _context.diagnostics.for_node(session.uid, id):
 			if issue.severity == &"error":
 				color = ERROR_COLOR
@@ -122,8 +138,9 @@ func _on_context_menu(point: Vector2, button: int) -> void:
 	_context_node = item.get_metadata(0)
 	var actions := NodeTypes.item_types_for(_context_node)
 	if _context_node == "map": actions.append("delete_map")
+	elif _context_node == "grid": actions.append("resize_grid")
 	for action in actions:
-		context_menu.add_item("删除地图" if action == "delete_map" else action)
+		context_menu.add_item("删除地图" if action == "delete_map" else ("重新自定义 Grid…" if action == "resize_grid" else action))
 		context_menu.set_item_metadata(context_menu.item_count - 1, action)
 	if actions.is_empty(): return
 	context_menu.reset_size()
@@ -133,7 +150,7 @@ func _on_context_menu(point: Vector2, button: int) -> void:
 func _on_context_action(index: int) -> void:
 	var action: String = context_menu.get_item_metadata(context_menu.get_item_index(index))
 	context_menu.hide()
-	if action == "delete_map":
+	if action in ["delete_map", "resize_grid"]:
 		context_action_requested.emit(_context_node, action)
 	else:
 		var added := PackedStringArray()

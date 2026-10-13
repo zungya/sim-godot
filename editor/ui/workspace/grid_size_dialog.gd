@@ -17,10 +17,10 @@ func _ready() -> void:
 	confirmed.connect(_apply)
 	close_requested.connect(hide)
 
-func begin(m: Dictionary) -> void:
-	columns_edit.text = str(m.w)
-	rows_edit.text = str(m.h)
-	%MapName.text = str(m.name)
+func begin(document: SceneDocument) -> void:
+	columns_edit.text = str(document.grid_size().x)
+	rows_edit.text = str(document.grid_size().y)
+	%MapName.text = document.display_name()
 	_update_form()
 	popup_centered(Vector2i(480, 300))
 	columns_edit.grab_focus()

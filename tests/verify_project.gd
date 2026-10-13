@@ -63,8 +63,8 @@ func _init() -> void:
 	check(workspace.menu_bar.project_menu.get_item_accelerator(workspace.menu_bar.project_menu.get_item_index(1)) == (primary_modifier | KEY_S), "Save uses Command on macOS and Ctrl elsewhere")
 	check(workspace.grid_init_window.get_node("%NavigationHint").text.contains("Command" if OS.get_name() == "macOS" else "Ctrl"), "Calibration instructions show the platform navigation modifier")
 	check(workspace.bottom_dock.get_node("Body").get_index() < workspace.bottom_dock.get_node("Strip").get_index(), "Bottom tabs are authored below their pages")
-	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(4)) == workspace.menu_bar._window_menu, "Native window mode submenu is connected")
-	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(5)) == workspace.menu_bar._size_menu, "Native window size submenu is connected")
+	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(4)) == workspace.menu_bar.get_node("HBox/Menus/View/WindowMode"), "Native window mode submenu is connected")
+	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(5)) == workspace.menu_bar.get_node("HBox/Menus/View/WindowSize"), "Native window size submenu is connected")
 	var toolbar_copy: Control = load("res://editor/ui/panels/toolbar_panel.tscn").instantiate()
 	check(toolbar_copy.get_node("HBox/SelectBtn").button_group != workspace.toolbar.get_node("HBox/SelectBtn").button_group,
 		"Instanced toolbars do not share selection groups")
@@ -77,24 +77,21 @@ func _init() -> void:
 	for path in paths:
 		check(restored.get_node_or_null(NodePath(path)) != null, "Packing preserves authored nodes: " + path)
 	restored.free()
-	check(workspace.map_view.map.is_empty(), "Resource checks do not inject a preset map")
+	check(workspace.map_view.document == null, "Resource checks do not inject a preset map")
 	check(workspace.map_view.get_parent().name == "CanvasWorkspace" and workspace.viewport_workspace.script_panel.get_parent() == workspace.map_view.get_parent().get_parent(), "Canvas and Script are authored siblings in the central workspace")
 	check(workspace.bottom_dock.get_page_count() == 3 and workspace.bottom_dock.get_page_index(workspace.viewport_workspace.script_panel) == -1, "Script is independent of the three regular bottom pages")
 	# Resource browsing is explicit; startup must not treat editor sources as an open project.
 	workspace.fs_panel.set_project_root("res://")
 	var folder := _find_file(workspace.fs_panel.tree.get_root(), "res://editor")
 	folder.collapsed = true
-	workspace.fs_panel.filter_edit.text = "workspace.gd"
-	workspace.fs_panel.filter_edit.text_changed.emit("workspace.gd")
+	var input := UIFixture.new(self)
+	await input.type_text(workspace.fs_panel.filter_edit, "workspace.gd")
 	check(not folder.collapsed, "File search expands matching folders")
-	workspace.fs_panel.filter_edit.text = ""
-	workspace.fs_panel.filter_edit.text_changed.emit("")
+	await input.type_text(workspace.fs_panel.filter_edit, "")
 	check(folder.collapsed, "Clearing file search restores original folder collapse")
-	workspace.fs_panel.filter_edit.text = "ui"
-	workspace.fs_panel.filter_edit.text_changed.emit("ui")
+	await input.type_text(workspace.fs_panel.filter_edit, "ui")
 	check(_find_file(workspace.fs_panel.tree.get_root(), "res://editor/ui/docks/left_dock.tscn").visible, "Matching a folder keeps its contents visible")
-	workspace.fs_panel.filter_edit.text = ""
-	workspace.fs_panel.filter_edit.text_changed.emit("")
+	await input.type_text(workspace.fs_panel.filter_edit, "")
 	await frames()
 	var height := workspace.bottom_dock.size.y
 	workspace.bottom_dock.set_collapsed(true)

@@ -1,44 +1,28 @@
-## The library selects the one kind applied to the selected terrain group.
-class_name TerrainPanel
-extends VBoxContainer
+## Kind selection is a scene edit; cards only display the selected terrain.
+class_name TerrainPanel extends VBoxContainer
 
-signal preset_selected(preset_id: String)
-@onready var cards := {"ground_preset": %GroundPreset, "floor_preset": %FloorPreset,
-	"wall_preset": %WallPreset}
-var selection_state := {}
-var node_id := ""
+@onready var cards := {"ground_preset": %GroundPreset, "floor_preset": %FloorPreset, "wall_preset": %WallPreset}
+var _context: EditorContext
 
 func _ready() -> void:
 	for id in cards:
 		cards[id].preset_color = TerrainPresets.KINDS[id].color
-		cards[id].pressed.connect(_on_preset_pressed.bind(id))
-	_sync_selection()
+		cards[id].pressed.connect(func() -> void:
+			_context.edit("修改地形种类", SceneOps.set_terrain_kind.bind(_context.selected_id(), id if cards[id].button_pressed else "")))
 
-func set_context(state: Dictionary, id: String) -> void:
-	selection_state = state
-	node_id = id
-	_sync_selection()
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.selection_changed.connect(func(_id: String) -> void: _refresh())
+	context.active_document_changed.connect(_refresh)
+	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
+		if session == context.active and context.selected_id() in edit.changed_ids(): _refresh())
+	context.edit_rejected.connect(func(_issues: Array[Diagnostic]) -> void: _refresh())
+	_refresh()
 
-func selected_preset() -> String:
-	var selected := str(selection_state.get(node_id, ""))
-	return selected if selected in cards else ""
-
-func set_selected_preset(id: String) -> void:
-	if not node_id.is_empty():
-		selection_state[node_id] = id if cards.has(id) else ""
-	_sync_selection()
-
-func _on_preset_pressed(id: String) -> void:
-	if node_id.is_empty():
-		return
-	var selected: String = id if cards[id].button_pressed else ""
-	# Empty selection unloads the kind; the group's coordinate selection is retained.
-	selection_state[node_id] = selected
-	_sync_selection()
-	preset_selected.emit(selected)
-
-func _sync_selection() -> void:
-	var selected := selected_preset()
+func _refresh() -> void:
+	var node := _context.selected_node()
+	var active := node != null and node.type == &"terrain"
 	for id in cards:
-		cards[id].set_pressed_no_signal(id == selected)
-	%SelectionLabel.text = selected if not selected.is_empty() else "未选择"
+		cards[id].disabled = not active
+		cards[id].set_pressed_no_signal(active and node.props.kind == id)
+	%SelectionLabel.text = node.props.kind if active and not node.props.kind.is_empty() else "未选择"

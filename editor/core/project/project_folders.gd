@@ -1,4 +1,4 @@
-## Project folder validation. ProjectStore owns versioned scene and node persistence.
+## Project folder validation. ProjectStorage owns versioned scene and node persistence.
 class_name ProjectFolders
 extends RefCounted
 

@@ -1,156 +1,79 @@
-## End-to-end source/Inspector synchronization, save decisions and repairable errors.
+## Source transactions and project persistence through the real application.
 extends VerifySuite
 
-var sandbox := ""
+func _init() -> void: call_deferred("_run")
 
-func _write(path: String, value: String) -> void:
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(value)
-	file.close()
-
-func _source(ed: EditorWorkspace, key: String, text: String) -> void:
-	ed.scene_documents.show_script(key)
-	ed.viewport_workspace.script_panel.text_edited.emit(text)
-
-func _map(path: String) -> Dictionary:
-	var loaded := BasemapLoader.load_image(path)
-	var m := GridCalibration.make_draft(path, ImageTexture.create_from_image(loaded.image))
-	m.w = 8
-	m.h = 6
-	m.cell = 4.0
-	m.cell_m = 2.0
-	m.meters_per_pixel = 0.5
-	m.grid_visible = true
-	return m
-
-func _init() -> void:
-	sandbox = temp_dir("document_integration")
-	var project := sandbox.path_join("project")
-	DirAccess.make_dir_absolute(project)
-	var path := sandbox.path_join("source.png")
-	var image := Image.create(32, 24, false, Image.FORMAT_RGBA8)
-	image.fill(Color("445f80"))
-	image.save_png(path)
-	var app: EditorApplication = load("res://editor/application.tscn").instantiate()
-	root.add_child(app)
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start()
+	var event := f.add_node(&"eventTrigger")
+	var id := f.add_node(&"terrain", "wall_preset")
+	f.edit_cells(id, [Vector2i(2, 2), Vector2i(3, 2)])
+	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(id, "destroy_event_trigger", event))
+	check(f.workspace.project_controller.save() and f.context.active.files.size() == 11 and f.workspace.fs_panel.tree.get_root().get_child_count() >= 3, "Saving creates individual node files, portable assets and a refreshed FileSystem")
+	var panel := f.workspace.viewport_workspace.script_panel
+	f.context.reveal(f.context.active.uid, id)
 	await frames()
-	app.project_manager.open_project(project)
-	var ed := app.workspace
-	var documents := ed.scene_documents
-	var panel := ed.viewport_workspace.script_panel
-	ed.add_map(_map(path))
-	var m := ed.map_view.map
-	ed.request_tree_action("trigger", "eventTrigger")
-	ed.request_tree_action("staticEntity", "terrain")
-	var item := MapLayers.find_item(m, "item:terrain")
-	TerrainRegion.set_preset(item, "wall_preset", m)
-	TerrainRegion.apply_cells(item, m, [Vector2i(1, 1), Vector2i(2, 1)])
-	TerrainRegion.set_attribute(item, "destroy_event_trigger", "eventTrigger", m)
-	ed.mark_map_changed()
-	check(ed.has_unsaved_changes() and ed._dirty, "Creating and editing a scene marks project and scene dirty")
-	check(ed.save_project(), "Save commits a valid edited project")
-	var manifest_path := project.path_join(ProjectStore.MANIFEST)
-	var manifest := FileAccess.get_file_as_string(manifest_path)
-	check(not ed.has_unsaved_changes() and not ed._dirty and not ed.viewport_workspace.map_tabs.get_tab_title(0).ends_with("(*)"), "Successful save clears all dirty state")
-	check(m.image_path.begins_with(project + "/assets/") and m.image_texture is Texture2D, "Saved runtime scene uses the portable copied basemap")
-	var uid: String = m.scene_uid
-	var session := documents.session
-	check(session.node_paths[uid].size() == 11, "Nine fixed nodes and both placed nodes own individual files")
-	var terrain_path := session.path_for(m, "item:terrain")
-	check(FileAccess.file_exists(terrain_path), "Node paths identify real saved files")
-	check(ed.fs_panel.tree.get_root().get_child_count() >= 3, "FileSystem refresh exposes scene documents and assets")
-	ed.inspector.terrain_name_changed.emit("item:terrain", "Wall group")
-	var text: Dictionary = JSON.parse_string(session.source_for(m, "item:terrain"))
-	check(text.properties.name == "Wall group", "Inspector name edits regenerate the node source")
-	text.properties.name = "Text wall"
-	text.properties.terrain_attributes.wall_preset.opacity = 0.4
-	_source(ed, "item:terrain", JSON.stringify(text, "\t"))
-	panel.apply_requested.emit()
-	item = MapLayers.find_item(m, "item:terrain")
-	check(item.name == "Text wall" and is_equal_approx(TerrainRegion.attributes(item).opacity, 0.4), "Valid source updates runtime properties")
-	check(ed.inspector.terrain.name_edit.text == "Text wall" and is_equal_approx(ed.inspector.terrain.transparency.value, 60.0), "Valid source refreshes terrain Inspector")
-	check(ed.viewport_workspace.is_script_active() and panel.is_visible_in_tree(), "Applying terrain source keeps Script open")
-	check(ed.save_project(), "Applied source can be persisted")
-	manifest = FileAccess.get_file_as_string(manifest_path)
-	terrain_path = session.path_for(m, "item:terrain")
-	var saved_terrain := FileAccess.get_file_as_string(terrain_path)
-	_source(ed, "item:terrain", "{\n  invalid json\n}")
+	var value := NodeCodec.encode(f.context.selected_node())
+	value.properties.name = "Text wall"
+	value.properties.opacity = 0.4
+	await f.type_text(panel.editor, NodeCodec.write(value))
+	await f.click(panel.apply_button)
+	check(f.context.selected_node().props.name == "Text wall" and f.workspace.inspector.row_for("opacity").number.value == 40.0, "Applying valid source updates the generic Inspector")
+	var expected := f.snapshot(f.context.active.document)
+	check(f.workspace.project_controller.save(), "Applied source saves")
+	f.workspace.viewport_workspace.show_2d()
+	f.context.select("map")
+	var files := f.workspace.fs_panel
+	var path: String = f.folder.path_join(f.context.active.files[id])
+	await f.type_text(files.filter_edit, path.get_file())
+	var row := f.find_row(files.tree.get_root(), path)
+	files.tree.scroll_to_item(row)
+	await frames()
+	var area := files.tree.get_item_area_rect(row)
+	await f.pointer(files.tree.get_global_transform_with_canvas() * Vector2(60, area.get_center().y))
+	check(f.context.selected_id() == id and f.workspace.viewport_workspace.is_script_active() and panel.path_label.text == path
+		and f.workspace.left_dock.resource_hint.text.contains(path), "A real FileSystem node-file selection reveals the saved node and resource path")
+	await f.type_text(files.filter_edit, "")
+	var manifest := FileAccess.get_file_as_bytes(f.folder.path_join(ProjectStorage.MANIFEST))
+	await f.type_text(panel.editor, "{\n invalid json")
 	await create_timer(0.4).timeout
-	check(not session.all_diagnostics().is_empty() and session.all_diagnostics()[0].line == 2, "Debounced syntax validation retains the actual source line")
-	var row := ed.tree_panel._find_by_meta(ed.tree_panel.tree.get_root(), "item:terrain")
-	check(row.get_custom_color(0) == SceneTreePanel.ERROR_COLOR, "Invalid node is red in the scene tree")
-	check(item.name == "Text wall" and panel.editor.text.contains("invalid json"), "Invalid source remains editable while the live scene stays valid")
-	check(not ed.save_project() and FileAccess.get_file_as_string(manifest_path) == manifest and FileAccess.get_file_as_string(terrain_path) == saved_terrain, "Invalid source blocks saving without modifying the saved project")
-	check(ed.viewport_workspace.is_script_active() and panel.is_visible_in_tree() and ed.viewport_workspace.output_panel.is_visible_in_tree(), "A failed save reveals Output alongside the active center Script editor")
-	ed.viewport_workspace.output_panel.clear_log()
-	check(ed.viewport_workspace.output_label.get_parsed_text().contains("JSON_SYNTAX"), "Clearing output retains active errors")
-	ed.viewport_workspace.output_panel.diagnostic_selected.emit(session.all_diagnostics()[0])
-	check(panel.editor.get_caret_line() == 1 and ed.viewport_workspace.is_script_active() and panel.is_visible_in_tree(), "Output errors navigate to source line and node")
-	documents.discard_active()
-	check(session.all_diagnostics().is_empty() and not ed.has_unsaved_changes(), "Discarding a bad draft restores the valid saved node and removes errors")
-	text = JSON.parse_string(session.source_for(m, "item:terrain"))
-	text.properties.terrain_attributes.wall_preset.destroy_event_trigger = "missing_trigger"
-	_source(ed, "item:terrain", JSON.stringify(text))
-	panel.apply_requested.emit()
-	check(session.all_diagnostics()[0].code == "EVENT_REFERENCE" and TerrainRegion.attributes(item).destroy_event_trigger == "eventTrigger", "Invalid event references are diagnosed without changing Inspector data")
-	documents.discard_active()
-	var grid_doc: Dictionary = JSON.parse_string(session.source_for(m, "grid"))
-	grid_doc.properties.visible = false
-	_source(ed, "grid", JSON.stringify(grid_doc))
-	panel.apply_requested.emit()
-	check(not ed.map_view.show_grid and not MapLayers.is_local_visible(m, "grid"), "Source visibility wins over saved camera view state")
-	check(ed.save_project(), "Grid visibility changes save")
-	ed.select_entity("")
-	ed.inspector.name_edit.grab_focus()
-	ed.inspector.name_edit.text = "Keyboard map"
-	var save_key := InputEventKey.new()
-	save_key.keycode = KEY_S
-	save_key.pressed = true
-	save_key.meta_pressed = OS.get_name() == "macOS"
-	save_key.ctrl_pressed = OS.get_name() != "macOS"
-	app._input(save_key)
-	check(m.name == "Keyboard map" and not ed.has_unsaved_changes() and ProjectStore.load_project(project).maps[0].name == "Keyboard map", "Keyboard Save commits the focused Inspector field before persistence")
-	app.request_project_manager()
-	check(app.project_manager.visible, "Saved project closes without an unsaved dialog")
-	app.project_manager.open_project(project)
-	m = ed.map_view.map
-	item = MapLayers.find_item(m, "item:terrain")
-	check(ed.maps.size() == 1 and item.name == "Text wall" and item.terrain_cells.size() == 2 and not ed.map_view.show_grid, "Reopening restores nodes, terrain geometry and visibility")
-	check(m.image_texture is Texture2D and not ed.has_unsaved_changes(), "Reopened scene has a real basemap and clean baseline")
-	ed.inspector.terrain_name_changed.emit("item:terrain", "Uncommitted")
-	# Selection must be terrain for its authored inspector signal to be accepted.
-	ed.select_entity("item:terrain")
-	ed.inspector.terrain_name_changed.emit("item:terrain", "Uncommitted")
-	app.request_project_manager()
-	check(app.unsaved_dialog.visible and not app.project_manager.visible, "Closing a dirty project asks how to handle unsaved changes")
-	app.unsaved_dialog.canceled.emit()
-	app.unsaved_dialog.hide()
-	check(ed.has_unsaved_changes() and MapLayers.find_item(m, "item:terrain").name == "Uncommitted", "Canceling close preserves the project and edits")
-	app.request_revert()
-	check(app.revert_dialog.visible, "Revert provides a concrete discard decision")
-	app.revert_dialog.confirmed.emit()
-	app.revert_dialog.hide()
-	m = ed.map_view.map
-	check(MapLayers.find_item(m, "item:terrain").name == "Text wall" and not ed.has_unsaved_changes(), "Revert restores the disk baseline")
-	terrain_path = documents.session.path_for(m, "item:terrain")
-	_write(terrain_path, "{\n broken disk node\n}")
-	ed.select_entity("map")
-	ed.inspector.node_name_changed.emit("map", "External conflict")
-	check(not ed.save_project() and documents.session.io_diagnostics[0].code == "EXTERNAL_CHANGE", "External source edits block overwrite")
-	app.show_project_manager()
-	app.project_manager.open_project(project)
-	m = ed.map_view.map
-	check(ed.maps.size() == 1 and m.w == 8 and m.h == 6, "A damaged node leaves its scene available in recovery mode")
-	check(not documents.session.all_diagnostics().is_empty(), "Corrupt disk source produces active diagnostics")
-	documents.show_script("item:terrain")
-	check(panel.editor.text.contains("broken disk node"), "Reopening keeps damaged original source editable")
-	_source(ed, "item:terrain", saved_terrain)
-	panel.apply_requested.emit()
-	check(documents.session.all_diagnostics().is_empty() and MapLayers.find_item(m, "item:terrain").name == "Text wall", "Repairing damaged source restores its valid scene data")
-	check(ed.save_project(), "Repaired scene persists successfully")
-	app.show_project_manager()
-	app.project_manager.open_project(project)
-	check(not ed.has_unsaved_changes() and documents.session.all_diagnostics().is_empty(), "Repaired project reopens cleanly")
-	app.queue_free()
+	check(f.has_issue("JSON_SYNTAX", id) and not f.workspace.project_controller.save()
+		and FileAccess.get_file_as_bytes(f.folder.path_join(ProjectStorage.MANIFEST)) == manifest, "Invalid drafts block saving and preserve the manifest")
+	check(f.workspace.viewport_workspace.output_panel.is_visible_in_tree() and f.workspace.viewport_workspace.is_script_active(), "A save failure displays Output alongside Script")
+	await f.click(panel.discard_button)
+	check(not f.context.is_project_dirty(), "Discarding a bad draft returns to the saved baseline")
+	value.properties.destroy_event_trigger = "missing"
+	await f.type_text(panel.editor, NodeCodec.write(value))
+	await f.click(panel.apply_button)
+	check(f.has_issue("NODE_REFERENCE", id) and f.context.selected_node().props.destroy_event_trigger == event, "Bad references are rejected without partial application")
+	await f.click(panel.discard_button)
+	# Two nodes' related drafts apply as one transaction.
+	var session := f.context.active
+	var image := NodeCodec.encode(session.document.node("image"))
+	image.properties.real_length_m = session.document.node("image").props.real_length_m * 0.5
+	var grid := NodeCodec.encode(session.document.node("grid"))
+	grid.properties.cell_m = 5.0
+	session.drafts.set_text("image", NodeCodec.write(image), NodeCodec.text(session.document.node("image")))
+	session.drafts.set_text("grid", NodeCodec.write(grid), NodeCodec.text(session.document.node("grid")))
+	var state := session.history.state_id()
+	f.context.select("grid")
+	f.workspace.script_controller.apply()
+	check(session.drafts.is_empty() and session.history.state_id() > state and is_equal_approx(session.document.cell_px(), 10.0), "Related drafts apply together with one history entry")
+	f.context.undo()
+	check(f.snapshot(session.document) == expected, "One undo restores both related nodes")
+	f.context.redo()
+	check(f.workspace.project_controller.save(), "The related transaction persists")
+	expected = f.snapshot(session.document)
+	f.application.request_project_manager()
+	f.application.project_manager.open_project(f.folder)
 	await frames()
-	finish("Scene documents")
+	check(f.snapshot(f.context.active.document) == expected and f.workspace.map_view.texture != null and not f.context.is_project_dirty(), "Save/close/reopen deeply preserves terrain, references and calibration")
+	f.context.reveal(f.context.active.uid, id)
+	await f.type_text(panel.editor, "{ bad")
+	f.application.request_project_manager()
+	check(f.application.unsaved_dialog.visible, "A source-only draft participates in the unsaved close decision")
+	await f.dialog_click(f.application.unsaved_dialog, f.application.unsaved_dialog.get_cancel_button())
+	check(f.context.active.drafts.has(id) and not f.application.project_manager.visible, "Cancel preserves the pending source")
+	await f.click(panel.discard_button)
+	await f.finish("Scene documents")

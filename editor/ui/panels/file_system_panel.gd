@@ -7,7 +7,7 @@ signal resource_selected(path: String)
 @onready var filter_edit: LineEdit = $FilterEdit
 var _collapsed := {}
 var _filter_active := false
-var project_root := ""
+var _context: EditorContext
 
 func _ready() -> void:
 	path_edit.editable = false
@@ -19,10 +19,15 @@ func _ready() -> void:
 			var path: String = it.get_metadata(0)
 			path_edit.text = path
 			path_edit.tooltip_text = path
-			resource_selected.emit(path))
+			resource_selected.emit(path)
+			_context.notice.emit(path)
+			for session in _context.documents:
+				for id in session.files:
+					if _context.project_root.path_join(session.files[id]) == path:
+						_context.reveal(session.uid, id)
+						return)
 
 func set_project_root(path: String) -> void:
-	project_root = path
 	tree.clear()
 	_collapsed.clear()
 	_filter_active = false
@@ -107,3 +112,9 @@ func _filter(it: TreeItem, parent_matches: bool) -> bool:
 	if not query.is_empty() and match_found:
 		it.collapsed = false
 	return match_found
+
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.project_changed.connect(func() -> void: set_project_root(context.project_root))
+	context.project_saved.connect(func() -> void: set_project_root(context.project_root))
+	set_project_root(context.project_root)

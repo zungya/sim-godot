@@ -4,13 +4,13 @@
 
 后续实现遵循项目根目录的 [AGENTS.md 开发约定](../AGENTS.md)，新增节点和属性必须完整接入文本、Inspector、校验与持久化。
 
-## 重构检查点 4a
+## 重构阶段 4
 
-当前应用的文档状态与项目 IO 已接入 [EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 是组装根；场景树、Inspector 的名称 / 显隐、页签、修改标记与保存流程已迁移。其余面板和画布继续按 [phases.md](refactor/phases.md) 的阶段 4 实施，下面绑定旧实现的条款在重构完成前由 [design.md](refactor/design.md) 覆盖。
+当前应用全面使用 `SceneDocument`、[EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 只负责组装；各面板自行绑定 context。Inspector 按注册表生成属性行，画布笔划与文本应用经过事务并可撤销。旧核心模块及 v1 工作区 fixture 已删除。下面仍有旧实现的扩展说明，最终文档整理属于阶段 9；重构期间以 [design.md](refactor/design.md) 与 [phases.md](refactor/phases.md) 为准。
 
-竖切验证运行 `./tools/verify.sh --native workspace_slice`，覆盖实际应用中的节点选择、Inspector 编辑、撤销 / 重做、保存重开，以及关闭、Revert 和外部修改处理。其他旧 UI 测试尚待改写，4a 的失败清单见 [阶段报告](refactor/reports/phase-4a.md)。
+运行 `./tools/verify.sh --native` 验证全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。覆盖与精简记录见 [阶段 4 报告](refactor/reports/phase-4.md)。
 
-F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。4a 的 Script 为只读文本，画布与校准入口待后续迁移。
+F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。正常文档的 Script 可编辑、应用与放弃草稿；损坏文档暂只读，完整修复与 Validation 诊断列表在阶段 5 实施。
 
 ## 修改入口
 
@@ -18,22 +18,22 @@ F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://w
 | --- | --- |
 | F5 的快速工作区、测试底图与默认网格 | [workspace_preview.gd/.tscn](../tests/scenes/workspace_preview.tscn)、[底图说明](../tests/fixtures/workspace/README.md) |
 | 项目管理与工作区导航 | [application.gd/.tscn](../editor/application.tscn)、[ui/project](../editor/ui/project/project_manager.tscn) |
-| 项目内地图状态、菜单与面板联动 | [workspace.gd](../editor/workspace.gd) |
-| 节点文本模式、严格 JSON、属性范围与跨节点验证 | [scene_codec.gd](../editor/core/scene/scene_codec.gd) |
-| 文本草稿、保存基线、修改标记与来源冲突 | [scene_document_session.gd](../editor/core/scene/scene_document_session.gd) |
-| Script / Inspector 同步、应用、保存与错误恢复 | [scene_document_controller.gd](../editor/controllers/scene_document_controller.gd) |
-| 项目清单、逐节点文件、底图复制与外部修改检测 | [project_store.gd](../editor/core/project/project_store.gd) |
+| 项目内文档状态、事务、选择与撤销历史 | [editor_context.gd](../editor/state/editor_context.gd)、[workspace.gd](../editor/workspace.gd) |
+| 节点文本模式、严格 JSON、属性范围与跨节点验证 | [node_types.gd](../editor/core/scene/node_types.gd)、[node_codec.gd](../editor/core/scene/node_codec.gd)、[scene_rules.gd](../editor/core/scene/scene_rules.gd) |
+| 文本草稿、保存基线、修改标记与来源冲突 | [document_session.gd](../editor/state/document_session.gd)、[source_drafts.gd](../editor/state/source_drafts.gd) |
+| Script 绑定、防抖、应用与放弃 | [script_controller.gd](../editor/controllers/script_controller.gd) |
+| 项目清单、逐节点文件、底图复制与外部修改检测 | [project_storage.gd](../editor/core/project/project_storage.gd)、[project_controller.gd](../editor/controllers/project_controller.gd) |
 | 节点 CodeEdit、行号与操作按钮 | [node_script_panel.gd/.tscn](../editor/ui/scene/node_script_panel.tscn) |
 | Output 日志、实时诊断、筛选与点击定位 | [output_panel.gd/.tscn](../editor/ui/panels/output_panel.tscn) |
 | 地图页签、创建入口 | [viewport_workspace.gd/.tscn](../editor/ui/workspace/viewport_workspace.tscn) |
 | 顶部 2D / Script 模式、中心常驻实例与底部分栏 | [viewport_workspace.gd/.tscn](../editor/ui/workspace/viewport_workspace.tscn)、[menubar_panel.gd/.tscn](../editor/ui/panels/menubar_panel.tscn)、[bottom_dock.tscn](../editor/ui/docks/bottom_dock.tscn) |
-| 场景分类、眼睛按钮与父子显隐 | [scene_tree_panel.gd](../editor/ui/panels/scene_tree_panel.gd)、[map_layers.gd](../editor/core/map/map_layers.gd) |
+| 场景分类、眼睛按钮与父子显隐 | [scene_tree_panel.gd](../editor/ui/panels/scene_tree_panel.gd)、[scene_document.gd](../editor/core/scene/scene_document.gd) |
 | 树节点右键、类型子节点、删除地图、修改网格行列 | 同上及 [workspace.gd](../editor/workspace.gd)、[grid_size_dialog](../editor/ui/workspace/grid_size_dialog.tscn) |
-| Terrain 多面板操作协调 | [terrain_controller.gd](../editor/controllers/terrain_controller.gd) |
+| Terrain 编辑操作 | [scene_ops.gd](../editor/core/scene/scene_ops.gd)、[editor_context.gd](../editor/state/editor_context.gd) |
 | Terrain 条件页签与预设种类选择 | [terrain_panel](../editor/ui/terrain/terrain_panel.tscn)、[terrain_preset_card](../editor/ui/terrain/terrain_preset_card.tscn)、[dock_tabs.gd](../editor/ui/components/dock_tabs.gd) |
-| Terrain 坐标集合、工具输入与选区多边形 | [terrain_region.gd](../editor/core/terrain/terrain_region.gd)、[terrain_geometry.gd](../editor/core/terrain/terrain_geometry.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd)、[map_view.gd](../editor/ui/canvas/map_view.gd)、[map_scene.gd](../editor/ui/canvas/map_scene.gd)、[toolbar_panel](../editor/ui/panels/toolbar_panel.tscn) |
-| Terrain 组合检查器、RGB 选色与碰撞位 UI | [terrain_inspector](../editor/ui/terrain/terrain_inspector.tscn)、[rgb_color_editor](../editor/ui/components/rgb_color_editor.tscn)、[collision_mask_editor](../editor/ui/components/collision_mask_editor.tscn)、[inspector_panel.gd](../editor/ui/panels/inspector_panel.gd) |
-| Terrain 同层占位、操作拒绝与提示 | [terrain_region.gd](../editor/core/terrain/terrain_region.gd)、[terrain_controller.gd](../editor/controllers/terrain_controller.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd) |
+| Terrain 坐标集合、工具输入与选区多边形 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[terrain_geometry.gd](../editor/core/terrain/terrain_geometry.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd)、[map_view.gd](../editor/ui/canvas/map_view.gd)、[map_scene.gd](../editor/ui/canvas/map_scene.gd)、[toolbar_panel](../editor/ui/panels/toolbar_panel.tscn) |
+| 通用 Inspector、RGB 选色与碰撞位 UI | [inspector_property_row](../editor/ui/components/inspector_property_row.tscn)、[inspector_property_group](../editor/ui/components/inspector_property_group.tscn)、[rgb_color_editor](../editor/ui/components/rgb_color_editor.tscn)、[collision_mask_editor](../editor/ui/components/collision_mask_editor.tscn)、[inspector_panel.gd](../editor/ui/panels/inspector_panel.gd) |
+| Terrain 同层占位、操作拒绝与提示 | [terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[scene_rules.gd](../editor/core/scene/scene_rules.gd)、[terrain_canvas_tool.gd](../editor/ui/canvas/terrain_canvas_tool.gd) |
 | 地形默认属性与各种类预设 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd) |
 | 地图概览 | [map_overview_panel.gd/.tscn](../editor/ui/panels/map_overview_panel.tscn) |
 | 底图选项、校准表单和按钮状态 | [new_map_dialog](../editor/ui/workspace/new_map_dialog.tscn)、[grid_init_window](../editor/ui/workspace/grid_init_window.tscn) |

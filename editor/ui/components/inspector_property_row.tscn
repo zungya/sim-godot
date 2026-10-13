@@ -1,0 +1,58 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/inspector_property_row.gd" id="script"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/rgb_color_editor.tscn" id="color"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/collision_mask_editor.tscn" id="mask"]
+[node name="PropertyRow" type="VBoxContainer"]
+size_flags_horizontal = 3
+script = ExtResource("script")
+[node name="Title" type="Label" parent="."]
+theme_type_variation = "DimLabel"
+[node name="String" type="LineEdit" parent="."]
+visible = false
+[node name="Bool" type="CheckBox" parent="."]
+visible = false
+text = "启用"
+[node name="Number" type="SpinBox" parent="."]
+visible = false
+size_flags_horizontal = 3
+[node name="Enum" type="OptionButton" parent="."]
+visible = false
+[node name="Color" parent="." instance=ExtResource("color")]
+visible = false
+[node name="Mask" parent="." instance=ExtResource("mask")]
+visible = false
+[node name="Vector" type="HBoxContainer" parent="."]
+visible = false
+[node name="X" type="SpinBox" parent="Vector"]
+size_flags_horizontal = 3
+min_value = -1e15
+max_value = 1e15
+step = 0.1
+prefix = "x"
+[node name="Y" type="SpinBox" parent="Vector"]
+size_flags_horizontal = 3
+min_value = -1e15
+max_value = 1e15
+step = 0.1
+prefix = "y"
+[node name="Cells" type="VBoxContainer" parent="."]
+visible = false
+[node name="Header" type="Button" parent="Cells"]
+focus_mode = 0
+toggle_mode = true
+alignment = 0
+[node name="List" type="ItemList" parent="Cells"]
+visible = false
+custom_minimum_size = Vector2(0, 132)
+focus_mode = 0
+allow_select = false
+[node name="Reference" type="Button" parent="."]
+visible = false
+text = "<空>"
+alignment = 0
+[node name="Menu" type="PopupMenu" parent="Reference"]
+[node name="Readonly" type="Label" parent="."]
+visible = false
+autowrap_mode = 3
+custom_minimum_size = Vector2(160, 0)
+theme_override_font_sizes/font_size = 12

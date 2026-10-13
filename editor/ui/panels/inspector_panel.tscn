@@ -2,7 +2,7 @@
 [ext_resource type="Script" path="res://editor/ui/panels/inspector_panel.gd" id="script"]
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
 [ext_resource type="Texture2D" path="res://editor/ui/icons/search.svg" id="search"]
-[ext_resource type="PackedScene" path="res://editor/ui/terrain/terrain_inspector.tscn" id="terrain"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/inspector_property_row.tscn" id="row"]
 
 [node name="InspectorPanel" type="VBoxContainer"]
 theme = ExtResource("theme")
@@ -36,98 +36,81 @@ horizontal_scroll_mode = 0
 size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
-[node name="Terrain" parent="Scroll/Form" instance=ExtResource("terrain")]
+[node name="NoKind" type="Label" parent="Scroll/Form"]
 visible = false
-
-[node name="NodeName" type="VBoxContainer" parent="Scroll/Form"]
-metadata/title = "节点名称 Node Name"
-
-[node name="Title" type="Label" parent="Scroll/Form/NodeName"]
-text = "节点名称"
-theme_type_variation = "DimLabel"
-
-[node name="Value" type="LineEdit" parent="Scroll/Form/NodeName"]
-editable = false
-
-[node name="NodeVisibility" type="VBoxContainer" parent="Scroll/Form"]
-metadata/title = "可见性 Node Visibility"
-
-[node name="Value" type="CheckBox" parent="Scroll/Form/NodeVisibility"]
-text = "Visible"
-disabled = true
-
-[node name="NodeFields" type="VBoxContainer" parent="Scroll/Form"]
-metadata/title = "结构属性 Script Properties"
-
-[node name="Title" type="Label" parent="Scroll/Form/NodeFields"]
-text = "节点属性"
-theme_type_variation = "DimLabel"
-
-[node name="Value" type="Label" parent="Scroll/Form/NodeFields"]
+text = "未加载地形 · 选择下方预设以编辑种类属性"
 custom_minimum_size = Vector2(160, 0)
-size_flags_horizontal = 3
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 12
+theme_type_variation = "DimLabel"
 
-[node name="Name" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Properties" type="VBoxContainer" parent="Scroll/Form"]
+theme_override_constants/separation = 12
+
+[node name="NameProperty" parent="Scroll/Form/Properties" instance=ExtResource("row")]
+unique_name_in_owner = true
+
+[node name="Summary" type="VBoxContainer" parent="Scroll/Form"]
+theme_override_constants/separation = 12
+
+[node name="Name" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "地图名称 Name"
 
-[node name="Title" type="Label" parent="Scroll/Form/Name"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Name"]
 text = "地图名称"
 theme_type_variation = "DimLabel"
 
-[node name="MapName" type="Label" parent="Scroll/Form/Name"]
+[node name="MapName" type="Label" parent="Scroll/Form/Summary/Name"]
 unique_name_in_owner = true
 text_overrun_behavior = 3
 
-[node name="Size" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Size" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "网格尺寸 Size"
 
-[node name="Title" type="Label" parent="Scroll/Form/Size"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Size"]
 text = "网格尺寸"
 theme_type_variation = "DimLabel"
 
-[node name="MapSize" type="Label" parent="Scroll/Form/Size"]
+[node name="MapSize" type="Label" parent="Scroll/Form/Summary/Size"]
 unique_name_in_owner = true
 
-[node name="Cell" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Cell" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "单元格长度 Cell"
 
-[node name="Title" type="Label" parent="Scroll/Form/Cell"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Cell"]
 text = "单元格长度"
 theme_type_variation = "DimLabel"
 
-[node name="CellSize" type="Label" parent="Scroll/Form/Cell"]
+[node name="CellSize" type="Label" parent="Scroll/Form/Summary/Cell"]
 unique_name_in_owner = true
 
-[node name="Count" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Count" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "单元格数量 Count"
 
-[node name="Title" type="Label" parent="Scroll/Form/Count"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Count"]
 text = "单元格数量"
 theme_type_variation = "DimLabel"
 
-[node name="CellCount" type="Label" parent="Scroll/Form/Count"]
+[node name="CellCount" type="Label" parent="Scroll/Form/Summary/Count"]
 unique_name_in_owner = true
 
-[node name="Image" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Image" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "底图尺寸 Image"
 
-[node name="Title" type="Label" parent="Scroll/Form/Image"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Image"]
 text = "底图尺寸"
 theme_type_variation = "DimLabel"
 
-[node name="ImageSize" type="Label" parent="Scroll/Form/Image"]
+[node name="ImageSize" type="Label" parent="Scroll/Form/Summary/Image"]
 unique_name_in_owner = true
 
-[node name="Offset" type="VBoxContainer" parent="Scroll/Form"]
+[node name="Offset" type="VBoxContainer" parent="Scroll/Form/Summary"]
 metadata/title = "图片偏移 Offset"
 
-[node name="Title" type="Label" parent="Scroll/Form/Offset"]
+[node name="Title" type="Label" parent="Scroll/Form/Summary/Offset"]
 text = "图片偏移"
 theme_type_variation = "DimLabel"
 
-[node name="ImageOffset" type="Label" parent="Scroll/Form/Offset"]
+[node name="ImageOffset" type="Label" parent="Scroll/Form/Summary/Offset"]
 unique_name_in_owner = true
 
 [node name="ResourcePath" type="Label" parent="."]

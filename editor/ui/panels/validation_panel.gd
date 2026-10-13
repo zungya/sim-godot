@@ -1,19 +1,14 @@
-## Shows actual validation results instead of a fixed success placeholder.
-class_name ValidationPanel
-extends VBoxContainer
+## The grouped, navigable diagnostics view is added in phase 5.
+class_name ValidationPanel extends VBoxContainer
 
-var issues := PackedStringArray()
-@onready var _summary: Label = $Summary
-@onready var _details: RichTextLabel = $Details
+var _context: EditorContext
 
-func validate(m: Dictionary) -> void:
-	if m.is_empty():
-		issues.clear()
-		_summary.text = "Map validation"
-		_summary.add_theme_color_override("font_color", EditorStyle.TEXT_DIM)
-		_details.text = "No map open."
-		return
-	issues = MapValidation.check(m)
-	_summary.text = "Map validation · %d issue%s" % [issues.size(), "" if issues.size() == 1 else "s"]
-	_summary.add_theme_color_override("font_color", EditorStyle.GREEN if issues.is_empty() else Color("e6b47c"))
-	_details.text = "底图比例与网格尺寸有效。" if issues.is_empty() else "\n".join(issues)
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.active_document_changed.connect(_refresh)
+	context.diagnostics.changed.connect(_refresh)
+	_refresh()
+
+func _refresh() -> void:
+	$Summary.text = "Map validation"
+	$Details.text = "No map open." if _context.active == null else "诊断请查看 Output。"

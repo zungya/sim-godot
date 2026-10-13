@@ -1,4 +1,4 @@
-## 状态栏：只做状态展示，由 EditorWorkspace 推送内容。
+## Context drives document status; Workspace forwards canvas hover and zoom.
 class_name StatusBarPanel
 extends PanelContainer
 
@@ -21,7 +21,7 @@ func set_map_active(active: bool) -> void:
 	msg_timer.stop()
 	_idle_message = "Ready" if active else "Project open · No map open" if not _project_name.is_empty() else "No project or map open"
 	msg_lbl.text = _idle_message
-	set_hover(Vector2i(-1, -1), "", "")
+	set_hover(Vector2i(-1, -1))
 	if active:
 		set_dirty(false)
 	else:
@@ -35,10 +35,10 @@ func set_project_name(project_name: String) -> void:
 	_project_name = project_name
 
 
-func set_hover(cell: Vector2i, terrain_name: String, entity_text: String) -> void:
+func set_hover(cell: Vector2i) -> void:
 	pos_lbl.text = "(%d,%d)" % [cell.x, cell.y] if cell.x >= 0 and cell.y >= 0 else "(—,—)"
-	terr_lbl.text = terrain_name if terrain_name != "" else " "
-	ent_lbl.text = entity_text if entity_text != "" else " "
+	terr_lbl.text = " "
+	ent_lbl.text = " "
 
 
 func set_tool_name(name: String) -> void:
@@ -63,18 +63,29 @@ func set_dirty(dirty: bool) -> void:
 	$HBox/DirtyLbl.add_theme_color_override("font_color", Color("dcc28e") if dirty else EditorStyle.GREEN)
 
 var _context: EditorContext
+var _has_document := false
 
 func bind(context: EditorContext) -> void:
 	_context = context
 	context.notice.connect(flash)
-	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
+	context.tool_changed.connect(func(tool: StringName) -> void: set_tool_name(ToolbarPanel.TOOL_NAMES[tool]))
+	context.project_changed.connect(_refresh_project)
 	context.documents_changed.connect(_refresh_document)
 	context.active_document_changed.connect(_refresh_document)
 	_refresh_document()
 
 func _refresh_document() -> void:
-	set_map_active(_context.active != null)
+	var active := _context.active != null
+	if active != _has_document:
+		_has_document = active
+		set_map_active(active)
 	set_dirty(_context.is_project_dirty())
 	if _context.active != null and not _context.active.is_broken():
 		var grid := _context.active.document.grid_size()
 		set_map_size(grid.x, grid.y)
+
+func _refresh_project() -> void:
+	set_project_name(_context.project_root.get_file())
+	_has_document = _context.active != null
+	set_map_active(_has_document)
+	_refresh_document()

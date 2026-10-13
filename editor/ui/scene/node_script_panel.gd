@@ -99,3 +99,7 @@ func _on_editor_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_S:
 			save_requested.emit()
 			editor.accept_event()
+
+func set_draft_actions(can_apply: bool, can_discard: bool) -> void:
+	apply_button.disabled = not can_apply
+	discard_button.disabled = not can_discard

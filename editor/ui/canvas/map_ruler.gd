@@ -9,7 +9,7 @@ func _draw() -> void:
 	if view == null or not view.has_grid():
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), EditorStyle.PANEL_DK)
-	var cell_screen := float(view.map.cell) * view.zoom
+	var cell_screen := view.document.cell_px() * view.zoom
 	var stride := 1
 	while cell_screen * stride < 14:
 		stride *= 2

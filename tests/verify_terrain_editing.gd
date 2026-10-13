@@ -1,58 +1,4 @@
-## Terrain cell editing through Window input, boundary topology and group isolation.
 extends VerifySuite
-
-const WorkspaceFixture = preload("res://tests/helpers/workspace_fixture.gd")
-
-var native := false
-var view: MapView
-
-func _point(cell: Vector2i) -> Vector2:
-	return view.global_position + MapView.ORIGIN + view.cam + (Vector2(cell) + Vector2.ONE * 0.5) * float(view.map.cell) * view.zoom
-
-func _modifier(event: InputEventWithModifiers, on: bool) -> void:
-	if OS.get_name() == "macOS": event.meta_pressed = on
-	else: event.ctrl_pressed = on
-
-func _mouse(point: Vector2, pressed: bool, button := MOUSE_BUTTON_LEFT, navigation := false) -> void:
-	var event := InputEventMouseButton.new()
-	event.position = point
-	event.button_index = button
-	event.pressed = pressed
-	_modifier(event, navigation)
-	root.push_input(event, true)
-	await frames(2)
-
-func _motion(point: Vector2, previous: Vector2, navigation := false) -> void:
-	if native:
-		Input.warp_mouse(root.get_final_transform() * point)
-		await frames(2)
-	var event := InputEventMouseMotion.new()
-	event.position = point
-	event.relative = point - previous
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT
-	_modifier(event, navigation)
-	root.push_input(event, true)
-	await frames(2)
-
-func _drag(a: Vector2i, b: Vector2i) -> void:
-	var start := _point(a)
-	var end := _point(b)
-	await _motion(start, start)
-	await _mouse(start, true)
-	await _motion(end, start)
-	await _mouse(end, false)
-
-func _click(control: Control) -> void:
-	var p := control.get_global_rect().get_center()
-	await _motion(p, p)
-	await _mouse(p, true)
-	await _mouse(p, false)
-
-func _pixel(cell: Vector2i) -> Color:
-	return root.get_texture().get_image().get_pixelv(Vector2i(root.get_final_transform() * _point(cell)))
-
-func _same_rgb(a: Color, b: Color) -> bool:
-	return absf(a.r - b.r) < 0.025 and absf(a.g - b.g) < 0.025 and absf(a.b - b.b) < 0.025
 
 func _topology() -> void:
 	var all_ok := true
@@ -89,207 +35,116 @@ func _topology() -> void:
 	check(maximum.contours.size() == 1 and maximum.contours[0].size() == 5 and maximum.runs.size() == 100, "10,000 connected cells reduce to one rectangular boundary and 100 fill runs")
 	print("10,000-cell geometry: ", Time.get_ticks_msec() - started, " ms")
 
-func _init() -> void:
-	native = "--native" in OS.get_cmdline_user_args()
+func _init() -> void: call_deferred("_run")
+
+func _same_rgb(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.025 and absf(a.g - b.g) < 0.025 and absf(a.b - b.b) < 0.025
+
+func _rendering(f: UIFixture) -> void:
+	f.add_map("Rendering")
+	var id := f.add_node(&"terrain")
+	var ring: Array[Vector2i] = []
+	for y in range(4, 9):
+		for x in range(4, 9):
+			if x != 6 or y != 6: ring.append(Vector2i(x, y))
+	f.edit_cells(id, ring)
+	f.context.edit("Hide image and grid", func(tx: SceneTransaction) -> void:
+		SceneOps.set_visible(tx, "image", false)
+		SceneOps.set_visible(tx, "grid", false))
+	var view := f.workspace.map_view
+	await f.move(Vector2(5, 5))
+	var point := Vector2i(root.get_final_transform() * f.cell_point(view, Vector2i(5, 5)))
+	var presets_ok := true
+	for kind in TerrainPresets.KINDS:
+		await f.click(f.workspace.viewport_workspace.terrain_panel.cards[kind])
+		await frames()
+		var pixel := root.get_texture().get_image().get_pixelv(point)
+		presets_ok = presets_ok and _same_rgb(pixel, TerrainPresets.KINDS[kind].color.blend(MapScene.TERRAIN_FILL))
+	check(presets_ok, "All preset fills render their library color beneath the selection tint")
+	var image := root.get_texture().get_image()
+	var hole := image.get_pixelv(Vector2i(root.get_final_transform() * f.cell_point(view, Vector2i(6, 6))))
+	var edge_point := f.cell_point(view, Vector2i(4, 5)) - Vector2(view.document.cell_px() * view.zoom * 0.5, 0)
+	var edge := image.get_pixelv(Vector2i(root.get_final_transform() * edge_point))
+	check(_same_rgb(hole, Color.BLACK) and edge.r > 0.6 and edge.r > edge.g + 0.12, "Native holes stay dark and exposed polygon boundaries remain pink")
+	await f.click(f.workspace.viewport_workspace.terrain_panel.cards[f.context.selected_node().props.kind])
+	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK.blend(MapScene.TERRAIN_FILL)), "An unloaded selection renders only its translucent tint")
+	f.context.select("grid")
+	await frames()
+	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK), "An unloaded unselected group contributes no fill")
+	f.context.select(id)
+	f.context.edit("Color and opacity", func(tx: SceneTransaction) -> void:
+		SceneOps.set_terrain_kind(tx, id, "floor_preset")
+		tx.set_value(id, "color", Color("734c92"))
+		tx.set_value(id, "opacity", 0.65))
+	f.context.select("grid")
+	await frames()
+	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK.blend(Color(Color("734c92"), 0.65))), "An unselected loaded group renders its edited color and opacity without selection tint")
+
+func _run() -> void:
 	_topology()
-	var preview: WorkspacePreview = WorkspaceFixture.create_preview(self)
-	root.add_child(preview)
-	await frames(20)
-	if native: root.mode = Window.MODE_WINDOWED
-	root.size = Vector2i(1440, 900)
-	await frames(5)
-	var ed := preview.application.workspace
-	view = ed.map_view
-	var toolbar := ed.toolbar
-	var panel := ed.viewport_workspace.terrain_panel
-	var m := view.map
-	var counter := view.terrain_cell_count
-	check(not toolbar.tool_buttons.terrain_brush.visible, "Terrain tools are absent before selecting a terrain group")
-	check(not counter.visible, "The selected-cell count is absent outside a terrain context")
-	ed.request_tree_action("staticEntity", "terrain")
-	await frames(5)
-	var terrain: Dictionary = m.scene_items.back()
-	var key := MapLayers.item_key(terrain)
-	check(counter.visible and counter.text == "已选 0 格", "An empty terrain starts with a visible zero-cell count")
-	check(toolbar.tool_buttons.terrain_brush.visible and not toolbar.tool_buttons.terrain_brush.disabled and not toolbar.tool_buttons.terrain_rect.disabled and not toolbar.tool_buttons.terrain_erase.disabled, "Selecting terrain enables every selection tool without requiring a kind")
-	await _drag(Vector2i(3, 3), Vector2i(6, 3))
-	check(terrain.terrain_cells.size() == 4 and terrain.terrain_preset.is_empty() and view.scene.selected == key, "An unloaded terrain accepts brush selection while keeping its kind empty")
-	check(counter.text == "已选 4 格", "Unloaded brush selection updates the footer count")
-	await _click(toolbar.tool_buttons.terrain_rect)
-	await _drag(Vector2i(12, 4), Vector2i(13, 5))
-	check(terrain.terrain_cells.size() == 8 and terrain.terrain_preset.is_empty(), "An unloaded terrain also accepts rectangle selection")
-	await _click(toolbar.tool_buttons.terrain_erase_rect)
-	await _drag(Vector2i(12, 4), Vector2i(13, 5))
-	check(terrain.terrain_cells.size() == 4 and not terrain.terrain_cells.has(Vector2i(12, 4)), "Rectangle erase works on an unloaded coordinate selection")
-	await _click(toolbar.tool_buttons.terrain_brush)
-	await _click(panel.cards.ground_preset)
-	check(terrain.terrain_preset == "ground_preset" and terrain.terrain_cells.size() == 4, "Choosing a kind loads the existing coordinate selection without changing it")
-	await _drag(Vector2i(3, 3), Vector2i(8, 3))
-	check(terrain.terrain_cells.size() == 6 and terrain.terrain_cells.has(Vector2i(5, 3)), "Fast brush motion interpolates every intervening cell")
-	var revision: int = terrain.terrain_revision
-	await _drag(Vector2i(3, 3), Vector2i(8, 3))
-	check(terrain.terrain_cells.size() == 6 and terrain.terrain_revision == revision, "Repainting existing cells is idempotent")
-	check(counter.text == "已选 6 格", "Repainting cells does not inflate the unique selection count")
-	await _click(toolbar.tool_buttons.terrain_rect)
-	check(view.interaction == "terrain_rect", "The native toolbar switches to rectangle editing")
-	var start := _point(Vector2i(8, 5))
-	var end := _point(Vector2i(5, 7))
-	await _motion(start, start)
-	await _mouse(start, true)
-	await _motion(end, start)
-	check(terrain.terrain_cells.size() == 6 and view.scene._preview_active, "Rectangle drags preview a union without mutating cell data")
-	check(counter.text == "已选 18 格", "A pending rectangle shows the complete preview selection count")
-	await _mouse(end, false)
-	check(terrain.terrain_cells.size() == 18 and not view.scene._preview_active and terrain.terrain_cells.has(Vector2i(5, 7)), "Release adds the inclusive rectangle, including reverse-direction drags")
-	check(view.scene.terrain_geometry(terrain).contours.size() == 2, "Separated painted areas remain separate polygons")
-	await _click(toolbar.tool_buttons.terrain_erase)
-	await _drag(Vector2i(6, 5), Vector2i(6, 7))
-	check(terrain.terrain_cells.size() == 15 and not terrain.terrain_cells.has(Vector2i(6, 6)), "Brush erase removes only intersected cells and can split a region")
-	check(counter.text == "已选 15 格", "Brush erase decreases the selected-cell count")
-	await _click(toolbar.tool_buttons.terrain_erase_rect)
-	await _drag(Vector2i(3, 3), Vector2i(8, 3))
-	check(terrain.terrain_cells.size() == 9, "Rectangle erase removes the first island while preserving the others")
-	await _click(panel.cards.floor_preset)
-	check(terrain.terrain_preset == "floor_preset" and terrain.terrain_cells.size() == 9 and TerrainRegion.identity(terrain) == PackedStringArray([terrain.id, "floor_preset"]), "Switching kinds reclassifies the whole group without changing coordinates")
-	await _click(panel.cards.floor_preset)
-	check(panel.selected_preset().is_empty() and terrain.terrain_preset.is_empty() and terrain.terrain_cells.size() == 9 and not toolbar.tool_buttons.terrain_brush.disabled and not toolbar.tool_buttons.terrain_rect.disabled, "Unloading terrain preserves coordinates and keeps selection tools enabled")
-	check(counter.text == "已选 9 格", "Changing or unloading the kind leaves the coordinate count unchanged")
-	await _click(toolbar.tool_buttons.terrain_brush)
-	await _drag(Vector2i(2, 12), Vector2i(4, 12))
-	check(terrain.terrain_cells.size() == 12 and terrain.terrain_preset.is_empty(), "Brush selection can continue after unloading a kind")
-	await _click(toolbar.tool_buttons.terrain_erase)
-	await _drag(Vector2i(2, 12), Vector2i(4, 12))
-	check(terrain.terrain_cells.size() == 9 and terrain.terrain_preset.is_empty(), "Brush erase can continue after unloading a kind")
-	ed.select_entity("grid")
-	ed.select_entity(key)
-	check(panel.selected_preset().is_empty(), "Reselecting a group preserves an explicit canceled library selection")
-	await _click(panel.cards.floor_preset)
-	await _click(toolbar.tool_buttons.terrain_rect)
-	start = _point(Vector2i(12, 10))
-	end = _point(Vector2i(15, 13))
-	await _motion(start, start)
-	await _mouse(start, true)
-	await _motion(end, start)
-	var escape := InputEventKey.new()
-	escape.keycode = KEY_ESCAPE
-	escape.pressed = true
-	root.push_input(escape, true)
-	await _mouse(end, false)
-	check(terrain.terrain_cells.size() == 9 and not view.scene._preview_active, "Escape cancels pending rectangle edits")
-	check(counter.text == "已选 9 格", "Canceling a rectangle restores the committed selection count")
-	await _mouse(start, true)
-	await _motion(end, start)
-	await _mouse(Vector2(10, 10), false)
-	check(terrain.terrain_cells.size() == 25 and not view.terrain_tool.active, "Release outside the canvas commits the last preview and ends the drag")
-	var before: Dictionary = terrain.terrain_cells.duplicate()
-	var camera := view.cam
-	start = _point(Vector2i(15, 15))
-	end = start + Vector2(28, 19)
-	await _motion(start, start)
-	await _mouse(start, true, MOUSE_BUTTON_LEFT, true)
-	await _motion(end, start, true)
-	await _mouse(end, false, MOUSE_BUTTON_LEFT, true)
-	check(view.cam != camera and terrain.terrain_cells == before, "Command/Ctrl drag pans the camera without painting terrain")
-	var zoom := view.zoom
-	await _mouse(end, true, MOUSE_BUTTON_WHEEL_UP, true)
-	await _mouse(end, false, MOUSE_BUTTON_WHEEL_UP, true)
-	check(view.zoom > zoom and terrain.terrain_cells == before, "Command/Ctrl wheel zooms without changing terrain")
-	ed.request_tree_action("staticEntity", "terrain")
-	await frames(5)
-	var second: Dictionary = m.scene_items.back()
-	check(counter.text == "已选 0 格", "Selecting a second terrain shows that group's independent count")
-	await _click(panel.cards.floor_preset)
-	ed.inspector.terrain.layer_edit.buttons[1].button_pressed = true
-	ed.inspector.terrain.layer_edit.buttons[0].button_pressed = false
-	await _click(toolbar.tool_buttons.terrain_brush)
-	await _drag(Vector2i(5, 5), Vector2i(5, 5))
-	check(second.terrain_cells.size() == 1 and terrain.terrain_cells == before and TerrainRegion.identity(second) != TerrainRegion.identity(terrain), "Same-kind terrain nodes on different Layers retain independent overlapping cell sets and composite identities")
-	check(counter.text == "已选 1 格", "Overlapping cells in another terrain are excluded from the current group's count")
-	await _click(toolbar.tool_buttons.terrain_erase)
-	await _drag(Vector2i(5, 5), Vector2i(5, 5))
-	check(second.terrain_cells.is_empty() and terrain.terrain_cells == before, "Erasing one group leaves an overlapping same-kind group intact")
-	ed.select_entity(key)
-	ed.set_layer_visibility("staticEntity", false)
-	await frames(5)
-	await _drag(Vector2i(18, 18), Vector2i(18, 18))
-	check(toolbar.tool_buttons.terrain_brush.disabled and terrain.terrain_cells == before, "Inherited visibility hides terrain and blocks invisible canvas edits")
-	ed.set_layer_visibility("staticEntity", true)
-	await _click(toolbar.tool_buttons.terrain_rect)
-	await _drag(Vector2i(19, 18), Vector2i(26, 25))
-	await _click(toolbar.tool_buttons.terrain_erase_rect)
-	await _drag(Vector2i(21, 20), Vector2i(24, 23))
-	check(not terrain.terrain_cells.has(Vector2i(22, 21)) and terrain.terrain_cells.has(Vector2i(19, 18)), "Rectangle erasing supports holes without deleting the surrounding polygon")
-	var coordinates: Dictionary = terrain.terrain_cells.duplicate()
-	if native:
-		ed.set_layer_visibility("image", false)
-		view.reset_view()
-		await frames(12)
-	for id in TerrainPresets.KINDS:
-		await _click(panel.cards[id])
-		check(terrain.terrain_preset == id and terrain.terrain_cells == coordinates, "Loading " + id + " changes the whole group's kind and preserves its selection")
-		if native:
-			var kind_color: Color = TerrainPresets.KINDS[id].color
-			check(_same_rgb(_pixel(Vector2i(19, 18)), kind_color.lerp(MapScene.TERRAIN_FILL, MapScene.TERRAIN_FILL.a)), "Native " + id + " uses the library color underneath the selection overlay")
-	await _click(panel.cards[terrain.terrain_preset])
-	check(terrain.terrain_preset.is_empty() and terrain.terrain_cells == coordinates, "Unloading terrain keeps the selection and clears only its kind")
-	if native:
-		check(_same_rgb(_pixel(Vector2i(19, 18)), Color.BLACK.lerp(MapScene.TERRAIN_FILL, MapScene.TERRAIN_FILL.a)), "Canceling a kind removes its color and leaves only the translucent selection")
-	await _click(toolbar.tool_buttons.terrain_brush)
-	await _drag(Vector2i(32, 30), Vector2i(34, 30))
-	check(terrain.terrain_cells.size() == coordinates.size() + 3 and terrain.terrain_preset.is_empty(), "More coordinates can be selected after unloading without reloading a kind")
-	coordinates = terrain.terrain_cells.duplicate()
-	if native:
-		check(_same_rgb(_pixel(Vector2i(33, 30)), Color.BLACK.lerp(MapScene.TERRAIN_FILL, MapScene.TERRAIN_FILL.a)), "New unloaded cells render only the translucent selection")
-	ed.select_entity("grid")
-	await frames(5)
-	if native:
-		check(_same_rgb(_pixel(Vector2i(19, 18)), Color.BLACK), "Unloaded terrain also stays undrawn when its group is not selected")
-	ed.select_entity(key)
-	await frames(5)
-	check(panel.selected_preset().is_empty() and terrain.terrain_cells == coordinates, "Reselecting an unloaded terrain does not reload a previous kind")
-	await _click(panel.cards.floor_preset)
-	if native:
-		ed.select_entity("grid")
-		await frames(5)
-		check(_same_rgb(_pixel(Vector2i(19, 18)), TerrainPresets.KINDS.floor_preset.color), "A loaded unselected group keeps its actual kind color without the selection tint")
-		check(_same_rgb(_pixel(Vector2i(33, 30)), TerrainPresets.KINDS.floor_preset.color), "Reloading a kind colors cells added while terrain was unloaded")
-		ed.select_entity(key)
-		await frames(5)
-	if native:
-		await frames(12)
-		var image := root.get_texture().get_image()
-		DirAccess.make_dir_recursive_absolute("res://.godot/previews")
-		image.save_png("res://.godot/previews/terrain-selection-1440.png")
-		var inside := image.get_pixelv(Vector2i(root.get_final_transform() * _point(Vector2i(19, 18))))
-		var hole := image.get_pixelv(Vector2i(root.get_final_transform() * _point(Vector2i(22, 21))))
-		var expected: Color = TerrainPresets.KINDS.floor_preset.color.lerp(MapScene.TERRAIN_FILL, MapScene.TERRAIN_FILL.a)
-		check(absf(inside.r - expected.r) < 0.025 and absf(inside.g - expected.g) < 0.025 and absf(inside.b - expected.b) < 0.025 and hole.r < 0.12, "Native floor colors fill the cells under the translucent selection overlay while holes stay dark")
-		var edge_point := _point(Vector2i(19, 18)) - Vector2(float(m.cell) * view.zoom * 0.5, 0)
-		var edge := image.get_pixelv(Vector2i(root.get_final_transform() * edge_point))
-		check(edge.r > 0.6 and edge.r > edge.g + 0.12, "Native polygon boundaries remain visibly pink against the loaded terrain")
-		root.size = Vector2i(960, 600)
-		await frames(12)
-		image = root.get_texture().get_image()
-		image.save_png("res://.godot/previews/terrain-selection-960.png")
-		check(toolbar.get_global_rect().size.x <= view.size.x + 1 and toolbar.tool_buttons.terrain_erase_rect.get_global_rect().end.x <= view.get_global_rect().end.x, "All contextual terrain tools fit the smaller workspace")
-		var bar: Control = view.get_node("NavigationBar")
-		check(counter.get_global_rect().end.x > bar.get_global_rect().end.x - 10 and bar.get_global_rect().grow(1).encloses(counter.get_global_rect()) and not counter.get_global_rect().intersects(view.navigation_hint.get_global_rect()), "The count stays at the footer's right edge without overlapping camera instructions in a small window")
-	var other := m.duplicate(true)
-	other.name = "Other map"
-	ed.add_map(other)
-	ed.select_entity(key)
-	await _click(panel.cards.floor_preset)
-	await _click(toolbar.tool_buttons.terrain_erase_rect)
-	await _drag(Vector2i(12, 10), Vector2i(15, 13))
-	check(terrain.terrain_preset == "floor_preset" and terrain.terrain_cells.has(Vector2i(12, 10)), "Same IDs in a different map cannot mutate the original kind or coordinate set")
-	ed.select_map(0)
-	check(view.scene.selected == key and panel.selected_preset() == "floor_preset", "Returning to the original map restores its terrain selection and kind")
-	check(counter.visible and counter.text == "已选 %d 格" % terrain.terrain_cells.size(), "Map switching restores the selected terrain's own count")
-	ed.select_entity("grid")
-	check(not toolbar.tool_buttons.terrain_rect.visible and view.interaction == "select", "Selecting another layer removes terrain tools and resets editing")
-	check(not counter.visible, "Selecting another layer hides the selected-cell count")
-	preview.application.show_project_manager()
-	check(not view.terrain_tool.active and view.map.is_empty() and not toolbar.tool_buttons.terrain_brush.visible, "Closing the project clears pending terrain interactions")
-	preview.queue_free()
-	await frames(5)
-	finish("Terrain editing", " · " + ("native" if native else "headless"))
+	var f := UIFixture.new(self)
+	await f.start()
+	var view := f.workspace.map_view
+	check(not f.workspace.toolbar.tool_buttons.terrain_brush.visible and not view.terrain_cell_count.visible, "Terrain tools and count stay absent outside terrain")
+	var id := f.add_node(&"terrain")
+	await frames()
+	check(view.terrain_cell_count.text == "已选 0 格" and not f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "An unloaded group enables selection tools with an empty count")
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
+	var events := {"edit": 0}
+	f.context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: events.edit += 1)
+	await f.drag(view, [Vector2i(2, 2), Vector2i(3, 2), Vector2i(5, 2)])
+	check(f.context.selected_node().props.cells.size() == 4 and events.edit == 1 and f.context.selected_node().props.kind.is_empty(), "Multiple brush movements interpolate cells and commit exactly one edit without requiring a kind")
+	var before := f.context.selected_node()
+	var geometry := view.scene.terrain_geometry(before)
+	await f.drag(view, [Vector2i(2, 2), Vector2i(5, 2)])
+	check(f.context.selected_node() == before and events.edit == 1, "Repainting existing cells is a history no-op")
+	f.context.edit("Rename", SceneOps.rename.bind(id, "Brush group"))
+	check(is_same(geometry, view.scene.terrain_geometry(f.context.selected_node())), "Renaming reuses geometry when cells are unchanged")
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_rect)
+	await f.drag(view, [Vector2i(8, 4), Vector2i(6, 6)])
+	check(f.context.selected_node().props.cells.size() == 13 and view.scene.terrain_geometry(f.context.selected_node()).contours.size() == 2, "Reverse rectangles commit their union as separate islands")
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_erase)
+	var start := f.cell_point(view, Vector2i(2, 2))
+	await f.move(start)
+	var press := InputEventMouseButton.new()
+	press.position = start
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	root.push_input(press, true)
+	await f.move(f.cell_point(view, Vector2i(4, 2)), root, Vector2.ZERO, true)
+	check(f.context.selected_node().props.cells.size() == 13 and view.scene.terrain_selection_cell_count() == 10, "Brush erase previews removals without changing the committed cells")
+	press.pressed = false
+	press.position = f.cell_point(view, Vector2i(4, 2))
+	root.push_input(press, true)
+	check(f.context.selected_node().props.cells.size() == 10, "Releasing brush erase commits one removal batch")
+	f.context.undo()
+	check(f.context.selected_node().props.cells.size() == 13, "One undo restores the entire erase gesture")
+	f.context.redo()
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_erase_rect)
+	await f.drag(view, [Vector2i(6, 4), Vector2i(8, 6)])
+	check(f.context.selected_node().props.cells.size() == 1, "Rectangle erase removes one island and preserves the other")
+	await f.click(f.workspace.viewport_workspace.terrain_panel.cards.floor_preset)
+	check(f.context.selected_node().props.kind == "floor_preset" and f.context.selected_node().props.cells.size() == 1, "Loading a kind retains the coordinate selection")
+	await f.click(f.workspace.viewport_workspace.terrain_panel.cards.floor_preset)
+	check(f.context.selected_node().props.kind.is_empty() and not f.workspace.toolbar.tool_buttons.terrain_rect.disabled, "Unloading retains coordinates and keeps paint tools available")
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_rect)
+	await f.drag(view, [Vector2i(12, 10), Vector2i(14, 12)], true)
+	check(f.context.selected_node().props.cells.size() == 10 and not view.terrain_tool.active, "Release outside the canvas commits the last valid preview")
+	var first := f.context.active
+	var first_cells: Dictionary = f.context.selected_node().props.cells
+	var other := f.add_node(&"terrain", "wall_preset")
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
+	await f.drag(view, [Vector2i(12, 10)])
+	check(f.context.selected_node().props.cells.size() == 1 and first.document.node(id).props.cells == first_cells, "Different groups preserve independent overlapping coordinates")
+	f.context.edit("Hidden", SceneOps.set_visible.bind("staticEntity", false))
+	before = f.context.selected_node()
+	await f.drag(view, [Vector2i(10, 10)])
+	check(f.context.selected_node() == before and f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "Inherited hiding blocks paint gestures")
+	f.add_map("Second")
+	f.add_node(&"terrain", "ground_preset")
+	f.context.activate(first)
+	check(f.context.selected_id() == other and view.terrain_cell_count.text == "已选 1 格", "Map switching restores the selected group's count and data")
+	f.context.select("grid")
+	check(not f.workspace.toolbar.tool_buttons.terrain_rect.visible and view.interaction == "select" and not view.terrain_cell_count.visible, "Leaving terrain hides tools and resets incompatible interactions")
+	if f.native: await _rendering(f)
+	await f.finish("Terrain editing")

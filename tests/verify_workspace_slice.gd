@@ -186,7 +186,7 @@ func _source_and_layout() -> void:
 	var panel := workspace.viewport_workspace.script_panel
 	context.reveal(context.active.uid, "terrain", 2)
 	await frames()
-	check(workspace.viewport_workspace.is_script_active() and panel.editor.text == NodeCodec.text(context.selected_node()) and panel.editor.get_caret_line() == 1 and not panel.editor.editable, "Reveal binds the selected node and line to the retained read-only Script panel")
+	check(workspace.viewport_workspace.is_script_active() and panel.editor.text == NodeCodec.text(context.selected_node()) and panel.editor.get_caret_line() == 1 and panel.editor.editable, "Reveal binds the selected node and line to the retained Script panel")
 	var dock := workspace.bottom_dock
 	var state := [dock.current_index, dock.collapsed, dock.size.y]
 	var source := panel.editor.text

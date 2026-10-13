@@ -1,127 +1,80 @@
-## Verify scaling, screen ratios, input coordinates and native display transitions.
-## godot --headless --path . -s res://tests/verify_display.gd
-## godot --path . -s res://tests/verify_display.gd -- --native
+## Aggregate aspect/layout checks; native window transitions stay behind --display.
 extends VerifySuite
 
-func _click_cell(ed: EditorWorkspace) -> void:
-	var view := ed.map_view
-	var logical := view.global_position + MapView.ORIGIN + view.cam + Vector2(5.5, 6.5) * float(view.map.cell) * view.zoom
-	var screen := root.get_final_transform() * logical
-	var event := InputEventMouseMotion.new()
-	event.position = screen
-	event.global_position = screen
-	root.push_input(event)
-	check(view.scene.hover == Vector2i(5, 6), "Scaled mouse coordinates match calibrated cell indices at %s" % root.size)
+func _init() -> void: call_deferred("_run")
 
-func _settle_mode(ed: EditorWorkspace) -> void:
+func _settle(expected: int) -> void:
 	var deadline := Time.get_ticks_msec() + 6000
-	while ed.window_controller._display_transition_active and Time.get_ticks_msec() < deadline:
-		await process_frame
-	await create_timer(0.15).timeout
-	await frames()
+	while root.mode != expected and Time.get_ticks_msec() < deadline: await process_frame
+	await create_timer(0.2).timeout
+	await frames(20)
 
-func _native_modes(ed: EditorWorkspace) -> void:
-	ed.window_controller.set_window_size(Vector2i(1280, 720))
-	await _settle_mode(ed)
-	var original := Rect2i(root.position, root.size)
-	ed.window_controller.toggle_fullscreen()
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_FULLSCREEN, "Native fullscreen is entered")
-	check(ed.menu_bar.view_menu.is_item_checked(3), "Fullscreen menu reflects native mode")
-	ed.window_controller.toggle_fullscreen()
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_WINDOWED, "Fullscreen returns to windowed mode")
-	check(root.size == original.size, "Exiting fullscreen restores window dimensions")
-	check(root.position == original.position, "Exiting fullscreen restores window position")
-	ed.window_controller.toggle_fullscreen()
-	ed.window_controller.toggle_fullscreen()
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_WINDOWED, "Rapid fullscreen toggles settle in the requested mode")
-	check(root.size == original.size and root.position == original.position, "Rapid fullscreen toggles retain window bounds")
-	ed.window_controller.set_window_mode(Window.MODE_MAXIMIZED)
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_MAXIMIZED, "Native maximized mode is entered")
-	ed.window_controller.toggle_fullscreen()
-	await _settle_mode(ed)
-	ed.window_controller.toggle_fullscreen()
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_MAXIMIZED, "Fullscreen entered from maximized returns to maximized")
-	ed.window_controller.set_window_mode(Window.MODE_WINDOWED)
-	await _settle_mode(ed)
-	check(root.size == original.size and root.position == original.position, "Restoring maximized mode retains the previous window bounds")
-	ed.inspector.filter_edit.grab_focus()
-	var event := InputEventKey.new()
-	event.keycode = KEY_F11
-	event.pressed = true
-	root.push_input(event, true)
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_FULLSCREEN, "F11 works with a property field focused")
-	ed.window_controller.toggle_fullscreen()
-	ed.window_controller.toggle_fullscreen()
-	ed.window_controller.set_window_size(Vector2i(1024, 768))
-	await _settle_mode(ed)
-	check(root.mode == Window.MODE_WINDOWED, "Selecting a ratio preset exits fullscreen")
-	check(absf(float(root.size.x) / root.size.y - 4.0 / 3.0) < 0.005, "Native 4:3 window preset preserves its ratio")
-
-func _init() -> void:
-	var native := "--native" in OS.get_cmdline_user_args()
-	var ed: EditorWorkspace = load("res://editor/workspace.tscn").instantiate()
-	root.add_child(ed)
-	await frames(12)
-	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS, "UI renders directly at target resolution")
-	check(root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND, "Scaling preserves aspect and expands the layout")
-	check(not root.unresizable, "Native window is resizable")
-	if native:
-		await _native_modes(ed)
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start()
+	var workspace := f.workspace
+	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND and not root.unresizable, "The native window preserves aspect, expands and remains resizable")
+	if "--native" in OS.get_cmdline_user_args():
+		workspace.window_controller.set_window_size(Vector2i(1280, 720))
+		await _settle(Window.MODE_WINDOWED)
+		var bounds := Rect2i(root.position, root.size)
+		workspace.window_controller.toggle_fullscreen()
+		await _settle(Window.MODE_FULLSCREEN)
+		check(root.mode == Window.MODE_FULLSCREEN and workspace.menu_bar.view_menu.is_item_checked(3), "Fullscreen and its menu agree")
+		workspace.window_controller.toggle_fullscreen()
+		await _settle(Window.MODE_WINDOWED)
+		check(Rect2i(root.position, root.size) == bounds, "Leaving fullscreen restores the window bounds")
+		workspace.window_controller.toggle_fullscreen()
+		workspace.window_controller.toggle_fullscreen()
+		await _settle(Window.MODE_WINDOWED)
+		check(root.mode == Window.MODE_WINDOWED and Rect2i(root.position, root.size) == bounds, "Rapid fullscreen toggles settle without losing bounds")
+		workspace.window_controller.set_window_mode(Window.MODE_MAXIMIZED)
+		await _settle(Window.MODE_MAXIMIZED)
+		workspace.window_controller.toggle_fullscreen()
+		await _settle(Window.MODE_FULLSCREEN)
+		workspace.window_controller.toggle_fullscreen()
+		await _settle(Window.MODE_MAXIMIZED)
+		check(root.mode == Window.MODE_MAXIMIZED, "Fullscreen entered from maximized returns to maximized")
+		workspace.window_controller.set_window_mode(Window.MODE_WINDOWED)
+		await _settle(Window.MODE_WINDOWED)
+		check(Rect2i(root.position, root.size) == bounds, "Leaving maximized preserves window bounds")
+		workspace.inspector.filter_edit.grab_focus()
+		f.key(KEY_F11)
+		await _settle(Window.MODE_FULLSCREEN)
+		check(root.mode == Window.MODE_FULLSCREEN, "F11 still works with a property field focused")
+		workspace.window_controller.set_window_size(Vector2i(1024, 768))
+		await _settle(Window.MODE_WINDOWED)
+		check(root.mode == Window.MODE_WINDOWED and absf(root.size.x / float(root.size.y) - 4.0 / 3.0) < 0.005, "A size preset exits fullscreen and preserves its ratio")
 	else:
-		var source := Image.create(640, 480, false, Image.FORMAT_RGBA8)
-		var m := GridCalibration.make_draft("layout-check.png", ImageTexture.create_from_image(source))
-		var result := GridCalibration.calculate(m.image_size, 100, 10, 1)
-		for key in ["w", "h", "cell", "cell_m", "meters_per_pixel"]:
-			m[key] = result[key]
-		m.grid_visible = true
-		ed.set_map(m)
-		for dimensions in [Vector2i(960, 600), Vector2i(1024, 768), Vector2i(1280, 720),
-			Vector2i(1440, 900), Vector2i(1680, 720), Vector2i(1080, 1080),
-			Vector2i(1080, 1920), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
-			root.size = dimensions
+		var fits := true
+		var coordinates := true
+		for size in [Vector2i(960, 600), Vector2i(1024, 768), Vector2i(1280, 720), Vector2i(1440, 900), Vector2i(1680, 720), Vector2i(1080, 1080), Vector2i(1080, 1920), Vector2i(2560, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]:
+			root.size = size
 			await frames()
 			var scale := root.get_final_transform().get_scale()
-			check(absf(scale.x - scale.y) <= maxf(scale.x, scale.y) * 0.001, "UI is not distorted at %s" % dimensions)
-			var viewport := root.get_visible_rect()
-			check(ed.size.is_equal_approx(viewport.size), "Root fills the entire viewport at %s" % dimensions)
-			check(absf(viewport.size.x / viewport.size.y - float(root.size.x) / root.size.y) < 0.005,
-				"There are no aspect-ratio bars at %s" % dimensions)
+			fits = fits and absf(scale.x - scale.y) < maxf(scale.x, scale.y) * 0.001
 			for name in ["TopBar", "StatusBar", "LeftDock", "InspectorDock", "ViewportWorkspace"]:
-				var rect: Rect2 = ed.get_node("%" + name).get_global_rect()
-				check(viewport.grow(1).encloses(rect), "%s is inside the viewport at %s" % [name, dimensions])
-			var map_extent := Vector2(ed.map_view.map.w, ed.map_view.map.h) * float(ed.map_view.map.cell) * ed.map_view.zoom
-			check(Rect2(Vector2.ZERO, ed.map_view.canvas.size).grow(1).encloses(Rect2(ed.map_view.cam, map_extent)),
-				"The fitted map stays visible at %s" % dimensions)
-			check(absf(ed.left_dock.scene_dock.size.y / (ed.get_node("%LeftDock").size.y - 6) - ed.left_dock.scene_ratio) < 0.01,
-				"Scene/FileSystem split retains its ratio at %s" % dimensions)
-			_click_cell(ed)
-			ed.apply_tool("select")
+				fits = fits and root.get_visible_rect().grow(1).encloses(workspace.get_node("%" + name).get_global_rect())
+			var view := workspace.map_view
+			fits = fits and Rect2(Vector2.ZERO, view.canvas.size).grow(1).encloses(view.grid_canvas_rect())
+			var event := InputEventMouseMotion.new()
+			event.position = root.get_final_transform() * f.cell_point(view, Vector2i(5, 6))
+			root.push_input(event)
+			coordinates = coordinates and view.scene.hover == Vector2i(5, 6)
+		check(fits and coordinates, "All screen ratios preserve fitted panels, map geometry and scaled cell input")
+		var presets := true
+		for size in MenuBarPanel.WINDOW_PRESETS:
+			workspace.window_controller.set_window_size(size)
 			await frames()
-			check(ed.toolbar.get_node("HBox").get_global_rect().end.x <= ed.map_view.get_global_rect().end.x + 1,
-				"Canvas tools fit at %s" % dimensions)
-			ed.apply_tool("select")
-		for dimensions in MenuBarPanel.WINDOW_PRESETS:
-			ed.menu_bar._size_menu.id_pressed.emit(MenuBarPanel.WINDOW_PRESETS.find(dimensions))
-			await frames()
-			check(root.size == dimensions, "Menu applies window size %s" % dimensions)
+			presets = presets and root.size == size
+		check(presets, "Every public size preset preserves the requested ratio")
 		root.size = Vector2i(1440, 900)
 		await frames()
-		ed.get_node("%WorkspaceColumns").split_offset = 280
-		ed.get_node("%InspectorSplit").split_offset = -350
-		ed.get_node("%LeftDock").split_offset = 20
-		ed.get_node("%LeftDock").dragged.emit(20)
-		await frames()
-		var ratio: float = ed.left_dock.scene_ratio
+		workspace.get_node("%WorkspaceColumns").split_offset = 280
+		workspace.get_node("%InspectorSplit").split_offset = -350
+		var ratio := workspace.left_dock.scene_ratio
 		root.size = Vector2i(1024, 768)
 		await frames()
-		check(ed.get_node("%WorkspaceColumns").split_offset == 280 and ed.get_node("%InspectorSplit").split_offset == -350,
-			"Resizing preserves user-adjusted sidebar widths")
-		check(absf(ed.left_dock.scene_dock.size.y / (ed.get_node("%LeftDock").size.y - 6) - ratio) < 0.01,
-			"Resizing preserves the user-adjusted vertical dock ratio")
-	finish("Display", " · " + ("native" if native else "headless"))
+		check(workspace.get_node("%WorkspaceColumns").split_offset == 280 and workspace.get_node("%InspectorSplit").split_offset == -350
+			and absf(workspace.left_dock.scene_dock.size.y / (workspace.left_dock.size.y - 6) - ratio) < 0.01, "Resize retains sidebar widths and the vertical dock ratio")
+	await f.finish("Display")

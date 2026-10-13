@@ -24,9 +24,3 @@ static func calculate(image_size: Vector2, measured_px: float, real_m: float, ce
 		return {"ok": false, "error": "预计 %s 个单元格，超过 10,000 上限。请增大单元格长度或调整真实长度；不生成网格预览。" % amount}
 	return {"ok": true, "w": int(columns), "h": int(rows), "cell": cell_px,
 		"cell_m": cell_m, "meters_per_pixel": meters_per_pixel, "count": int(count)}
-
-static func make_draft(path: String, texture: Texture2D) -> Dictionary:
-	return {"name": path.get_file().get_basename(), "image_path": path, "image_texture": texture,
-		"image_size": Vector2(texture.get_width(), texture.get_height()), "image_offset": Vector2.ZERO,
-		"w": 0, "h": 0, "cell": 0.0, "cell_m": 1.0, "meters_per_pixel": 0.0,
-		"grid_visible": false, "visibility": {}, "scene_items": []}

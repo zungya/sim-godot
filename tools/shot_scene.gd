@@ -59,32 +59,33 @@ func _init() -> void:
 				image_offset = Vector2(float(xy[0]), float(xy[1]))
 		elif argument.begins_with("--output="):
 			output = argument.trim_prefix("--output=")
-	while ed.window_controller._display_transition_active:
-		await process_frame
 	await _frames(8)
 	var capture: Viewport = root
 	if not image_path.is_empty():
-		if ed.project_path.is_empty():
+		DirAccess.make_dir_recursive_absolute("user://render_preview")
+		if ed.context.project_root.is_empty():
 			if app != null:
-				app.project_manager.open_project(image_path.get_base_dir())
+				app.project_manager.open_project(ProjectSettings.globalize_path("user://render_preview"))
 			else:
-				ed.open_project(image_path.get_base_dir())
+				ed.open_project(ProjectSettings.globalize_path("user://render_preview"))
 		if not ed.new_map_dialog.load_basemap(image_path):
 			quit(1)
 			return
 		var window := ed.grid_init_window
 		await _frames(8)
 		if measure_values.size() == 4:
-			window.map_view.measure_start = Vector2(float(measure_values[0]), float(measure_values[1]))
-			window.map_view.measure_end = Vector2(float(measure_values[2]), float(measure_values[3]))
-			window.map_view._has_measurement = true
-			window._on_measurement_finished(window.map_view.measure_start.distance_to(window.map_view.measure_end))
+			var start := Vector2(float(measure_values[0]), float(measure_values[1]))
+			var end := Vector2(float(measure_values[2]), float(measure_values[3]))
+			window.map_view.measurement_started.emit()
+			window.map_view.measure_start = start
+			window.map_view.measure_end = end
+			window.map_view.measurement_finished.emit(start, end)
 			window.real_length.text = real_m
+			window.real_length.text_changed.emit(real_m)
 			window.cell_length.text = cell_m
-			window._recalculate()
+			window.cell_length.text_changed.emit(cell_m)
 			window.preview_grid()
-			window.map_view.map.image_offset = image_offset
-			window.map_view._redraw_all()
+			window.map_view.offset_changed.emit(image_offset)
 		if "--commit-grid" in arguments:
 			window.finish()
 		else:

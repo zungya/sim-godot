@@ -6,7 +6,6 @@ extends VBoxContainer
 signal focus_requested
 signal info_requested
 signal new_map_requested
-signal map_selected(index: int)
 signal workspace_mode_changed(script_active: bool)
 
 @onready var toolbar: ToolbarPanel = %Toolbar
@@ -46,6 +45,7 @@ func bind(context: EditorContext) -> void:
 	context.active_document_changed.connect(_update_tabs)
 	context.source_requested.connect(func(_line: int) -> void: show_script())
 	context.output_requested.connect(show_output)
+	context.selection_changed.connect(func(_id: String) -> void: _terrain_context())
 	_update_tabs()
 
 func _update_tabs() -> void:
@@ -56,12 +56,15 @@ func _update_tabs() -> void:
 		var index := map_tabs.tab_count
 		map_tabs.add_tab(session.display_name() + (" (*)" if session.is_dirty() else ""), MAP_ICON)
 		map_tabs.set_tab_icon_max_width(index, 16)
-		map_tabs.set_tab_tooltip(index, session.display_name())
+		var tooltip := session.display_name()
+		if not session.is_broken():
+			var size := session.document.grid_size()
+			tooltip += "\n%d × %d · 每格 %s m" % [size.x, size.y, session.document.node("grid").props.cell_m]
+		map_tabs.set_tab_tooltip(index, tooltip)
 		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
 	map_tabs.add_tab("+")
 	map_tabs.set_tab_tooltip(_context.documents.size(), "创建新地图")
-	# Calibration is migrated after checkpoint 4a.
-	map_tabs.set_tab_disabled(_context.documents.size(), true)
+	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty())
 	map_tabs.current_tab = _context.documents.find(_context.active)
 	map_tabs.set_block_signals(false)
 	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)
@@ -69,27 +72,30 @@ func _update_tabs() -> void:
 	if _context.documents.is_empty(): show_2d()
 
 func _on_map_tab_selected(index: int) -> void:
-	_context.activate(_context.documents[index])
+	if index == _context.documents.size():
+		map_tabs.set_block_signals(true)
+		map_tabs.current_tab = _context.documents.find(_context.active)
+		map_tabs.set_block_signals(false)
+		new_map_requested.emit()
+	else: _context.activate(_context.documents[index])
 
 func set_distraction_free(enabled: bool) -> void:
 	bottom_dock.visible = not enabled
 
-func set_terrain_context(state: Dictionary, node_id: String) -> void:
+func _terrain_context() -> void:
 	var terrain_index := bottom_dock.get_page_index(terrain_panel)
-	if node_id.is_empty():
+	var node := _context.selected_node()
+	var active := node != null and node.type == &"terrain"
+	if not active:
 		var restore_page := terrain_index >= 0 and bottom_dock.current_index == terrain_index
 		bottom_dock.set_page_enabled(terrain_panel, false)
-		terrain_panel.set_context({}, "")
 		if restore_page:
 			bottom_dock.set_current_index(_terrain_return_index)
 			bottom_dock.set_collapsed(_terrain_return_collapsed)
 		return
-	if terrain_panel.node_id == node_id and is_same(terrain_panel.selection_state, state):
-		return
 	if terrain_index < 0 or bottom_dock.current_index != terrain_index:
 		_terrain_return_index = bottom_dock.current_index
 		_terrain_return_collapsed = bottom_dock.collapsed
-	terrain_panel.set_context(state, node_id)
 	bottom_dock.set_page_enabled(terrain_panel, true)
 	bottom_dock.set_current_index(bottom_dock.get_page_index(terrain_panel))
 

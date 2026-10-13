@@ -1,8 +1,0 @@
-{
-	"format": "sim-node",
-	"version": 1,
-	"id": "trigger",
-	"type": "Layer",
-	"parent": "map",
-	"properties": {}
-}

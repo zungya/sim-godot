@@ -1,7 +1,12 @@
 ## Fixed calibration form, image-independent window sizing and fitted small images.
 extends VerifySuite
 
-func _init() -> void:
+func _init() -> void: call_deferred("_run")
+
+func _run() -> void:
+	root.mode = Window.MODE_WINDOWED
+	root.size = Vector2i(1440, 900)
+	var input := UIFixture.new(self)
 	var window: GridInitWindow = load("res://editor/ui/workspace/grid_init_window.tscn").instantiate()
 	root.add_child(window)
 	await frames()
@@ -37,9 +42,9 @@ func _init() -> void:
 		check(Rect2(Vector2.ZERO, window.map_view.canvas.size).encloses(image_rect), "Fitted image remains completely visible: %s" % dimensions)
 		if dimensions == Vector2i(320, 180):
 			check(window.map_view.zoom > 1, "Small images enlarge to the default fitted display size")
-		window.get_node("%ActualSizeButton").pressed.emit()
+		await input.click(window.get_node("%ActualSizeButton"))
 		check(is_equal_approx(window.map_view.zoom, 1), "100% restores the original pixel scale")
-		window.get_node("%FitButton").pressed.emit()
+		await input.click(window.get_node("%FitButton"))
 		window.cancel()
 	var large := Vector2i(3840, 2160)
 	var suggested := GridInitWindow.default_size_for_screen(large)

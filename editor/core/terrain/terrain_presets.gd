@@ -9,15 +9,6 @@ const KINDS := {
 	"wall_preset": {"color": Color(0.5, 0.5, 0.5, 1),
 		"collision_layer": 2, "collision_mask": 0, "can_be_destroyed": true}}
 
-static func attributes(id: String) -> Dictionary:
-	if not KINDS.has(id):
-		return {}
-	var defaults := {"visible": true, "opacity": 1.0, "collision_layer": 1,
-		"collision_mask": 1, "priority": 1.0, "can_be_destroyed": false,
-		"destroy_timecost": 5, "destroy_event_trigger": ""}
-	defaults.merge(KINDS[id].duplicate(true), true)
-	return defaults
-
 static func kind_attributes(kind: String) -> Dictionary:
 	var defaults := {"opacity": 1.0, "collision_layer": 1, "collision_mask": 1,
 		"priority": 1.0, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": ""}

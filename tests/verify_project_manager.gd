@@ -1,132 +1,65 @@
-## Folder creation/opening, application navigation and persistence checks.
+## Folder boundaries and navigation through the authored manager.
 extends VerifySuite
 
-func _click_button(button: Button) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = button.get_global_rect().get_center()
-	event.pressed = true
-	root.push_input(event, true)
-	event.pressed = false
-	root.push_input(event, true)
+func _init() -> void: call_deferred("_run")
 
-func _click_add_tab(tabs: TabBar) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = tabs.global_position + tabs.get_tab_rect(tabs.tab_count - 1).get_center()
-	event.pressed = true
-	root.push_input(event, true)
-	event.pressed = false
-	root.push_input(event, true)
-
-func _init() -> void:
-	var fixture := temp_dir("project_manager_checks")
-	var app: EditorApplication = load("res://editor/application.tscn").instantiate()
-	root.add_child(app)
-	await frames(12)
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start(false)
+	var app := f.application
+	app.show_project_manager()
 	var manager := app.project_manager
-	var ed := app.workspace
-	check(app.scene_file_path == "res://editor/application.tscn", "Project manager checks use the normal application entry")
-	check(manager.is_visible_in_tree() and not app.project_area.visible and app.current_project.is_empty(), "Startup shows only the project manager")
-	check(not ed.can_process() and ed.map_view.map.is_empty(), "Hidden workspace is empty and does not process input")
-	check(ed.window_controller == app.window_controller and not ed.get_node("WindowController").enabled, "Application and workspace use a single window controller")
-	for size in [Vector2i(960, 600), Vector2i(1024, 768), Vector2i(1440, 900), Vector2i(1080, 1920)]:
+	check(manager.visible and not app.project_area.visible and not f.workspace.can_process() and f.context.documents.is_empty(), "Startup/navigation shows only the manager and stops the empty workspace")
+	check(f.workspace.window_controller == app.window_controller and not f.workspace.get_node("WindowController").enabled, "The application has one active window controller")
+	var fits := true
+	for size in [Vector2i(1440, 900), Vector2i(960, 600)]:
 		root.size = size
-		await frames(6)
-		var viewport := root.get_visible_rect().grow(1)
-		check(viewport.encloses(manager.get_node("Layout/Content/Main").get_global_rect()), "Manager cards fit at %s" % size)
+		await frames()
+		fits = fits and root.get_visible_rect().grow(1).encloses(manager.get_node("Layout/Content/Main").get_global_rect())
+	check(fits, "Manager cards fit a representative and boundary window")
 	root.size = Vector2i(1440, 900)
-	manager.get_node("%CreateButton").pressed.emit()
-	await frames(20)
-	var dialog_size := manager.create_dialog.size
-	await frames(20)
-	check(manager.create_dialog.size == dialog_size and dialog_size.y <= 460, "Creation dialog stays compact and does not grow each frame")
-	check(manager.create_dialog.visible and manager.create_dialog.get_ok_button().disabled, "Create button opens a form with invalid confirmation disabled")
-	manager.name_edit.text = "Cancelled project"
-	manager.set_parent_folder(fixture)
-	manager.create_dialog.get_cancel_button().pressed.emit()
-	manager.create_dialog.hide()
-	check(not DirAccess.dir_exists_absolute(fixture.path_join("Cancelled project")) and app.current_project.is_empty(), "Cancelling creation writes no folder and stays on the manager")
-	for name in ["", ".", "..", "../escaped", "a/b", "a\\b", "bad:name", "line\nbreak"]:
-		var result := ProjectFolders.create(fixture, name)
-		check(not result.ok, "Invalid project name is rejected: %s" % name)
-	var missing := fixture.path_join("missing-parent")
-	check(not ProjectFolders.create(missing, "Project").ok and not DirAccess.dir_exists_absolute(missing), "Missing parents are rejected without creating parent folders")
-	var collision_file := FileAccess.open(fixture.path_join("Taken"), FileAccess.WRITE)
-	collision_file.store_string("keep this file")
-	collision_file.close()
-	check(not ProjectFolders.create(fixture, "Taken").ok and FileAccess.get_file_as_string(fixture.path_join("Taken")) == "keep this file", "File-name collision is rejected without overwriting a file")
-	manager.show_create_dialog()
-	manager.name_edit.text = "战棋 Project"
-	manager.name_edit.text_changed.emit(manager.name_edit.text)
-	manager.get_node("%BrowseButton").pressed.emit()
-	check(manager.parent_dialog.visible and manager.parent_dialog.file_mode == FileDialog.FILE_MODE_OPEN_DIR, "Browse opens a folder picker inside the creation form")
-	manager.parent_dialog.dir_selected.emit(fixture)
-	manager.parent_dialog.hide()
-	var project_path := fixture.path_join("战棋 Project")
-	check(manager.target_label.text == project_path and not manager.create_dialog.get_ok_button().disabled, "Folder selection previews the final path and enables creation")
-	manager.create_dialog.confirmed.emit()
-	await frames(6)
-	check(DirAccess.dir_exists_absolute(project_path) and DirAccess.get_files_at(project_path).is_empty(), "Creation makes a real empty project folder without a manifest or saved data")
-	check(app.project_area.is_visible_in_tree() and not manager.visible and app.current_project.path == project_path, "Successful creation enters the project workspace")
-	check(ed.project_path == project_path and ed.fs_panel.project_root == project_path and ed.fs_panel.tree.get_root().get_metadata(0) == project_path, "Workspace browses the selected project's root")
-	check(ed.map_view.map.is_empty() and ed.tree_panel.tree.get_root() == null and ed.inspector._selected_id.is_empty(), "New project opens with no map or selected object")
-	check(ed.toolbar.zoom_btn.disabled and ed.viewport_workspace.map_tabs.tab_count == 1 and ed.viewport_workspace.map_tabs.current_tab == -1, "New project keeps map editing controls disabled and shows only the + tab")
-	check(ed.status_bar.msg_lbl.text == "Project open · No map open" and ed.map_view.get_node("EmptyState/Content/Hint").text == "No map open in this project.", "Workspace empty state distinguishes an open project from no project")
-	check(app.get_node("%ProjectTitle").text == "战棋 Project" and app.get_node("%ProjectPath").text == project_path and "战棋 Project" in root.title, "Project name and path appear in the header and window title")
-	check(not ProjectFolders.create(fixture, "战棋 Project").ok, "Existing project folders cannot be overwritten by creation")
-	var tabs := ed.viewport_workspace.map_tabs
-	var canvas_create := ed.map_view.create_map_button
-	var map_dialog := ed.new_map_dialog
-	check(tabs.is_visible_in_tree() and canvas_create.is_visible_in_tree() and not tabs.is_tab_disabled(0) and not canvas_create.disabled, "Both creation entries are available in a project's initial workspace")
-	for size in [Vector2i(960, 600), Vector2i(1440, 900)]:
-		root.size = size
-		await frames(6)
-		check(ed.map_view.get_global_rect().encloses(canvas_create.get_global_rect()) and ed.viewport_workspace.get_node("SceneHeader").get_global_rect().encloses(tabs.get_global_rect()), "Creation entries fit their canvas and header at %s" % size)
-	_click_add_tab(tabs)
-	await frames(20)
-	check(map_dialog.visible and map_dialog.image_dialog.filters[0].begins_with("*.png"), "Tab entry opens PNG basemap options")
-	map_dialog.dismiss()
-	await frames(6)
-	check(ed.map_view.map.is_empty() and not ed._dirty and DirAccess.get_files_at(project_path).is_empty(), "Cancelling options leaves the project untouched")
-	_click_button(canvas_create)
-	await frames(6)
-	check(map_dialog.visible, "Canvas entry opens the same basemap options")
-	map_dialog.dismiss()
-	app.get_node("%SaveButton").pressed.emit()
-	check(FileAccess.file_exists(project_path.path_join("project.sim.json")) and not ed.has_unsaved_changes(), "Save button commits a real empty project manifest")
-	ed.menu_bar.project_menu.id_pressed.emit(1)
-	check(not app.unsaved_dialog.visible and not ed.has_unsaved_changes(), "Project menu saves without a placeholder")
-	app.get_node("%BackButton").pressed.emit()
-	await frames(6)
-	check(manager.visible and not ed.can_process() and app.current_project.is_empty(), "Back button returns to the manager and disables workspace input")
-	check(ed.project_path.is_empty() and ed.fs_panel.tree.get_root() == null and not ed._dirty, "Closing a project clears its context")
-	manager.get_node("%OpenButton").pressed.emit()
-	check(manager.open_dialog.visible and manager.open_dialog.file_mode == FileDialog.FILE_MODE_OPEN_DIR and manager.open_dialog.access == FileDialog.ACCESS_FILESYSTEM, "Open button selects an existing filesystem folder")
+	await f.click(manager.get_node("%CreateButton"))
+	check(manager.create_dialog.visible and manager.create_dialog.get_ok_button().disabled and manager.create_dialog.size.y <= 460, "Create opens a compact form with invalid confirmation disabled")
+	manager.set_parent_folder(f.folder)
+	await f.type_text(manager.name_edit, "Cancelled")
+	await f.dialog_click(manager.create_dialog, manager.create_dialog.get_cancel_button())
+	check(not DirAccess.dir_exists_absolute(f.folder.path_join("Cancelled")), "Cancel creates no folder")
+	var rejected := true
+	for name in ["", ".", "..", "../escape", "a/b", "a\\b", "bad:name", "line\nbreak"]:
+		rejected = rejected and not ProjectFolders.create(f.folder, name).ok
+	check(rejected and not ProjectFolders.create(f.folder.path_join("missing"), "Project").ok, "Invalid names and missing parents are rejected")
+	var file := FileAccess.open(f.folder.path_join("Taken"), FileAccess.WRITE)
+	file.store_string("keep")
+	file.close()
+	check(not ProjectFolders.create(f.folder, "Taken").ok and FileAccess.get_file_as_string(f.folder.path_join("Taken")) == "keep", "A file collision never overwrites data")
+	await f.click(manager.get_node("%CreateButton"))
+	await f.type_text(manager.name_edit, "战棋 Project")
+	manager.set_parent_folder(f.folder)
+	await f.dialog_click(manager.create_dialog, manager.create_dialog.get_ok_button())
+	var folder := f.folder.path_join("战棋 Project")
+	check(DirAccess.dir_exists_absolute(folder) and DirAccess.get_files_at(folder).is_empty() and f.context.project_root == folder, "Creation enters a real empty project without writing a manifest")
+	check(app.get_node("%ProjectTitle").text == "战棋 Project" and f.workspace.fs_panel.tree.get_root().get_metadata(0) == folder and f.context.active == null, "Header and FileSystem use the project root with no selected document")
+	check(not ProjectFolders.create(f.folder, "战棋 Project").ok, "An existing folder cannot be replaced")
+	await f.click(f.workspace.map_view.create_map_button)
+	check(f.workspace.new_map_dialog.visible and f.workspace.new_map_dialog.image_dialog.filters[0].begins_with("*.png"), "The empty canvas opens the basemap options")
+	f.workspace.new_map_dialog.dismiss()
+	check(not f.context.is_project_dirty() and DirAccess.get_files_at(folder).is_empty(), "Cancelling options leaves the project untouched")
+	await f.click(app.get_node("%SaveButton"))
+	check(ProjectStorage.load_project(folder).manifest_ok and not f.context.is_project_dirty(), "The Save button writes a real empty v2 manifest")
+	await f.click(app.get_node("%BackButton"))
+	check(manager.visible and f.context.project_root.is_empty() and f.workspace.fs_panel.tree.get_root() == null, "Back closes and clears the workspace")
+	await f.click(manager.get_node("%OpenButton"))
+	check(manager.open_dialog.visible and manager.open_dialog.file_mode == FileDialog.FILE_MODE_OPEN_DIR, "Open selects a filesystem directory")
 	manager.open_dialog.hide()
-	check(manager.visible and app.current_project.is_empty(), "Cancelling open leaves the manager unchanged")
-	check(not manager.open_project(missing) and manager.error_dialog.visible and app.current_project.is_empty(), "Missing folders show an error without entering the workspace")
+	check(not manager.open_project(folder.path_join("missing")) and manager.error_dialog.visible and manager.visible, "Invalid folders show an error without entering a project")
 	manager.error_dialog.hide()
-	var resource_file := FileAccess.open(project_path.path_join("notes.txt"), FileAccess.WRITE)
-	resource_file.store_string("existing project content")
-	resource_file.close()
-	manager.open_dialog.dir_selected.emit(project_path + "/")
-	await frames(6)
-	check(app.current_project.path == project_path and ed.map_view.map.is_empty(), "An existing folder reopens into the initial workspace without auto-loading maps")
-	check(FileAccess.get_file_as_string(project_path.path_join("notes.txt")) == "existing project content", "Opening a project preserves its existing files")
-	check(ed.fs_panel.tree.get_root().get_child_count() == 2, "Opened project files appear in FileSystem")
-	check(tabs.is_visible_in_tree() and canvas_create.is_visible_in_tree() and tabs.tab_count == 1, "Reopening a project restores both map creation entries")
-	for size in [Vector2i(960, 600), Vector2i(1440, 900)]:
-		root.size = size
-		await frames(6)
-		var viewport := root.get_visible_rect().grow(1)
-		check(viewport.encloses(ed.get_global_rect()) and viewport.encloses(app.get_node("%SaveButton").get_global_rect()), "Project header and workspace fit at %s" % size)
+	f.write(folder.path_join("notes.txt"), "keep notes")
+	manager.open_project(folder + "/")
+	check(f.context.project_root == folder and f.context.documents.is_empty() and FileAccess.get_file_as_string(folder.path_join("notes.txt")) == "keep notes", "Reopening normalizes the folder path and preserves its files")
 	root.size = Vector2i(960, 600)
-	await frames(6)
-	_click_button(canvas_create)
-	await frames(6)
-	check(map_dialog.visible and root.get_visible_rect().grow(1).encloses(Rect2(map_dialog.position, map_dialog.size)), "Basemap options fit inside the smallest application window")
-	ed.menu_bar.project_menu.id_pressed.emit(2)
-	check(manager.visible and app.current_project.is_empty(), "Close Project menu returns to the manager")
-	check(not map_dialog.visible and ed.map_view.map.is_empty(), "Closing the project dismisses an unfinished map creation form")
-	finish("Project manager")
+	await frames()
+	await f.click(f.workspace.map_view.create_map_button)
+	check(root.get_visible_rect().grow(1).encloses(Rect2(f.workspace.new_map_dialog.position, f.workspace.new_map_dialog.size)), "Basemap options fit the boundary window")
+	app.request_project_manager()
+	check(manager.visible and not f.workspace.new_map_dialog.visible and f.workspace.map_view.document == null, "Closing dismisses unfinished creation and clears the canvas")
+	await f.finish("Project manager")

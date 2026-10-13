@@ -3,6 +3,7 @@ class_name RGBColorEditor
 extends Button
 
 signal color_changed(color: Color)
+signal editing_finished
 var color := Color.WHITE
 @onready var popup: PopupPanel = $Picker
 var sliders: Array[HSlider] = []
@@ -16,6 +17,11 @@ func _ready() -> void:
 	for channel in 3:
 		sliders[channel].value_changed.connect(func(value: float) -> void: _edit_channel(channel, value))
 		inputs[channel].value_changed.connect(func(value: float) -> void: _edit_channel(channel, value))
+	for slider in sliders: slider.drag_ended.connect(func(_changed: bool) -> void: editing_finished.emit())
+	for input in inputs:
+		input.get_line_edit().text_submitted.connect(func(_text: String) -> void: editing_finished.emit())
+		input.get_line_edit().focus_exited.connect(func() -> void: editing_finished.emit())
+	popup.popup_hide.connect(func() -> void: editing_finished.emit())
 	pressed.connect(_show_picker)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree(): popup.hide())

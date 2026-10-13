@@ -1,11 +1,22 @@
-## Read-only summary of the active map.
-class_name MapOverviewPanel
-extends VBoxContainer
+class_name MapOverviewPanel extends VBoxContainer
 
-func refresh(m: Dictionary) -> void:
-	$EmptyState.visible = m.is_empty()
-	$Body.visible = not m.is_empty()
-	if m.is_empty():
-		return
-	$Body/Summary.text = "%d × %d 个单元格 · 每格 %s m" % [m.w, m.h, str(m.cell_m)]
-	$Body/Image.text = "底图：" + str(m.image_path).get_file()
+var _context: EditorContext
+
+func bind(context: EditorContext) -> void:
+	_context = context
+	context.active_document_changed.connect(_refresh)
+	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
+		if session == context.active: _refresh())
+	context.document_replaced.connect(func(session: DocumentSession) -> void:
+		if session == context.active: _refresh())
+	_refresh()
+
+func _refresh() -> void:
+	var session := _context.active
+	$EmptyState.visible = session == null or session.is_broken()
+	$Body.visible = not $EmptyState.visible
+	if $EmptyState.visible: return
+	var document := session.document
+	var size := document.grid_size()
+	$Body/Summary.text = "%d × %d 个单元格 · 每格 %s m" % [size.x, size.y, document.node("grid").props.cell_m]
+	$Body/Image.text = "底图：" + document.node("image").props.path.get_file()

@@ -53,3 +53,34 @@ func set_map_size_text(w: int, h: int) -> void:
 func sync_view_toggles(grid: bool, coords: bool) -> void:
 	grid_btn.set_pressed_no_signal(grid)
 	coords_btn.set_pressed_no_signal(coords)
+
+var _context: EditorContext
+
+func bind(context: EditorContext) -> void:
+	_context = context
+	tool_changed.connect(func(tool: String) -> void: context.set_tool(StringName(tool)))
+	context.active_document_changed.connect(_refresh)
+	context.selection_changed.connect(func(_id: String) -> void: _refresh())
+	context.tool_changed.connect(func(_tool: StringName) -> void: _refresh())
+	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
+		if session == context.active: _refresh())
+	_refresh()
+
+func _refresh() -> void:
+	var node := _context.selected_node()
+	set_map_active(node != null)
+	if node == null:
+		set_terrain_context(false, false)
+		return
+	set_tool(_context.tool)
+	set_terrain_context(node.type == &"terrain", _context.active.document.is_visible(node.id))
+	var size := _context.active.document.grid_size()
+	set_map_size_text(size.x, size.y)
+	grid_btn.set_pressed_no_signal(_context.active.document.node("grid").props.visible)
+
+static func available_for(node: SceneNode) -> PackedStringArray:
+	return PackedStringArray(TOOL_ORDER if node != null and node.type == &"terrain" else ["select"])
+
+static func default_for(node: SceneNode, current: StringName) -> StringName:
+	if String(current) in available_for(node): return current
+	return &"terrain_brush" if node != null and node.type == &"terrain" else &"select"

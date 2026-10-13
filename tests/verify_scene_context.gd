@@ -1,207 +1,80 @@
-## Restricted context menus, typed children, grid resizing and map deletion.
+## Registry creation menus, row/column boundaries and deletion lifecycles.
 extends VerifySuite
 
-const WorkspaceFixture = preload("res://tests/helpers/workspace_fixture.gd")
+func _init() -> void: call_deferred("_run")
 
-var native := false
+func _actions(menu: PopupMenu) -> PackedStringArray:
+	var values := PackedStringArray()
+	for index in menu.item_count: values.append(menu.get_item_metadata(index))
+	return values
 
-func _item(panel: SceneTreePanel, id: String) -> TreeItem:
-	return panel._find_by_meta(panel.tree.get_root(), id)
-
-func _right_click(panel: SceneTreePanel, id: String, button := MOUSE_BUTTON_RIGHT) -> void:
-	panel.dismiss_context_menu()
-	var item := _item(panel, id)
-	panel.tree.scroll_to_item(item)
-	await frames(2)
-	var area := panel.tree.get_item_area_rect(item, 0)
-	var local := Vector2(120, area.get_center().y)
-	check(panel.tree.get_item_at_position(local) == item, "Pointer identifies the context row: " + id)
-	var point := panel.tree.global_position + local
-	if native:
-		Input.warp_mouse(root.get_final_transform() * point)
-		await frames(3)
-	var motion := InputEventMouseMotion.new()
-	motion.position = point
-	root.push_input(motion, true)
-	var event := InputEventMouseButton.new()
-	event.position = point
-	event.button_index = button
-	event.pressed = true
-	root.push_input(event, true)
-	event.pressed = false
-	root.push_input(event, true)
-	# Native Tree signals obtain their position from the OS cursor.
-	if not native:
-		panel.tree.item_mouse_selected.emit(local, button)
-	await frames()
-	if native and panel.context_menu.visible:
-		check(panel.context_menu.get_screen_transform().origin.distance_to(panel.tree.get_screen_transform() * local) < 12, "Context menu appears at the cursor: " + id)
-
-func _actions(panel: SceneTreePanel) -> PackedStringArray:
-	var result := PackedStringArray()
-	for index in panel.context_menu.item_count:
-		result.append(str(panel.context_menu.get_item_metadata(index)))
-	return result
-
-func _activate(panel: SceneTreePanel, action: String) -> void:
-	var index := _actions(panel).find(action)
-	check(index >= 0, "Action exists in the active menu: " + action)
-	if index < 0:
-		finish("Scene context", " · " + ("native" if native else "headless"))
-		await process_frame
-		return
-	if index >= 0:
-		panel.context_menu.id_pressed.emit(panel.context_menu.get_item_id(index))
-	await frames()
-
-func _set_size(dialog: GridSizeDialog, columns: String, rows: String) -> void:
-	dialog.columns_edit.text = columns
-	dialog.rows_edit.text = rows
-	dialog.columns_edit.text_changed.emit(columns)
-	dialog.rows_edit.text_changed.emit(rows)
-
-func _capture(name: String) -> void:
-	if not native:
-		return
-	DirAccess.make_dir_recursive_absolute("res://.godot/previews")
-	await frames()
-	root.get_texture().get_image().save_png("res://.godot/previews/context-" + name + ".png")
-
-func _init() -> void:
-	native = "--native" in OS.get_cmdline_user_args()
-	var preview: WorkspacePreview = WorkspaceFixture.create_preview(self)
-	var original := FileAccess.get_file_as_bytes(preview.image_path)
-	root.add_child(preview)
-	await frames(20)
-	if native:
-		root.mode = Window.MODE_WINDOWED
-		root.size = Vector2i(1440, 900)
-		await frames()
-	var ed := preview.application.workspace
-	var panel := ed.tree_panel
-	var view := ed.map_view
-	var m := view.map
-	for entry in [["", ["delete_map"]], ["grid", ["resize_grid"]],
-		["staticEntity", ["terrain", "entrance", "object"]],
-		["dynamicEntity", ["character", "camera", "laser"]], ["semantic", ["area", "jump"]],
-		["trigger", ["timer", "detection", "eventTrigger"]], ["signal", ["noticeCli"]]]:
-		await _right_click(panel, entry[0])
-		check(panel.context_menu.visible and _actions(panel) == PackedStringArray(entry[1]), "Right click opens exactly the allowed actions in order: " + entry[0])
-		check(view.scene.selected == entry[0], "Right click selects its target row: " + entry[0])
-		if entry[0] == "staticEntity":
-			await _capture("static-menu")
-	await _right_click(panel, "staticEntity", MOUSE_BUTTON_LEFT)
-	check(not panel.context_menu.visible, "Left click never opens a context menu")
-	for id in ["image", "entity"]:
-		await _right_click(panel, id)
-		check(not panel.context_menu.visible, "Unsupported group has no context menu: " + id)
-	# Every declared type creates a child in the right category with the right eye policy.
-	for layer in MapLayers.ITEM_LAYERS:
-		for type_name in MapLayers.NODE_TYPES[layer]:
-			await _right_click(panel, layer)
-			await _activate(panel, type_name)
-			var data: Dictionary = m.scene_items.back()
-			var row := _item(panel, MapLayers.item_key(data))
-			check(data.type == type_name and data.layer == layer and row.get_parent() == _item(panel, layer), "Menu creates a typed child in its own group: " + type_name)
-			check((row.get_button_by_id(0, SceneTreePanel.VISIBILITY_BUTTON) >= 0) == (layer in MapLayers.VISUAL_LAYERS), "Created child's eye follows its category: " + type_name)
-			check(view.scene.selected == MapLayers.item_key(data) and row.visible and not row.get_parent().collapsed, "New child is selected and revealed: " + type_name)
-	await _right_click(panel, "item:terrain")
-	check(not panel.context_menu.visible, "Concrete child nodes have no context menu")
-	await _right_click(panel, "staticEntity")
-	await _activate(panel, "terrain")
-	check(m.scene_items.back().id == "terrain_2" and m.scene_items.back().name == "terrain (2)", "Repeated types receive independent IDs and names")
-	check(MapLayers.add_item(m, "entity", "terrain").is_empty() and MapLayers.add_item(m, "signal", "terrain").is_empty(), "Invalid category/type combinations create nothing")
-	panel.filter_edit.text = "entrance"
-	panel.filter_edit.text_changed.emit("entrance")
-	await _right_click(panel, "staticEntity")
-	await _activate(panel, "object")
-	check(panel.filter_edit.text.is_empty() and panel.tree.get_selected().visible, "A filtered creation reveals the new child")
-	ed.set_layer_visibility("staticEntity", false)
-	await _right_click(panel, "staticEntity")
-	await _activate(panel, "terrain")
-	check(not MapLayers.is_visible(m, MapLayers.item_key(m.scene_items.back())) and MapLayers.is_local_visible(m, MapLayers.item_key(m.scene_items.back())), "Creating in a hidden group preserves inherited visibility")
-	ed.set_layer_visibility("image", false)
-	ed.set_grid(false)
-	var retained := [m.cell, m.cell_m, m.meters_per_pixel, m.image_offset, m.measure_start, m.measure_end, m.real_length_m, m.scene_items.duplicate(true), m.visibility.duplicate(true)]
-	await _right_click(panel, "grid")
-	await _activate(panel, "resize_grid")
-	var dialog := ed.grid_size_dialog
-	check(dialog.visible and dialog.columns_edit.text == "45" and dialog.rows_edit.text == "45", "Grid dialog starts with the map's current dimensions")
-	for dimensions in [["", "12"], ["0", "12"], ["-1", "12"], ["2.5", "12"], ["abc", "12"], ["10001", "1"], ["101", "100"]]:
-		_set_size(dialog, dimensions[0], dimensions[1])
-		check(dialog.get_ok_button().disabled, "Invalid dimensions cannot apply: " + str(dimensions))
-		var old_size := Vector2i(m.w, m.h)
-		dialog.confirmed.emit()
-		check(Vector2i(m.w, m.h) == old_size and dialog.visible, "Invalid confirmation keeps the map intact")
-	_set_size(dialog, "100", "100")
-	check(not dialog.get_ok_button().disabled, "Exactly 10,000 cells is allowed")
-	_set_size(dialog, "60", "24")
-	await _capture("grid-size")
-	dialog.get_cancel_button().pressed.emit()
-	await frames()
-	check(not dialog.visible and m.w == 45 and m.h == 45, "Cancelling grid size leaves dimensions unchanged")
-	await _right_click(panel, "grid")
-	await _activate(panel, "resize_grid")
-	check(dialog.columns_edit.text == "45" and dialog.rows_edit.text == "45", "Reopening discards cancelled input")
-	_set_size(dialog, "60", "24")
-	dialog.confirmed.emit()
-	await frames()
-	check(not dialog.visible and m.w == 60 and m.h == 24 and view.grid_canvas_rect().size.is_equal_approx(Vector2(60, 24) * float(m.cell) * view.zoom), "Grid dimensions resize the shared canvas")
-	check(retained == [m.cell, m.cell_m, m.meters_per_pixel, m.image_offset, m.measure_start, m.measure_end, m.real_length_m, m.scene_items, m.visibility], "Grid resizing preserves calibration, objects and local visibility")
-	check(ed.inspector.get_node("%MapSize").text == "60 × 24" and ed.inspector.get_node("%CellCount").text == "1440" and ed.toolbar.map_size_lbl.text == "60 × 24" and ed.status_bar.map_lbl.text == "60 × 24", "Inspector, toolbar and status dimensions stay synchronized")
-	check(ed.viewport_workspace.map_tabs.get_tab_tooltip(0).contains("60 × 24") and _item(panel, "grid").get_text(0) == "Grid (60 × 24)", "Tree and tab tooltip reflect the new dimensions")
-	check(ed._dirty and MapValidation.check(m).is_empty(), "Grid edit marks only this map modified and passes validation")
-	# A second map retains its own view; stale menus/dialogs cannot act across tabs.
-	var second := m.duplicate(true)
-	second.name = "Second map"
-	second.scene_items = []
-	second.visibility = {}
-	ed.add_map(second)
-	view.zoom_step(1.3)
-	view.cam += Vector2(24, -16)
-	var second_state := view.capture_view_state()
-	ed.select_map(0)
-	await frames()
-	check(view.map.w == 60 and view.map.h == 24 and not view.show_grid and not MapLayers.is_visible(view.map, "image"), "Map switching restores resized dimensions and visibility")
-	await _right_click(panel, "grid")
-	await _activate(panel, "resize_grid")
-	ed.select_map(1)
-	check(not dialog.visible, "Changing maps dismisses a pending grid dialog")
-	ed._resize_grid(8, 8)
-	check(second.w == 60 and second.h == 24, "A stale grid callback cannot resize another map")
-	ed.select_map(0)
-	await _right_click(panel, "staticEntity")
-	ed.select_map(1)
-	check(not panel.context_menu.visible and panel.context_menu.item_count == 0, "Switching maps dismisses and clears the old context menu")
-	ed.select_map(0)
-	await _right_click(panel, "")
-	await _activate(panel, "delete_map")
-	check(ed.delete_map_dialog.visible and ed.maps.size() == 2 and ed.delete_map_dialog.dialog_text.contains("example"), "Delete action targets this map and allows cancellation")
-	ed.delete_map_dialog.get_cancel_button().pressed.emit()
-	await frames()
-	check(ed.maps.size() == 2 and not ed.delete_map_dialog.visible, "Cancelling deletion retains the map")
-	await _right_click(panel, "")
-	await _activate(panel, "delete_map")
-	ed.select_map(1)
-	ed._delete_map()
-	check(ed.maps.size() == 2 and not ed.delete_map_dialog.visible, "A stale delete callback cannot remove another map")
-	ed.select_map(0)
-	await _right_click(panel, "")
-	await _activate(panel, "delete_map")
-	ed.delete_map_dialog.confirmed.emit()
-	await frames()
-	check(ed.maps.size() == 1 and is_same(view.map, second) and ed.current_map_index == 0 and ed.viewport_workspace.map_tabs.tab_count == 2, "Deleting a map selects its neighbor and retains the + tab")
-	check(view.cam.is_equal_approx(second_state.cam) and is_equal_approx(view.zoom, second_state.zoom), "Deletion preserves the remaining map's camera snapshot")
-	await _right_click(panel, "")
-	await _activate(panel, "delete_map")
-	ed.delete_map_dialog.confirmed.emit()
-	await frames()
-	check(ed.maps.is_empty() and ed.current_map_index == -1 and view.map.is_empty() and panel.tree.get_root() == null, "Deleting the last map restores the empty workspace")
-	check(ed.viewport_workspace.map_tabs.tab_count == 1 and ed.viewport_workspace.map_tabs.current_tab == -1 and not ed.viewport_workspace.map_tabs.is_tab_disabled(0) and not view.create_map_button.disabled, "An open project can create a new map after deleting its last map")
-	check(ed.toolbar.grid_btn.disabled and ed.status_bar.map_lbl.text == "No map", "Empty-workspace controls and status are reset")
-	check(FileAccess.get_file_as_bytes(preview.image_path) == original, "Map deletion and node edits leave the source image unchanged")
-	preview.application.show_project_manager()
-	check(not panel.context_menu.visible and not dialog.visible and not ed.delete_map_dialog.visible, "Closing the project leaves no context popups")
-	preview.queue_free()
-	await frames()
-	finish("Scene context", " · " + ("native" if native else "headless"))
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start()
+	var menu := f.workspace.tree_panel.context_menu
+	var valid := true
+	for parent in ["staticEntity", "dynamicEntity", "semantic", "trigger", "signal"]:
+		await f.tree_click(parent, MOUSE_BUTTON_RIGHT)
+		var types := NodeTypes.item_types_for(parent)
+		valid = valid and menu.visible and _actions(menu) == types
+		for type in types:
+			await f.tree_click(parent, MOUSE_BUTTON_RIGHT)
+			await f.menu_pick(menu, Array(types).find(type))
+			var id := f.context.selected_id()
+			valid = valid and f.context.selected_node().type == StringName(type) and f.row(id).get_parent().get_metadata(0) == parent
+			valid = valid and ((f.row(id).get_button_by_id(0, 0) >= 0) == f.context.active.document.supports_visibility(id))
+	check(valid, "Real context menus create every registered type in its parent, with correct selection and eye policy")
+	await f.tree_click("image", MOUSE_BUTTON_RIGHT)
+	check(not menu.visible, "Unsupported nodes have no context menu")
+	await f.tree_click("staticEntity", MOUSE_BUTTON_RIGHT)
+	await f.menu_pick(menu, 0)
+	check(f.context.selected_id() == "terrain_2" and f.context.selected_node().props.name == "terrain (2)", "Repeated types receive stable unique IDs and names")
+	await f.type_text(f.workspace.tree_panel.filter_edit, "terrain")
+	f.add_node(&"object")
+	check(f.workspace.tree_panel.filter_edit.text.is_empty() and f.row(f.context.selected_id()).visible, "Selecting a filtered creation reveals its row")
+	f.context.edit("Hide parent", SceneOps.set_visible.bind("staticEntity", false))
+	var child := f.add_node(&"entrance")
+	check(not f.context.active.document.is_visible(child) and f.context.selected_node().props.visible, "Creation preserves inherited hiding and the local flag")
+	var first := f.context.active
+	f.context.edit("Border cells", func(tx: SceneTransaction) -> void: tx.set_value("terrain", "cells", {Vector2i(2, 2): true, Vector2i(30, 20): true}))
+	await f.tree_click("grid", MOUSE_BUTTON_RIGHT)
+	await f.menu_pick(menu, 0)
+	var dialog := f.workspace.grid_size_dialog
+	check(dialog.visible and dialog.columns_edit.text == "32" and dialog.rows_edit.text == "24", "Grid actions open the current document dimensions")
+	var rejected := true
+	for value in ["", "0", "-1", "2.5", "abc", "10001"]:
+		await f.type_text(dialog.columns_edit, value)
+		rejected = rejected and dialog.get_ok_button().disabled
+	check(rejected, "Invalid row/column text cannot confirm")
+	await f.type_text(dialog.columns_edit, "100")
+	await f.type_text(dialog.rows_edit, "100")
+	check(not dialog.get_ok_button().disabled, "Exactly 10,000 cells is accepted")
+	await f.type_text(dialog.rows_edit, "101")
+	check(dialog.get_ok_button().disabled, "One cell-dimension beyond the total limit is rejected")
+	await f.dialog_click(dialog, dialog.get_cancel_button())
+	check(first.document.grid_size() == Vector2i(32, 24), "Cancel preserves the dimensions")
+	dialog.begin(first.document)
+	await f.type_text(dialog.columns_edit, "8")
+	await f.type_text(dialog.rows_edit, "6")
+	var before_image := first.document.node("image")
+	await f.dialog_click(dialog, dialog.get_ok_button())
+	check(first.document.grid_size() == Vector2i(8, 6) and first.document.node("terrain").props.cells.size() == 1 and first.document.node("image") == before_image, "Resize clips border cells in one edit and preserves calibration")
+	check(f.row("grid").get_text(0) == "Grid (8 × 6)" and f.workspace.toolbar.map_size_lbl.text == "8 × 6" and f.workspace.status_bar.map_lbl.text == "8 × 6", "Tree, Toolbar and status dimensions follow the edit")
+	f.context.undo()
+	check(first.document.grid_size() == Vector2i(32, 24) and first.document.node("terrain").props.cells.size() == 2, "One undo restores dimensions and all cropped cells")
+	dialog.begin(first.document)
+	var second := f.add_map("Second")
+	check(not dialog.visible and not menu.visible, "Switching documents dismisses pending dialogs and context menus")
+	f.context.activate(first)
+	await f.tree_click("map", MOUSE_BUTTON_RIGHT)
+	await f.menu_pick(menu, 0)
+	check(f.workspace.delete_map_dialog.visible and f.context.documents.size() == 2, "Delete opens a decision before changing membership")
+	await f.dialog_click(f.workspace.delete_map_dialog, f.workspace.delete_map_dialog.get_cancel_button())
+	check(f.context.documents.size() == 2, "Cancel retains the map")
+	await f.tree_click("map", MOUSE_BUTTON_RIGHT)
+	await f.menu_pick(menu, 0)
+	await f.dialog_click(f.workspace.delete_map_dialog, f.workspace.delete_map_dialog.get_ok_button())
+	check(f.context.active == second and f.context.documents.size() == 1, "Confirmed deletion activates the neighboring document")
+	f.workspace.project_controller.delete_map(second)
+	check(f.context.active == null and f.workspace.map_view.document == null and f.workspace.tree_panel.tree.get_root() == null and not f.workspace.map_view.create_map_button.disabled, "Deleting the last map clears the canvas and leaves creation available")
+	await f.finish("Scene context")

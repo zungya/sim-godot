@@ -2,111 +2,73 @@
 class_name MapScene
 extends Control
 
-signal hover_changed(cell: Vector2i, terrain_name: String, entity_text: String)
-signal selection_changed(id: String)
-
+signal hover_changed(cell: Vector2i)
 var view: MapView
-var map: Dictionary = {}
-var show_grid := true
-var show_coords := false
-var selected := ""
 var hover := Vector2i(-1, -1)
+var document: SceneDocument:
+	get: return view.document
+var selected: String:
+	get: return "" if view.context == null else view.context.selected_id()
+
 const TERRAIN_FILL := Color(1.0, 0.9, 0.95, 0.22)
 const TERRAIN_EDGE := Color(1.0, 0.48, 0.73, 0.95)
 var _terrain_geometry := {}
 var _preview_active := false
 var _preview_geometry := {}
 
-func setup(m: Dictionary) -> void:
-	map = m
-	selected = ""
+func clear_geometry() -> void:
 	hover = Vector2i(-1, -1)
 	_terrain_geometry.clear()
 	clear_terrain_preview()
-	show_grid = MapLayers.is_local_visible(m, "grid")
-	show_coords = false
 	queue_redraw()
 
 func canvas_pos_to_cell(p: Vector2) -> Vector2i:
-	if not view.has_grid():
-		return Vector2i(-1, -1)
-	var point := view.canvas_to_world(p) / float(map.cell)
+	if not view.has_grid(): return Vector2i(-1, -1)
+	var point := view.canvas_to_world(p) / document.cell_px()
 	return Vector2i(floori(point.x), floori(point.y))
 
 func update_hover_at(p: Vector2) -> void:
 	hover = canvas_pos_to_cell(p)
-	if hover.x < 0 or hover.y < 0 or hover.x >= int(map.get("w", 0)) or hover.y >= int(map.get("h", 0)):
-		hover = Vector2i(-1, -1)
-	hover_changed.emit(hover, "", "")
+	if not TerrainRules.contains(document.grid_size(), hover): hover = Vector2i(-1, -1)
+	hover_changed.emit(hover)
 	queue_redraw()
 
-func set_selection(id: String) -> void:
-	if selected != id:
-		clear_terrain_preview()
-	selected = id if not map.is_empty() else ""
-	queue_redraw()
-
-func terrain_geometry(item: Dictionary) -> Dictionary:
-	var id := str(item.id)
-	var revision := int(item.get("terrain_revision", 0))
-	var dimensions := Vector2i(map.w, map.h)
-	var cached: Dictionary = _terrain_geometry.get(id, {})
-	if cached.get("revision", -1) != revision or cached.get("dimensions") != dimensions:
-		cached = {"revision": revision, "dimensions": dimensions,
-			"geometry": TerrainGeometry.build(TerrainRegion.visible_cells(item, map))}
-		_terrain_geometry[id] = cached
-	return cached.geometry
+func terrain_geometry(item: SceneNode) -> Dictionary:
+	if not _terrain_geometry.has(item.id) or _terrain_geometry[item.id].cells != item.props.cells:
+		_terrain_geometry[item.id] = {"cells": item.props.cells, "geometry": TerrainGeometry.build(item.props.cells)}
+	return _terrain_geometry[item.id].geometry
 
 func terrain_selection_cell_count() -> int:
-	var item := MapLayers.find_item(map, selected)
-	if not TerrainRegion.is_terrain(item) or view == null or not view.has_grid():
-		return 0
-	var geometry := _preview_geometry if _preview_active else terrain_geometry(item)
-	var count := 0
-	for run: Rect2i in geometry.runs:
-		count += run.get_area()
-	return count
+	var item := null if view.context == null else view.context.selected_node()
+	if item == null or item.type != &"terrain": return 0
+	return _preview_cells.size() if _preview_active else item.props.cells.size()
+
+var _preview_cells: Dictionary = {}
 
 func set_terrain_preview(cells: Array[Vector2i], erase: bool) -> void:
-	var item := MapLayers.find_item(map, selected)
-	var preview := TerrainRegion.visible_cells(item, map)
+	var item := view.context.selected_node()
+	_preview_cells = item.props.cells.duplicate()
 	for cell in cells:
-		if erase: preview.erase(cell)
-		else: preview[cell] = true
+		if erase: _preview_cells.erase(cell)
+		else: _preview_cells[cell] = true
 	_preview_active = true
-	_preview_geometry = TerrainGeometry.build(preview)
+	_preview_geometry = TerrainGeometry.build(_preview_cells)
 	queue_redraw()
 
 func clear_terrain_preview() -> void:
 	_preview_active = false
-	_preview_geometry = {}
-	queue_redraw()
-
-func set_show_grid(value: bool) -> void:
-	show_grid = value
-	MapLayers.set_visible(map, "grid", value)
-	queue_redraw()
-
-func set_layer_visibility(id: String, value: bool) -> bool:
-	if not MapLayers.set_visible(map, id, value):
-		return false
-	if id == "grid":
-		show_grid = value
-	queue_redraw()
-	return true
-
-func set_show_coords(value: bool) -> void:
-	show_coords = value
+	_preview_cells.clear()
+	_preview_geometry.clear()
 	queue_redraw()
 
 func _draw() -> void:
-	if view == null or map.is_empty():
+	if view == null or document == null:
 		return
-	var texture: Texture2D = map.get("image_texture")
-	var image_size: Vector2 = map.get("image_size", Vector2.ZERO)
-	var image_offset: Vector2 = map.get("image_offset", Vector2.ZERO)
+	var texture: Texture2D = view.texture
+	var image_size: Vector2 = document.node("image").props.size
+	var image_offset: Vector2 = document.node("image").props.offset
 	var grid_rect := view.grid_canvas_rect()
-	var image_visible := MapLayers.is_visible(map, "image")
+	var image_visible := document.is_visible("image")
 	if view.has_grid():
 		draw_rect(grid_rect, EditorStyle.GRID_BG)
 	if texture != null and image_visible:
@@ -120,7 +82,7 @@ func _draw() -> void:
 			draw_texture_rect(texture, image_rect, false)
 	if view.has_grid():
 		_draw_terrain()
-	if view.has_grid() and show_grid and MapLayers.is_visible(map, "grid"):
+	if view.has_grid() and document.is_visible("grid"):
 		_draw_grid()
 	if view.has_grid():
 		_draw_terrain_selection()
@@ -139,24 +101,18 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8d9ff"))
 
 func _draw_terrain() -> void:
-	var active := MapLayers.find_item(map, selected)
-	for item in MapLayers.items(map, "staticEntity"):
-		if TerrainRegion.is_terrain(item) and item != active and MapLayers.is_visible(map, MapLayers.item_key(item)):
-			_draw_terrain_kind(item, terrain_geometry(item))
-	if TerrainRegion.is_terrain(active) and MapLayers.is_visible(map, selected):
-		_draw_terrain_kind(active, _preview_geometry if _preview_active else terrain_geometry(active))
-
-func _draw_terrain_kind(item: Dictionary, geometry: Dictionary) -> void:
-	var color := TerrainRegion.render_color(item)
-	if color.a > 0:
-		_draw_terrain_fill(geometry, color)
+	for id in document.children("staticEntity"):
+		var item := document.node(id)
+		if item.type == &"terrain" and document.is_visible(id) and not item.props.kind.is_empty():
+			var geometry := _preview_geometry if id == selected and _preview_active else terrain_geometry(item)
+			_draw_terrain_fill(geometry, Color(item.props.color, item.props.opacity))
 
 func _draw_terrain_selection() -> void:
-	var active := MapLayers.find_item(map, selected)
-	if TerrainRegion.is_terrain(active) and MapLayers.is_visible(map, selected):
+	var active := null if selected.is_empty() else document.node(selected)
+	if active != null and active.type == &"terrain" and document.is_visible(selected):
 		var geometry := _preview_geometry if _preview_active else terrain_geometry(active)
 		_draw_terrain_fill(geometry, TERRAIN_FILL)
-		var step := float(map.cell) * view.zoom
+		var step := document.cell_px() * view.zoom
 		for contour: PackedVector2Array in geometry.contours:
 			var points := PackedVector2Array()
 			for point in contour:
@@ -164,29 +120,33 @@ func _draw_terrain_selection() -> void:
 			draw_polyline(points, TERRAIN_EDGE, clampf(step * 0.08, 0.55, 1.25), true)
 
 func _draw_terrain_fill(geometry: Dictionary, color: Color) -> void:
-	var step := float(map.cell) * view.zoom
+	var step := document.cell_px() * view.zoom
 	for run: Rect2i in geometry.runs:
 		draw_rect(Rect2(view.cam + Vector2(run.position) * step, Vector2(run.size) * step), color)
 
 func _draw_grid() -> void:
-	var step := float(map.cell) * view.zoom
+	var step := document.cell_px() * view.zoom
 	var grid_rect := view.grid_canvas_rect()
 	var extent := grid_rect.size
 	var start := grid_rect.position
 	var line_color := Color(0.76, 0.83, 0.93, 0.23)
 	# The 10,000-cell limit bounds both loops; offscreen lines are clipped by Canvas.
-	for x in range(int(map.w) + 1):
+	for x in range(document.grid_size().x + 1):
 		var px := view.grid_axis_position(x, true) - MapView.ORIGIN.x
 		draw_line(Vector2(px, start.y), Vector2(px, start.y + extent.y), line_color)
-	for y in range(int(map.h) + 1):
+	for y in range(document.grid_size().y + 1):
 		var py := view.grid_axis_position(y, false) - MapView.ORIGIN.y
 		draw_line(Vector2(start.x, py), Vector2(start.x + extent.x, py), line_color)
 	if hover.x >= 0:
 		draw_rect(Rect2(start + Vector2(hover) * step, Vector2.ONE * step), Color(0.7, 0.82, 1, 0.08))
-	if show_coords and step >= 42:
+	if view.show_coords and step >= 42:
 		var first := (Vector2.ZERO - start) / step
 		var last := (size - start) / step
-		for y in range(maxi(0, floori(first.y)), mini(map.h, ceili(last.y))):
-			for x in range(maxi(0, floori(first.x)), mini(map.w, ceili(last.x))):
+		for y in range(maxi(0, floori(first.y)), mini(document.grid_size().y, ceili(last.y))):
+			for x in range(maxi(0, floori(first.x)), mini(document.grid_size().x, ceili(last.x))):
 				draw_string(get_theme_default_font(), start + Vector2(x, y) * step + Vector2(4, 14),
 					"%d,%d" % [x, y], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.82, 0.92, 0.6))
+
+func prune_geometry() -> void:
+	for id in _terrain_geometry.keys():
+		if not document.has(id): _terrain_geometry.erase(id)

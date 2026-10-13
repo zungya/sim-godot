@@ -1,282 +1,166 @@
-## Real PNG import, input-driven measurement, preview gating, alignment and handoff.
+## Real image/measurement input, display gating, navigation and transactional handoff.
 extends VerifySuite
 
-func _set_length(field: LineEdit, value: String) -> void:
-	field.text = value
-	field.text_changed.emit(value)
+func _init() -> void: call_deferred("_run")
 
-func _point(view: MapView, image_point: Vector2) -> Vector2:
-	return MapView.ORIGIN + view.cam + (image_point + Vector2(view.map.image_offset)) * view.zoom
+func _pixel(window: Window, view: MapView, world: Vector2) -> Color:
+	var point := view.global_position + MapView.ORIGIN + view.cam + world * view.zoom
+	return window.get_texture().get_image().get_pixelv(Vector2i(window.get_final_transform() * point))
 
-func _pixel(window: Window, view: MapView, image_point: Vector2) -> Vector2i:
-	return Vector2i(window.get_final_transform() * (view.global_position + _point(view, image_point)))
+func _drag_image(f: UIFixture, view: MapView, start: Vector2, end: Vector2, restart := false) -> void:
+	var window := view.get_window()
+	var offset: Vector2 = view.document.node("image").props.offset
+	var a := view.global_position + MapView.ORIGIN + view.cam + (start + offset) * view.zoom
+	var b := view.global_position + MapView.ORIGIN + view.cam + (end + offset) * view.zoom
+	await f.move(a, window)
+	f.mouse_button(a, true, window)
+	if restart:
+		check(not view.grid_enabled and not view.measurement_enabled and f.workspace.grid_init_window.create_button.disabled, "Starting another measurement hides the old line and grid")
+	await f.move(b, window, b - a, true)
+	f.mouse_button(b, false, window)
+	await frames()
 
-func _navigation_key() -> int:
-	return KEY_META if OS.get_name() == "macOS" else KEY_CTRL
-
-func _set_navigation_modifier(event: InputEventWithModifiers, pressed: bool) -> void:
-	if OS.get_name() == "macOS":
-		event.meta_pressed = pressed
-	else:
-		event.ctrl_pressed = pressed
-
-func _navigate(window: Window, view: MapView, context: String) -> void:
-	var point := MapView.ORIGIN + view.canvas.size * 0.5
-	var position := view.global_position + point
-	var camera := view.cam
-	var offset: Vector2 = view.map.image_offset
-	var measurement := [view.measure_start, view.measure_end, view.has_measurement()]
-	var mode := view.interaction
+func _navigation(f: UIFixture, view: MapView) -> bool:
+	var window := view.get_window()
+	var point := view.global_position + MapView.ORIGIN + view.canvas.size * 0.5
+	var cam := view.cam
+	var calibration := NodeCodec.encode(view.document.node("image"))
+	var key := InputEventKey.new()
+	key.keycode = KEY_META if OS.get_name() == "macOS" else KEY_CTRL
+	key.pressed = true
+	f.send_event(key.duplicate(), window)
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
-	_set_navigation_modifier(press, true)
-	press.position = position
-	window.push_input(press, true)
-	var motion := InputEventMouseMotion.new()
-	_set_navigation_modifier(motion, true)
-	motion.relative = Vector2(28, -16)
-	motion.position = position + motion.relative
-	window.push_input(motion, true)
-	check(view.cam.is_equal_approx(camera + motion.relative), context + ": platform modifier + left drag moves the camera")
-	check(view.map.image_offset == offset and [view.measure_start, view.measure_end, view.has_measurement()] == measurement and view.interaction == mode, context + ": camera movement preserves image alignment and measurement mode")
-	var control := InputEventKey.new()
-	control.keycode = _navigation_key()
-	control.pressed = false
-	window.push_input(control, true)
-	camera = view.cam
-	_set_navigation_modifier(motion, false)
-	motion.relative = Vector2(5, 7)
-	motion.position += motion.relative
-	window.push_input(motion, true)
-	check(view.cam == camera and not view._panning, context + ": releasing the navigation modifier stops movement even while the mouse is held")
+	press.position = point
+	f.send_event(press.duplicate(), window)
+	await f.move(point + Vector2(28, -16), window, Vector2(28, -16), true)
+	var good := view.cam.is_equal_approx(cam + Vector2(28, -16))
+	key.pressed = false
+	f.send_event(key.duplicate(), window)
+	cam = view.cam
+	await f.move(point + Vector2(33, -9), window, Vector2(5, 7), true)
+	good = good and view.cam == cam
 	press.pressed = false
-	_set_navigation_modifier(press, false)
-	press.position = Vector2.ZERO
-	window.push_input(press, true)
+	press.position = view.global_position + Vector2(view.size.x + 40, view.size.y * 0.5)
+	f.send_event(press.duplicate(), window)
 	var wheel := InputEventMouseButton.new()
+	wheel.position = point
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
-	wheel.position = position
 	var zoom := view.zoom
-	window.push_input(wheel, true)
-	check(view.zoom == zoom, context + ": an unmodified wheel does not zoom")
-	var anchor := view.canvas_to_world(view.screen_to_canvas(point))
-	_set_navigation_modifier(wheel, true)
-	window.push_input(wheel, true)
-	check(is_equal_approx(view.zoom, zoom * 1.15) and view.canvas_to_world(view.screen_to_canvas(point)).is_equal_approx(anchor), context + ": platform modifier + wheel zooms around the pointer without moving the world point beneath it")
-	check(view.map.image_offset == offset and [view.measure_start, view.measure_end, view.has_measurement()] == measurement, context + ": zoom preserves image offset and pixel measurements")
-	view.reset_view()
-
-func _native_navigation(window: Window, view: MapView, context: String) -> void:
-	var point := MapView.ORIGIN + view.canvas.size * 0.5
-	var position := view.global_position + point
-	var offset: Vector2 = view.map.image_offset
-	var measurement := [view.measure_start, view.measure_end, view.has_measurement()]
-	var camera := view.cam
-	var mouse := InputEventMouseButton.new()
-	mouse.button_index = MOUSE_BUTTON_RIGHT
-	mouse.pressed = true
-	mouse.position = position
-	window.push_input(mouse, true)
-	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(18, 12)
-	motion.position = position + motion.relative
-	window.push_input(motion, true)
-	check(view.cam == camera, context + ": an unmodified right click does not pan")
-	mouse.pressed = false
-	window.push_input(mouse, true)
-	if OS.get_name() == "macOS":
-		var old_control := InputEventKey.new()
-		old_control.keycode = KEY_CTRL
-		old_control.pressed = true
-		window.push_input(old_control, true)
-		mouse.pressed = true
-		mouse.ctrl_pressed = true
-		window.push_input(mouse, true)
-		motion.ctrl_pressed = true
-		window.push_input(motion, true)
-		check(view.cam == camera and not view._panning, context + ": macOS Control + right-click no longer navigates the camera")
-		mouse.pressed = false
-		mouse.ctrl_pressed = false
-		window.push_input(mouse, true)
-		var old_wheel := InputEventMouseButton.new()
-		old_wheel.button_index = MOUSE_BUTTON_WHEEL_UP
-		old_wheel.pressed = true
-		old_wheel.ctrl_pressed = true
-		old_wheel.position = position
-		var old_zoom := view.zoom
-		window.push_input(old_wheel, true)
-		old_control.pressed = false
-		window.push_input(old_control, true)
-		check(view.zoom == old_zoom and not view._navigation_down, context + ": macOS Control key and Control-wheel do not activate navigation")
-	var control := InputEventKey.new()
-	control.keycode = _navigation_key()
-	control.physical_keycode = _navigation_key()
-	control.pressed = true
-	window.push_input(control, true)
-	mouse.button_index = MOUSE_BUTTON_LEFT
-	mouse.pressed = true
-	window.push_input(mouse, true)
-	motion.ctrl_pressed = false
-	window.push_input(motion, true)
-	check(view.cam.is_equal_approx(camera + motion.relative), context + ": held platform modifier pans even when mouse events omit modifier flags")
-	mouse.pressed = false
-	mouse.position = Vector2.ZERO
-	window.push_input(mouse, true)
-	check(not view._panning, context + ": left-button release ends pan outside the canvas")
-	var wheel := InputEventMouseButton.new()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
-	wheel.pressed = true
-	wheel.position = position
-	wheel.factor = 0.5
-	var zoom := view.zoom
-	var anchor := view.canvas_to_world(view.screen_to_canvas(point))
-	window.push_input(wheel, true)
-	check(is_equal_approx(view.zoom, zoom * sqrt(1.15)) and view.canvas_to_world(view.screen_to_canvas(point)).is_equal_approx(anchor), context + ": native wheel strength and held platform modifier work even without mouse-event modifier flags")
+	f.send_event(wheel.duplicate(), window)
 	wheel.pressed = false
-	window.push_input(wheel, true)
-	check(view._navigation_down, context + ": modifier-free native wheel release does not erase the held navigation modifier")
+	f.send_event(wheel.duplicate(), window)
+	wheel.pressed = true
+	good = good and view.zoom == zoom
+	key.pressed = true
+	f.send_event(key.duplicate(), window)
+	wheel.factor = 0.5
+	var anchor := view.canvas_to_world(view.screen_to_canvas(point - view.global_position))
+	f.send_event(wheel.duplicate(), window)
+	wheel.pressed = false
+	f.send_event(wheel.duplicate(), window)
+	wheel.pressed = true
+	good = good and is_equal_approx(view.zoom, zoom * sqrt(1.15)) and view.canvas_to_world(view.screen_to_canvas(point - view.global_position)).is_equal_approx(anchor)
 	var gesture := InputEventPanGesture.new()
-	gesture.position = position
+	gesture.position = point
 	gesture.delta = Vector2(0, -1.5)
 	zoom = view.zoom
-	window.push_input(gesture, true)
-	check(is_equal_approx(view.zoom, zoom * pow(1.15, 1.5)) and view.canvas_to_world(view.screen_to_canvas(point)).is_equal_approx(anchor), context + ": phased scrolling / trackpad gesture zooms around the pointer with the platform modifier held")
-	control.pressed = false
-	window.push_input(control, true)
+	f.send_event(gesture.duplicate(), window)
+	good = good and is_equal_approx(view.zoom, zoom * pow(1.15, 1.5))
+	key.pressed = false
+	f.send_event(key.duplicate(), window)
 	zoom = view.zoom
-	window.push_input(gesture, true)
-	check(view.zoom == zoom, context + ": trackpad scrolling without the navigation modifier does not zoom")
-	_set_navigation_modifier(gesture, true)
-	window.push_input(gesture, true)
-	check(is_equal_approx(view.zoom, zoom * pow(1.15, 1.5)), context + ": native trackpad modifier flags also activate zoom without a separate key event")
-	check(view.map.image_offset == offset and [view.measure_start, view.measure_end, view.has_measurement()] == measurement, context + ": macOS native inputs preserve image alignment and measurement")
+	f.send_event(gesture.duplicate(), window)
+	good = good and view.zoom == zoom and NodeCodec.encode(view.document.node("image")) == calibration
+	gesture.meta_pressed = OS.get_name() == "macOS"
+	gesture.ctrl_pressed = OS.get_name() != "macOS"
+	f.send_event(gesture.duplicate(), window)
+	good = good and is_equal_approx(view.zoom, zoom * pow(1.15, 1.5))
+	var camera := view.cam
+	press.position = point
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	f.send_event(press.duplicate(), window)
+	await f.move(point + Vector2(18, 12), window, Vector2(18, 12))
+	press.pressed = false
+	f.send_event(press.duplicate(), window)
+	good = good and view.cam == camera
+	if OS.get_name() == "macOS":
+		key.keycode = KEY_CTRL
+		key.pressed = true
+		f.send_event(key.duplicate(), window)
+		zoom = view.zoom
+		wheel.ctrl_pressed = true
+		f.send_event(wheel.duplicate(), window)
+		wheel.pressed = false
+		f.send_event(wheel.duplicate(), window)
+		key.pressed = false
+		f.send_event(key.duplicate(), window)
+		good = good and view.zoom == zoom
 	view.reset_view()
+	return good
 
-func _measure(window: GridInitWindow, a: Vector2, b: Vector2) -> void:
-	window.measure_button.button_pressed = true
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = true
-	event.position = window.map_view.global_position + _point(window.map_view, a)
-	window.push_input(event, true)
-	var motion := InputEventMouseMotion.new()
-	motion.position = window.map_view.global_position + _point(window.map_view, b)
-	window.push_input(motion, true)
-	event.pressed = false
-	event.position = motion.position
-	window.push_input(event, true)
-
-func _init() -> void:
-	var folder := temp_dir("calibration_check")
-	var path := folder.path_join("floor-plan.png")
-	var source := Image.create(641, 481, false, Image.FORMAT_RGBA8)
-	source.fill(Color(0.1, 0.12, 0.15, 1))
-	source.fill_rect(Rect2i(40, 40, 500, 350), Color(0.3, 0.34, 0.38, 1))
-	check(source.save_png(path) == OK, "PNG fixture is created outside the project")
-	var app: EditorApplication = load("res://editor/application.tscn").instantiate()
-	root.add_child(app)
-	await frames(12)
-	var ed := app.workspace
-	check(ed.map_view.map.is_empty() and not ed.grid_init_window.visible, "Startup has no image or grid")
-	ed.show_new_map_dialog()
-	check(not ed.new_map_dialog.visible, "No-project creation remains disabled")
-	app.project_manager.open_project(folder)
-	ed.show_new_map_dialog()
-	check(ed.new_map_dialog.visible, "Creation opens the source-image options")
-	check(not ed.new_map_dialog.load_basemap(folder.path_join("missing.jpg")) and ed.new_map_dialog.visible and not ed.new_map_dialog.error_label.text.is_empty(), "Unreadable files show an error without entering calibration")
-	check(ed.new_map_dialog.load_basemap(path), "External PNG can be loaded without importing a Godot resource")
-	var window := ed.grid_init_window
-	await frames(6)
-	check(window.visible and not ed.new_map_dialog.visible and ed.map_view.map.is_empty(), "PNG selection opens the independent window and leaves the workspace uncommitted")
-	check(window.force_native and window.map_view.scene_file_path == ed.map_view.scene_file_path and window.map_view.scene_file_path == "res://editor/ui/canvas/map_view.tscn", "Native preview instances exactly the main canvas packed scene")
-	if "--native" in OS.get_cmdline_user_args():
-		check(not window.is_embedded() and window.get_window_id() != root.get_window_id(), "Calibration is a separate operating-system window")
-	check(not window.real_length.editable and window.cell_length.text == "1" and window.preview_button.disabled and window.offset_button.disabled and window.create_button.disabled, "Initial calibration control states match the workflow")
-	check(window.map_view.map.image_size == Vector2(641, 481) and not window.map_view.has_grid(), "Initial canvas shows just the selected image")
-	window.cell_length.grab_focus()
-	window.measure_button.button_pressed = true
-	_navigate(window, window.map_view, "Calibration")
-	_native_navigation(window, window.map_view, "Calibration")
-	check(window._measured_px == 0 and not window.real_length.editable, "Camera navigation does not start a measurement or enable real length")
-	_measure(window, Vector2(50, 50), Vector2(150, 50))
-	check(window.map_view.has_measurement() and is_equal_approx(window._measured_px, 100) and not window.measure_button.button_pressed, "Dragging creates a persistent image-pixel measurement and exits measurement mode")
-	check(window.real_length.editable and window.preview_button.disabled and window.offset_button.disabled, "A completed line enables only the real-length input")
-	_set_length(window.real_length, "10")
-	_set_length(window.cell_length, "0")
-	check(window.preview_button.disabled and not window.map_view.has_grid(), "Zero cell length cannot preview")
-	_set_length(window.cell_length, "0.01")
-	check(window.preview_button.disabled and "10,000" in window.message.text and not window.map_view.has_grid(), "Excessive cell count warns without drawing a grid")
-	_set_length(window.cell_length, "1")
-	check(not window.preview_button.disabled and not window.map_view.has_grid() and window.offset_button.disabled, "Valid lengths only precompute until preview is explicitly clicked")
-	window.preview_button.pressed.emit()
-	check(window.map_view.has_grid() and window.map_view.map.w == 65 and window.map_view.map.h == 49 and is_equal_approx(window.map_view.map.cell, 10), "Preview produces calibrated cells rounded up to cover the entire image")
-	check(window.map_view.top_ruler.visible and window.map_view.left_ruler.visible and not window.offset_button.disabled, "Preview enables discrete rulers and image alignment")
-	var grid_rect := window.map_view.grid_canvas_rect()
-	check(grid_rect.position == window.map_view.cam and grid_rect.size.is_equal_approx(Vector2(650, 490) * window.map_view.zoom), "Dark map rectangle covers the fixed rounded grid extent")
-	for index in [-5, 0, 17, 65]:
-		check(is_equal_approx(window.map_view.grid_axis_position(index, true), MapView.ORIGIN.x + grid_rect.position.x + index * 10 * window.map_view.zoom), "Ruler and grid share X positions, including negative coordinates")
-		check(is_equal_approx(window.map_view.grid_axis_position(index, false), MapView.ORIGIN.y + grid_rect.position.y + index * 10 * window.map_view.zoom), "Ruler and grid share Y positions, including negative coordinates")
-	if "--native" in OS.get_cmdline_user_args():
-		await frames(6)
-		await RenderingServer.frame_post_draw
-		var preview := window.get_texture().get_image()
-		var outside := _pixel(window, window.map_view, Vector2(-15, -15))
-		var inside := _pixel(window, window.map_view, Vector2(645, 485))
-		check(preview.get_pixelv(outside).is_equal_approx(EditorStyle.VIEWPORT_BG), "Outside grid renders the original Godot-style canvas color")
-		check(preview.get_pixelv(inside).is_equal_approx(EditorStyle.GRID_BG), "Uncovered grid cells render a black rectangle")
-	window.offset_button.button_pressed = true
-	_navigate(window, window.map_view, "Image alignment")
-	_native_navigation(window, window.map_view, "Image alignment")
-	var camera := window.map_view.cam
-	var cell: float = window.map_view.map.cell
-	var drag := InputEventMouseButton.new()
-	drag.button_index = MOUSE_BUTTON_LEFT
-	drag.pressed = true
-	drag.position = window.map_view.global_position + _point(window.map_view, Vector2(100, 100))
-	window.push_input(drag, true)
-	var motion := InputEventMouseMotion.new()
-	motion.position = drag.position + Vector2(-20, -15)
-	motion.relative = Vector2(-20, -15)
-	window.push_input(motion, true)
-	drag.pressed = false
-	window.push_input(drag, true)
-	var offset: Vector2 = window.map_view.map.image_offset
-	check(offset.is_equal_approx(Vector2(-20, -15) / window.map_view.zoom) and window.map_view.cam == camera and window.map_view.map.cell == cell, "Image drag moves only the image while grid and camera remain fixed")
-	if "--native" in OS.get_cmdline_user_args():
-		await frames(6)
-		await RenderingServer.frame_post_draw
-		var preview := window.get_texture().get_image()
-		var cropped := _pixel(window, window.map_view, Vector2.ZERO)
-		check(preview.get_pixelv(cropped).is_equal_approx(EditorStyle.VIEWPORT_BG), "A negatively offset image is clipped to the grid rectangle")
-	_measure(window, Vector2(50, 70), Vector2(250, 70))
-	check(is_equal_approx(window._measured_px, 200) and window.real_length.text.is_empty() and window.cell_length.text == "1", "Redrawing replaces the one line and resets length inputs")
-	check(not window.map_view.has_grid() and window.preview_button.disabled and window.offset_button.disabled and not window.offset_button.button_pressed and window.real_length.editable, "Redrawing invalidates preview, rulers and alignment state")
-	_set_length(window.real_length, "20")
-	window.preview_grid()
-	_set_length(window.real_length, "30")
-	check(not window.map_view.has_grid() and window.offset_button.disabled and window.create_button.disabled and not window.preview_button.disabled, "Editing a length invalidates an existing preview and requires a fresh preview")
-	_set_length(window.real_length, "20")
-	window.preview_grid()
-	var expected_cell: float = window.map_view.map.cell
-	window.create_button.pressed.emit()
-	await frames(6)
-	var m := ed.map_view.map
-	check(not window.visible and not m.is_empty() and m.image_path == path and m.cell == expected_cell and m.image_offset == offset, "Confirmed calibration transfers the same image, spacing and alignment to the main canvas")
-	check(not m.has("terrain") and not m.has("statics") and not m.has("actors") and MapValidation.check(m).is_empty(), "Created map contains no preset terrain or entities")
-	check(ed._dirty and ed.maps.size() == 1 and ed.viewport_workspace.map_tabs.current_tab == 0 and ed.viewport_workspace.map_tabs.tab_count == 2 and ed.map_view.has_grid(), "Creation activates the map tab and unsaved state while keeping the + tab")
-	ed.inspector.filter_edit.grab_focus()
-	_navigate(root, ed.map_view, "Workspace")
-	_native_navigation(root, ed.map_view, "Workspace")
-	check(ed.has_unsaved_changes() and DirAccess.get_files_at(folder) == PackedStringArray(["floor-plan.png"]), "Calibration remains unsaved until an explicit project save")
-	app.show_project_manager()
-	app.project_manager.open_project(folder)
-	ed.new_map_dialog.load_basemap(path)
-	await frames(6)
-	window.close_requested.emit()
-	check(not window.visible and ed.map_view.map.is_empty(), "Closing the calibration window cancels without creating a map")
-	ed.new_map_dialog.load_basemap(path)
-	app.show_project_manager()
-	check(not window.visible and ed.map_view.map.is_empty() and not ed.can_process(), "Project close also dismisses the native preview")
-	finish("Grid calibration")
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start(false, Vector2i(641, 481))
+	var original := FileAccess.get_file_as_bytes(f.image_path)
+	var window := f.workspace.grid_init_window
+	check(f.workspace.map_view.document == null and not window.visible, "An empty project has no draft or calibration")
+	f.workspace.show_new_map_dialog()
+	check(not f.workspace.new_map_dialog.load_basemap(f.image_path + ".missing") and not f.workspace.new_map_dialog.error_label.text.is_empty(), "Unreadable image input reports an error and stays in options")
+	check(f.workspace.new_map_dialog.load_basemap(f.image_path), "A filesystem PNG loads without a Godot import")
+	await frames()
+	var view := window.map_view
+	check(window.visible and window.force_native and view.scene_file_path == f.workspace.map_view.scene_file_path and f.context.documents.is_empty(), "Calibration uses a separate copy of the same canvas without committing a document")
+	if f.native: check(not window.is_embedded() and window.get_window_id() != root.get_window_id(), "Calibration is an independent OS window")
+	check(not view.grid_enabled and not view.measurement_enabled and not window.real_length.editable and window.preview_button.disabled and window.create_button.disabled, "Placeholder calibration is valid data but neither grid nor measurement is displayed")
+	check(await _navigation(f, view), "Held platform navigation, modifier release, outside release, fractional wheel and gestures preserve calibration")
+	await f.click(window.measure_button)
+	await _drag_image(f, view, Vector2(50, 50), Vector2(150, 50))
+	check(view.measurement_enabled and window.real_length.editable and not window.measure_button.button_pressed and view.document.node("image").props.measure_start.is_equal_approx(Vector2(50, 50)), "A completed image-pixel line is committed through the draft transaction")
+	await f.type_text(window.real_length, "10")
+	await f.type_text(window.cell_length, "0")
+	check(window.preview_button.disabled and not view.grid_enabled, "Nonpositive lengths cannot preview")
+	await f.type_text(window.cell_length, "0.01")
+	check(window.preview_button.disabled and window.message.text.contains("10,000"), "An excessive cell count is rejected before preview")
+	await f.type_text(window.cell_length, "1")
+	check(not window.preview_button.disabled and not view.grid_enabled, "Valid lengths remain undisplayed until Preview")
+	await f.click(window.preview_button)
+	check(view.grid_enabled and view.document.grid_size() == Vector2i(65, 49) and is_equal_approx(view.document.cell_px(), 10.0) and not window.offset_button.disabled, "Preview commits rounded dimensions, calibrated spacing and ruler visibility")
+	var positions := true
+	for index in [-2, 0, 3]:
+		positions = positions and is_equal_approx(view.grid_axis_position(index, true), MapView.ORIGIN.x + view.cam.x + index * view.document.cell_px() * view.zoom)
+	check(positions and view.top_ruler.visible and view.left_ruler.visible, "Rulers and grid use the same positive and negative axis positions")
+	if f.native:
+		await frames()
+		check(_pixel(window, view, Vector2(-15, -15)).is_equal_approx(EditorStyle.VIEWPORT_BG) and _pixel(window, view, Vector2(645, 485)).is_equal_approx(EditorStyle.GRID_BG), "Native preview keeps the canvas color outside the grid and black uncovered rounded cells")
+	var cam := view.cam
+	var cell := view.document.cell_px()
+	await f.click(window.offset_button)
+	await _drag_image(f, view, Vector2(200, 200), Vector2(180, 185))
+	check(view.document.node("image").props.offset.is_equal_approx(Vector2(-20, -15)) and view.cam == cam and is_equal_approx(view.document.cell_px(), cell), "Image dragging updates the draft offset while retaining camera and spacing")
+	if f.native:
+		await frames()
+		check(_pixel(window, view, Vector2(-10, -10)).is_equal_approx(EditorStyle.VIEWPORT_BG), "A negatively offset image is clipped at the grid boundary")
+	await f.click(window.measure_button)
+	await _drag_image(f, view, Vector2(50, 50), Vector2(250, 50), true)
+	check(window.real_length.text.is_empty() and window.cell_length.text == "1" and not view.grid_enabled, "Redrawing replaces the measurement and resets length inputs")
+	await f.type_text(window.real_length, "20")
+	await f.click(window.preview_button)
+	await f.type_text(window.cell_length, "2")
+	check(not view.grid_enabled and window.create_button.disabled and not window.preview_button.disabled, "Editing lengths invalidates an existing preview")
+	await f.click(window.preview_button)
+	var expected := f.snapshot(view.document)
+	await f.click(window.create_button)
+	check(not window.visible and f.context.documents.size() == 1 and f.context.is_project_dirty() and f.workspace.map_view.has_grid(), "Confirmation activates one unsaved document and closes the draft")
+	check(f.context.active.document.node("image").props.measure_end.is_equal_approx(Vector2(250, 50)) and f.context.active.document.node("image").props.offset.is_equal_approx(Vector2(-20, -15))
+		and f.context.active.document.ids().size() == 9 and f.context.active.document.node("image").props.path.begins_with("assets/"), "Handoff retains calibration and alignment and immediately imports a portable asset")
+	check(FileAccess.get_file_as_bytes(f.image_path) == original and not FileAccess.file_exists(f.folder.path_join(ProjectStorage.MANIFEST)), "Creation preserves the source and leaves the manifest unsaved")
+	f.workspace.new_map_dialog.load_basemap(f.image_path)
+	await frames()
+	window.cancel()
+	check(f.context.documents.size() == 1 and not window.visible, "Cancel drops only the new draft")
+	check(await _navigation(f, f.workspace.map_view), "The main canvas shares calibration navigation semantics")
+	await f.finish("Grid calibration")

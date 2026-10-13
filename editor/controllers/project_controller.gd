@@ -3,6 +3,7 @@ class_name ProjectController extends Node
 var _context: EditorContext
 var _fingerprint := ""
 var _manifest_ok := false
+var _reported_fingerprint := ""
 
 func setup(context: EditorContext) -> void:
 	_context = context
@@ -12,6 +13,7 @@ func open(root: String) -> void:
 	_context.basemaps.clear()
 	var project := ProjectStorage.load_project(root)
 	_fingerprint = project.fingerprint
+	_reported_fingerprint = ""
 	_manifest_ok = project.manifest_ok
 	_context.diagnostics.set_channel("project", project.diagnostics)
 	var sessions: Array[DocumentSession] = []
@@ -36,6 +38,7 @@ func open(root: String) -> void:
 func save() -> bool:
 	_context.commit_pending_requested.emit()
 	if not _manifest_ok:
+		_context.notice.emit("项目清单已损坏，重新读取有效清单后才能保存。")
 		_context.output_requested.emit()
 		return false
 	for session in _context.documents:
@@ -44,7 +47,9 @@ func save() -> bool:
 			_context.output_requested.emit()
 			return false
 	for session in _context.documents:
-		if not _context.apply_drafts(session).is_empty():
+		var errors := _context.apply_drafts(session)
+		if not errors.is_empty():
+			_context.notice.emit(errors[0].message)
 			_context.output_requested.emit()
 			return false
 	var scenes: Array[SceneSnapshot] = []
@@ -61,6 +66,7 @@ func save() -> bool:
 		_failure(result.diagnostics)
 		return false
 	_fingerprint = result.fingerprint
+	_reported_fingerprint = ""
 	_context.mark_saved(result)
 	_context.log_message.emit("项目已保存", &"info")
 	_context.notice.emit("项目已保存")
@@ -71,11 +77,14 @@ func revert() -> void:
 
 func check_external_changes() -> void:
 	if _context.project_root.is_empty(): return
-	if ProjectStorage.fingerprint(_context.project_root) == _fingerprint: return
+	var current_fingerprint := ProjectStorage.fingerprint(_context.project_root)
+	if current_fingerprint == _fingerprint: return
 	_context.commit_pending_requested.emit()
 	if not _context.is_project_dirty():
 		revert()
 		return
+	if current_fingerprint == _reported_fingerprint: return
+	_reported_fingerprint = current_fingerprint
 	var disk := ProjectStorage.load_project(_context.project_root)
 	var previous := {}
 	for session in _context.documents: previous[session.uid] = session
@@ -100,7 +109,8 @@ func check_external_changes() -> void:
 func create_map(draft: SceneDocument, source_path: String) -> bool:
 	var asset := ProjectStorage.import_asset(_context.project_root, source_path)
 	if not asset.ok:
-		_failure(asset.diagnostics)
+		_context.log_message.emit(asset.diagnostics[0].message, &"error")
+		_context.notice.emit(asset.diagnostics[0].message)
 		return false
 	var names := PackedStringArray()
 	for session in _context.documents: names.append(session.display_name())

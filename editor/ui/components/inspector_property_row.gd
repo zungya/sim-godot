@@ -1,0 +1,152 @@
+## One registered property; controls are authored once and selected by its spec.
+class_name InspectorPropertyRow extends VBoxContainer
+
+signal value_changed(value: Variant, continuous: bool)
+signal editing_finished
+@onready var text_edit: LineEdit = $String
+@onready var check_box: CheckBox = $Bool
+@onready var number: SpinBox = $Number
+@onready var options: OptionButton = $Enum
+@onready var color_editor: RGBColorEditor = $Color
+@onready var mask_editor: CollisionMaskEditor = $Mask
+@onready var x_edit: SpinBox = $Vector/X
+@onready var y_edit: SpinBox = $Vector/Y
+@onready var cells_button: Button = $Cells/Header
+@onready var cells_list: ItemList = $Cells/List
+@onready var reference_button: Button = $Reference
+@onready var reference_menu: PopupMenu = $Reference/Menu
+var spec: PropertySpec
+var _node: SceneNode
+var _document: SceneDocument
+var _binding := false
+const LABELS := {"name": "名称", "visible": "Visible", "kind": "地形种类", "cells": "选中单元格",
+	"opacity": "不透明度", "color": "颜色", "collision_layer": "Layer", "collision_mask": "Mask",
+	"priority": "Priority", "can_be_destroyed": "canBeDestoryed", "destroy_timecost": "Timecost", "destroy_event_trigger": "eventTrigger"}
+
+func _ready() -> void:
+	text_edit.text_submitted.connect(func(_text: String) -> void: _submit_text())
+	text_edit.focus_exited.connect(_submit_text)
+	check_box.toggled.connect(func(value: bool) -> void: _emit(value))
+	number.value_changed.connect(func(value: float) -> void:
+		_emit(int(value) if spec.kind == &"int" else value / (100.0 if spec.editor == &"percent" else 1.0), true))
+	options.item_selected.connect(func(index: int) -> void: _emit(spec.options[index]))
+	color_editor.color_changed.connect(func(value: Color) -> void: _emit(value, true))
+	color_editor.editing_finished.connect(func() -> void: editing_finished.emit())
+	mask_editor.value_changed.connect(func(value: int) -> void: _emit(value))
+	for control in [number, x_edit, y_edit]:
+		control.get_line_edit().text_submitted.connect(func(_text: String) -> void: editing_finished.emit())
+		control.get_line_edit().focus_exited.connect(func() -> void: editing_finished.emit())
+		control.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and not event.pressed: editing_finished.emit())
+	for control in [x_edit, y_edit]:
+		control.value_changed.connect(func(_value: float) -> void: _emit(Vector2(x_edit.value, y_edit.value), true))
+	cells_button.toggled.connect(func(expanded: bool) -> void:
+		cells_list.visible = expanded
+		cells_button.icon = EIcons.tex("chevron_down" if expanded else "chevron_right", 12)
+		if expanded: _fill_cells())
+	reference_button.pressed.connect(_show_references)
+	reference_menu.id_pressed.connect(func(index: int) -> void: _emit(reference_menu.get_item_metadata(reference_menu.get_item_index(index))))
+
+func configure(property: PropertySpec) -> void:
+	spec = property
+	$Title.text = LABELS[property.name] if LABELS.has(property.name) else property.label
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cells, $Reference, $Readonly]: control.hide()
+	var kind: StringName = &"readonly" if property.editor == &"readonly" else property.kind
+	var controls := {&"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
+		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector,
+		&"cells": $Cells, &"node_ref": $Reference, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
+	controls[kind].show()
+	if kind in [&"int", &"float"]:
+		number.min_value = property.min_value * (100.0 if property.editor == &"percent" else 1.0)
+		number.max_value = property.max_value * (100.0 if property.editor == &"percent" else 1.0)
+		number.step = 1.0 if kind == &"int" or property.editor == &"percent" else 0.1
+		number.suffix = "%" if property.editor == &"percent" else ("tick" if property.name == "destroy_timecost" else "")
+	if kind == &"enum":
+		options.clear()
+		for value in property.options: options.add_item("未加载地形" if value.is_empty() else value)
+
+func bind_value(node: SceneNode, document: SceneDocument) -> void:
+	_node = node
+	_document = document
+	_binding = true
+	var value: Variant = node.props[spec.name]
+	var enabled: bool = spec.requires.is_empty() or not node.props[spec.requires].is_empty()
+	text_edit.editable = enabled
+	check_box.disabled = not enabled
+	number.editable = enabled
+	options.disabled = not enabled
+	color_editor.disabled = not enabled
+	if not enabled:
+		color_editor.popup.hide()
+		reference_menu.hide()
+	mask_editor.set_editable(enabled)
+	for control in [x_edit, y_edit]: control.editable = enabled
+	reference_button.disabled = not enabled
+	match spec.kind:
+		&"string": text_edit.text = value
+		&"bool": check_box.set_pressed_no_signal(value)
+		&"int", &"float": number.set_value_no_signal(value * (100.0 if spec.editor == &"percent" else 1.0))
+		&"enum": options.select(spec.options.find(value))
+		&"color": color_editor.set_color(value)
+		&"bitmask32": mask_editor.set_value(value)
+		&"vec2":
+			x_edit.set_value_no_signal(value.x)
+			y_edit.set_value_no_signal(value.y)
+		&"node_ref": reference_button.text = "<空>" if value.is_empty() else document.node(value).props.name
+		&"cells":
+			cells_button.text = "选中单元格 (%d)" % value.size()
+			cells_list.clear()
+			if cells_button.button_pressed: _fill_cells()
+		_: $Readonly.text = str(value)
+	if spec.editor == &"readonly": $Readonly.text = str(value)
+	_binding = false
+
+func commit() -> void:
+	if spec.kind == &"string": _submit_text()
+	elif spec.kind in [&"int", &"float"]: number.apply()
+	elif spec.kind == &"vec2":
+		x_edit.apply()
+		y_edit.apply()
+
+func clear_binding() -> void:
+	_node = null
+	text_edit.editable = false
+	reference_menu.hide()
+	color_editor.popup.hide()
+
+func _submit_text() -> void:
+	if _node == null or not text_edit.editable: return
+	var value := text_edit.text.strip_edges()
+	if value != _node.props[spec.name]: _emit(value)
+	else: text_edit.text = value
+	editing_finished.emit()
+
+func _emit(value: Variant, continuous := false) -> void:
+	if not _binding: value_changed.emit(value, continuous)
+
+func _fill_cells() -> void:
+	cells_list.clear()
+	var cells: Array = _node.props[spec.name].keys()
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+	for cell: Vector2i in cells: cells_list.add_item("<%d, %d>" % [cell.x, cell.y])
+
+func _show_references() -> void:
+	reference_menu.clear()
+	reference_menu.add_radio_check_item("<清除>")
+	reference_menu.set_item_checked(0, _node.props[spec.name].is_empty())
+	reference_menu.set_item_metadata(0, "")
+	for id in _document.ids():
+		var target := _document.node(id)
+		if target.type in spec.targets:
+			reference_menu.add_radio_check_item(target.props.name)
+			reference_menu.set_item_checked(reference_menu.item_count - 1, _node.props[spec.name] == id)
+			reference_menu.set_item_metadata(reference_menu.item_count - 1, id)
+	reference_menu.reset_size()
+	var transform := get_global_transform_with_canvas() if reference_menu.is_embedded() else get_screen_transform()
+	reference_menu.position = Vector2i(transform * reference_button.position + Vector2(0, reference_button.size.y))
+	reference_menu.popup()
+
+func close_popups() -> void:
+	reference_menu.hide()
+	reference_menu.clear()
+	color_editor.popup.hide()
