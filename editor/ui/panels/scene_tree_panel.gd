@@ -9,9 +9,12 @@ var _context: EditorContext
 var _rows := {}
 var _collapsed := {}
 var _context_node := ""
+var _outline_errors := {}
+var _outline_entries: Array[Dictionary] = []
 const VISIBILITY_BUTTON := 0
 const SCRIPT_BUTTON := 1
 const ERROR_COLOR := Color("f08b8b")
+const FIXED_TITLES := {"image": "底图", "grid": "Grid", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "signal": "Signal"}
 
 func _ready() -> void:
 	tree.cell_selected.connect(func() -> void:
@@ -35,7 +38,9 @@ func bind(context: EditorContext) -> void:
 	context.selection_changed.connect(func(id: String) -> void:
 		reveal_id(id)
 		select_id(id))
-	context.diagnostics.changed.connect(_update_rows)
+	context.diagnostics.changed.connect(func() -> void:
+		if context.active != null and context.active.is_broken() and _source_outline(context.active) != _outline_entries: _rebuild()
+		else: _update_rows())
 	_rebuild()
 
 func _rebuild() -> void:
@@ -43,6 +48,8 @@ func _rebuild() -> void:
 	if filter_edit.text.strip_edges().is_empty(): _remember(tree.get_root())
 	tree.clear()
 	_rows.clear()
+	_outline_errors.clear()
+	_outline_entries.clear()
 	var session := _context.active
 	$EmptyState.visible = session == null
 	tree.visible = session != null
@@ -52,14 +59,43 @@ func _rebuild() -> void:
 		_collapsed.clear()
 		return
 	if session.is_broken():
-		var root := _item(null, "map", session.display_name(), false)
-		for id in session.disk_texts:
-			if id != "map": _item(root, id, id, false)
+		_add_outline(session)
 	else:
 		_add_branch(null, "map")
 	_update_rows()
 	reveal_id(_context.selected_id())
 	select_id(_context.selected_id())
+
+func _source_outline(session: DocumentSession) -> Array[Dictionary]:
+	var sources := session.disk_texts.duplicate()
+	for id in session.drafts.ids(): sources[id] = session.drafts.text(id)
+	return NodeCodec.outline(sources)
+
+func _add_outline(session: DocumentSession) -> void:
+	_outline_entries = _source_outline(session)
+	for fixed in NodeTypes.FIXED_NODES:
+		var title: String = session.display_name() if fixed.id == "map" else FIXED_TITLES.get(fixed.id, fixed.id)
+		_item(null if fixed.id == "map" else _rows[fixed.parent], fixed.id, title, false)
+		if not session.disk_texts.has(fixed.id): _outline_errors[fixed.id] = true
+	var pending: Array[Dictionary] = []
+	for entry in _outline_entries:
+		if not entry.ok: _outline_errors[entry.id] = true
+		if _rows.has(entry.id): continue
+		if entry.ok: pending.append(entry)
+		else: _item(_rows.map, entry.id, entry.id, false)
+	# A broken parent chain can be missing or cyclic; keep every remaining source accessible.
+	while not pending.is_empty():
+		var placed := false
+		for entry in pending.duplicate():
+			if not _rows.has(entry.parent): continue
+			_item(_rows[entry.parent], entry.id, "%s (%s)" % [entry.id, entry.type], false)
+			pending.erase(entry)
+			placed = true
+		if placed: continue
+		for entry in pending:
+			_item(_rows.map, entry.id, "%s (%s)" % [entry.id, entry.type], false)
+			_outline_errors[entry.id] = true
+		break
 
 func _add_branch(parent: TreeItem, id: String) -> void:
 	var doc := _context.active.document
@@ -72,8 +108,7 @@ func _title(node: SceneNode) -> String:
 	if node.id == "grid":
 		var size := _context.active.document.grid_size()
 		return "Grid (%d × %d)" % [size.x, size.y]
-	var titles := {"image": "底图", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "signal": "Signal"}
-	return titles[node.id] if titles.has(node.id) else node.id
+	return FIXED_TITLES.get(node.id, node.id)
 
 func _item(parent: TreeItem, id: String, title: String, visible_property: bool) -> TreeItem:
 	var item := tree.create_item(parent)
@@ -95,6 +130,7 @@ func _update_rows() -> void:
 	for id in _rows:
 		var item: TreeItem = _rows[id]
 		var color := EditorStyle.TEXT_DIM
+		if _outline_errors.has(id): color = ERROR_COLOR
 		if not session.is_broken():
 			item.set_text(0, _title(session.document.node(id)))
 			if session.document.supports_visibility(id):
@@ -108,7 +144,7 @@ func _update_rows() -> void:
 		if not session.is_broken():
 			if id == "map":
 				var size := session.document.grid_size()
-				tooltip += " · %d × %d · %s m / cell" % [size.x, size.y, str(session.document.node("grid").props.cell_m)]
+				tooltip += " · %d × %d · %s m / cell" % [size.x, size.y, session.document.node("grid").props.cell_m]
 			elif id == "image": tooltip = session.document.node(id).props.path
 			elif id in ["staticEntity", "dynamicEntity"]: tooltip += " · " + ("静态实体" if id == "staticEntity" else "动态实体")
 			elif session.document.node(id).type == &"terrain": tooltip += " · 地形实体群"
@@ -120,6 +156,7 @@ func _update_rows() -> void:
 		item.set_custom_color(0, color)
 		item.set_icon_modulate(0, color)
 		item.set_tooltip_text(0, "\n".join(messages))
+		item.set_button_disabled(0, item.get_button_by_id(0, SCRIPT_BUTTON), session.is_broken() and not session.disk_texts.has(id))
 	_filter(tree.get_root(), false)
 
 func _on_button(item: TreeItem, column: int, button: int, mouse_button: int) -> void:
@@ -131,14 +168,14 @@ func _on_button(item: TreeItem, column: int, button: int, mouse_button: int) -> 
 		_context.edit("修改显隐", SceneOps.set_visible.bind(id, not _context.active.document.node(id).props.visible))
 
 func _on_context_menu(point: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_RIGHT or _context.active.is_broken(): return
+	if button != MOUSE_BUTTON_RIGHT: return
 	var item := tree.get_item_at_position(point)
 	if item == null: return
 	dismiss_context_menu()
 	_context_node = item.get_metadata(0)
-	var actions := NodeTypes.item_types_for(_context_node)
+	var actions := PackedStringArray() if _context.active.is_broken() else NodeTypes.item_types_for(_context_node)
 	if _context_node == "map": actions.append("delete_map")
-	elif _context_node == "grid": actions.append("resize_grid")
+	elif _context_node == "grid" and not _context.active.is_broken(): actions.append("resize_grid")
 	for action in actions:
 		context_menu.add_item("删除地图" if action == "delete_map" else ("重新自定义 Grid…" if action == "resize_grid" else action))
 		context_menu.set_item_metadata(context_menu.item_count - 1, action)

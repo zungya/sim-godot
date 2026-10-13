@@ -4,13 +4,13 @@
 
 后续实现遵循项目根目录的 [AGENTS.md 开发约定](../AGENTS.md)，新增节点和属性必须完整接入文本、Inspector、校验与持久化。
 
-## 重构阶段 4
+## 重构阶段 5
 
 当前应用全面使用 `SceneDocument`、[EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 只负责组装；各面板自行绑定 context。Inspector 按注册表生成属性行，画布笔划与文本应用经过事务并可撤销。旧核心模块及 v1 工作区 fixture 已删除。下面仍有旧实现的扩展说明，最终文档整理属于阶段 9；重构期间以 [design.md](refactor/design.md) 与 [phases.md](refactor/phases.md) 为准。
 
-运行 `./tools/verify.sh --native` 验证全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。覆盖与精简记录见 [阶段 4 报告](refactor/reports/phase-4.md)。
+运行 `./tools/verify.sh --native` 验证全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。迁移覆盖见 [阶段 4 报告](refactor/reports/phase-4.md)，损坏恢复与诊断验证见 [阶段 5 报告](refactor/reports/phase-5.md)。
 
-F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。正常文档的 Script 可编辑、应用与放弃草稿；损坏文档暂只读，完整修复与 Validation 诊断列表在阶段 5 实施。
+F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。正常与损坏文档均可编辑 Script 草稿；损坏文档使用整场景磁盘原文叠加草稿修复，放弃恢复原文。Validation 显示项目及当前场景诊断，按节点分组并定位；底图加载失败保留有效文档与网格。
 
 ## 修改入口
 
@@ -88,7 +88,7 @@ ProjectStore 保留旧 revision 与未使用资产，当前不进行垃圾回收
 ./tools/verify.sh --native --display         # 再加上窗口模式切换检查
 ```
 
-[verify.sh](../tools/verify.sh) 先导入资源，再并行运行 headless 检查（并行数可用 `SIM_FRONT_JOBS` 设置）；给出检查名时只运行这些检查。单个检查超过 `SIM_FRONT_TIMEOUT` 秒（默认 120）没有结果会被终止并记为失败，测试脚本出错时，该检查会立即失败并打印出错位置；20 秒内没有任何进展的检查也会自行结束，时间上限只是最后的保险。`--display` 运行窗口模式切换检查，窗口会反复进入全屏，只在修改窗口控制或显示设置时需要。`--native` 额外运行所选检查的桌面窗口版本，会创建临时窗口，并移动鼠标验证原生树按钮、右键菜单、地形预设、单元格选区、检查器、同层占位、节点文本 UI 和文档保存流程，需要桌面环境。脚本可以从其他工作目录调用，自动定位项目根目录。
+[verify.sh](../tools/verify.sh) 先导入资源，再并行运行 headless 检查（并行数可用 `SIM_FRONT_JOBS` 设置）；给出检查名时只运行这些检查。单个检查超过 `SIM_FRONT_TIMEOUT` 秒（默认 120）没有结果会被终止并记为失败，断言失败或运行 / 脚本报错时，该检查立即结束并打印失败项或出错位置；20 秒内没有任何进展的检查也会自行结束，时间上限只是最后的保险。`--display` 运行窗口模式切换检查，窗口会反复进入全屏，只在修改窗口控制或显示设置时需要。`--native` 额外运行所选检查的桌面窗口版本，会创建临时窗口，并移动鼠标验证原生树按钮、右键菜单、地形预设、单元格选区、检查器、同层占位、节点文本 UI 和文档保存流程，需要桌面环境。脚本可以从其他工作目录调用，自动定位项目根目录。
 
 可执行程序优先使用 `SIM_FRONT_GODOT`，其次使用 PATH 中的 `godot`；macOS 还会查找默认安装位置：
 

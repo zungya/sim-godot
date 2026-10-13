@@ -31,8 +31,15 @@ func clear_log() -> void:
 	_logs.clear()
 	_render()
 
+func visible_diagnostics() -> Array[Diagnostic]:
+	return _context.diagnostics.all().filter(func(issue: Diagnostic) -> bool:
+		return _severity_visible(issue.severity))
+
+func _severity_visible(severity: StringName) -> bool:
+	return ($Tools/Error if severity == &"error" else ($Tools/Warning if severity == &"warning" else $Tools/Info)).button_pressed
+
 func _render() -> void:
-	var issues := _context.diagnostics.all()
+	var issues := visible_diagnostics()
 	output_label.clear()
 	var errors := 0
 	var warnings := 0
@@ -51,8 +58,7 @@ func _render() -> void:
 		output_label.add_text("没有输出。文本校验、项目保存与文件读取的结果将在这里显示。")
 
 func _append_entry(entry: Diagnostic, clickable: bool) -> void:
-	var filter: Button = $Tools/Error if entry.severity == &"error" else ($Tools/Warning if entry.severity == &"warning" else $Tools/Info)
-	if not filter.button_pressed: return
+	if not _severity_visible(entry.severity): return
 	var label := "错误" if entry.severity == &"error" else ("警告" if entry.severity == &"warning" else "信息")
 	var location := entry.file + (":%d" % entry.line if not entry.file.is_empty() and entry.line > 0 else "")
 	output_label.push_color(COLORS[entry.severity])

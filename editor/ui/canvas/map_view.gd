@@ -110,9 +110,10 @@ func _bind_document() -> void:
 	_bound_session = context.active
 	set_document(null if _bound_session == null else _bound_session.document)
 	var broken := _bound_session != null and _bound_session.is_broken()
-	$EmptyState/Content/Title.text = "场景已损坏" if broken else "Empty workspace"
-	$EmptyState/Content/Hint.text = "场景已损坏，请在 Script 中修复" if broken else ("No map open in this project." if not context.project_root.is_empty() else "No project or map open.")
-	create_map_button.visible = not broken
+	var missing_image := document != null and texture == null
+	$EmptyState/Content/Title.text = "场景已损坏" if broken else ("无底图" if missing_image else "Empty workspace")
+	$EmptyState/Content/Hint.text = "场景已损坏，请在 Script 中修复" if broken else ("底图未加载，请查看 Validation 中的诊断。" if missing_image else ("No map open in this project." if not context.project_root.is_empty() else "No project or map open."))
+	create_map_button.visible = document == null and not broken
 	if _bound_session != null and not _bound_session.view.is_empty(): restore_view(_bound_session.view)
 
 func set_document(value: SceneDocument, image_texture: Texture2D = null) -> void:
@@ -131,7 +132,7 @@ func set_document(value: SceneDocument, image_texture: Texture2D = null) -> void
 		measure_start = document.node("image").props.measure_start
 		measure_end = document.node("image").props.measure_end
 	set_interaction("select" if context == null else context.tool)
-	$EmptyState.visible = document == null
+	$EmptyState.visible = document == null or texture == null
 	$NavigationBar.visible = document != null
 	refresh_grid()
 

@@ -49,18 +49,19 @@ func _refresh() -> void:
 		_panel.clear_context()
 		return
 	var path: String = _context.project_root.path_join(session.files[id]) if session.files.has(id) else ""
-	_panel.set_document(path, session.source_text(id), session.is_dirty(), _context.diagnostics.for_node(session.uid, id), not session.is_broken())
+	_panel.set_document(path, session.source_text(id), session.is_dirty(), _context.diagnostics.for_node(session.uid, id))
 	_refresh_actions()
 
 func _refresh_actions() -> void:
 	if _context.active == null: return
 	var session := _context.active
-	_panel.set_draft_actions(not session.is_broken() and not session.drafts.is_empty(), session.drafts.has(session.selection))
+	_panel.set_draft_actions(not session.drafts.is_empty(), session.drafts.has(session.selection))
 
 func _edited(text: String) -> void:
 	var session := _context.active
 	var id := session.selection
-	session.drafts.set_text(id, text, NodeCodec.text(session.document.node(id)))
+	var canonical: String = session.disk_texts[id] if session.is_broken() else NodeCodec.text(session.document.node(id))
+	session.drafts.set_text(id, text, canonical)
 	_context.documents_changed.emit()
 	_pending = session
 	_timer.start()

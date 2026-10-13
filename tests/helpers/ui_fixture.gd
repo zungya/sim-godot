@@ -89,8 +89,9 @@ func mouse_button(point: Vector2, pressed: bool, window: Window = null, button :
 func move(point: Vector2, window: Window = null, relative := Vector2.ZERO, held := false) -> void:
 	if window == null: window = suite.root
 	if window != suite.root and window.is_embedded():
-		var transform := suite.root.get_final_transform().affine_inverse() * window.get_final_transform()
-		point = suite.root.get_final_transform().affine_inverse() * Vector2(window.position) + transform * point
+		# Embedded window positions and pixels belong to the parent's logical viewport.
+		var transform := window.get_final_transform()
+		point = Vector2(window.position) + transform * point
 		relative = transform.basis_xform(relative)
 		window = suite.root
 	# Warping during a held drag can add an OS motion to the explicit relative motion below.
@@ -141,7 +142,7 @@ func tree_click(id: String, button := MOUSE_BUTTON_LEFT, tree_button := -1) -> v
 	var item := row(id)
 	tree.scroll_to_item(item)
 	await suite.frames(3)
-	var area := tree.get_item_area_rect(item, 0, tree_button)
+	var area := tree.get_item_area_rect(item, 0, item.get_button_by_id(0, tree_button) if tree_button >= 0 else -1)
 	var point := area.get_center() if tree_button >= 0 else Vector2(60, area.get_center().y)
 	await pointer(tree.get_global_transform_with_canvas() * point, suite.root, button)
 
@@ -199,7 +200,7 @@ func edit_cells(id: String, add: Array[Vector2i], remove: Array[Vector2i] = []) 
 func send_event(event: InputEvent, window: Window) -> void:
 	if window != suite.root and window.is_embedded():
 		if event is InputEventMouse:
-			event.position = suite.root.get_final_transform().affine_inverse() * (Vector2(window.position) + window.get_final_transform() * event.position)
+			event.position = Vector2(window.position) + window.get_final_transform() * event.position
 		window = suite.root
 	if event is InputEventMouseButton:
 		event.position = window.get_final_transform() * event.position

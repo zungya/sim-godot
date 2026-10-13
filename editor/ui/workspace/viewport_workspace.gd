@@ -46,6 +46,8 @@ func bind(context: EditorContext) -> void:
 	context.source_requested.connect(func(_line: int) -> void: show_script())
 	context.output_requested.connect(show_output)
 	context.selection_changed.connect(func(_id: String) -> void: _terrain_context())
+	context.document_replaced.connect(func(session: DocumentSession) -> void:
+		if session == context.active: _terrain_context())
 	_update_tabs()
 
 func _update_tabs() -> void:

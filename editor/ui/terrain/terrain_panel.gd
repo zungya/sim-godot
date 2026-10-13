@@ -14,6 +14,8 @@ func bind(context: EditorContext) -> void:
 	_context = context
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	context.active_document_changed.connect(_refresh)
+	context.document_replaced.connect(func(session: DocumentSession) -> void:
+		if session == context.active: _refresh())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
 		if session == context.active and context.selected_id() in edit.changed_ids(): _refresh())
 	context.edit_rejected.connect(func(_issues: Array[Diagnostic]) -> void: _refresh())

@@ -163,7 +163,7 @@ func _unreadable_projects() -> void:
 	context.reveal(context.active.uid, "grid")
 	await frames()
 	check(workspace.viewport_workspace.script_panel.editor.text == "{ broken grid" and not workspace.inspector.name_edit.editable,
-		"Broken source remains intact in read-only Script and has no editable Inspector")
+		"Broken source remains intact in Script and has no editable Inspector")
 	check(not controller.save() and FileAccess.get_file_as_string(grid_path) == "{ broken grid", "Saving a damaged scene fails without touching its disk text")
 	workspace.viewport_workspace.output_panel.clear_log()
 	check(workspace.viewport_workspace.output_panel.output_label.get_parsed_text().contains("JSON_SYNTAX"), "Clearing activity logs preserves the current diagnostics")
