@@ -93,6 +93,7 @@ func select(id: String) -> void:
 func reveal(uid: String, node_id: String, line := 0) -> void:
 	for session in documents:
 		if session.uid == uid:
+			if not (session.disk_texts.has(node_id) if session.is_broken() else session.document.has(node_id)): return
 			activate(session)
 			select(node_id)
 			source_requested.emit(line)

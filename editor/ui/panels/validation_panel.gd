@@ -25,17 +25,22 @@ func bind(context: EditorContext) -> void:
 		if session == context.active: _refresh())
 	_refresh()
 
-func visible_diagnostics() -> Array[Diagnostic]:
+func _scoped_diagnostics() -> Array[Diagnostic]:
 	var uid := "" if _context.active == null else _context.active.uid
 	return _context.diagnostics.all().filter(func(issue: Diagnostic) -> bool:
-		return (issue.scene_uid.is_empty() or issue.scene_uid == uid) and ($Tools/Error.button_pressed if issue.severity == &"error" else $Tools/Warning.button_pressed))
+		return issue.scene_uid.is_empty() or issue.scene_uid == uid)
+
+func visible_diagnostics() -> Array[Diagnostic]:
+	return _scoped_diagnostics().filter(func(issue: Diagnostic) -> bool:
+		return $Tools/Error.button_pressed if issue.severity == &"error" else $Tools/Warning.button_pressed)
 
 func _refresh() -> void:
 	var issues := visible_diagnostics()
 	var errors := 0
-	for issue in issues:
+	var scoped := _scoped_diagnostics()
+	for issue in scoped:
 		if issue.severity == &"error": errors += 1
-	summary.text = "%d 错误 · %d 警告" % [errors, issues.size() - errors]
+	summary.text = "%d 错误 · %d 警告" % [errors, scoped.size() - errors]
 	$EmptyState.text = "No map open." if _context.active == null and _context.diagnostics.all().is_empty() else "当前筛选下没有诊断。"
 	$EmptyState.visible = issues.is_empty()
 	tree.visible = not issues.is_empty()

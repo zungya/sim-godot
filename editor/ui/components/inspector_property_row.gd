@@ -25,7 +25,7 @@ func _ready() -> void:
 	text_edit.focus_exited.connect(_submit_text)
 	check_box.toggled.connect(func(value: bool) -> void: _emit(value))
 	number.value_changed.connect(func(value: float) -> void:
-		_emit(int(value) if spec.kind == &"int" else value / (100.0 if spec.editor == &"percent" else 1.0), true))
+		_emit(int(value) if spec.kind == &"int" else (round(value) / 100.0 if spec.editor == &"percent" else round(value * 10000.0) / 10000.0), true))
 	options.item_selected.connect(func(index: int) -> void: _emit(spec.options[index]))
 	color_editor.color_changed.connect(func(value: Color) -> void: _emit(value, true))
 	color_editor.editing_finished.connect(func() -> void: editing_finished.emit())
@@ -39,7 +39,7 @@ func _ready() -> void:
 		[x_edit, y_edit][axis].value_changed.connect(func(value: float) -> void:
 			if _binding: return
 			var vector: Vector2 = _node.props[spec.name]
-			vector[axis] = value
+			vector[axis] = round(value * 10000.0) / 10000.0
 			_emit(vector, true))
 	cells_button.toggled.connect(func(expanded: bool) -> void:
 		cells_list.visible = expanded
@@ -61,7 +61,7 @@ func configure(property: PropertySpec) -> void:
 	if kind in [&"int", &"float"]:
 		number.min_value = property.min_value * (100.0 if property.editor == &"percent" else 1.0)
 		number.max_value = property.max_value * (100.0 if property.editor == &"percent" else 1.0)
-		number.step = 1.0 if kind == &"int" else 0.0
+		number.step = 1.0 if kind == &"int" or property.editor == &"percent" else 0.0001
 		number.custom_arrow_step = 1.0 if kind == &"int" or property.editor == &"percent" else 0.1
 		number.suffix = property.suffix
 	if kind == &"enum":
@@ -106,11 +106,11 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	_binding = false
 
 func commit() -> void:
-	if spec.kind == &"string": _submit_text()
-	elif spec.kind in [&"int", &"float"]: number.apply()
+	if spec.kind == &"string" and text_edit.has_focus(): _submit_text()
+	elif spec.kind in [&"int", &"float"] and number.get_line_edit().has_focus(): number.apply()
 	elif spec.kind == &"vec2":
-		x_edit.apply()
-		y_edit.apply()
+		for control in [x_edit, y_edit]:
+			if control.get_line_edit().has_focus(): control.apply()
 
 func clear_binding() -> void:
 	_node = null

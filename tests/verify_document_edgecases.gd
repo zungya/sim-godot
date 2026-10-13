@@ -23,6 +23,32 @@ func _validation_click(f: UIFixture, issue: Diagnostic) -> void:
 			return
 	check(false, "Validation contains located issue: " + issue.code)
 
+func _stale_source(f: UIFixture) -> void:
+	var id := f.add_node(&"eventTrigger")
+	check(f.workspace.project_controller.save(), "Stale-node fixture saves its new node")
+	var session := f.context.active
+	var path: String = f.folder.path_join(session.files[id])
+	f.context.undo()
+	var selected := f.context.selected_id()
+	var browser := f.workspace.fs_panel
+	var item := f.find_row(browser.tree.get_root(), path)
+	var parent := item.get_parent()
+	while parent != null:
+		parent.collapsed = false
+		parent = parent.get_parent()
+	await frames()
+	browser.tree.scroll_to_item(item)
+	await frames()
+	var rect := browser.tree.get_item_area_rect(item)
+	await f.pointer(browser.tree.get_global_transform_with_canvas() * Vector2(60, rect.get_center().y))
+	check(not session.document.has(id) and browser.path_edit.text == path and f.context.selected_id() == selected,
+		"A real FileSystem click on an undone saved node preserves selection without errors")
+	var other := f.add_map("Reveal target")
+	f.context.reveal(session.uid, "external_only")
+	check(f.context.active == other and f.context.selected_id() == "map", "Absent diagnostic targets neither activate nor select")
+	f.workspace.project_controller.delete_map(other)
+	f.context.activate(session)
+
 func _repair_and_validation(f: UIFixture) -> void:
 	f.application.show_project_manager()
 	f.folder = temp_dir("phase5_repair")
@@ -79,6 +105,9 @@ func _repair_and_validation(f: UIFixture) -> void:
 	var issue: Diagnostic = f.context.diagnostics.for_node(broken.uid, "grid")[0]
 	await _validation_click(f, issue)
 	check(f.context.selected_id() == "grid" and viewport.is_script_active() and panel.editor.get_caret_line() == issue.line - 1, "Real Validation row input reveals the source node and one-based error line")
+	await f.tree_click("map")
+	await _validation_click(f, issue)
+	check(f.context.selected_id() == "grid" and panel.editor.get_caret_line() == issue.line - 1, "Reselecting the same Validation row locates again after a tree selection")
 	viewport.show_output()
 	await f.click(output.get_node("Tools/Clear"))
 	output.output_label.scroll_to_line(0)
@@ -121,6 +150,18 @@ func _repair_and_validation(f: UIFixture) -> void:
 	f.application.request_project_manager()
 	f.application.project_manager.open_project(f.folder)
 	check(f.snapshot(f.context.active.document) == expected, "Repair/save/close/reopen preserves complete calibration, visibility and cells")
+	var direct := f.context.active
+	var direct_old: String = direct.files.grid
+	f.write(f.folder.path_join(direct_old), "{ repair by save")
+	f.workspace.project_controller.revert()
+	direct = f.context.active
+	await f.tree_click("grid", MOUSE_BUTTON_LEFT, SceneTreePanel.SCRIPT_BUTTON)
+	await f.type_text(panel.editor, original.grid)
+	await create_timer(0.4).timeout
+	check(direct.is_broken() and f.context.diagnostics.for_scene(direct.uid).is_empty(), "Valid repair drafts clear debounce diagnostics before Apply")
+	await f.click(panel.save_button)
+	check(not direct.is_broken() and not direct.is_dirty() and direct.files.grid != direct_old
+		and f.snapshot(direct.document) == expected, "Save applies a complete broken-scene repair and references a new file")
 	# An inactive scene's diagnostics must not leak into Validation's current-scene view.
 	var first := f.context.active
 	var other := f.add_map("Inactive")
@@ -255,5 +296,6 @@ func _run() -> void:
 	broken = f.context.active
 	f.workspace.project_controller.delete_map(broken)
 	check(f.context.diagnostics.for_scene(broken.uid).is_empty() and f.context.documents.size() == 1, "Deleting a broken document removes its scene diagnostics")
+	await _stale_source(f)
 	await _repair_and_validation(f)
 	await f.finish("Document edgecases")

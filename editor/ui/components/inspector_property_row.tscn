@@ -27,14 +27,14 @@ visible = false
 size_flags_horizontal = 3
 min_value = -1e15
 max_value = 1e15
-step = 0.0
+step = 0.0001
 custom_arrow_step = 0.1
 prefix = "x"
 [node name="Y" type="SpinBox" parent="Vector"]
 size_flags_horizontal = 3
 min_value = -1e15
 max_value = 1e15
-step = 0.0
+step = 0.0001
 custom_arrow_step = 0.1
 prefix = "y"
 [node name="Cells" type="VBoxContainer" parent="."]

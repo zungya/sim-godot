@@ -42,14 +42,14 @@ func save() -> bool:
 		_context.output_requested.emit()
 		return false
 	for session in _context.documents:
-		if session.is_broken():
-			_context.notice.emit("场景已损坏，修复后才能保存项目。")
-			_context.output_requested.emit()
-			return false
-	for session in _context.documents:
 		var errors := _context.apply_drafts(session)
 		if not errors.is_empty():
 			_context.notice.emit(errors[0].message)
+			_context.output_requested.emit()
+			return false
+	for session in _context.documents:
+		if session.is_broken():
+			_context.notice.emit("场景已损坏，修复后才能保存项目。")
 			_context.output_requested.emit()
 			return false
 	var scenes: Array[SceneSnapshot] = []

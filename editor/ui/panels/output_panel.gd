@@ -43,7 +43,7 @@ func _render() -> void:
 	output_label.clear()
 	var errors := 0
 	var warnings := 0
-	for issue in issues:
+	for issue in _context.diagnostics.all():
 		if issue.severity == &"error": errors += 1
 		elif issue.severity == &"warning": warnings += 1
 	_summary.text = "%d 错误 · %d 警告" % [errors, warnings]

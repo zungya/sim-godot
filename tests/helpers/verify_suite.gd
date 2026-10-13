@@ -53,7 +53,6 @@ func _process(_delta: float) -> bool:
 
 func _abort(reason: String) -> void:
 	_stopped = true
-	_cleanup()
 	print("Suite aborted after ", checks, " checks: ", reason)
 	quit(1)
 

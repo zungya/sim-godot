@@ -36,7 +36,7 @@ func _ready() -> void:
 	save_button.pressed.connect(func() -> void: save_requested.emit())
 	clear_context()
 
-func set_document(path: String, text: String, dirty: bool = false, diagnostics: Array[Diagnostic] = [], editable := true) -> void:
+func set_document(path: String, text: String, dirty: bool = false, diagnostics: Array[Diagnostic] = []) -> void:
 	_path = path
 	_updating = true
 	if editor.text != text:
@@ -45,7 +45,7 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 		editor.text = text
 		editor.set_caret_line(mini(line, editor.get_line_count() - 1))
 		editor.set_caret_column(column)
-	editor.editable = editable
+	editor.editable = true
 	_updating = false
 	path_label.text = path if not path.is_empty() else "节点文档 · 尚未保存到磁盘"
 	path_label.tooltip_text = path_label.text
@@ -55,8 +55,8 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 	status_label.text = "%d 个错误" % errors if errors > 0 else ("未保存 (*)" if dirty else "已同步")
 	status_label.add_theme_color_override("font_color", Color("f08b8b") if errors > 0 else (Color("e6b47c") if dirty else EditorStyle.GREEN))
 	status_label.tooltip_text = "文本通过校验后才会更新 Inspector；保存项目将写入全部节点文档。"
-	apply_button.disabled = not editable
-	discard_button.disabled = not editable or (not dirty and diagnostics.is_empty())
+	apply_button.disabled = false
+	discard_button.disabled = not dirty and diagnostics.is_empty()
 	reload_button.disabled = path.is_empty()
 	save_button.disabled = false
 	_mark_diagnostics(diagnostics)

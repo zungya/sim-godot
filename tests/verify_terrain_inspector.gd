@@ -3,6 +3,55 @@ extends VerifySuite
 
 func _init() -> void: call_deferred("_run")
 
+func _numeric_regressions(f: UIFixture) -> void:
+	var id := ""
+	var inspector := f.workspace.inspector
+	var priority: SpinBox
+	var failures := PackedStringArray()
+	for hidden in ["focus", "tab", "same_frame"]:
+		id = f.add_node(&"terrain", "ground_preset")
+		await frames()
+		priority = inspector.row_for("priority").number
+		await f.type_text(priority.get_line_edit(), "7", true)
+		if f.context.selected_node().props.priority != 7.0:
+			failures.append(hidden + " input")
+			break
+		priority.get_line_edit().release_focus()
+		await f.click(f.workspace.toolbar.tool_buttons.select)
+		if hidden == "focus": f.workspace.toggle_focus_mode()
+		elif hidden == "tab": f.workspace.inspector_dock.set_current_index(1)
+		await frames()
+		f.context.undo()
+		var node := f.context.selected_node()
+		var state := f.context.active.history.state_id()
+		if not (f.workspace.project_controller.save() and f.context.selected_node() == node
+			and f.context.active.history.state_id() == state and f.context.active.history.can_redo()
+			and ProjectStorage.load_project(f.folder).scenes[0].document.node(id).props.priority == 1.0): failures.append(hidden)
+		if hidden == "focus": f.workspace.toggle_focus_mode()
+		elif hidden == "tab": f.workspace.inspector_dock.set_current_index(0)
+		await frames()
+	check(failures.is_empty(), "Undo/save preserves the node, history, redo and disk; failing variants: " + str(failures))
+	await f.type_text(priority.get_line_edit(), "2.3", true)
+	check(priority.get_line_edit().text == "2.3" and f.context.selected_node().props.priority == 2.3,
+		"Decimal input displays and stores 2.3 without a binary tail")
+	await f.type_text(priority.get_line_edit(), "1", true)
+	for index in 3:
+		await f.pointer(priority.global_position + Vector2(priority.size.x - 7, 5))
+	check(f.context.selected_node().props.priority == 1.3 and NodeCodec.text(f.context.selected_node()).contains('"priority": 1.3'),
+		"Three arrow increments store and encode exactly 1.3")
+	priority.get_line_edit().release_focus()
+	f.context.edit("Display precision", func(tx: SceneTransaction) -> void:
+		tx.set_value(id, "priority", 1.23456789)
+		tx.set_value(id, "opacity", 0.337))
+	await f.click(f.workspace.toolbar.tool_buttons.select)
+	await frames()
+	var before := f.context.selected_node()
+	check(priority.get_line_edit().text == "1.2346" and inspector.row_for("opacity").number.get_line_edit().text == "34 %"
+		and f.workspace.project_controller.save() and f.context.selected_node() == before,
+		"Rounded float/percent displays preserve unedited full-precision model values")
+	await f.type_text(inspector.row_for("opacity").number.get_line_edit(), "7", true)
+	check(f.context.selected_node().props.opacity == 0.07, "Percent submission stores an exact decimal fraction")
+
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
@@ -15,11 +64,12 @@ func _run() -> void:
 	var stored_start: Vector2 = f.context.selected_node().props.measure_start
 	var untouched := f.snapshot(f.context.active.document)
 	await f.click(f.application.get_node("%SaveButton"))
-	check(f.snapshot(f.context.active.document) == untouched and f.workspace.inspector.row_for("real_length_m").number.value == 150.37, "Binding and saving an untouched multi-decimal float preserve the complete model")
+	check(f.snapshot(f.context.active.document) == untouched and f.workspace.inspector.row_for("real_length_m").number.get_line_edit().text == "150.37", "Binding and saving an untouched multi-decimal float preserve the complete model")
 	await f.type_text(f.workspace.inspector.row_for("measure_start").x_edit.get_line_edit(), "120", true)
 	check(f.context.selected_node().props.measure_start == Vector2(120, stored_start.y), "Editing X preserves the exact stored Y component: " + str(f.context.selected_node().props.measure_start))
 	f.context.undo()
 	check(f.context.selected_node().props.measure_start == stored_start, "One undo restores the exact original multi-decimal vector")
+	await _numeric_regressions(f)
 	var property := PropertySpec.new("future_field", &"enum", "")
 	property.label = "注册表显示名"
 	property.options = PackedStringArray(["", "one"])
@@ -81,7 +131,7 @@ func _run() -> void:
 	check(f.context.selected_node().props.collision_layer == (9 | (1 << 31)), "The bitmask row edits lower and highest bits together")
 	await f.click(inspector.row_for("collision_mask").mask_editor.buttons[1])
 	await f.type_text(inspector.row_for("priority").number.get_line_edit(), "2.3", true)
-	check(f.context.selected_node().props.collision_mask == 2 and is_equal_approx(f.context.selected_node().props.priority, 2.3), "Mask and Priority retain separate values")
+	check(f.context.selected_node().props.collision_mask == 2 and f.context.selected_node().props.priority == 2.3, "Mask and Priority retain separate values")
 	await f.type_text(inspector.filter_edit, "destroy")
 	var ref := inspector.row_for("destroy_event_trigger")
 	await f.click(ref.reference_button)
