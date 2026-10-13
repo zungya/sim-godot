@@ -45,7 +45,6 @@ func _refresh() -> void:
 	if not _panel.is_visible_in_tree(): return
 	var session := _context.active
 	var id := session.selection
-	if not session.is_broken() and not session.document.has(id): return
 	if session.is_broken() and not session.disk_texts.has(id):
 		_panel.clear_context()
 		return

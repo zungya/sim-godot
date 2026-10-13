@@ -256,6 +256,7 @@ func overlay(replaced: Dictionary, removed: PackedStringArray) -> SceneDocument
 | `requires` | 同一节点上另一个属性的名称。那个属性为 `""` 时，本属性在 Inspector 中禁用，并且不写入导出文件（terrain 的种类属性为 `"kind"`） |
 | `sim` | 是否属于模拟数据并写入导出文件，默认 `true`。只影响编辑器显示的属性设为 `false` |
 | `label` / `group` | Inspector 显示名与分组 |
+| `suffix` / `option_labels` | 数值单位后缀 / enum 取值的显示名覆盖；未覆盖的枚举项使用原取值 |
 | `editor` | 可选控件提示：`&"hidden"`、`&"percent"`、`&"readonly"`。`readonly` 的属性在创建后不能通过节点文本修改，Inspector 显示为只读标签 |
 
 方法：
@@ -1014,7 +1015,7 @@ func preview_cells() -> Dictionary    # 选区预览；无预览时返回空
   - **补默认值**：缺少属性的磁盘文本能读成正常文档，每处一条 warning，保存后再读没有 warning；同样的文本作为草稿时被拒绝。
 - **UI 测试**：保留现有覆盖（中心模式、输入隔离、页签、地形交互、原生布局），改写为只通过公共 API 和真实输入事件驱动，不访问 `_` 开头的成员。
 - **临时项目**：自动测试使用临时项目目录，不写入 `tests/fixtures/`。
-- **出错即停**：测试脚本出错后协程中断，到不了 `finish()`。`VerifySuite` 通过日志钩子发现脚本错误后立即结束并报告位置；20 秒内没有任何检查或帧等待也结束。`verify.sh` 的单套件时间上限只作最后的保险。
+- **出错即停**：测试脚本出错后协程中断，到不了 `finish()`。`VerifySuite` 在断言失败时立即结束，通过日志钩子发现运行 / 脚本错误时也结束并报告位置；20 秒内没有任何检查或帧等待也结束。`verify.sh` 的单套件时间上限只作最后的保险。
 
 ## 14. 文档与开发约定
 

@@ -22,6 +22,8 @@ var targets := PackedStringArray()
 var requires := ""
 var sim := true
 var label := ""
+var suffix := ""
+var option_labels: Dictionary[String, String] = {}
 var group := ""
 var editor: StringName
 

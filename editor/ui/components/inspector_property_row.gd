@@ -19,9 +19,6 @@ var spec: PropertySpec
 var _node: SceneNode
 var _document: SceneDocument
 var _binding := false
-const LABELS := {"name": "名称", "visible": "Visible", "kind": "地形种类", "cells": "选中单元格",
-	"opacity": "不透明度", "color": "颜色", "collision_layer": "Layer", "collision_mask": "Mask",
-	"priority": "Priority", "can_be_destroyed": "canBeDestoryed", "destroy_timecost": "Timecost", "destroy_event_trigger": "eventTrigger"}
 
 func _ready() -> void:
 	text_edit.text_submitted.connect(func(_text: String) -> void: _submit_text())
@@ -38,8 +35,12 @@ func _ready() -> void:
 		control.get_line_edit().focus_exited.connect(func() -> void: editing_finished.emit())
 		control.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and not event.pressed: editing_finished.emit())
-	for control in [x_edit, y_edit]:
-		control.value_changed.connect(func(_value: float) -> void: _emit(Vector2(x_edit.value, y_edit.value), true))
+	for axis in 2:
+		[x_edit, y_edit][axis].value_changed.connect(func(value: float) -> void:
+			if _binding: return
+			var vector: Vector2 = _node.props[spec.name]
+			vector[axis] = value
+			_emit(vector, true))
 	cells_button.toggled.connect(func(expanded: bool) -> void:
 		cells_list.visible = expanded
 		cells_button.icon = EIcons.tex("chevron_down" if expanded else "chevron_right", 12)
@@ -49,7 +50,8 @@ func _ready() -> void:
 
 func configure(property: PropertySpec) -> void:
 	spec = property
-	$Title.text = LABELS[property.name] if LABELS.has(property.name) else property.label
+	_binding = true
+	$Title.text = property.label
 	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cells, $Reference, $Readonly]: control.hide()
 	var kind: StringName = &"readonly" if property.editor == &"readonly" else property.kind
 	var controls := {&"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
@@ -59,11 +61,13 @@ func configure(property: PropertySpec) -> void:
 	if kind in [&"int", &"float"]:
 		number.min_value = property.min_value * (100.0 if property.editor == &"percent" else 1.0)
 		number.max_value = property.max_value * (100.0 if property.editor == &"percent" else 1.0)
-		number.step = 1.0 if kind == &"int" or property.editor == &"percent" else 0.1
-		number.suffix = "%" if property.editor == &"percent" else ("tick" if property.name == "destroy_timecost" else "")
+		number.step = 1.0 if kind == &"int" else 0.0
+		number.custom_arrow_step = 1.0 if kind == &"int" or property.editor == &"percent" else 0.1
+		number.suffix = property.suffix
 	if kind == &"enum":
 		options.clear()
-		for value in property.options: options.add_item("未加载地形" if value.is_empty() else value)
+		for value in property.options: options.add_item(property.option_labels.get(value, value))
+	_binding = false
 
 func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	_node = node
@@ -94,7 +98,7 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 			y_edit.set_value_no_signal(value.y)
 		&"node_ref": reference_button.text = "<空>" if value.is_empty() else document.node(value).props.name
 		&"cells":
-			cells_button.text = "选中单元格 (%d)" % value.size()
+			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
 			if cells_button.button_pressed: _fill_cells()
 		_: $Readonly.text = str(value)

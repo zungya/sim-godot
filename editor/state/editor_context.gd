@@ -171,8 +171,9 @@ func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
 		var image_errors: Array[Diagnostic] = []
 		if image_error != null: image_errors.append(image_error)
 		diagnostics.set_channel("scene:" + session.uid, image_errors)
+		var restored := _restore_selection(session)
 		document_replaced.emit(session)
-		_restore_selection(session)
+		if restored and active == session: selection_changed.emit(session.selection)
 		documents_changed.emit()
 		return []
 	var validation := _draft_transaction(session)
@@ -245,18 +246,19 @@ func _commit(session: DocumentSession, change: SceneEdit, merge_key := "") -> vo
 	_edited(session, change, false)
 
 func _edited(session: DocumentSession, change: SceneEdit, reverted: bool) -> void:
+	var restored := _restore_selection(session)
 	document_edited.emit(session, change, reverted)
-	_restore_selection(session)
+	if restored and active == session: selection_changed.emit(session.selection)
 	documents_changed.emit()
 	for id in change.changed_ids():
 		if session.drafts.has(id):
 			validate_drafts(session)
 			break
 
-func _restore_selection(session: DocumentSession) -> void:
-	if session.document.has(session.selection): return
+func _restore_selection(session: DocumentSession) -> bool:
+	if session.document.has(session.selection): return false
 	session.selection = "map"
-	if active == session: selection_changed.emit("map")
+	return true
 
 func _source_file(session: DocumentSession, id: String) -> String:
 	return project_root.path_join(session.files[id]) if session.files.has(id) else ""

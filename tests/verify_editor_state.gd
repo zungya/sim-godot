@@ -105,7 +105,14 @@ func _edits() -> void:
 	check(context.selected_node().id == "terrain", "New node can become the selection")
 	var edits: int = counts.edit
 	var lists: int = counts.list
+	var selected_during_edit := PackedStringArray()
+	var selection_order := PackedStringArray()
+	context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
+		selected_during_edit.append(context.selected_node().id)
+		selection_order.append("edit"))
+	context.selection_changed.connect(func(_id: String) -> void: selection_order.append("selection"))
 	context.undo()
+	check(selected_during_edit == PackedStringArray(["map"]) and selection_order == PackedStringArray(["edit", "selection"]), "Undo creation exposes map during document_edited, before selection_changed: " + str(selection_order))
 	check(not session.document.has("terrain") and context.selected_id() == "map" and counts.reverted.back(), "Undo creation falls back to map")
 	check(counts.edit == edits + 1 and counts.list == lists + 1, "Undo emits one edit and one list signal")
 	context.redo()

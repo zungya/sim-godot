@@ -3,11 +3,11 @@ class_name VerifySuite extends SceneTree
 
 ## A script error aborts the running test coroutine, so finish() is never reached.
 class ErrorWatch extends Logger:
-	var script_error := ""
+	var error := ""
 	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
 			error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type == ERROR_TYPE_SCRIPT and script_error.is_empty():
-			script_error = "%s:%d %s" % [file.get_file(), line, code if rationale.is_empty() else rationale]
+		if error_type != ERROR_TYPE_WARNING and error.is_empty():
+			error = "%s:%d %s" % [file.get_file(), line, code if rationale.is_empty() else rationale]
 
 const STALL_SECONDS := 20
 var checks := 0
@@ -18,11 +18,13 @@ var _progress_msec := Time.get_ticks_msec()
 var _stopped := false
 
 func check(ok: bool, message: String) -> void:
+	if _stopped: return
 	_progress_msec = Time.get_ticks_msec()
 	checks += 1
 	if not ok:
 		failures.append(message)
 		push_error(message)
+		_abort("assertion failed: " + message)
 
 func frames(count := 8) -> void:
 	_progress_msec = Time.get_ticks_msec()
@@ -45,7 +47,7 @@ func finish(title: String, suffix := "") -> void:
 ## Stop at once instead of idling until the runner's time limit.
 func _process(_delta: float) -> bool:
 	if _stopped: return false
-	if not _watch.script_error.is_empty(): _abort("script error at " + _watch.script_error)
+	if not _watch.error.is_empty(): _abort("error at " + _watch.error)
 	elif Time.get_ticks_msec() - _progress_msec > STALL_SECONDS * 1000: _abort("no check or frame wait for %d s" % STALL_SECONDS)
 	return false
 

@@ -79,12 +79,14 @@ static func _number(name: String, kind: StringName, value: Variant, lower: float
 
 static func _visible() -> PropertySpec:
 	var property := PropertySpec.new("visible", &"bool", true)
+	property.label = "Visible"
 	property.group = "Visibility"
 	property.sim = false
 	return property
 
 static func _named(type: StringName, visible := true) -> Array[PropertySpec]:
 	var properties: Array[PropertySpec] = [PropertySpec.new("name", &"string", String(type))]
+	properties[0].label = "名称"
 	if visible: properties.append(_visible())
 	return properties
 
@@ -113,21 +115,34 @@ static func _build() -> Dictionary:
 static func _terrain_props() -> Array[PropertySpec]:
 	var properties := _named(&"terrain")
 	var kind := PropertySpec.new("kind", &"enum", "")
+	kind.label = "地形种类"
 	kind.options = PackedStringArray(["", "ground_preset", "floor_preset", "wall_preset"])
+	kind.option_labels[""] = "未加载地形"
 	var cells: Dictionary[Vector2i, bool] = {}
-	properties.append_array([kind, PropertySpec.new("cells", &"cells", cells)])
+	var coordinates := PropertySpec.new("cells", &"cells", cells)
+	coordinates.label = "选中单元格"
+	properties.append_array([kind, coordinates])
 	var opacity := _number("opacity", &"float", 1.0, 0, 1)
 	opacity.editor = &"percent"
 	opacity.label = "不透明度"
+	opacity.suffix = "%"
 	opacity.sim = false
 	var color := PropertySpec.new("color", &"color", Color.WHITE)
+	color.label = "颜色"
 	color.sim = false
 	var trigger := PropertySpec.new("destroy_event_trigger", &"node_ref", "")
+	trigger.label = "eventTrigger"
 	trigger.targets = PackedStringArray(["eventTrigger"])
 	var attributes: Array[PropertySpec] = [opacity, color,
 		PropertySpec.new("collision_layer", &"bitmask32", 1), PropertySpec.new("collision_mask", &"bitmask32", 0),
 		_number("priority", &"float", 1.0, 0), PropertySpec.new("can_be_destroyed", &"bool", false),
 		_number("destroy_timecost", &"int", 5, 0, 2147483647), trigger]
+	attributes[2].label = "Layer"
+	attributes[3].label = "Mask"
+	attributes[4].label = "Priority"
+	attributes[5].label = "canBeDestoryed"
+	attributes[6].label = "Timecost"
+	attributes[6].suffix = "tick"
 	for index in attributes.size():
 		attributes[index].requires = "kind"
 		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 5 else "destory")

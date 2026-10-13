@@ -6,6 +6,30 @@ func _init() -> void: call_deferred("_run")
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
+	# A sibling vector component and untouched scalar must retain their exact stored values.
+	f.context.edit("Precision fixture", func(tx: SceneTransaction) -> void:
+		tx.set_value("image", "measure_start", Vector2(110.4285, 130.3712))
+		tx.set_value("image", "real_length_m", 150.37))
+	f.context.select("image")
+	await frames()
+	var stored_start: Vector2 = f.context.selected_node().props.measure_start
+	var untouched := f.snapshot(f.context.active.document)
+	await f.click(f.application.get_node("%SaveButton"))
+	check(f.snapshot(f.context.active.document) == untouched and f.workspace.inspector.row_for("real_length_m").number.value == 150.37, "Binding and saving an untouched multi-decimal float preserve the complete model")
+	await f.type_text(f.workspace.inspector.row_for("measure_start").x_edit.get_line_edit(), "120", true)
+	check(f.context.selected_node().props.measure_start == Vector2(120, stored_start.y), "Editing X preserves the exact stored Y component: " + str(f.context.selected_node().props.measure_start))
+	f.context.undo()
+	check(f.context.selected_node().props.measure_start == stored_start, "One undo restores the exact original multi-decimal vector")
+	var property := PropertySpec.new("future_field", &"enum", "")
+	property.label = "注册表显示名"
+	property.options = PackedStringArray(["", "one"])
+	property.option_labels[""] = "空选项"
+	var row: InspectorPropertyRow = load("res://editor/ui/components/inspector_property_row.tscn").instantiate()
+	root.add_child(row)
+	row.configure(property)
+	check(row.get_node("Title").text == property.label and row.options.get_item_text(0) == "空选项"
+		and NodeTypes.spec(&"terrain", "destroy_timecost").suffix == "tick" and NodeTypes.spec(&"terrain", "opacity").suffix == "%", "Generic rows use registry labels, enum display text and units for future_field")
+	row.queue_free()
 	var id := f.add_node(&"terrain")
 	await frames()
 	var inspector := f.workspace.inspector
@@ -103,11 +127,11 @@ func _run() -> void:
 	f.add_node(&"terrain", "wall_preset")
 	f.context.activate(first)
 	check(f.context.selected_id() == id and is_equal_approx(inspector.row_for("priority").number.value, 2.3), "Map switching restores property rows from its own document")
-	var fits := true
+	var failed_sizes := PackedStringArray()
 	for size in [Vector2i(1440, 900), Vector2i(960, 600)]:
 		root.size = size
 		await frames()
 		var scroll: ScrollContainer = inspector.get_node("Scroll")
-		fits = fits and scroll.get_h_scroll_bar().max_value <= scroll.size.x + 1 and inspector.row_for("collision_layer").mask_editor.buttons[0].size.x >= 24
-	check(fits, "Registered Inspector controls fit without horizontal overflow at both sizes")
+		if scroll.get_h_scroll_bar().max_value > scroll.size.x + 1 or inspector.row_for("collision_layer").mask_editor.buttons[0].size.x < 24: failed_sizes.append(str(size))
+	check(failed_sizes.is_empty(), "Registered Inspector controls fit without horizontal overflow; failing sizes: " + str(failed_sizes))
 	await f.finish("Terrain inspector")
