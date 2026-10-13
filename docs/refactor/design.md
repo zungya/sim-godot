@@ -465,6 +465,7 @@ func merge(next: SceneEdit) -> void   # 并入紧随其后的编辑：每个节�
   - 元素全是数字的数组写在一行，元素之间用 `, ` 分隔，例如 `[1, 1]`、`[0.5, 0.5, 0.5]`。其他数组每个元素一行，所以 `cells` 每个坐标占一行。
   - 空数组写 `[]`，空对象写 `{}`。
   - 标量用 `JSON.stringify(value, "", false, true)` 输出：浮点数始终带小数点或指数，整数不带。
+  - `vec2` 与 `color` 的分量在运行时是 32 位浮点。`PropertySpec.encode` 为每个分量写出能读回同一分量的最短十进制数：从 6 位有效数字试到 9 位，取第一个读回后相等的。这样输入 `[0.1, -12.25]` 写回的仍是 `[0.1, -12.25]`，而不是 32 位值展开成 double 的 `[0.10000000149011612, -12.25]`。
 - 磁盘文件名为 `<id>.simnode.json`。
 
 ### 6.2 StrictJson
@@ -682,6 +683,8 @@ func mark_saved(result: ProjectSaveResult) -> void
 - `mark_saved` 清除所有 `load:<uid>` 通道，并在最后发出 `project_saved`；`remove_document` 清除该文档的 `scene:`、`draft:`、`load:` 通道。
 - **连续编辑合并为一个撤销步骤。** `edit` 的 `merge_key` 非空，并且等于该文档历史栈顶记录的 key 时，新编辑并入栈顶记录（`SceneEdit.merge`），不新增撤销步骤；`document_edited` 仍然每次都发。`select`、`activate`、`set_tool`、`undo`、`redo`、`apply_drafts`、`mark_saved` 之后栈顶记录封口（`history.seal()`），此后的编辑另起一步。滑条、数值框这类连续控件用「节点 id + 属性名」作 key，并在一次操作结束时（拖动结束、提交输入、失去焦点、弹窗关闭）自行封口。没有这一条，拖一次颜色滑条会产生上百条记录，把 200 步历史和保存点全部挤掉。
 - `reveal(uid, node_id, line)`：激活该文档 → 选择节点 → 发出 `source_requested(line)`。树的文本图标、Inspector 的「文本」按钮、Output / Validation 的诊断点击、FileSystem 的节点文件选择都调用它，面板之间不需要互相引用。
+  - 调用方手里的节点 id 可能已经过期：撤销新建之后，`files` 里还登记着那个节点的文件；`EXTERNAL_CHANGE` 诊断可能指向只存在于磁盘上的节点。所以 `reveal` 先检查目标有文本可显示：正常文档要求 `document.has(node_id)`，损坏文档要求 `disk_texts.has(node_id)`。不满足时什么都不做。
+  - `select` 不做这个检查。它的调用方（树的行、画布、刚创建的节点）给出的 id 总是有效的。
 - `output_requested` 由执行用户命令的一方在命令失败时发出：保存中止或失败、应用文本失败、发现外部修改且项目有未保存内容。输入过程中的防抖校验不发出它。
 
 ### 8.2 DocumentSession（RefCounted）
@@ -834,12 +837,14 @@ var blocked: Callable          # () -> bool，任一模态窗口打开时为 tru
 | 方法 | 流程 |
 | --- | --- |
 | `open(root)` | 清空全部诊断通道与底图缓存 → `ProjectStorage.load_project` → 为每个场景建 `DocumentSession`（正常 / 损坏），并设置 `saved_state`：没有 warnings 的场景为 `history.state_id()`，有 warnings 的为 -1 → `basemaps.load` → 写诊断通道（warnings 写入 `load:<uid>`）→ `context.open_project` |
-| `save() -> bool` | 发出 `commit_pending_requested` → 有损坏文档或 `manifest_ok == false` 时中止 → 每个有草稿的文档调用 `context.apply_drafts`，任一失败则中止 → `ProjectStorage.save_project` → 成功后 `context.mark_saved`。中止或失败时给出 `notice` 并发出 `output_requested` |
+| `save() -> bool` | 发出 `commit_pending_requested` → `manifest_ok == false` 时中止 → 每个有草稿的文档调用 `context.apply_drafts`（损坏文档在这一步尝试整体修复），任一失败则中止 → 仍有损坏文档时中止 → `ProjectStorage.save_project` → 成功后 `context.mark_saved`。中止或失败时给出 `notice` 并发出 `output_requested` |
 | `revert()` | 重新 `open(root)`；确认对话框仍由 Application 负责 |
 | `check_external_changes()` | 窗口 `focus_entered` 时调用。指纹没变则返回；项目干净则 `open(root)`；否则重新读取磁盘文本，与 `disk_texts` 比较，为每个变化的节点生成 `EXTERNAL_CHANGE`，找不到具体节点时生成一条项目级诊断，然后发出 `output_requested`。同一份外部修改只报告一次：记住已报告的指纹，指纹再次变化才重新报告 |
 | `create_map(draft, source_path)` | `import_asset`（失败只写日志与 `notice`，不写入诊断通道）→ 在草稿上用一个事务写入 Basemap `path` 与去重后的名称（名称冲突时自动编号）→ `basemaps.put` → `context.add_document` → 激活 |
 | `delete_map(session)` | `context.remove_document`，清除该文档的诊断通道 |
 | `export_scene(session, path) -> bool` | 发出 `commit_pending_requested` → 有草稿时 `context.apply_drafts(session)`，失败则中止 → `SceneExport.save(session.document, path)` → 结果写入日志，失败时同时发出 `notice`。不改变修改标记 |
+
+`save` 把损坏文档的检查放在应用草稿之后。用户在 Script 里改好了损坏的节点、还没点应用就保存，这时应当直接修复并保存。先检查的话保存会被拒绝，而草稿已经通过校验，Output 里没有任何诊断可看。
 
 ### 9.2 ScriptController（Node）
 
@@ -874,7 +879,7 @@ var blocked: Callable          # () -> bool，任一模态窗口打开时为 tru
 | `ViewportWorkspace` | 文档列表与名称、修改标记、当前文档；选择（选中 terrain 时启用并切到 Terrain 页，离开时恢复之前的页与折叠状态）；`source_requested`（切到 Script）；`output_requested`（切到 Output 页）；没有文档时回到 2D | `activate`；`map.new` |
 | `StatusBarPanel` | 工具、修改标记、`notice`；hover 格子与缩放由 Workspace 从 MapView 转接 | — |
 | `OutputPanel` | `log_message`、`diagnostics.all()` | 点击带场景与节点的诊断 → `reveal(scene_uid, node_id, line)` |
-| `ValidationPanel` | `diagnostics.for_scene(active.uid)` 与项目级诊断，按节点分组的问题列表 | 点击同 Output |
+| `ValidationPanel` | `diagnostics.for_scene(active.uid)` 与项目级诊断，按节点分组的问题列表 | 点击同 Output；已经选中的那一行再次点击也要定位（Tree 默认不为已选中的行再发信号，需要 `allow_reselect`） |
 | `MapOverviewPanel` | 当前文档摘要 | — |
 | `MenuBarPanel` | `EditorActions`（文字、可用、勾选、快捷键文本） | `trigger` |
 | `NodeScriptPanel` | 由 ScriptController 推送 | 发出 `text_edited` |
@@ -884,13 +889,21 @@ var blocked: Callable          # () -> bool，任一模态窗口打开时为 tru
 
 severity 为 warning 的诊断显示在 Output 与 Validation 中，不让树节点标红，也不阻止保存。
 
+Output 与 Validation 的汇总数字统计各自范围内的全部诊断（Output 是所有场景，Validation 是当前场景加项目级），不随 severity 筛选变化。筛选只决定列表里显示哪些。
+
 ### 10.3 Inspector
 
 - **通用属性行**：按 `NodeTypes.props(type)` 生成，按 `group` 分成可折叠区段（区段骨架与行模板放在 `.tscn`，行由注册表实例化）。
 - **控件映射**：bool → CheckBox；int / float → SpinBox；enum → OptionButton；color → `RGBColorEditor`；bitmask32 → `CollisionMaskEditor`；vec2 → 两个 SpinBox；node_ref → 菜单按钮，从文档中列出 `targets` 类型的节点，并提供清除（取代 terrain 专用的事件菜单）；cells → 格子数量加可折叠坐标列表；asset_path / readonly → 只读标签；`percent` 以 0–100% 显示。
 - **`requires`**：属性的 `requires` 所指属性为 `""` 时，该行禁用。terrain 中 `kind == ""` 时种类属性全部禁用，并提示「未加载地形」。
 - **名称输入**：回车或失去焦点时提交；收到 `commit_pending_requested` 时立即提交。
-- **数值精度**：数值框不能改变用户没有编辑的值。浮点属性的显示步长不得粗于模型中的值（步长设为 0 或足够小，箭头的增量另设）；vec2 的两个分量各自提交，没有编辑的那个分量取模型中的值，不取另一个数值框显示的值。
+- **提交正在输入的字段**：收到 `commit_pending_requested` 时，只提交当前有焦点的那个输入框，不对所有数值框调用 `apply()`。SpinBox 的文本只在重绘时刷新：Inspector 隐藏（专注模式、切到别的页签）或同一帧内刚重新绑定时，文本还是旧值，`apply()` 会把旧值写回模型。
+- **数值精度**：
+  - 数值框不能改变用户没有编辑的值。vec2 的两个分量各自提交，没有编辑的那个分量取模型中的值，不取另一个数值框显示的值。
+  - 浮点数值框按固定小数位显示：步长取 0.0001，箭头的增量另设。步长不能设为 0：SpinBox 会按 16 位小数显示，2.3 显示成 `2.2999999999999998`。
+  - 模型中的值位数更多时，显示四舍五入后的值；用户不编辑这个字段，模型中的值就不变。
+  - 提交的值是框里显示的那个十进制数：`round(v × 10000) / 10000`。直接取 SpinBox 的值会带上二进制尾数（输入 0.0001 得到 `9.999999999999999e-05`），并原样写进节点文本。
+  - 百分比按整数百分点显示和提交：步长 1，提交 `round(v) / 100`。只做这一次除法；先得到带小数的百分数再除以 100 会带出尾数（0.07% 得到 `0.0007000000000000001`）。
 - **显示名称**：属性的显示名称与单位来自注册表（`label` 等），属性行组件里不放按属性名写的名称表或分支。
 - **terrain**：不再有单独的 TerrainInspector 脚本逻辑，现有分组（Name、Cells、Visibility、Collision、destory）全部由注册表分组生成。可以保留 `terrain_inspector.tscn` 作为该类型的分组布局模板。
 

@@ -392,6 +392,7 @@
 
 **范围**
 
+- 阶段 5 验收的修复：`reviews/phase-5.md` 的 Y1–Y6，放在本阶段的第一个提交，先于画布工具的改动。
 - 新增 `editor/ui/canvas/tools/`：
   - `canvas_tool.gd`
   - `canvas_tools.gd`
@@ -406,6 +407,7 @@
 
 **验收标准**
 
+- [ ] `reviews/phase-5.md` 的 Y1–Y6 已处理，Y1–Y5 各有测试。
 - [ ] `map_view.gd` 中没有 terrain、测量、偏移的业务逻辑（只有相机、路由、提示栏、托管工具）。
 - [ ] 新增一个工具只需新建一个 `CanvasTool` 子类并在 `CanvasTools` 登记；审查确认没有其他需要同步修改的地方。
 - [ ] 原有地形绘制、形状、取消时机、相机优先、画布外释放、占位拒绝提示、校准测量 / 偏移 / 预览 / 确认的测试全部通过（原生输入）。
@@ -449,6 +451,7 @@
 - 新增 `editor/core/scene/scene_export.gd`：`encode`、`text`、`save`、`schema`。
 - `ProjectController.export_scene`；Workspace 注册 `scene.export` 并持有导出文件对话框；菜单 Scene → Export 由该动作驱动。
 - 新增 `tools/export_scene.gd` 与 `tools/dump_schema.gd`。
+- `PropertySpec.encode` 为 `vec2` 与 `color` 的分量写出最短十进制数（design.md 6.1）。节点文本与导出文件共用这个编码，所以放在定下对外格式的这个阶段做。
 - 新增测试 `verify_scene_export.gd`，加入 `verify.sh`。命令行工具在测试中用 `OS.execute` 调用当前 Godot 可执行文件，针对临时项目运行。
 
 **不做**：不实现仿真、端口或任何运行期接口（design.md 第 16 节）；不为它们建类。
@@ -461,6 +464,9 @@
   - 隐藏的对象照常输出；固定节点不出现在 `nodes` 中。
 - [ ] `SceneExport.encode` 中没有按类型名的分支（审查代码确认）。测试按注册表逐类型核对：每个对象导出的属性集合，恰好等于该类型中 `sim == true` 且 `requires` 条件满足的属性。
 - [ ] 同一文档两次导出逐字节一致；导出文本能被 `StrictJson` 解析。
+- [ ] `vec2` 与 `color` 的分量：
+  - 在 Script 中输入 `[0.1, -12.25]` 并应用，规范文本仍是 `[0.1, -12.25]`；
+  - 任意 32 位分量写出再读回后相等（随机取值验证），第二次保存的文本逐字节一致。
 - [ ] 编辑器内导出：
   - 不改变 `is_project_dirty()`、撤销历史和 `disk_texts`；
   - 有草稿时先应用，应用失败则不写文件；
