@@ -833,10 +833,10 @@ var blocked: Callable          # () -> bool，任一模态窗口打开时为 tru
 | 方法 | 流程 |
 | --- | --- |
 | `open(root)` | 清空全部诊断通道与底图缓存 → `ProjectStorage.load_project` → 为每个场景建 `DocumentSession`（正常 / 损坏），并设置 `saved_state`：没有 warnings 的场景为 `history.state_id()`，有 warnings 的为 -1 → `basemaps.load` → 写诊断通道（warnings 写入 `load:<uid>`）→ `context.open_project` |
-| `save() -> bool` | 发出 `commit_pending_requested` → 有损坏文档或 `manifest_ok == false` 时中止 → 每个有草稿的文档调用 `context.apply_drafts`，任一失败则中止 → `ProjectStorage.save_project` → 成功后 `context.mark_saved`。中止或失败时发出 `output_requested` |
+| `save() -> bool` | 发出 `commit_pending_requested` → 有损坏文档或 `manifest_ok == false` 时中止 → 每个有草稿的文档调用 `context.apply_drafts`，任一失败则中止 → `ProjectStorage.save_project` → 成功后 `context.mark_saved`。中止或失败时给出 `notice` 并发出 `output_requested` |
 | `revert()` | 重新 `open(root)`；确认对话框仍由 Application 负责 |
-| `check_external_changes()` | 窗口 `focus_entered` 时调用。指纹没变则返回；项目干净则 `open(root)`；否则重新读取磁盘文本，与 `disk_texts` 比较，为每个变化的节点生成 `EXTERNAL_CHANGE`，找不到具体节点时生成一条项目级诊断，然后发出 `output_requested` |
-| `create_map(draft, source_path)` | `import_asset` → 在草稿上用一个事务写入 Basemap `path` 与去重后的名称（名称冲突时自动编号）→ `basemaps.put` → `context.add_document` → 激活 |
+| `check_external_changes()` | 窗口 `focus_entered` 时调用。指纹没变则返回；项目干净则 `open(root)`；否则重新读取磁盘文本，与 `disk_texts` 比较，为每个变化的节点生成 `EXTERNAL_CHANGE`，找不到具体节点时生成一条项目级诊断，然后发出 `output_requested`。同一份外部修改只报告一次：记住已报告的指纹，指纹再次变化才重新报告 |
+| `create_map(draft, source_path)` | `import_asset`（失败只写日志与 `notice`，不写入诊断通道）→ 在草稿上用一个事务写入 Basemap `path` 与去重后的名称（名称冲突时自动编号）→ `basemaps.put` → `context.add_document` → 激活 |
 | `delete_map(session)` | `context.remove_document`，清除该文档的诊断通道 |
 | `export_scene(session, path) -> bool` | 发出 `commit_pending_requested` → 有草稿时 `context.apply_drafts(session)`，失败则中止 → `SceneExport.save(session.document, path)` → 结果写入日志，失败时同时发出 `notice`。不改变修改标记 |
 

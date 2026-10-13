@@ -337,7 +337,7 @@
 
 - [ ] `grep -rnE "SceneCodec|ProjectStore\b|SceneDocumentSession|SceneDocumentController|TerrainController|MapLayers|TerrainRegion|MapValidation|mark_map_changed|make_draft" editor tests tools` 无结果。
 - [ ] `grep -rnE "\b[a-z_]+\._[a-z]" tests/*.gd` 无结果，只允许套件访问自身成员。
-- [ ] 检查点 `refactor-p4a` 已经过验收方审查；竖切测试保留在最终测试集中。
+- [ ] 检查点 `refactor-p4a` 已经过验收方审查；竖切测试保留在最终测试集中；`reviews/phase-4a.md` 的 W1–W6 已处理。
 - [ ] `workspace.gd` ≤ 250 行，不持有文档状态。
 - [ ] 面板之间没有相互引用；controller 只调用面板的公共方法；`state/` 不引用 `Control`。
 - [ ] 每次画布编辑、Inspector 修改、文本应用都形成一个撤销步骤（测试中通过 `context.undo()` / `redo()` 验证），撤销后画布、树、Inspector、Script 文本与模型一致。

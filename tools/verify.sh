@@ -14,6 +14,7 @@ task_usage() {
   printf '  --native         also run the desktop-window variants of the selected suites\n'
   printf '  --display        also run the window-mode transitions (slow; toggles fullscreen)\n'
   printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
+  printf 'SIM_FRONT_TIMEOUT is the limit in seconds for one suite (default 120); a stuck suite fails.\n'
 }
 
 for task_arg in "$@"; do
@@ -58,6 +59,13 @@ if [[ -z "$task_jobs" ]]; then
   if [[ "$task_jobs" -gt 6 ]]; then task_jobs=6; fi
 fi
 
+# A script error can leave a suite running without ever reaching finish(); stop it instead of waiting.
+task_timeout="${SIM_FRONT_TIMEOUT:-120}"
+task_limit=()
+if command -v perl > /dev/null 2>&1; then
+  task_limit=(perl -e 'alarm shift @ARGV; exec @ARGV' "$task_timeout")
+fi
+
 task_log_dir="$task_root/.godot/verification"
 mkdir -p "$task_log_dir"
 task_failures=0
@@ -67,7 +75,7 @@ start_check() {
   local task_name="$1"
   shift
   local task_status=0
-  "$task_godot" --path "$task_root" "$@" > "$task_log_dir/$task_name.log" 2>&1 || task_status=$?
+  ${task_limit[@]+"${task_limit[@]}"} "$task_godot" --path "$task_root" "$@" > "$task_log_dir/$task_name.log" 2>&1 || task_status=$?
   printf '%s\n' "$task_status" > "$task_log_dir/$task_name.status"
 }
 
@@ -78,7 +86,11 @@ report_check() {
   task_status="$(cat "$task_log_dir/$task_name.status")"
   rm -f "$task_log_dir/$task_name.status"
   if [[ "$task_status" -ne 0 ]] || grep -Eq '(^|[[:space:]])(SCRIPT ERROR:|ERROR:)' "$task_log"; then
-    printf 'FAIL %s (exit %s)\n' "$task_name" "$task_status" >&2
+    if [[ "$task_status" -eq 142 ]]; then
+      printf 'FAIL %s (no result after %s s; stopped)\n' "$task_name" "$task_timeout" >&2
+    else
+      printf 'FAIL %s (exit %s)\n' "$task_name" "$task_status" >&2
+    fi
     cat "$task_log" >&2
     task_failures=$((task_failures + 1))
   else
