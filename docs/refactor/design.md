@@ -674,7 +674,7 @@ func mark_saved(result: ProjectSaveResult) -> void
 - `apply_drafts(session)`：
   - 正常文档：与 `validate_drafts` 相同的事务，通过后作为一个编辑「应用文本」提交，并清空草稿与 `draft:<uid>`；失败时什么都不应用。
   - 损坏文档：用 `disk_texts` 叠加草稿，作为整套原文调用 `NodeCodec.decode_scene`。成功后整体替换文档：清空历史，`saved_state = -1`（内容已不同于磁盘），清空草稿与 `scene:<uid>`，把解码的 warnings 写入 `load:<uid>`，加载底图，发出 `document_replaced`；失败时把诊断写入 `scene:<uid>`。
-- 每次 `document_edited` 之后，若当前选择的节点已不存在（撤销新建等），选择回到 `map`。
+- 编辑让当前选择的节点不再存在时（撤销新建等）：先把该会话的选择改回 `map`，再发出 `document_edited`，最后发出 `selection_changed`。这样处理 `document_edited` 时，正常文档的 `selected_node()` 总是有效，面板不需要为「选择暂时不存在」写分支。
 - 项目修改标记：任一文档 `is_dirty()`，或文档 uid 顺序不等于上次保存的顺序（新建、删除、重排）。
 - **带草稿的节点不能被移除。** 提交编辑、撤销或重做如果会让某个带草稿的节点从文档中消失，整个操作被拒绝：文档、历史和草稿都不变，发出 `edit_rejected` 与 `notice`，诊断 code 为 `DRAFT_PENDING`。用户先应用或放弃草稿再操作。因此草稿对应的节点始终存在，不会出现选不中、也放弃不了的草稿。
 - `open_project` 不改写各会话的 `saved_state`，它由 `ProjectController` 在建立会话时设置（第 9.1 节）。
@@ -889,6 +889,8 @@ severity 为 warning 的诊断显示在 Output 与 Validation 中，不让树节
 - **控件映射**：bool → CheckBox；int / float → SpinBox；enum → OptionButton；color → `RGBColorEditor`；bitmask32 → `CollisionMaskEditor`；vec2 → 两个 SpinBox；node_ref → 菜单按钮，从文档中列出 `targets` 类型的节点，并提供清除（取代 terrain 专用的事件菜单）；cells → 格子数量加可折叠坐标列表；asset_path / readonly → 只读标签；`percent` 以 0–100% 显示。
 - **`requires`**：属性的 `requires` 所指属性为 `""` 时，该行禁用。terrain 中 `kind == ""` 时种类属性全部禁用，并提示「未加载地形」。
 - **名称输入**：回车或失去焦点时提交；收到 `commit_pending_requested` 时立即提交。
+- **数值精度**：数值框不能改变用户没有编辑的值。浮点属性的显示步长不得粗于模型中的值（步长设为 0 或足够小，箭头的增量另设）；vec2 的两个分量各自提交，没有编辑的那个分量取模型中的值，不取另一个数值框显示的值。
+- **显示名称**：属性的显示名称与单位来自注册表（`label` 等），属性行组件里不放按属性名写的名称表或分支。
 - **terrain**：不再有单独的 TerrainInspector 脚本逻辑，现有分组（Name、Cells、Visibility、Collision、destory）全部由注册表分组生成。可以保留 `terrain_inspector.tscn` 作为该类型的分组布局模板。
 
 ### 10.4 MapView 与 MapScene
@@ -1012,6 +1014,7 @@ func preview_cells() -> Dictionary    # 选区预览；无预览时返回空
   - **补默认值**：缺少属性的磁盘文本能读成正常文档，每处一条 warning，保存后再读没有 warning；同样的文本作为草稿时被拒绝。
 - **UI 测试**：保留现有覆盖（中心模式、输入隔离、页签、地形交互、原生布局），改写为只通过公共 API 和真实输入事件驱动，不访问 `_` 开头的成员。
 - **临时项目**：自动测试使用临时项目目录，不写入 `tests/fixtures/`。
+- **出错即停**：测试脚本出错后协程中断，到不了 `finish()`。`VerifySuite` 通过日志钩子发现脚本错误后立即结束并报告位置；20 秒内没有任何检查或帧等待也结束。`verify.sh` 的单套件时间上限只作最后的保险。
 
 ## 14. 文档与开发约定
 
