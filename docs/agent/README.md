@@ -11,6 +11,7 @@
 | project-workflow：建立协作流程 | [Claude 修复记录](2026-10-14/017-project-workflow-claude-fix.md) | 验收通过；已补充索引维护规则 |
 | document-organization：文档整理 | [Claude Code 验收单](2026-10-14/015-document-organization-review.md) | 验收通过 |
 | project-cleanup：清理重构残留 | [Claude Code 验收单](2026-10-14/016-project-cleanup-review.md) | 验收通过 |
+| object-placement：画布工具通用化与 camera、jump、detection 放置 | [Claude PM 计划](2026-10-14/018-object-placement-plan.md) | 计划已确认，待 Codex 执行阶段 1 |
 
 ## 历史任务：refactor
 
@@ -39,4 +40,4 @@
 | --- | --- |
 | [2026-10-12](2026-10-12/) | 重构目标与阶段计划、阶段 0–3 的早期交接 |
 | [2026-10-13](2026-10-13/) | 阶段 3 评审、3b、4a 与 4 的交接 |
-| [2026-10-14](2026-10-14/) | 阶段 5–9 的交接、协作流程配置、文档整理、项目清理及三项验收 |
+| [2026-10-14](2026-10-14/) | 阶段 5–9 的交接、协作流程配置、文档整理、项目清理及三项验收、对象放置计划 |
