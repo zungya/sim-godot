@@ -1,0 +1,4 @@
+interface:
+  display_name: "sim-front 项目协作"
+  short_description: "管理 Claude 需求计划、Codex 执行、审查返工与按日期的 Markdown 交接"
+  default_prompt: "使用 $sim-front-workflow 按当前角色处理需求、执行或验收，并记录 Markdown 交接与 Git 提交。"

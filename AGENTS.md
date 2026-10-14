@@ -2,6 +2,12 @@
 
 这是 Godot 4.7 的兵棋场景编辑器。先阅读 `docs/architecture.md`、`docs/development.md` 与 `docs/scene_format.md`，通过静态 `.tscn` 场景理解面板组成。用户场景是 JSON 数据，不执行用户提供的 GDScript。
 
+## 项目协作流程
+
+涉及需求、计划、执行、验收或返工时，使用 [sim-front-workflow](.agents/skills/sim-front-workflow/SKILL.md)。默认 Claude 与用户讨论需求并写计划，Codex 执行 / 返工，Claude Code 审查 / 验收并可按流程自行修复；用户明确指定的分工与授权优先。
+
+所有实际交接 Markdown 放 `docs/agent/YYYY-MM-DD/`，每次交付提交 Git，标题用 `[Claude][plan / rework-plan / fix / review]` 或 `[Codex][execute / rework / review]` 加任务 ID 和具体动作。按 skill 保留计划版本、真实提交范围、问题 ID 和实际作者，不自动发送跨聊天消息。当前用户已经明确授权的实现步骤继续执行，无需反复确认。
+
 ## 边界校验与模型
 
 只在四类边界校验：文本解析（StrictJson / NodeCodec / 清单）、文件系统 IO、SceneTransaction 编辑事务、用户表单输入。边界内直接读取已登记且通过校验的类型和属性，不重复检查模型类型，不用 `props.get` 补默认值，不对已有类型反复转换，不用生命周期守卫掩盖自身控件的初始化或清理问题。非法输入返回诊断并拒绝，不夹取或静默替换。

@@ -4,6 +4,8 @@
 
 遵循 [AGENTS.md](../AGENTS.md)。先读静态场景，再从 EditorContext / controller 找公开操作入口；数据、UI 和文件边界见[架构](architecture.md)。重构设计、实施报告与验收记录保留在 docs/refactor，正式使用与扩展说明以本组文档为入口。
 
+需求与任务交接遵循 [sim-front-workflow](../.agents/skills/sim-front-workflow/SKILL.md)：Claude PM 讨论并交付计划，用户授权后 Codex 执行，Claude Code 验收或给出返工计划。当前交接记录统一放 docs/agent/用户时区当日目录，按作者和动作提交 Git；历史重构材料保留原位。Claude 入口见 [CLAUDE.md](../CLAUDE.md)。
+
 ## 启动与修改入口
 
 Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v2，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
