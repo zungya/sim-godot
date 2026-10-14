@@ -1,11 +1,13 @@
 ## Aggregate aspect/layout checks; native window transitions stay behind --display.
 extends VerifySuite
 
+var _settled_mode := Window.MODE_WINDOWED
+
 func _init() -> void: call_deferred("_run")
 
 func _settle(expected: int) -> void:
 	var deadline := Time.get_ticks_msec() + 6000
-	while root.mode != expected and Time.get_ticks_msec() < deadline: await process_frame
+	while (root.mode != expected or _settled_mode != expected) and Time.get_ticks_msec() < deadline: await process_frame
 	await create_timer(0.2).timeout
 	await frames(20)
 
@@ -13,7 +15,13 @@ func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
 	var workspace := f.workspace
+	_settled_mode = root.mode
+	workspace.window_controller.transition_finished.connect(func(mode: int) -> void: _settled_mode = mode)
 	check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND and not root.unresizable, "The native window preserves aspect, expands and remains resizable")
+	var counts := {"fullscreen": 0, "maximize": 0}
+	workspace.actions.triggered.connect(func(id: StringName) -> void:
+		if id == &"view.fullscreen": counts.fullscreen += 1
+		elif id == &"view.maximize": counts.maximize += 1)
 	if "--native" in OS.get_cmdline_user_args():
 		workspace.window_controller.set_window_size(Vector2i(1280, 720))
 		await _settle(Window.MODE_WINDOWED)
@@ -41,10 +49,23 @@ func _run() -> void:
 		workspace.inspector.filter_edit.grab_focus()
 		f.key(KEY_F11)
 		await _settle(Window.MODE_FULLSCREEN)
-		check(root.mode == Window.MODE_FULLSCREEN, "F11 still works with a property field focused")
+		check(root.mode == Window.MODE_FULLSCREEN and counts.fullscreen == 1, "F11 dispatches once with a property field focused")
 		workspace.window_controller.set_window_size(Vector2i(1024, 768))
 		await _settle(Window.MODE_WINDOWED)
 		check(root.mode == Window.MODE_WINDOWED and absf(root.size.x / float(root.size.y) - 4.0 / 3.0) < 0.005, "A size preset exits fullscreen and preserves its ratio")
+		f.key(KEY_F10)
+		await _settle(Window.MODE_MAXIMIZED)
+		check(root.mode == Window.MODE_MAXIMIZED and counts.maximize == 1, "F10 dispatches one maximize with text focus")
+		f.key(KEY_F10)
+		await _settle(Window.MODE_WINDOWED)
+		check(root.mode == Window.MODE_WINDOWED and counts.maximize == 2, "A second F10 restores windowed mode once")
+		f.application.show_project_manager()
+		f.key(KEY_F11)
+		await _settle(Window.MODE_FULLSCREEN)
+		check(root.mode == Window.MODE_FULLSCREEN and counts.fullscreen == 2, "Global F11 works while the project workspace is disabled")
+		f.key(KEY_F11)
+		await _settle(Window.MODE_WINDOWED)
+		check(root.mode == Window.MODE_WINDOWED and counts.fullscreen == 3, "Project Manager F11 returns to windowed mode once")
 	else:
 		var fits := true
 		var coordinates := true

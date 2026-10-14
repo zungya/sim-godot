@@ -21,6 +21,7 @@ layout_mode = 2
 prefer_global_menu = false
 
 [node name="Project" type="PopupMenu" parent="HBox/Menus"]
+metadata/actions = {1: &"project.save", 2: &"project.close", 3: &"project.revert"}
 item_count = 4
 item_0/text = "Save Project"
 item_0/id = 1
@@ -35,6 +36,7 @@ item_3/id = 3
 item_3/disabled = true
 
 [node name="Scene" type="PopupMenu" parent="HBox/Menus"]
+metadata/actions = {1: &"map.new", 3: &"project.save", 5: &"scene.export", 9: &"app.quit"}
 item_count = 8
 item_0/text = "New Map…"
 item_0/id = 1
@@ -59,6 +61,7 @@ item_7/text = "Quit"
 item_7/id = 9
 
 [node name="Edit" type="PopupMenu" parent="HBox/Menus"]
+metadata/actions = {1: &"edit.undo", 2: &"edit.redo"}
 item_count = 4
 item_0/text = "Undo"
 item_0/id = 1
@@ -74,6 +77,7 @@ item_3/id = 3
 item_3/disabled = true
 
 [node name="View" type="PopupMenu" parent="HBox/Menus"]
+metadata/actions = {1: &"view.toggle_grid", 2: &"view.toggle_coords", 3: &"view.fullscreen"}
 item_count = 6
 item_0/text = "Show Grid"
 item_0/disabled = true
@@ -124,6 +128,7 @@ item_0/id = 1
 item_0/disabled = true
 
 [node name="Help" type="PopupMenu" parent="HBox/Menus"]
+metadata/actions = {1: &"help.canvas"}
 item_count = 1
 item_0/text = "Shortcuts"
 item_0/id = 1

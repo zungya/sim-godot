@@ -126,6 +126,11 @@ func _switch_cancellation(f: UIFixture) -> void:
 	var reasons := ["selection", "tool", "document"]
 	if f.native: reasons.append("focus")
 	for reason in reasons:
+		if reason == "focus":
+			root.grab_focus()
+			var deadline := Time.get_ticks_msec() + 3000
+			while not root.has_focus() and Time.get_ticks_msec() < deadline: await frames(1)
+			if not root.has_focus(): failed.append("focus acquisition")
 		f.context.select(id)
 		f.context.set_tool(&"terrain_brush")
 		var tool := view.tool

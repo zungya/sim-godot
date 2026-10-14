@@ -29,6 +29,10 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(EditorStyle.WINDOW)
 	context.actions = actions
 	project_controller.setup(context)
+	actions.scope_active = func(scope: StringName) -> bool:
+		return scope == &"global" or (scope == &"script" if viewport_workspace.is_script_active() else scope == &"canvas")
+	actions.blocked = _modal_open
+	_register_actions()
 	viewport_workspace.bind(context)
 	map_view.bind(context)
 	toolbar.bind(context)
@@ -41,63 +45,42 @@ func _ready() -> void:
 	viewport_workspace.output_panel.bind(context)
 	status_bar.bind(context)
 	script_controller.setup(context, viewport_workspace.script_panel)
-	actions.scope_active = func(scope: StringName) -> bool:
-		return scope == &"global" or (scope == &"script" if viewport_workspace.is_script_active() else scope == &"canvas")
-	actions.blocked = _modal_open
-	_register_actions()
+	menu_bar.bind(actions)
 	_wire()
 	clear_workspace()
 
 func _wire() -> void:
-	menu_bar.edit_menu.id_pressed.connect(func(id: int) -> void:
-		if id == 1: actions.trigger(&"edit.undo")
-		elif id == 2: actions.trigger(&"edit.redo"))
-	menu_bar.canvas_requested.connect(viewport_workspace.show_2d)
-	menu_bar.script_requested.connect(viewport_workspace.show_script)
-	viewport_workspace.workspace_mode_changed.connect(menu_bar.set_workspace_mode)
-	menu_bar.discard_project_requested.connect(func() -> void: discard_project_requested.emit())
-	viewport_workspace.script_panel.reload_requested.connect(func() -> void: discard_project_requested.emit())
-	viewport_workspace.script_panel.save_requested.connect(func() -> void: project_controller.save())
-	menu_bar.fullscreen_toggled.connect(window_controller.toggle_fullscreen)
+	viewport_workspace.workspace_mode_changed.connect(func(_script: bool) -> void: actions.refresh())
+	viewport_workspace.script_panel.reload_requested.connect(func() -> void: actions.trigger(&"project.revert"))
+	viewport_workspace.script_panel.save_requested.connect(func() -> void: actions.trigger(&"project.save"))
 	menu_bar.window_mode_requested.connect(window_controller.set_window_mode)
 	menu_bar.window_size_requested.connect(window_controller.set_window_size)
-	window_controller.mode_changed.connect(menu_bar.set_window_mode)
-	menu_bar.help_requested.connect(func() -> void: _show_info("画布操作",
-		"%s + 左键拖动：平移摄像头\n%s + 滚轮：缩放（以鼠标位置为中心）\nHome：适配地图\nG：网格\nC：单元格坐标\nTab：专注模式\nF10：最大化\nF11：全屏" % [MapView.navigation_modifier_name(), MapView.navigation_modifier_name()]))
-	viewport_workspace.focus_requested.connect(toggle_focus_mode)
+	window_controller.mode_changed.connect(func(mode: int) -> void:
+		menu_bar.set_window_mode(mode)
+		actions.refresh())
 	viewport_workspace.info_requested.connect(_show_map_info)
-	menu_bar.new_map_requested.connect(show_new_map_dialog)
-	viewport_workspace.new_map_requested.connect(show_new_map_dialog)
-	map_view.new_map_requested.connect(show_new_map_dialog)
+	map_view.new_map_requested.connect(func() -> void: actions.trigger(&"map.new"))
 	new_map_dialog.image_selected.connect(grid_init_window.begin)
 	grid_init_window.map_created.connect(project_controller.create_map)
-	menu_bar.grid_toggled.connect(_set_grid)
-	menu_bar.coords_toggled.connect(map_view.set_show_coords)
-	toolbar.grid_toggled.connect(_set_grid)
-	toolbar.coords_toggled.connect(map_view.set_show_coords)
-	toolbar.reset_view_requested.connect(map_view.reset_view)
-	toolbar.zoom_step_requested.connect(map_view.zoom_step)
 	map_view.hover_changed.connect(status_bar.set_hover)
 	map_view.zoom_changed.connect(func(value: float) -> void:
 		status_bar.set_zoom(value)
 		toolbar.set_zoom_text(value))
 	context.selection_changed.connect(func(_id: String) -> void:
-		context.set_tool(CanvasTools.default_for(context.selected_node(), context.tool)))
+		context.set_tool(CanvasTools.default_for(context.selected_node(), context.tool))
+		actions.refresh())
+	context.tool_changed.connect(func(_tool: StringName) -> void: actions.refresh())
 	grid_size_dialog.size_confirmed.connect(func(columns: int, rows: int) -> void:
 		context.edit("修改网格行列", SceneOps.resize_grid.bind(columns, rows)))
 	tree_panel.context_action_requested.connect(func(_id: String, action: String) -> void:
-		if action == "delete_map":
-			delete_map_dialog.dialog_text = "删除地图「%s」？\n底图文件将保留。" % context.active.display_name()
-			delete_map_dialog.popup_centered()
-		elif action == "resize_grid": grid_size_dialog.begin(context.active.document))
+		actions.trigger({"delete_map": &"map.delete", "resize_grid": &"grid.resize"}[action]))
 	delete_map_dialog.confirmed.connect(func() -> void: project_controller.delete_map(context.active))
 	context.active_document_changed.connect(func() -> void:
 		grid_size_dialog.hide()
-		delete_map_dialog.hide())
+		delete_map_dialog.hide()
+		actions.refresh())
 	context.project_changed.connect(_project_changed)
-	context.documents_changed.connect(_sync_menu)
-	context.active_document_changed.connect(_sync_menu)
-	context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: _sync_menu())
+	context.documents_changed.connect(actions.refresh)
 	fs_panel.resource_selected.connect(left_dock.show_resource)
 	get_window().focus_entered.connect(project_controller.check_external_changes)
 
@@ -109,24 +92,15 @@ func _project_changed() -> void:
 	inspector_dock.set_current_index(0)
 	bottom_dock.set_current_index(2)
 	left_dock.resource_hint.text = "No project open." if context.project_root.is_empty() else "Select a file in FileSystem to view its resource type and path."
-	_sync_menu()
-
-func _sync_menu() -> void:
-	menu_bar.set_project_active(not context.project_root.is_empty())
-	menu_bar.set_map_active(context.active != null and not context.active.is_broken())
-	menu_bar.script_tab.disabled = context.active == null
-	menu_bar.set_view_checks(map_view.show_grid, map_view.show_coords)
-	toolbar.sync_view_toggles(map_view.show_grid, map_view.show_coords)
-	menu_bar.edit_menu.set_item_disabled(menu_bar.edit_menu.get_item_index(1), not actions.is_enabled(&"edit.undo"))
-	menu_bar.edit_menu.set_item_disabled(menu_bar.edit_menu.get_item_index(2), not actions.is_enabled(&"edit.redo"))
 	actions.refresh()
 
 func show_new_map_dialog() -> void:
 	context.commit_pending_requested.emit()
 	new_map_dialog.show_form()
 
-func _set_grid(value: bool) -> void:
-	context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", value))
+func _delete_map() -> void:
+	delete_map_dialog.dialog_text = "删除地图「%s」？\n底图文件将保留。" % context.active.display_name()
+	delete_map_dialog.popup_centered()
 
 func _show_map_info() -> void:
 	var session := context.active
@@ -154,20 +128,12 @@ func _show_info(title_text: String, message: String) -> void:
 	$InfoDialog.dialog_text = message
 	$InfoDialog.popup_centered()
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or _modal_open(): return
-	var focus := get_viewport().gui_get_focus_owner()
-	if focus is LineEdit or focus is TextEdit: return
-	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed(): return
-	if event.keycode == KEY_TAB: toggle_focus_mode()
-	elif context.active == null or context.active.is_broken() or viewport_workspace.is_script_active(): return
-	elif event.keycode == KEY_G: _set_grid(not map_view.show_grid)
-	elif event.keycode == KEY_C:
-		map_view.set_show_coords(not map_view.show_coords)
-		_sync_menu()
-	elif event.keycode == KEY_HOME: map_view.reset_view()
-	else: return
-	get_viewport().set_input_as_handled()
+func _show_canvas_help() -> void:
+	var modifier := MapView.navigation_modifier_name()
+	var lines := PackedStringArray(["%s + 左键拖动：平移摄像头" % modifier, "%s + 滚轮：缩放" % modifier])
+	for id in [&"view.fit", &"view.toggle_grid", &"view.toggle_coords", &"view.focus_mode", &"view.maximize", &"view.fullscreen", &"edit.undo", &"edit.redo", &"script.apply", &"project.save"]:
+		lines.append(actions.shortcut_text(id) + "：" + actions.title(id))
+	_show_info("画布操作", "\n".join(lines))
 
 func _modal_open() -> bool:
 	for window: Window in get_window().find_children("*", "Window", true, false):
@@ -175,12 +141,38 @@ func _modal_open() -> bool:
 	return false
 
 func _register_actions() -> void:
-	# Menu connections remain in place until phase 7; no duplicate shortcuts here.
-	actions.add(&"project.save", project_controller.save, null, &"global",
-		func() -> bool: return not context.project_root.is_empty(), Callable(), true)
-	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global",
-		func() -> bool: return not context.project_root.is_empty())
-	actions.add(&"edit.undo", context.undo, null, &"global",
-		func() -> bool: return context.active != null and not context.active.is_broken() and context.active.history.can_undo())
-	actions.add(&"edit.redo", context.redo, null, &"global",
-		func() -> bool: return context.active != null and not context.active.is_broken() and context.active.history.can_redo())
+	var project := func() -> bool: return not context.project_root.is_empty()
+	var normal := func() -> bool: return context.active != null and not context.active.is_broken()
+	actions.add(&"project.save", project_controller.save, EditorActions.key_shortcut(KEY_S, true), &"global", project, Callable(), true, "Save Project")
+	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global", project, Callable(), false, "Revert Project to Saved")
+	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", project, Callable(), false, "New Map…")
+	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null, Callable(), false, "Delete Map…")
+	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", normal, Callable(), false, "Resize Grid…")
+	actions.add(&"edit.undo", context.undo, EditorActions.key_shortcut(KEY_Z, true), &"global",
+		func() -> bool: return normal.call() and context.active.history.can_undo(), Callable(), false, "Undo")
+	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",
+		func() -> bool: return normal.call() and context.active.history.can_redo(), Callable(), false, "Redo")
+	actions.add(&"view.toggle_grid", func() -> void: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
+		EditorActions.key_shortcut(KEY_G), &"canvas", normal, func() -> bool: return map_view.show_grid, false, "Show Grid")
+	actions.add(&"view.toggle_coords", func() -> void: map_view.set_show_coords(not map_view.show_coords), EditorActions.key_shortcut(KEY_C), &"canvas",
+		normal, func() -> bool: return map_view.show_coords, false, "Show Coords")
+	actions.add(&"view.fit", map_view.reset_view, EditorActions.key_shortcut(KEY_HOME), &"canvas", normal, Callable(), false, "Fit Map to Viewport")
+	actions.add(&"view.zoom_in", map_view.zoom_step.bind(1.15), null, &"canvas", normal, Callable(), false, "Zoom In")
+	actions.add(&"view.zoom_out", map_view.zoom_step.bind(1.0 / 1.15), null, &"canvas", normal, Callable(), false, "Zoom Out")
+	actions.add(&"view.focus_mode", toggle_focus_mode, EditorActions.key_shortcut(KEY_TAB), &"global", project,
+		func() -> bool: return _focus_mode, false, "Distraction Free")
+	actions.add(&"view.fullscreen", window_controller.toggle_fullscreen, EditorActions.key_shortcut(KEY_F11), &"global", Callable(),
+		func() -> bool: return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN], true, "Fullscreen")
+	actions.add(&"view.maximize", window_controller.toggle_maximize, EditorActions.key_shortcut(KEY_F10), &"global", Callable(), Callable(), true, "Maximize")
+	actions.add(&"mode.canvas", viewport_workspace.show_2d, null, &"global", Callable(), func() -> bool: return not viewport_workspace.is_script_active(), false, "2D")
+	actions.add(&"mode.script", viewport_workspace.show_script, null, &"global", func() -> bool: return context.active != null,
+		func() -> bool: return viewport_workspace.is_script_active(), false, "Script")
+	actions.add(&"script.apply", script_controller.apply, EditorActions.key_shortcut(KEY_ENTER, true), &"script",
+		func() -> bool: return context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
+	actions.add(&"script.discard", script_controller.discard, null, &"script",
+		func() -> bool: return context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
+	actions.add(&"help.canvas", _show_canvas_help, null, &"global", Callable(), Callable(), false, "Shortcuts")
+	for id in CanvasTools.toolbar_ids():
+		actions.add(StringName("tool." + id), context.set_tool.bind(id), null, &"canvas",
+			func() -> bool: return normal.call() and CanvasTools.is_enabled_for(id, context.selected_node(), context.active.document),
+			func() -> bool: return context.tool == id, false, CanvasTools.title(id))

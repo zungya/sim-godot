@@ -29,7 +29,6 @@ func _ready() -> void:
 	editor.syntax_highlighter = highlight
 	editor.text_changed.connect(func() -> void:
 		if not _updating: text_edited.emit(editor.text))
-	editor.gui_input.connect(_on_editor_input)
 	apply_button.pressed.connect(func() -> void: apply_requested.emit())
 	discard_button.pressed.connect(func() -> void: discard_requested.emit())
 	reload_button.pressed.connect(func() -> void: reload_requested.emit())
@@ -90,15 +89,6 @@ func _mark_diagnostics(diagnostics: Array[Diagnostic]) -> void:
 		if line >= 0 and line < editor.get_line_count():
 			editor.set_line_background_color(line, Color(0.8, 0.16, 0.16, 0.2) if diagnostic.severity == "error" else Color(0.8, 0.5, 0.16, 0.15))
 			_diagnostic_lines.append(line)
-
-func _on_editor_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.is_command_or_control_pressed():
-		if event.keycode == KEY_ENTER and editor.editable:
-			apply_requested.emit()
-			editor.accept_event()
-		elif event.keycode == KEY_S:
-			save_requested.emit()
-			editor.accept_event()
 
 func set_draft_actions(can_apply: bool, can_discard: bool) -> void:
 	apply_button.disabled = not can_apply

@@ -24,6 +24,7 @@ func setup(context: EditorContext, script_panel: NodeScriptPanel) -> void:
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	context.project_saved.connect(_refresh)
 	context.documents_changed.connect(_refresh_actions)
+	context.actions.state_changed.connect(_refresh_actions)
 	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
 		if session == context.active: _refresh())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
@@ -34,8 +35,8 @@ func setup(context: EditorContext, script_panel: NodeScriptPanel) -> void:
 		if line > 0: _panel.focus_diagnostic(line))
 	_panel.visibility_changed.connect(_refresh)
 	_panel.text_edited.connect(_edited)
-	_panel.apply_requested.connect(apply)
-	_panel.discard_requested.connect(discard)
+	_panel.apply_requested.connect(func() -> void: context.actions.trigger(&"script.apply"))
+	_panel.discard_requested.connect(func() -> void: context.actions.trigger(&"script.discard"))
 	_refresh()
 
 func _refresh() -> void:
@@ -54,8 +55,7 @@ func _refresh() -> void:
 
 func _refresh_actions() -> void:
 	if _context.active == null: return
-	var session := _context.active
-	_panel.set_draft_actions(not session.drafts.is_empty(), session.drafts.has(session.selection))
+	_panel.set_draft_actions(_context.actions.is_enabled(&"script.apply"), _context.actions.is_enabled(&"script.discard"))
 
 func _edited(text: String) -> void:
 	var session := _context.active

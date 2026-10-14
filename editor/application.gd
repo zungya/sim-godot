@@ -12,12 +12,15 @@ var current_project := {}
 var _pending_action := ""
 
 func _ready() -> void:
+	var actions := workspace.actions
+	actions.add(&"project.close", request_project_manager, null, &"global",
+		func() -> bool: return not workspace.context.project_root.is_empty(), Callable(), false, "Close Project")
+	actions.add(&"app.quit", request_quit, EditorActions.key_shortcut(KEY_Q, true), &"global", Callable(), Callable(), true, "Quit")
+	actions.refresh()
+	project_manager.quit_requested.connect(func() -> void: actions.trigger(&"app.quit"))
 	project_manager.project_opened.connect(_enter_project)
-	%BackButton.pressed.connect(request_project_manager)
-	%SaveButton.pressed.connect(func() -> void: workspace.project_controller.save())
-	workspace.menu_bar.project_manager_requested.connect(request_project_manager)
-	workspace.menu_bar.save_project_requested.connect(func() -> void: workspace.project_controller.save())
-	workspace.menu_bar.quit_requested.connect(request_quit)
+	%BackButton.pressed.connect(func() -> void: actions.trigger(&"project.close"))
+	%SaveButton.pressed.connect(func() -> void: actions.trigger(&"project.save"))
 	workspace.discard_project_requested.connect(request_revert)
 	workspace.context.documents_changed.connect(func() -> void:
 		var dirty := workspace.context.is_project_dirty()
@@ -94,13 +97,3 @@ func show_project_manager() -> void:
 	project_manager.show()
 	get_window().title = "sim-front — Project Manager"
 	project_manager.get_node("%CreateButton").grab_focus()
-
-func _input(event: InputEvent) -> void:
-	if current_project.is_empty() or not event is InputEventKey or not event.pressed or event.echo:
-		return
-	if unsaved_dialog.visible or revert_dialog.visible or workspace.grid_init_window.visible:
-		return
-	var primary: bool = event.meta_pressed if OS.get_name() == "macOS" else event.ctrl_pressed
-	if primary and not event.alt_pressed and event.keycode == KEY_S:
-		workspace.project_controller.save()
-		get_viewport().set_input_as_handled()

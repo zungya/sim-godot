@@ -21,6 +21,12 @@ func start(with_map := true, size := Vector2i(320, 240)) -> void:
 	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	image.fill(Color("718db4"))
 	image.save_png(image_path)
+	# macOS can create a key window while its application remains in the background.
+	if native and OS.get_name() == "macOS":
+		var activation: Array = []
+		var script := "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d).activateWithOptions(3);" % OS.get_process_id()
+		assert(OS.execute("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], activation, true) == 0, "Cannot activate the native Godot test application")
+		suite.root.grab_focus()
 	application = load("res://editor/application.tscn").instantiate()
 	suite.root.add_child(application)
 	await suite.frames()
@@ -112,12 +118,13 @@ func move(point: Vector2, window: Window = null, relative := Vector2.ZERO, held 
 	Input.flush_buffered_events()
 	window.push_input(event, true)
 
-func key(code: Key, unicode := 0, primary := false, window: Window = null) -> void:
+func key(code: Key, unicode := 0, primary := false, window: Window = null, shift := false) -> void:
 	if window == null: window = suite.root
 	for pressed in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = code
 		event.unicode = unicode
+		event.shift_pressed = shift
 		event.pressed = pressed
 		event.meta_pressed = primary and OS.get_name() == "macOS"
 		event.ctrl_pressed = primary and OS.get_name() != "macOS"

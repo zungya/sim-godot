@@ -3,9 +3,7 @@
 class_name ViewportWorkspace
 extends VBoxContainer
 
-signal focus_requested
 signal info_requested
-signal new_map_requested
 signal workspace_mode_changed(script_active: bool)
 
 @onready var toolbar: ToolbarPanel = %Toolbar
@@ -35,7 +33,7 @@ func _ready() -> void:
 	map_tabs.tab_button_pressed.connect(func(index: int) -> void:
 		if index == _context.documents.find(_context.active):
 			info_requested.emit())
-	%FocusButton.pressed.connect(func() -> void: focus_requested.emit())
+	%FocusButton.pressed.connect(func() -> void: _context.actions.trigger(&"view.focus_mode"))
 	bottom_dock.collapsed_changed.connect(_on_bottom_collapsed)
 
 func bind(context: EditorContext) -> void:
@@ -78,7 +76,7 @@ func _on_map_tab_selected(index: int) -> void:
 		map_tabs.set_block_signals(true)
 		map_tabs.current_tab = _context.documents.find(_context.active)
 		map_tabs.set_block_signals(false)
-		new_map_requested.emit()
+		_context.actions.trigger(&"map.new")
 	else: _context.activate(_context.documents[index])
 
 func set_distraction_free(enabled: bool) -> void:

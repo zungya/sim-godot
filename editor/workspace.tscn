@@ -95,6 +95,7 @@ script = ExtResource("8")
 script = ExtResource("context")
 
 [node name="EditorActions" type="Node" parent="."]
+process_mode = 3
 script = ExtResource("actions")
 
 [node name="ProjectController" type="Node" parent="."]

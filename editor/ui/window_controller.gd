@@ -3,6 +3,7 @@ class_name EditorWindowController
 extends Node
 
 signal mode_changed(mode: int)
+signal transition_finished(mode: int)
 @export var enabled := true
 
 var _windowed_rect := Rect2i()
@@ -16,7 +17,6 @@ const MIN_WINDOW_SIZE := Vector2i(960, 600)
 
 func _ready() -> void:
 	if not enabled:
-		set_process_input(false)
 		return
 	var win := get_window()
 	win.title = "sim-front — Grid Map Editor"
@@ -70,6 +70,7 @@ func set_window_mode(mode: int) -> void:
 		_restore_window_rect()
 	_sync_window_menu()
 	_display_transition_active = false
+	transition_finished.emit(mode)
 	if _display_requested_mode != mode:
 		set_window_mode(_display_requested_mode)
 
@@ -107,16 +108,6 @@ func _sync_window_menu() -> void:
 	mode_changed.emit(get_window().mode)
 
 
-func _input(ev: InputEvent) -> void:
-	# Display shortcuts also work while a property text field is focused.
-	if not ev is InputEventKey or not ev.pressed or ev.echo:
-		return
-	if ev.keycode == KEY_F11:
-		toggle_fullscreen()
-	elif ev.keycode == KEY_F10:
-		var mode := _display_requested_mode if _display_transition_active else get_window().mode
-		set_window_mode(Window.MODE_WINDOWED if mode == Window.MODE_MAXIMIZED else Window.MODE_MAXIMIZED)
-	else:
-		return
-	get_viewport().set_input_as_handled()
-
+func toggle_maximize() -> void:
+	var mode := _display_requested_mode if _display_transition_active else get_window().mode
+	set_window_mode(Window.MODE_WINDOWED if mode == Window.MODE_MAXIMIZED else Window.MODE_MAXIMIZED)

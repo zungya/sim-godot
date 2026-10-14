@@ -59,8 +59,8 @@ func _init() -> void:
 	root.add_child(workspace)
 	root.size = Vector2i(1440, 900)
 	await frames(12)
-	var primary_modifier := KEY_MASK_META if OS.get_name() == "macOS" else KEY_MASK_CTRL
-	check(workspace.menu_bar.project_menu.get_item_accelerator(workspace.menu_bar.project_menu.get_item_index(1)) == (primary_modifier | KEY_S), "Save uses Command on macOS and Ctrl elsewhere")
+	check(workspace.menu_bar.project_menu.get_item_shortcut(workspace.menu_bar.project_menu.get_item_index(1)) == workspace.actions.shortcut_for(&"project.save")
+		and not workspace.menu_bar.get_node("HBox/Menus").is_processing_shortcut_input(), "Menus display the shared shortcut and leave dispatch to EditorActions")
 	check(workspace.grid_init_window.get_node("%NavigationHint").text.contains("Command" if OS.get_name() == "macOS" else "Ctrl"), "Calibration instructions show the platform navigation modifier")
 	check(workspace.bottom_dock.get_node("Body").get_index() < workspace.bottom_dock.get_node("Strip").get_index(), "Bottom tabs are authored below their pages")
 	check(workspace.menu_bar.view_menu.get_item_submenu_node(workspace.menu_bar.view_menu.get_item_index(4)) == workspace.menu_bar.get_node("HBox/Menus/View/WindowMode"), "Native window mode submenu is connected")
