@@ -8,7 +8,7 @@
 
 | 任务 | 最新交接 | 状态 |
 | --- | --- | --- |
-| project-workflow：建立协作流程 | [Codex 执行汇报](2026-10-14/001-project-workflow-execution.md) | 实现完成，待 Claude Code 验收 |
+| project-workflow：建立协作流程 | [Claude Code 验收单](2026-10-14/014-project-workflow-review.md) | 验收通过 |
 | document-organization：文档整理 | [Codex 执行汇报](2026-10-14/012-document-organization-execution.md) | 整理完成，待 Claude Code 验收 |
 | project-cleanup：清理重构残留 | [Codex 执行汇报](2026-10-14/013-project-cleanup-execution.md) | 清理完成，待 Claude Code 验收 |
 
