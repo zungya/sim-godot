@@ -1,0 +1,30 @@
+# 项目文档导航
+
+[项目使用说明](../README.md)
+
+## 当前技术说明
+
+| 文档 | 用途 |
+| --- | --- |
+| [架构与目录](architecture.md) | 模块边界、状态所有权、场景组成和公共操作流程 |
+| [开发与验证](development.md) | 修改入口、扩展登记、事务、资源与验证方法 |
+| [场景格式](scene_format.md) | 当前节点文本、私有项目存储、对外导出、schema 与版本契约 |
+| [后续规划](roadmap.md) | 尚未实现的产品方向，具体执行由新任务计划确定 |
+
+## 项目规则与协作
+
+| 入口 | 用途 |
+| --- | --- |
+| [AGENTS.md](../AGENTS.md) | 项目技术约定与 Codex 协作入口 |
+| [CLAUDE.md](../CLAUDE.md) | Claude / Claude Code 项目入口，引用同一技术约定 |
+| [sim-front-workflow](../.agents/skills/sim-front-workflow/SKILL.md) | Claude PM、Codex 执行、Claude Code 验收的共享流程 |
+| [代理交接索引](agent/README.md) | 按任务、阶段和日期检索计划、汇报、返工与验收记录 |
+
+## 历史资料与资源说明
+
+| 资料 | 用途 |
+| --- | --- |
+| [重构历史索引](refactor/README.md) | 已结束重构的归档说明、原路径与新位置、首次和最后内容提交 |
+| [开发底图说明](../tests/fixtures/workspace/README.md) | 与测试资源相邻的底图来源、比例和使用方式 |
+
+正式技术文档随实现维护；交接记录保留当时的计划与结论，通过新记录承接后续变化。历史重构资料已移入日期目录，不作为当前开发规范。技能正文与可复用模板保留在技能目录，资源说明保留在资源旁。

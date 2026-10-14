@@ -2,6 +2,8 @@
 
 这是 Godot 4.7 的兵棋场景编辑器。先阅读 `docs/architecture.md`、`docs/development.md` 与 `docs/scene_format.md`，通过静态 `.tscn` 场景理解面板组成。用户场景是 JSON 数据，不执行用户提供的 GDScript。
 
+文档分类见 [docs/README.md](docs/README.md)，任务与历史交接见 [docs/agent/README.md](docs/agent/README.md)。
+
 ## 项目协作流程
 
 涉及需求、计划、执行、验收或返工时，使用 [sim-front-workflow](.agents/skills/sim-front-workflow/SKILL.md)。默认 Claude 与用户讨论需求并写计划，Codex 执行 / 返工，Claude Code 审查 / 验收并可按流程自行修复；用户明确指定的分工与授权优先。

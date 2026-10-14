@@ -1,0 +1,41 @@
+# 代理交接索引
+
+[文档导航](../README.md) · [共享协作流程](../../.agents/skills/sim-front-workflow/SKILL.md) · [历史迁移明细](../refactor/README.md)
+
+需求记录、执行计划、汇报、返工和验收文件统一在日期目录。新记录按写入当日的用户时区归档；本次迁入的旧重构记录按首次纳入 Git 的日期归档，见迁移明细。流程规则与模板以共享 skill 为准。
+
+## 当前任务
+
+| 任务 | 最新交接 | 状态 |
+| --- | --- | --- |
+| project-workflow：建立协作流程 | [Codex 执行汇报](2026-10-14/001-project-workflow-execution.md) | 实现完成，待 Claude Code 验收 |
+| document-organization：文档整理 | [Codex 执行汇报](2026-10-14/012-document-organization-execution.md) | 整理完成，待 Claude Code 验收 |
+
+## 历史任务：refactor
+
+阶段 0–9 已验收结束。以下资料解释当时的设计和问题处置，后续开发以正式说明为准；旧评审中的问题结合后续返工与复审阅读。
+
+[目标设计](2026-10-12/001-refactor-design.md) · [阶段计划](2026-10-12/002-refactor-plan.md)
+
+| 阶段 | Codex 实施 / 返工汇报 | Claude 验收 / 返工意见 |
+| --- | --- | --- |
+| 0 | [汇报](2026-10-12/003-refactor-phase-0-execution.md) | [评审](2026-10-12/005-refactor-phase-0-1-review.md) |
+| 1 | [汇报](2026-10-12/004-refactor-phase-1-execution.md) | [评审](2026-10-12/005-refactor-phase-0-1-review.md) |
+| 2 | [汇报](2026-10-12/006-refactor-phase-2-execution.md) | [评审](2026-10-12/007-refactor-phase-2-review.md) |
+| 3 | [汇报](2026-10-12/008-refactor-phase-3-execution.md) | [评审](2026-10-13/001-refactor-phase-3-review.md) |
+| 3b | [汇报](2026-10-13/002-refactor-phase-3b-execution.md) | [评审](2026-10-13/003-refactor-phase-3b-review.md) |
+| 4a | [汇报](2026-10-13/004-refactor-phase-4a-execution.md) | [评审](2026-10-13/005-refactor-phase-4a-review.md) |
+| 4 | [汇报](2026-10-13/006-refactor-phase-4-execution.md) | [评审](2026-10-13/007-refactor-phase-4-review.md) |
+| 5 | [汇报](2026-10-14/002-refactor-phase-5-execution.md) | [评审](2026-10-14/003-refactor-phase-5-review.md) |
+| 6 | [汇报](2026-10-14/004-refactor-phase-6-execution.md) | [评审](2026-10-14/005-refactor-phase-6-review.md) |
+| 7 | [汇报](2026-10-14/006-refactor-phase-7-execution.md) | [评审](2026-10-14/007-refactor-phase-7-review.md) |
+| 8 | [汇报](2026-10-14/008-refactor-phase-8-execution.md) | [评审](2026-10-14/009-refactor-phase-8-review.md) |
+| 9 | [汇报](2026-10-14/010-refactor-phase-9-execution.md) | [评审](2026-10-14/011-refactor-phase-9-review.md) |
+
+## 日期目录
+
+| 日期 | 记录内容 |
+| --- | --- |
+| [2026-10-12](2026-10-12/) | 重构目标与阶段计划、阶段 0–3 的早期交接 |
+| [2026-10-13](2026-10-13/) | 阶段 3 评审、3b、4a 与 4 的交接 |
+| [2026-10-14](2026-10-14/) | 阶段 5–9 的交接、协作流程配置与文档整理 |

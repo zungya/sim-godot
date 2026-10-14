@@ -88,7 +88,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 ## 返工
 
-依据 [阶段 0–1 验收意见](../reviews/phase-0-1.md) 修复 R1–R5，并完成可选的 R6。本节更新前文对应结论，原实施记录保留。
+依据 [阶段 0–1 验收意见](005-refactor-phase-0-1-review.md) 修复 R1–R5，并完成可选的 R6。本节更新前文对应结论，原实施记录保留。
 
 - **R1：已修复。** `NodeTypes.has_prop` 仅精确匹配顶层属性名，嵌套路径仍由 `spec` 查询。新增回归验证：顶层 `kind_attributes/wall_preset/opacity` 被拒绝，节点为 null，诊断为 `UNKNOWN_PROPERTY`，包含该未知键的字段路径。
 - **R2：已清理。** 明确 `tx.node` 的只读契约；删除 `validate` 中重复的身份和属性键检查，保留写入入口的验证。删除 3 项直接改写事务节点的测试。`SceneRules` 删除未注册类型和重复检查固定父节点缺失的不可达分支；`NODE_TYPE` 的场景测试改为已注册但不符合固定节点要求的类型，未知类型仍由 Codec 的原有测试覆盖。

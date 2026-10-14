@@ -106,4 +106,4 @@ godot --headless --no-header --path /absolute/editor -s res://tools/dump_schema.
 ./tools/verify.sh --native
 ```
 
-开发资料：[约定](AGENTS.md)、[架构](docs/architecture.md)、[格式](docs/scene_format.md)、[开发与验证](docs/development.md)、[后续规划](docs/roadmap.md)。
+完整资料见[文档导航](docs/README.md)。当前开发资料：[约定](AGENTS.md)、[架构](docs/architecture.md)、[格式](docs/scene_format.md)、[开发与验证](docs/development.md)、[后续规划](docs/roadmap.md)；计划、汇报与验收见[代理交接索引](docs/agent/README.md)。

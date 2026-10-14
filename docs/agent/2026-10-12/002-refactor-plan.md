@@ -1,8 +1,8 @@
 # 分阶段实施与验收
 
-[目标设计](design.md)
+[目标设计](001-refactor-design.md)
 
-实施方：Codex。验收方：Claude。每个阶段只实现本文件中该阶段的范围；最终形态以 [design.md](design.md) 为准。
+实施方：Codex。验收方：Claude。每个阶段只实现本文件中该阶段的范围；最终形态以 [design.md](001-refactor-design.md) 为准。
 
 ## 协作流程
 
