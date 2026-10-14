@@ -11,13 +11,14 @@ editor/
 ├── core/
 │   ├── scene/                    类型、不可变节点、文档、事务、规则、文本、导出
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
-│   ├── terrain/                  预设、格子查询 / 形状、占位与几何
+│   ├── cells/                    格子目标、范围 / 形状、占位与几何
+│   ├── terrain/                  地形预设
 │   └── map/                      底图解码与校准计算
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
 ├── controllers/                  ProjectController、ScriptController
 └── ui/
     ├── canvas/                   MapView、MapScene、MapRuler
-    │   └── tools/                CanvasTool、登记表及地形 / 测量 / 偏移工具
+    │   └── tools/                CanvasTool、登记表及格子选区 / 测量 / 偏移工具
     ├── components/               属性行、属性分组、页签、颜色与掩码控件
     ├── panels/                   Inspector、树、文件、日志、校验、工具栏等面板
     ├── workspace/                常驻中心、地图页签、新建与校准窗口
@@ -37,7 +38,7 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 [NodeTypes](../editor/core/scene/node_types.gd) 定义固定结构、对象类型、parent 与有序 PropertySpec；树创建菜单、Inspector、NodeCodec、SceneExport 和 schema 都读取它。PropertySpec 定义 kind、默认值、范围、引用 targets、requires、sim 以及 UI 提示。sim 决定属性是否导出，requires 决定条件属性是否启用 / 导出；节点文本始终保留全部登记属性。
 
-只在文本、文件 IO、事务和表单输入边界校验，内部信任模型。SceneRules 处理节点关系、引用、名称、校准、格子范围和地形占位；PropertySpec 处理属性类型与范围。未知字段拒绝，磁盘读取缺失登记属性补默认值并报 warning；正常文本草稿不补默认值。完整格式见[场景格式](scene_format.md)。
+只在文本、文件 IO、事务和表单输入边界校验，内部信任模型。SceneRules 处理节点关系、引用、名称、校准、格子范围和占位；PropertySpec 处理属性类型与范围。未知字段拒绝，磁盘读取缺失登记属性补默认值并报 warning；正常文本草稿不补默认值。完整格式见[场景格式](scene_format.md)。
 
 ```mermaid
 flowchart TD
@@ -51,7 +52,7 @@ flowchart TD
     Signals --> Panels[各面板按 changed_ids 自行更新]
 ```
 
-SceneOps 在事务上组合显隐、改名、创建对象、地形种类 / 格子、网格缩放操作。种类切换写入新预设，卸载只清空 kind；缩小网格同时删除范围外 cells。无变化不进历史，失败没有部分提交。
+SceneOps 在事务上组合显隐、改名、创建对象、地形种类、格子目标编辑、网格缩放操作。种类切换写入新预设，卸载只清空 kind；缩小网格同时删除所有登记 cells 属性中的范围外格子。无变化不进历史，失败没有部分提交。
 
 ## 状态所有权
 
@@ -60,6 +61,7 @@ SceneOps 在事务上组合显隐、改名、创建对象、地形种类 / 格�
 | 项目路径、文档列表、当前文档、上次保存顺序 | EditorContext |
 | 有效模型 | DocumentSession.document |
 | 选择 | DocumentSession.selection，经 context.select 修改 |
+| 当前格子目标 | EditorContext.cell_target() 从选择与登记属性派生，不持有数据副本 |
 | 当前工具 | EditorContext.tool |
 | 历史与保存点 | DocumentSession.history / saved_state |
 | 文本草稿 | DocumentSession.drafts（SourceDrafts） |
@@ -124,7 +126,11 @@ context.reveal 激活场景、选择有效节点并发出 source_requested。过
 
 MapView 管理相机、导航修饰键、坐标换算、hover、提示、视图快照及当前 CanvasTool；工具处理 press / drag / release / cancel / draw。左键松开在单一输入路径转发，画布内外都只结束一次手势。编辑、Esc、失焦、导航、切节点 / 工具 / 文档或进入 Script 都取消未完成手势。
 
-CanvasTools 登记工厂、适用类型、默认工具、工具栏入口、图标和名称。TerrainPaintTool 承担全部地形形状与擦除，拖动仅更新预览，松开一次 context.edit。增量占位检查与 SceneRules 共用信息；冲突取消整次笔划。MapScene 绘制模型与工具叠加，不改模型；几何按节点 id / cells 缓存，相机与颜色变化不重建拓扑。
+CanvasTools 登记工厂、适用目标 kind、默认工具、工具栏入口、图标和名称。当前 CellTarget 是节点 id + 属性名的地址，由 cells kind 派生；terrain 的目标为 cells。CellPaintTool 通过当前目标承担六种选区工具，拖动仅更新预览，松开一次 context.edit，以 SceneOps.edit_cell_target 提交；保留现有 terrain_* 工具 id、工具栏和提示。CanvasTool 基类只提供通用手势接口和目标格数，不判断 terrain 类型。
+
+core/cells 的 CellShapes 负责网格范围、直线、矩形和矩形边缘；CellGeometry 负责填充 runs 与轮廓。CellOccupancy 按登记的 collision_layer 及其 requires 条件识别占位对象，扫描其全部 cells 属性，供 SceneRules 和工具增量检查共用；冲突诊断为 OCCUPANCY_OVERLAP，拖动冲突取消整次笔划。SceneRules 的范围检查与 SceneOps.resize_grid 同样扫描所有 cells 属性。
+
+CellRenderers 按节点类型登记格子集合绘制和提示，当前仅登记 terrain。MapScene 通用绘制填充、选中高亮和轮廓，不改模型；几何按节点 id + 属性名缓存，格子变化时重建，相机、缩放、名称、颜色和不透明度变化不重建拓扑。单格标记和帧目标尚未实现。
 
 GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 MapView 实例。MeasureTool / OffsetTool 只回调端点和偏移，由窗口通过事务写草稿。显示开关控制占位测量 / 网格是否绘制；取消测量回到尚未测量状态，确认把有效草稿与源图片交给 ProjectController。GridCalibration 计算米与原图坐标的关系及行列，BasemapLoader 按内容解码，原图只读。
 

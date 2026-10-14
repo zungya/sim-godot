@@ -17,10 +17,13 @@ static func set_terrain_kind(tx: SceneTransaction, id: String, kind: String) -> 
 	for name in attributes: tx.set_value(id, name, attributes[name])
 
 static func edit_cells(tx: SceneTransaction, id: String, add: Array[Vector2i], remove: Array[Vector2i]) -> void:
-	var cells: Dictionary = tx.node(id).props.cells.duplicate(true)
+	edit_cell_target(tx, CellTarget.new(id, "cells"), add, remove)
+
+static func edit_cell_target(tx: SceneTransaction, target: CellTarget, add: Array[Vector2i], remove: Array[Vector2i]) -> void:
+	var cells: Dictionary = tx.node(target.node_id).props[target.property].duplicate(true)
 	for cell in remove: cells.erase(cell)
 	for cell in add: cells[cell] = true
-	tx.set_value(id, "cells", cells)
+	tx.set_value(target.node_id, target.property, cells)
 
 static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	tx.set_value("grid", "columns", columns)
@@ -29,8 +32,8 @@ static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	var size := view.grid_size()
 	for id in view.ids():
 		var item := view.node(id)
-		if item.type != &"terrain": continue
-		var cells: Dictionary = item.props.cells.duplicate(true)
-		for cell in cells.keys():
-			if not TerrainRules.contains(size, cell): cells.erase(cell)
-		tx.set_value(id, "cells", cells)
+		for target in CellTarget.all_for_node(item):
+			var cells: Dictionary = target.cells(view).duplicate(true)
+			for cell in cells.keys():
+				if not CellShapes.contains(size, cell): cells.erase(cell)
+			tx.set_value(id, target.property, cells)

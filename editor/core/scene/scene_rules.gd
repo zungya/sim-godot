@@ -53,17 +53,19 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		for property in NodeTypes.props(node.type):
 			if property.kind == &"node_ref":
 				_reference(doc, node, property, node.props[property.name], "properties." + property.name, result)
-		if node.type == &"terrain" and grid != null and grid.type == &"Grid":
+		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
-			var outside := 0
-			for cell in node.props.cells:
-				if not TerrainRules.contains(size, cell): outside += 1
-			if outside > 0:
-				result.append(Diagnostic.create("CELLS_RANGE", "%d 个地形格子超出当前网格范围。" % outside, id, "properties.cells"))
+			for target in CellTarget.all_for_node(node):
+				var outside := 0
+				for cell in target.cells(doc):
+					if not CellShapes.contains(size, cell): outside += 1
+				if outside > 0:
+					result.append(Diagnostic.create("CELLS_RANGE", "%d 个地形格子超出当前网格范围。" % outside, id, "properties." + target.property))
 	for name in names:
 		if names[name].size() < 2: continue
 		for id in names[name]: result.append(Diagnostic.create("DUPLICATE_NAME", "对象名称重复：" + name, id, "properties.name"))
-	_terrain_overlaps(doc, result)
+	for overlap in CellOccupancy.overlaps(doc):
+		result.append(_overlap(doc.node(overlap.target.node_id), overlap.target.property, overlap.conflict))
 	return _with_uid(result, doc.uid)
 
 static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, target: String, path: String, result: Array[Diagnostic]) -> void:
@@ -71,29 +73,8 @@ static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, 
 	if not doc.has(target) or not String(doc.node(target).type) in spec.targets:
 		result.append(Diagnostic.create("NODE_REFERENCE", "引用必须指向已存在的目标节点，允许的类型为：" + ", ".join(spec.targets), node.id, path))
 
-static func _terrain_overlaps(doc: SceneDocument, result: Array[Diagnostic]) -> void:
-	var occupied := {}
-	var reported := {}
-	for id in doc.ids():
-		var node := doc.node(id)
-		if node.type != &"terrain" or node.props.kind.is_empty(): continue
-		var bits: int = node.props.collision_layer
-		if bits == 0: continue
-		for cell in node.props.cells:
-			if not occupied.has(cell): occupied[cell] = []
-			for entry in occupied[cell]:
-				var shared: int = bits & entry.bits
-				var pair: String = entry.id + ":" + id
-				if shared == 0 or reported.has(pair): continue
-				reported[pair] = true
-				var other := doc.node(entry.id)
-				var conflict := TerrainRules.conflict_info(cell, shared, other.id, other.props.name)
-				result.append(_overlap(node, conflict))
-				result.append(_overlap(other, TerrainRules.conflict_info(cell, shared, id, node.props.name)))
-			occupied[cell].append({"id": id, "bits": bits})
-
-static func _overlap(node: SceneNode, conflict: Dictionary) -> Diagnostic:
-	return Diagnostic.create("TERRAIN_OVERLAP", "地形「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。" % [node.props.name, conflict.other_name, conflict.cell.x, conflict.cell.y, conflict.layer], node.id, "properties.cells")
+static func _overlap(node: SceneNode, property: String, conflict: Dictionary) -> Diagnostic:
+	return Diagnostic.create("OCCUPANCY_OVERLAP", "地形「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。" % [node.props.name, conflict.other_name, conflict.cell.x, conflict.cell.y, conflict.layer], node.id, "properties." + property)
 
 static func _with_uid(items: Array[Diagnostic], uid: String) -> Array[Diagnostic]:
 	for item in items: item.scene_uid = uid

@@ -24,23 +24,23 @@ func _occupancy(f: UIFixture) -> void:
 
 func _run() -> void:
 	var size := Vector2i(32, 24)
-	var outline := TerrainRules.rectangle_outline_cells(Vector2i(2, 3), Vector2i(6, 7), size)
-	check(outline.size() == 16 and not outline.has(Vector2i(4, 5)) and outline == TerrainRules.rectangle_outline_cells(Vector2i(6, 7), Vector2i(2, 3), size), "Outlines have unique one-cell edges and preserve reversed drags")
-	check(TerrainRules.rectangle_outline_cells(Vector2i(3, 3), Vector2i(3, 3), size).size() == 1 and TerrainRules.rectangle_outline_cells(Vector2i(2, 3), Vector2i(6, 3), size).size() == 5, "Degenerate outlines produce a point or a single row")
+	var outline := CellShapes.rectangle_outline_cells(Vector2i(2, 3), Vector2i(6, 7), size)
+	check(outline.size() == 16 and not outline.has(Vector2i(4, 5)) and outline == CellShapes.rectangle_outline_cells(Vector2i(6, 7), Vector2i(2, 3), size), "Outlines have unique one-cell edges and preserve reversed drags")
+	check(CellShapes.rectangle_outline_cells(Vector2i(3, 3), Vector2i(3, 3), size).size() == 1 and CellShapes.rectangle_outline_cells(Vector2i(2, 3), Vector2i(6, 3), size).size() == 5, "Degenerate outlines produce a point or a single row")
 	var lines := true
 	for end in [Vector2i(10, 5), Vector2i(10, 9), Vector2i(5, 10), Vector2i(1, 9), Vector2i(0, 5), Vector2i(1, 1), Vector2i(5, 0), Vector2i(10, 1)]:
-		var cells := TerrainRules.line_cells(Vector2i(5, 5), end, size)
+		var cells := CellShapes.line_cells(Vector2i(5, 5), end, size)
 		lines = lines and cells.has(Vector2i(5, 5)) and cells.has(end) and cells.size() == maxi(absi(end.x - 5), absi(end.y - 5)) + 1
-	check(lines and TerrainRules.rectangle_outline_cells(Vector2i(-2, -2), Vector2i(2, 2), size).size() == 8, "All line octants and clipped boundary outlines retain their exact cells")
+	check(lines and CellShapes.rectangle_outline_cells(Vector2i(-2, -2), Vector2i(2, 2), size).size() == 8, "All line octants and clipped boundary outlines retain their exact cells")
 	var f := UIFixture.new(self)
 	await f.start()
 	var id := f.add_node(&"terrain")
-	var tools := CanvasTools.available_for(f.context.selected_node())
+	var tools := CanvasTools.available_for(f.context.cell_target())
 	check(tools == [&"select", &"terrain_brush", &"terrain_line", &"terrain_rect", &"terrain_rect_outline", &"terrain_erase", &"terrain_erase_rect"]
-		and CanvasTools.available_for(f.context.active.document.node("grid")) == [&"select"]
-		and CanvasTools.default_for(f.context.selected_node(), &"measure") == &"terrain_brush"
-		and CanvasTools.default_for(f.context.selected_node(), &"terrain_line") == &"terrain_line"
-		and CanvasTools.default_for(f.context.selected_node(), &"select") == &"select"
+		and CanvasTools.available_for(CellTarget.for_node(f.context.active.document.node("grid"))) == [&"select"]
+		and CanvasTools.default_for(f.context.cell_target(), &"measure") == &"terrain_brush"
+		and CanvasTools.default_for(f.context.cell_target(), &"terrain_line") == &"terrain_line"
+		and CanvasTools.default_for(f.context.cell_target(), &"select") == &"select"
 		and CanvasTools.default_for(null, &"terrain_line") == &"select", "Registry supplies available tools and the single compatible/default selection rule")
 	await frames()
 	var view := f.workspace.map_view

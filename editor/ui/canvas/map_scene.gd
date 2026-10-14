@@ -10,15 +10,15 @@ var document: SceneDocument:
 var selected: String:
 	get: return "" if view.context == null else view.context.selected_id()
 
-const TERRAIN_FILL := Color(1.0, 0.9, 0.95, 0.22)
-const TERRAIN_EDGE := Color(1.0, 0.48, 0.73, 0.95)
-var _terrain_geometry := {}
+const CELL_FILL := Color(1.0, 0.9, 0.95, 0.22)
+const CELL_EDGE := Color(1.0, 0.48, 0.73, 0.95)
+var _cell_geometry := {}
 var _preview_cells := {}
 var _preview_geometry := {}
 
 func clear_geometry() -> void:
 	hover = Vector2i(-1, -1)
-	_terrain_geometry.clear()
+	_cell_geometry.clear()
 	_preview_cells.clear()
 	_preview_geometry.clear()
 	queue_redraw()
@@ -30,21 +30,23 @@ func canvas_pos_to_cell(p: Vector2) -> Vector2i:
 
 func update_hover_at(p: Vector2) -> void:
 	hover = canvas_pos_to_cell(p)
-	if not TerrainRules.contains(document.grid_size(), hover): hover = Vector2i(-1, -1)
+	if not CellShapes.contains(document.grid_size(), hover): hover = Vector2i(-1, -1)
 	hover_changed.emit(hover)
 	queue_redraw()
 
-func terrain_geometry(item: SceneNode) -> Dictionary:
-	if not _terrain_geometry.has(item.id) or _terrain_geometry[item.id].cells != item.props.cells:
-		_terrain_geometry[item.id] = {"cells": item.props.cells, "geometry": TerrainGeometry.build(item.props.cells)}
-	return _terrain_geometry[item.id].geometry
+func cell_geometry(target: CellTarget) -> Dictionary:
+	var key := [target.node_id, target.property]
+	var cells := target.cells(document)
+	if not _cell_geometry.has(key) or _cell_geometry[key].cells != cells:
+		_cell_geometry[key] = {"cells": cells, "geometry": CellGeometry.build(cells)}
+	return _cell_geometry[key].geometry
 
-func _selection_geometry(item: SceneNode) -> Dictionary:
-	if not view.tool.preview_active: return terrain_geometry(item)
+func _selection_geometry(target: CellTarget) -> Dictionary:
+	if not view.tool.preview_active: return cell_geometry(target)
 	var cells := view.tool.preview_cells()
 	if _preview_geometry.is_empty() or cells != _preview_cells:
 		_preview_cells = cells.duplicate()
-		_preview_geometry = TerrainGeometry.build(cells)
+		_preview_geometry = CellGeometry.build(cells)
 	return _preview_geometry
 
 func _draw() -> void:
@@ -67,11 +69,11 @@ func _draw() -> void:
 		else:
 			draw_texture_rect(texture, image_rect, false)
 	if view.has_grid():
-		_draw_terrain()
+		_draw_cell_sets()
 	if view.has_grid() and document.is_visible("grid"):
 		_draw_grid()
 	if view.has_grid():
-		_draw_terrain_selection()
+		_draw_cell_selection()
 	if view.has_grid():
 		var zero := Vector2(view.grid_axis_position(0, true), view.grid_axis_position(0, false)) - MapView.ORIGIN
 		draw_line(Vector2(0, zero.y), Vector2(size.x, zero.y), Color(0.65, 0.40, 0.44, 0.55))
@@ -90,26 +92,29 @@ func draw_measurement(start: Vector2, end: Vector2) -> void:
 	draw_string(get_theme_default_font(), (a + b) * 0.5 + Vector2(8, -8), "%.1f px" % start.distance_to(end),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8d9ff"))
 
-func _draw_terrain() -> void:
-	for id in document.children("staticEntity"):
+func _draw_cell_sets() -> void:
+	for id in document.ids():
 		var item := document.node(id)
-		if item.type == &"terrain" and document.is_visible(id) and not item.props.kind.is_empty():
-			var geometry := _selection_geometry(item) if id == selected else terrain_geometry(item)
-			_draw_terrain_fill(geometry, Color(item.props.color, item.props.opacity))
+		var renderer := CellRenderers.for_node(item)
+		if renderer.is_empty() or not document.is_visible(id) or not CellRenderers.fill_enabled(item, renderer): continue
+		var target := CellTarget.new(id, renderer.property)
+		var geometry := _selection_geometry(target) if id == selected else cell_geometry(target)
+		_draw_cell_fill(geometry, Color(item.props.color, item.props.opacity))
 
-func _draw_terrain_selection() -> void:
-	var active := null if selected.is_empty() else document.node(selected)
-	if active != null and active.type == &"terrain" and document.is_visible(selected):
-		var geometry := _selection_geometry(active)
-		_draw_terrain_fill(geometry, TERRAIN_FILL)
-		var step := document.cell_px() * view.zoom
-		for contour: PackedVector2Array in geometry.contours:
-			var points := PackedVector2Array()
-			for point in contour:
-				points.append(view.cam + point * step)
-			draw_polyline(points, TERRAIN_EDGE, clampf(step * 0.08, 0.55, 1.25), true)
+func _draw_cell_selection() -> void:
+	var target := null if view.context == null else view.context.cell_target()
+	if target == null or not document.is_visible(target.node_id): return
+	if CellRenderers.for_node(document.node(target.node_id)).is_empty(): return
+	var geometry := _selection_geometry(target)
+	_draw_cell_fill(geometry, CELL_FILL)
+	var step := document.cell_px() * view.zoom
+	for contour: PackedVector2Array in geometry.contours:
+		var points := PackedVector2Array()
+		for point in contour:
+			points.append(view.cam + point * step)
+		draw_polyline(points, CELL_EDGE, clampf(step * 0.08, 0.55, 1.25), true)
 
-func _draw_terrain_fill(geometry: Dictionary, color: Color) -> void:
+func _draw_cell_fill(geometry: Dictionary, color: Color) -> void:
 	var step := document.cell_px() * view.zoom
 	for run: Rect2i in geometry.runs:
 		draw_rect(Rect2(view.cam + Vector2(run.position) * step, Vector2(run.size) * step), color)
@@ -138,5 +143,5 @@ func _draw_grid() -> void:
 					"%d,%d" % [x, y], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.82, 0.92, 0.6))
 
 func prune_geometry() -> void:
-	for id in _terrain_geometry.keys():
-		if not document.has(id): _terrain_geometry.erase(id)
+	for key in _cell_geometry.keys():
+		if not document.has(key[0]): _cell_geometry.erase(key)

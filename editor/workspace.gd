@@ -69,7 +69,7 @@ func _wire() -> void:
 		status_bar.set_zoom(value)
 		toolbar.set_zoom_text(value))
 	context.selection_changed.connect(func(_id: String) -> void:
-		context.set_tool(CanvasTools.default_for(context.selected_node(), context.tool))
+		context.set_tool(CanvasTools.default_for(context.cell_target(), context.tool))
 		actions.refresh())
 	context.tool_changed.connect(func(_tool: StringName) -> void: actions.refresh())
 	grid_size_dialog.size_confirmed.connect(func(columns: int, rows: int) -> void:
@@ -186,5 +186,5 @@ func _register_actions() -> void:
 	actions.add(&"help.canvas", _show_canvas_help, null, &"global", Callable(), Callable(), false, "Shortcuts")
 	for id in CanvasTools.toolbar_ids():
 		actions.add(StringName("tool." + id), context.set_tool.bind(id), null, &"canvas",
-			func() -> bool: return normal.call() and CanvasTools.is_enabled_for(id, context.selected_node(), context.active.document),
+			func() -> bool: return normal.call() and CanvasTools.is_enabled_for(id, context.cell_target(), context.active.document),
 			func() -> bool: return context.tool == id, false, CanvasTools.title(id))

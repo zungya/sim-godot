@@ -1,5 +1,5 @@
 ## Builds connected cell fills and boundary contours without editor or rendering state.
-class_name TerrainGeometry
+class_name CellGeometry
 extends RefCounted
 
 static func build(cells: Dictionary) -> Dictionary:

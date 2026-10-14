@@ -1,22 +1,5 @@
-class_name TerrainRules extends RefCounted
-
-static func occupancy_conflict(doc: SceneDocument, node_id: String, cells: Dictionary, kind: String, layer_bits: int) -> Dictionary:
-	if kind.is_empty() or layer_bits == 0: return {}
-	for id in doc.ids():
-		var other := doc.node(id)
-		if id == node_id or other.type != &"terrain" or other.props.kind.is_empty(): continue
-		var bits: int = layer_bits & other.props.collision_layer
-		if bits == 0: continue
-		for cell in cells:
-			if other.props.cells.has(cell): return conflict_info(cell, bits, id, other.props.name)
-	return {}
-
-static func conflict_info(cell: Vector2i, bits: int, other_id: String, other_name: String) -> Dictionary:
-	var layer := 1
-	while (bits & 1) == 0:
-		bits >>= 1
-		layer += 1
-	return {"cell": cell, "layer": layer, "other_id": other_id, "other_name": other_name}
+## Grid bounds and selection shapes, independent of object type.
+class_name CellShapes extends RefCounted
 
 static func contains(size: Vector2i, cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < size.x and cell.y < size.y

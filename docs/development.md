@@ -23,7 +23,8 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 | 中心模式、地图页签与 BottomDock | [viewport_workspace.tscn](../editor/ui/workspace/viewport_workspace.tscn)、[dock_tabs.gd](../editor/ui/components/dock_tabs.gd) |
 | 属性控件 | [inspector_property_row.tscn](../editor/ui/components/inspector_property_row.tscn)、属性分组、RGB 与掩码控件 |
 | 画布输入 / 渲染 / 工具 | [map_view.gd](../editor/ui/canvas/map_view.gd)、[map_scene.gd](../editor/ui/canvas/map_scene.gd)、[canvas_tools.gd](../editor/ui/canvas/tools/canvas_tools.gd) |
-| 地形预设、格子 / 占位、轮廓 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd)、[terrain_rules.gd](../editor/core/terrain/terrain_rules.gd)、[terrain_geometry.gd](../editor/core/terrain/terrain_geometry.gd) |
+| 格子目标、范围 / 形状、占位与轮廓 | [cell_target.gd](../editor/core/cells/cell_target.gd)、[cell_shapes.gd](../editor/core/cells/cell_shapes.gd)、[cell_occupancy.gd](../editor/core/cells/cell_occupancy.gd)、[cell_geometry.gd](../editor/core/cells/cell_geometry.gd) |
+| 地形预设与格子绘制登记 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd)、[cell_renderers.gd](../editor/ui/canvas/cell_renderers.gd) |
 | 底图 / 校准与窗口控制 | [new_map_dialog.tscn](../editor/ui/workspace/new_map_dialog.tscn)、[grid_init_window.tscn](../editor/ui/workspace/grid_init_window.tscn)、[grid_calibration.gd](../editor/core/map/grid_calibration.gd)、[window_controller.gd](../editor/ui/window_controller.gd) |
 | F5 参数、底图、主题与图标 | [workspace_preview.tscn](../tests/scenes/workspace_preview.tscn)、[editor_theme.tres](../editor/ui/editor_theme.tres)、[editor_style.gd](../editor/ui/editor_style.gd)、ui/icons/ |
 
@@ -40,6 +41,8 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 给类型加属性，在其列表加入 PropertySpec，并设置运行时默认值、kind、范围、sim 和必要的 targets / requires。模拟属性设 sim=true；编辑器显示属性设 false。requires 指向另一个字符串属性，该值为空时 Inspector 禁用、导出省略，节点文本仍完整保留。label、group、suffix、option_labels 与 editor 控制通用 Inspector；readonly 仅在创建 / 读取 / 修复时确定，正常文本编辑不能改。
 
 现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
+
+格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells 属性自动接入目标派生、范围检查与缩小网格裁剪。可占位节点由 collision_layer 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名缓存，只在格子变化时重建。当前 terrain 是唯一格子目标和绘制登记者，工具 id 保持 terrain_*；单格与帧能力在后续阶段添加。
 
 更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；改名 / 删除 / 改含义 / 收紧范围增加版本并明确迁移。
 

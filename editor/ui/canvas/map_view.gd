@@ -84,7 +84,7 @@ func bind(editor_context: EditorContext) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
 	context.edit_rejected.connect(func(issues: Array[Diagnostic]) -> void:
-		if issues[0].code == "TERRAIN_OVERLAP": show_notice(issues[0].message))
+		if issues[0].code == "OCCUPANCY_OVERLAP": show_notice(issues[0].message))
 	_bind_document()
 
 func _bind_document() -> void:
@@ -178,6 +178,9 @@ func refresh_hint() -> void:
 	var modifier := navigation_modifier_name()
 	var navigation := "%s + 左键拖动平移  ·  %s + 滚动缩放" % [modifier, modifier]
 	var hint := tool.hint()
+	var target := null if context == null else context.cell_target()
+	if hint.is_empty() and target != null:
+		hint = CellRenderers.hint(context.selected_node(), document.is_visible(target.node_id))
 	navigation_hint.text = (navigation if hint.is_empty() else hint + "  ·  " + navigation) if _notice.is_empty() else _notice
 	navigation_hint.tooltip_text = _notice
 	if _notice.is_empty(): navigation_hint.remove_theme_color_override("font_color")

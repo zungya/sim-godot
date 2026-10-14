@@ -142,15 +142,15 @@ func _rules() -> void:
 	twin.props.collision_mask = 0
 	twin.props.priority = 999.0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
-	check(_has(invalid, "TERRAIN_OVERLAP", terrain.id) and _has(invalid, "TERRAIN_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
+	check(_has(invalid, "OCCUPANCY_OVERLAP", terrain.id) and _has(invalid, "OCCUPANCY_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
 	check(invalid[0].message == "地形「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
-	var conflict := TerrainRules.occupancy_conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), twin.id, twin.props.cells, "wall_preset", 1 << 31)
+	var conflict := CellOccupancy.conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), CellTarget.for_node(twin), twin.props.cells)
 	check(conflict.cell == Vector2i(7, 5) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
 	twin.props.collision_layer = 1
 	check(SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, [])).is_empty(), "Different layer bits may share cells")
 	twin.props.kind = ""
 	check(SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, [])).is_empty(), "Unloaded terrain does not occupy")
-	check(TerrainRules.occupancy_conflict(view, "terrain", {}, "", 0).is_empty(), "Unloaded preview has no occupancy")
+	check(CellOccupancy.conflict(doc.overlay({twin.id: twin}, []), CellTarget.for_node(twin), twin.props.cells).is_empty(), "Unloaded preview has no occupancy")
 
 func _transactions() -> void:
 	var doc := _document()
@@ -271,16 +271,16 @@ func _ops() -> void:
 	check(_snapshot(doc) == before_range, "One resize undo restores both grid dimensions and every cell")
 	resized.apply(doc)
 	check(doc.node("terrain").props.cells == {Vector2i(1, 1): true}, "Resize redo removes outside cells again")
-	check(TerrainRules.line_cells(Vector2i.ZERO, Vector2i(3, 3), Vector2i(4, 4)) == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "Line includes both endpoints")
+	check(CellShapes.line_cells(Vector2i.ZERO, Vector2i(3, 3), Vector2i(4, 4)) == [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(3, 3)], "Line includes both endpoints")
 	for end in [Vector2i(4, 1), Vector2i(1, 4), Vector2i(4, 4), Vector2i(0, 4), Vector2i(4, 0), Vector2i.ZERO]:
-		var line := TerrainRules.line_cells(Vector2i.ZERO, end, Vector2i(5, 5))
-		var reverse := TerrainRules.line_cells(end, Vector2i.ZERO, Vector2i(5, 5))
+		var line := CellShapes.line_cells(Vector2i.ZERO, end, Vector2i(5, 5))
+		var reverse := CellShapes.line_cells(end, Vector2i.ZERO, Vector2i(5, 5))
 		check(line.front() == Vector2i.ZERO and line.back() == end and reverse.size() == line.size(), "Line handles all directions and degeneracy")
-	check(TerrainRules.rectangle_cells(Vector2i(-1, -1), Vector2i(2, 2), Vector2i(2, 2)).size() == 4, "Filled rectangle intersects grid")
-	check(TerrainRules.rectangle_outline_cells(Vector2i.ZERO, Vector2i(2, 2), Vector2i(3, 3)).size() == 8, "Outline has only border cells")
-	check(TerrainRules.rectangle_outline_cells(Vector2i.ZERO, Vector2i.ZERO, Vector2i.ONE) == [Vector2i.ZERO], "Outline point is not duplicated")
-	check(TerrainRules.rectangle_outline_cells(Vector2i.ZERO, Vector2i(0, 2), Vector2i(3, 3)).size() == 3, "Outline single column is not duplicated")
-	check(TerrainRules.line_cells(Vector2i(-1, 0), Vector2i(2, 0), Vector2i(2, 2)).size() == 2, "Line filters outside cells")
+	check(CellShapes.rectangle_cells(Vector2i(-1, -1), Vector2i(2, 2), Vector2i(2, 2)).size() == 4, "Filled rectangle intersects grid")
+	check(CellShapes.rectangle_outline_cells(Vector2i.ZERO, Vector2i(2, 2), Vector2i(3, 3)).size() == 8, "Outline has only border cells")
+	check(CellShapes.rectangle_outline_cells(Vector2i.ZERO, Vector2i.ZERO, Vector2i.ONE) == [Vector2i.ZERO], "Outline point is not duplicated")
+	check(CellShapes.rectangle_outline_cells(Vector2i.ZERO, Vector2i(0, 2), Vector2i(3, 3)).size() == 3, "Outline single column is not duplicated")
+	check(CellShapes.line_cells(Vector2i(-1, 0), Vector2i(2, 0), Vector2i(2, 2)).size() == 2, "Line filters outside cells")
 
 func _registry_and_freeze() -> void:
 	var types := PackedStringArray(["Map", "Basemap", "Grid", "Layer", "LogicLayer"])
@@ -376,6 +376,61 @@ func _terrain_changes() -> void:
 	resized.apply(doc)
 	check(doc.grid_size() == Vector2i(3, 2) and doc.node("terrain_2").props.cells == {Vector2i.ONE: true}, "Resize redo applies all clipping again")
 
+func _generic_cell_targets() -> void:
+	# Temporarily extend a registered non-terrain type through its public specs.
+	# The persisted registry stays unchanged after this isolated check.
+	var specs := NodeTypes.props(&"object")
+	var original_size := specs.size()
+	specs.append_array([PropertySpec.new("footprint", &"cells", {}), PropertySpec.new("zone", &"cells", {}),
+		PropertySpec.new("collision_layer", &"bitmask32", 1)])
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		tx.add_node("staticEntity", &"object")
+		tx.add_node("staticEntity", &"object")
+		tx.set_value("object", "footprint", {Vector2i.ONE: true, Vector2i(9, 7): true})
+		tx.set_value("object", "zone", {Vector2i(9, 6): true})
+		tx.set_value("object_2", "footprint", {Vector2i(2, 1): true})
+		tx.set_value("object_2", "zone", {Vector2i(8, 6): true}))
+	var target := CellTarget.for_node(doc.node("object"))
+	check(target.node_id == "object" and target.property == "footprint" and target.kind == &"cells"
+		and is_same(target.cells(doc), doc.node("object").props.footprint)
+		and CellTarget.all_for_node(doc.node("object")).size() == 2 and CellTarget.for_node(doc.node("grid")) == null,
+		"Cell targets derive from property kinds and read the original model without copying")
+	var before := _snapshot(doc)
+	var tx := SceneTransaction.new(doc, "Non-terrain conflict")
+	var second := CellTarget.new("object_2", "zone")
+	var preview := CellOccupancy.conflict(doc, second, {Vector2i.ONE: true})
+	var later := NodeTypes.new_node(&"object", "later", "staticEntity")
+	later.props.name = "Later occupant"
+	later.props.zone = {Vector2i(3, 1): true}
+	var ordered := CellOccupancy.conflict(doc.overlay({later.id: later}, []), second, {Vector2i(3, 1): true, Vector2i.ONE: true})
+	check(ordered.other_id == "object" and ordered.cell == Vector2i.ONE, "Conflicts preserve the first occupant in document order regardless of pending-cell order")
+	SceneOps.edit_cell_target(tx, second, [Vector2i.ONE], [])
+	var errors := tx.validate()
+	check(preview.cell == Vector2i.ONE and preview.other_id == "object" and preview.layer == 1
+		and errors.size() == 2 and errors[0].code == "OCCUPANCY_OVERLAP" and errors[0].node_id == "object_2"
+		and errors[0].field == "properties.zone" and errors[1].field == "properties.footprint" and _snapshot(doc) == before,
+		"Preview and full validation share occupancy across all registered cell properties without mutating the scene")
+	tx = SceneTransaction.new(doc, "Non-terrain range")
+	SceneOps.edit_cell_target(tx, second, [Vector2i(10, 0)], [])
+	errors = tx.validate()
+	check(errors.size() == 1 and errors[0].code == "CELLS_RANGE" and errors[0].node_id == "object_2"
+		and errors[0].field == "properties.zone" and _snapshot(doc) == before,
+		"Range validation rejects non-terrain cell properties and points to the actual field")
+	var edited := _edit(doc, func(candidate: SceneTransaction) -> void:
+		SceneOps.edit_cell_target(candidate, second, [Vector2i(2, 2)], [Vector2i(8, 6)]))
+	check(doc.node("object_2").props.zone == {Vector2i(2, 2): true}
+		and doc.node("object_2").props.footprint == {Vector2i(2, 1): true}, "A target edit changes only its addressed property")
+	edited.revert(doc)
+	check(_snapshot(doc) == before, "Undo restores the original addressed cell set")
+	var resized := _edit(doc, func(candidate: SceneTransaction) -> void: SceneOps.resize_grid(candidate, 3, 3))
+	check(doc.node("object").props.footprint == {Vector2i.ONE: true} and doc.node("object").props.zone.is_empty()
+		and doc.node("object_2").props.footprint == {Vector2i(2, 1): true} and doc.node("object_2").props.zone.is_empty(),
+		"Grid shrink clips every cells property on every registered node")
+	resized.revert(doc)
+	check(_snapshot(doc) == before, "Undo grid shrink restores all non-terrain cell properties")
+	specs.resize(original_size)
+
 func _init() -> void:
 	_properties()
 	_rules()
@@ -383,4 +438,5 @@ func _init() -> void:
 	_ops()
 	_registry_and_freeze()
 	_terrain_changes()
+	_generic_cell_targets()
 	finish("Scene model")

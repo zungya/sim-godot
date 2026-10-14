@@ -9,9 +9,7 @@ var active := false
 var preview_active := false
 
 func hint() -> String:
-	var item := null if context == null else context.selected_node()
-	if item == null or item.type != &"terrain": return ""
-	return "选择上方工具编辑地形群" if view.document.is_visible(item.id) else "当前地形群已隐藏"
+	return ""
 
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_ARROW
@@ -29,8 +27,8 @@ func preview_cells() -> Dictionary:
 	return {}
 
 func selection_count() -> int:
-	var item := null if context == null else context.selected_node()
-	return item.props.cells.size() if item != null and item.type == &"terrain" else -1
+	var target := null if context == null else context.cell_target()
+	return target.cells(view.document).size() if target != null else -1
 
 func contains_image_point(point: Vector2) -> bool:
 	return Rect2(Vector2.ZERO, Vector2(view.document.node("image").props.size)).has_point(point) and (

@@ -115,6 +115,9 @@ func selected_id() -> String:
 func selected_node() -> SceneNode:
 	return null if active == null or active.is_broken() else active.document.node(active.selection)
 
+func cell_target() -> CellTarget:
+	return CellTarget.for_node(selected_node())
+
 func set_tool(value: StringName) -> void:
 	if active != null: active.history.seal()
 	if tool == value: return

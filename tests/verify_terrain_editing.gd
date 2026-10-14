@@ -7,7 +7,7 @@ func _topology() -> void:
 		var cells := {}
 		for bit in 9:
 			if mask & (1 << bit): cells[Vector2i(bit % 3, bit / 3)] = true
-		var geometry := TerrainGeometry.build(cells)
+		var geometry := CellGeometry.build(cells)
 		var area := 0
 		for run: Rect2i in geometry.runs: area += run.get_area()
 		var perimeter := 0
@@ -25,13 +25,13 @@ func _topology() -> void:
 				signed_area += a.cross(b) * 0.5
 		all_ok = all_ok and area == cells.size() and outlined == perimeter and is_equal_approx(signed_area, area)
 	check(all_ok, "All 512 cell layouts preserve fill area, holes, closed contours and exposed-edge perimeter")
-	var diagonal := TerrainGeometry.build({Vector2i(0, 0): true, Vector2i(1, 1): true})
+	var diagonal := CellGeometry.build({Vector2i(0, 0): true, Vector2i(1, 1): true})
 	check(diagonal.contours.size() == 2, "Diagonal contact produces two polygons without crossing outlines")
 	var full := {}
 	for y in 100:
 		for x in 100: full[Vector2i(x, y)] = true
 	var started := Time.get_ticks_msec()
-	var maximum := TerrainGeometry.build(full)
+	var maximum := CellGeometry.build(full)
 	check(maximum.contours.size() == 1 and maximum.contours[0].size() == 5 and maximum.runs.size() == 100, "10,000 connected cells reduce to one rectangular boundary and 100 fill runs")
 	print("10,000-cell geometry: ", Time.get_ticks_msec() - started, " ms")
 
@@ -59,7 +59,7 @@ func _rendering(f: UIFixture) -> void:
 		await f.click(f.workspace.viewport_workspace.terrain_panel.cards[kind])
 		await frames()
 		var pixel := root.get_texture().get_image().get_pixelv(point)
-		presets_ok = presets_ok and _same_rgb(pixel, TerrainPresets.KINDS[kind].color.blend(MapScene.TERRAIN_FILL))
+		presets_ok = presets_ok and _same_rgb(pixel, TerrainPresets.KINDS[kind].color.blend(MapScene.CELL_FILL))
 	check(presets_ok, "All preset fills render their library color beneath the selection tint")
 	var image := root.get_texture().get_image()
 	var hole := image.get_pixelv(Vector2i(root.get_final_transform() * f.cell_point(view, Vector2i(6, 6))))
@@ -67,7 +67,7 @@ func _rendering(f: UIFixture) -> void:
 	var edge := image.get_pixelv(Vector2i(root.get_final_transform() * edge_point))
 	check(_same_rgb(hole, Color.BLACK) and edge.r > 0.6 and edge.r > edge.g + 0.12, "Native holes stay dark and exposed polygon boundaries remain pink")
 	await f.click(f.workspace.viewport_workspace.terrain_panel.cards[f.context.selected_node().props.kind])
-	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK.blend(MapScene.TERRAIN_FILL)), "An unloaded selection renders only its translucent tint")
+	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK.blend(MapScene.CELL_FILL)), "An unloaded selection renders only its translucent tint")
 	f.context.select("grid")
 	await frames()
 	check(_same_rgb(root.get_texture().get_image().get_pixelv(point), Color.BLACK), "An unloaded unselected group contributes no fill")
@@ -171,14 +171,26 @@ func _run() -> void:
 	await f.drag(view, [Vector2i(2, 2), Vector2i(3, 2), Vector2i(5, 2)])
 	check(f.context.selected_node().props.cells.size() == 4 and events.edit == 1 and f.context.selected_node().props.kind.is_empty(), "Multiple brush movements interpolate cells and commit exactly one edit without requiring a kind")
 	var before := f.context.selected_node()
-	var geometry := view.scene.terrain_geometry(before)
+	var geometry := view.scene.cell_geometry(CellTarget.for_node(before))
 	await f.drag(view, [Vector2i(2, 2), Vector2i(5, 2)])
 	check(f.context.selected_node() == before and events.edit == 1, "Repainting existing cells is a history no-op")
 	f.context.edit("Rename", SceneOps.rename.bind(id, "Brush group"))
-	check(is_same(geometry, view.scene.terrain_geometry(f.context.selected_node())), "Renaming reuses geometry when cells are unchanged")
+	check(is_same(geometry, view.scene.cell_geometry(f.context.cell_target())), "Renaming reuses geometry when cells are unchanged")
+	var saved_view := view.capture_view()
+	view.zoom_step(1.2)
+	view.cam += Vector2(13, -7)
+	view.scene.queue_redraw()
+	await frames()
+	check(is_same(geometry, view.scene.cell_geometry(f.context.cell_target())), "Zooming and moving the camera reuse the same cell topology")
+	view.restore_view(saved_view)
+	f.context.edit("Display only", func(tx: SceneTransaction) -> void:
+		tx.set_value(id, "color", Color(0.3, 0.4, 0.5))
+		tx.set_value(id, "opacity", 0.6))
+	check(is_same(geometry, view.scene.cell_geometry(f.context.cell_target())), "Color and opacity edits keep cached geometry")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_rect)
 	await f.drag(view, [Vector2i(8, 4), Vector2i(6, 6)])
-	check(f.context.selected_node().props.cells.size() == 13 and view.scene.terrain_geometry(f.context.selected_node()).contours.size() == 2, "Reverse rectangles commit their union as separate islands")
+	check(f.context.selected_node().props.cells.size() == 13 and view.scene.cell_geometry(f.context.cell_target()).contours.size() == 2, "Reverse rectangles commit their union as separate islands")
+	check(not is_same(geometry, view.scene.cell_geometry(f.context.cell_target())), "Changing the addressed cells rebuilds cached geometry")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_erase)
 	var start := f.cell_point(view, Vector2i(2, 2))
 	await f.move(start)
