@@ -6,14 +6,15 @@ extends Button
 @export var preset_id := "ground_preset":
 	set(value):
 		preset_id = value
-		if is_node_ready():
-			$Margin/Content/Name.text = value
+		_sync.call_deferred()
 @export var preset_color := Color("c7cbd2"):
 	set(value):
 		preset_color = value
-		if is_node_ready():
-			$Margin/Content/SwatchCenter/Swatch.color = value
+		_sync.call_deferred()
 
 func _ready() -> void:
+	_sync()
+
+func _sync() -> void:
 	$Margin/Content/Name.text = preset_id
 	$Margin/Content/SwatchCenter/Swatch.color = preset_color

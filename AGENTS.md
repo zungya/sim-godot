@@ -1,38 +1,58 @@
 # sim-front 开发约定
 
-**重构进行中。** 在 `docs/refactor/` 的全部阶段完成前，`docs/refactor/design.md` 与 `docs/refactor/phases.md` 优先于本文件及 `docs/` 中绑定旧实现的条款（例如 `mark_map_changed`、`SceneDocumentController`、`SceneDocumentSession`、`UNREGISTERED_PROPERTY`、`MapLayers`、v1 字段名、Script 模式解绑 G / C accelerator）。本文件中关于数据完整往返、失败不修改模型、结构化诊断、2D / Script 常驻实例、BottomDock 独立、保存与关闭流程的原则继续有效。每次只实施 `phases.md` 中当前阶段的范围。
+这是 Godot 4.7 的兵棋场景编辑器。先阅读 `docs/architecture.md`、`docs/development.md` 与 `docs/scene_format.md`，通过静态 `.tscn` 场景理解面板组成。用户场景是 JSON 数据，不执行用户提供的 GDScript。
 
-这是 Godot 4.7 的兵棋场景编辑器。先阅读 `docs/architecture.md`、`docs/development.md` 与 `docs/scene_format.md`，通过静态 `.tscn` 场景理解面板组成。用户项目的节点描述是 JSON 数据，不执行用户提供的 GDScript。
+## 边界校验与模型
 
-## 新功能必须进入节点文本体系
+只在四类边界校验：文本解析（StrictJson / NodeCodec / 清单）、文件系统 IO、SceneTransaction 编辑事务、用户表单输入。边界内直接读取已登记且通过校验的类型和属性，不重复检查模型类型，不用 `props.get` 补默认值，不对已有类型反复转换，不用生命周期守卫掩盖自身控件的初始化或清理问题。非法输入返回诊断并拒绝，不夹取或静默替换。
 
-- 新增场景节点或持久属性时，同时实现模型、Inspector、节点文本、校验和保存/读取。不得仅在控件或内存字典里保存用户数据。
-- `SceneCodec` 是节点文本格式的权威入口。模型字段必须加入明确的运行时字段集合；未登记字段会报 `UNREGISTERED_PROPERTY`，禁止在保存时静默丢失。新增字段同时补齐编码、必需/可选字段检查、类型与范围检查、模型转换，以及适用的跨节点约束。未知字段保持拒绝，格式不兼容时明确增加版本并提供迁移方案。
-- 场景使用稳定 UUID，对象使用稳定 ID。名称不是身份，改名不能改变引用或文件对应关系。引用不得使用显示名称、数组下标或 UI 节点路径。
-- JSON 不保存 Texture2D、渲染缓存或交互预览。地形坐标、未加载种类的属性副本、32 位掩码、引用、校准和显隐属于用户数据，必须完整往返。
-- 文本编辑进入 `SceneDocumentSession` 的草稿；经 `SceneCodec` 生成和校验候选副本后，才由 `SceneDocumentController` 提交。关联编辑使用 `compile_scene` 一次验证，不能部分应用失败事务。
-- Inspector/画布更改通过模型入口完成，再调用 `EditorWorkspace.mark_map_changed` 统一同步文本、诊断和修改标记。不得绕过现有占位或引用校验。
-- 当前有效模型、待修复草稿和磁盘基线分别管理。同节点文本与 Inspector 的并发修改必须保留冲突，不能静默覆盖。损坏项目恢复必须保留整个场景的原始文本，不能把临时显示用的替代数据当作原文件保存。
+SceneDocument 持有场景，SceneNode.props 恰好包含类型登记的属性。已提交的节点及容器属性被冻结，不能原地写入；只能通过 SceneTransaction 的 `set_value`、`add_node`、`replace_node`、`remove_node` 修改候选副本，经 validate 后提交 SceneEdit。UI 和画布使用 `EditorContext.edit` / `edit_in`，常用操作组合到 SceneOps。失败不改变模型、历史或草稿，无变化不进入历史。
 
-## 模块边界与保存
+SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合；校准窗口同样用事务修改私有草稿。连续控件用「节点 id + 属性名」作为 merge_key，操作结束时封口历史，避免一次拖动产生大量撤销步骤。
 
-- `editor/core` 保存纯数据规则和文件服务，不访问 UI 场景节点。`controllers` 协调跨面板行为；`ui` 定义控件、绑定值并发出操作信号。
-- 静态布局在 `.tscn` 维护，相关脚本与场景相邻。跨模块调用公共接口，不调用其他模块的私有方法。
-- 用户项目文件写入集中在 `ProjectStore`：先验证完整项目、暂存新版本和资源，再原子提交清单。保持外部文件指纹检查，失败保留之前的磁盘版本及未保存内容。
-- 资源引用使用项目相对路径，导入资源保存时复制到项目；禁止覆盖用户的源文件。旧版本和资产未经明确的保留策略不得自动删除。
-- 错误使用结构化诊断：severity、code、message、scene_uid、node_id、file、line、field。Output 可定位，树节点可标红；清空活动日志不清除当前错误。日志通过 `OutputPanel.log_message` 写入。
-- 修改标记由保存基线与草稿比较得出，不能只依赖一个永久置真的布尔值。退出/关闭/重新读取沿用保存、放弃、取消流程，保存失败不能继续关闭。
+## 新增对象类型与属性
 
-## 中心工作区与常驻实例
+1. 在 `editor/core/scene/node_types.gd` 的类型登记中定义类型、唯一允许的 parent 和完整 PropertySpec 列表。给已有类型加属性也修改这里；每项明确 kind、运行时默认值、范围、引用 targets、requires 及 UI 标签 / 分组。
+2. 明确每项属性的 sim：模拟输入设 true，只影响编辑器显示设 false。visible、opacity、color 和 Basemap 的全部属性不导出。requires 指向的属性为空时，该属性仍保存在节点文本中，但 Inspector 禁用且导出省略。
+3. 登记自动接入树的创建菜单、通用 Inspector、NodeCodec、ProjectStorage、SceneExport 和 schema，不复制类型名单或序列化分支。需要跨节点约束时修改 `editor/core/scene/scene_rules.gd`；需要 terrain 预设值时修改 `editor/core/terrain/terrain_presets.gd`。需要新 kind 才扩展 `property_spec.gd` 的编码 / 解码 / 检查及 `ui/components/inspector_property_row.gd/.tscn` 的控件映射。
+4. 只有需要专用编辑体验时才增加 Inspector 分组、MapScene 渲染或 CanvasTool 子类；工具在 `ui/canvas/tools/canvas_tools.gd` 登记，按钮使用静态模板。所有修改仍走事务，控件不持有用户数据副本。
+5. 在 `tests/verify_scene_model.gd`、`verify_node_codec.gd`、`verify_project_storage.gd`、`verify_scene_export.gd` 中补有意义的默认值、往返、拒绝和边界验证；涉及状态 / UI 时补 editor_state 或相应 UI 套件。特别检查 sim / requires、schema 默认值、未知 / 缺失属性、引用、失败后对象身份与历史不变，以及第二次保存字节稳定。
+6. 同步 `docs/scene_format.md`；新增用户操作时更新 README / 开发文档。字段不能只存在于控件或运行时字典，保存不得静默丢失登记数据。
 
-- `ViewportSplit/MainWorkspace` 下的 `CanvasWorkspace(Toolbar + MapView)` 与 `NodeScriptPanel` 必须保持静态常驻。顶部 2D / Script 切换互斥显示，沿用 `ViewportWorkspace.show_2d` / `show_script` 和菜单状态同步。
-- 不得用 `queue_free`、移除 / 重建画布、重复实例化、`set_process(false)` 或 `PROCESS_MODE_DISABLED` 实现 2D / Script 切换。后台画布隐藏但继续 process，保留地图、纹理、相机与选择，resize 与视图适配持续有效。关闭项目后清理用户数据与项目管理页生命周期不受此模式切换约束影响。
-- 进入 Script 必须取消未完成的画布手势和预览，并阻断隐藏画布的鼠标、全局按键与快捷键输入。隐藏 MapView 的输入先检查可见性；Script 模式移除 G / C 菜单 accelerator，回到 2D 恢复。文本编辑的应用、保存和光标操作保持可用。
-- `BottomDock` 独立于中心模式，包含 Output、Validation、Map overview 三个常驻页及条件 Terrain 页。Script 与 Output 必须可同时显示；切模式不得自动调整底部高度、页签或折叠状态。
-- 切换地图在当前中心模式中绑定对应文档，继续按地图保存和恢复视图；删除最后地图或关闭项目必须回到 2D 并清理 Script 上下文和焦点。布局验证覆盖大小窗口、Script 中 resize、相机 / 纹理保留和隐藏输入，不能只检查控件 visible 值。
+新增属性不升节点版本：磁盘读取缺失属性时补登记默认值，每项报 PROPERTY_DEFAULTED warning，文档视为已修改；正常 Script 草稿缺失属性仍拒绝。未知属性始终拒绝。改名、删除、改变含义、收紧范围或新增固定节点属于不兼容变更，应增加 NodeCodec.VERSION，并在属性解码前明确迁移旧外层数据。新增对象类型不影响旧文件。导出有独立版本，只增字段保持版本，读取方忽略未知字段；不兼容变更同步更新导出版本与格式文档，不预建迁移框架。
 
-## 验证
+## 状态与模块边界
 
-数据变更添加有意义的往返、失败不修改和边界验证，覆盖新增字段、跨节点引用与损坏文件修复。UI 更改检查原生输入及大小窗口布局。运行 `./tools/verify.sh`；需要检查原生窗口时运行 `./tools/verify.sh --native`。环境可通过 `SIM_FRONT_GODOT` 指定 Godot 路径。
+- `core/` 只依赖 core 和 Godot 非 UI API，保存数据规则与文件服务。
+- `state/` 持有编辑器状态：EditorContext 管理项目、文档、选择与工具，DocumentSession 管理历史 / 保存点、草稿和磁盘原文，DiagnosticStore 管理诊断，BasemapCache 管理纹理。state 不引用 Control，唯一例外是 EditorActions 判断文本框焦点。
+- `controllers/` 协调公共流程；ProjectController 不引用面板，ScriptController 只使用 setup 传入面板的公共接口。面板 bind(context)，按信号观察并刷新，不互相查找或调用。
+- Workspace 是组装根，持有对话框、动作注册和视图信号转接，不复制模型、草稿、选择或修改标记。相机与坐标显示由 MapView 管理，各文档视图快照保存在 session.view。
+- 布局在 `.tscn` 维护，相关脚本与场景相邻。跨模块及测试只使用公共接口，不访问其他模块以 `_` 开头的成员。快捷键只由 EditorActions 分派，菜单 / 工具栏 / 操作按钮触发同一动作；MapView 只处理画布手势输入。
 
-资源移动保留 `.gd.uid` 并更新 `res://` 引用。生成缓存、截图与测试日志放在 `.godot/`；自动测试使用临时项目，不在仓库的示例项目中保存测试数据。
+## 数据完整性、保存与恢复
+
+场景使用稳定 UUID v4，对象使用稳定 ID。名称不是身份，改名不改变引用或文件关联；引用不用显示名称、数组位置或 UI 路径。JSON 不保存 Texture2D、渲染缓存、相机或交互预览。terrain 的 cells、未加载时保留的当前属性、完整 32 位掩码、引用、校准和显隐必须往返。切换 / 加载种类写入新预设，卸载只清空 kind；缩小网格在同一事务中删除范围外 cells，均可撤销。
+
+有效模型、SourceDrafts 和 disk_texts 分开管理。正常场景的全部草稿作为一个事务应用；同节点文本与 Inspector 的并发修改保留 SOURCE_CONFLICT，不能静默覆盖。带草稿的节点不能被删除或由撤销 / 重做移除。损坏场景只有整场景原文，没有替代模型；用原文叠加草稿整体解码修复，失败保留全部原文。
+
+项目写入集中在 ProjectStorage：复用未变节点文件，为变化节点暂存新版本，再原子替换清单。保留提交前后的外部文件指纹检查；失败保留旧清单及未保存内容。创建地图时导入底图到 `assets/`，引用使用项目相对路径，禁止覆盖源文件。旧版本、失败暂存文件和未使用资产未经明确保留策略不得自动删除。独立导出由 SceneExport 同目录暂存后重命名，导出不标记项目已保存。
+
+修改标记由 history.state_id 与 saved_state、草稿和文档顺序得出。关闭 / 退出沿用保存、放弃、取消；重新读取有修改时先确认，保存失败不能继续关闭。外部变化时，干净项目重新读取，有修改则保留内存内容并报告冲突。
+
+诊断字段为 severity、code、message、scene_uid、node_id、file、line、field；消息面向用户，行号从 1 开始。DiagnosticStore 与 Output 活动日志独立，清空日志不清除诊断；warning 不让树标红且不阻止保存。日志经 context.log_message 信号绑定到 OutputPanel，失败命令通过 output_requested 显示 Output。
+
+## 常驻工作区与输入
+
+`ViewportSplit/MainWorkspace` 下的 CanvasWorkspace（Toolbar + MapView）与 NodeScriptPanel 静态常驻，顶部 2D / Script 互斥显示，使用 ViewportWorkspace.show_2d / show_script 并同步动作状态。不得用 queue_free、移除 / 重建画布、重复实例化、set_process(false) 或 PROCESS_MODE_DISABLED 切换中心模式。隐藏画布继续 process / resize，保留地图、纹理、相机与选择。
+
+进入 Script 先取消画布手势与预览；隐藏 MapView 先检查可见性再处理输入。G / C / Home 通过 canvas 作用域阻断，菜单快捷键只显示、不分派。文本框保留自身撤销，应用与保存动作在文本焦点下可用；模态窗口阻断全局动作。
+
+BottomDock 独立于中心模式，Output、Validation、Map overview 常驻，Terrain 为条件页。Script 与 Output 可同时显示，切模式不改底部高度、页签或折叠状态。切地图保持中心模式并绑定新会话，保存 / 恢复每张地图视图；删除最后地图或关闭项目回到 2D，清理 Script 上下文与焦点。项目管理页和整个项目区域的导航可按各自生命周期清理数据。
+
+## 验证与资源
+
+运行 `./tools/verify.sh`；UI / 输入改动运行 `./tools/verify.sh --native`，窗口控制 / 显示设置改动再加 `--display`。局部开发可指定套件；SIM_FRONT_GODOT 指定 Godot 路径。验证覆盖大小窗口、Script 中 resize、相机 / 纹理保留、隐藏输入和真实控件操作，不只看 visible 值。
+
+测试使用 VerifySuite、UIFixture 的公共 API 与真实输入，失败或脚本报错立即退出对应套件。循环汇总失败项后断言，不为等价数据重复检查。临时项目由夹具创建并清理，不向仓库 fixture 写测试数据；自动测试不输出截图。生成缓存、探针、人工截图和日志放 `.godot/`。
+
+移动资源保留 `.gd.uid` 并更新 res:// 引用，删除脚本一并删除 uid；新增 / 删除测试同步 tools/verify.sh。修改后确认资源导入、必要验证和 git diff --check 通过。

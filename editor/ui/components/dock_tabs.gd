@@ -8,8 +8,7 @@ signal collapsed_changed(collapsed: bool)
 @export var current_index := 0:
 	set(i):
 		current_index = maxi(i, 0) if _pages.is_empty() else clampi(i, 0, _pages.size() - 1)
-		if is_node_ready():
-			_apply_visibility()
+		_apply_visibility.call_deferred()
 var collapsed := false
 var _pages: Array[Control] = []
 var _refresh_pending := false
@@ -22,7 +21,7 @@ func _ready() -> void:
 	_menu_btn.get_popup().id_pressed.connect(set_current_index)
 	_tabs.tab_clicked.connect(_on_tab_clicked)
 	_body.child_entered_tree.connect(_queue_refresh)
-	_body.child_exiting_tree.connect(_queue_refresh)
+	_body.child_exiting_tree.connect(_page_exiting)
 	_refresh_pages()
 
 func _queue_refresh(_child: Node) -> void:
@@ -30,16 +29,25 @@ func _queue_refresh(_child: Node) -> void:
 		_refresh_pending = true
 		_refresh_pages.call_deferred()
 
+func _page_exiting(child: Node) -> void:
+	var index := _pages.find(child)
+	if index >= 0:
+		# Remove cached references before the child can be freed; deferred refresh sees live pages only.
+		_pages.remove_at(index)
+		_tabs.remove_tab(index)
+		if index < current_index: current_index -= 1
+		current_index = clampi(current_index, 0, maxi(_pages.size() - 1, 0))
+	_queue_refresh(child)
+
 func _refresh_pages() -> void:
 	_refresh_pending = false
 	var previous := _pages.duplicate()
 	var selected_page: Control = null
-	if current_index < previous.size() and is_instance_valid(previous[current_index]):
+	if current_index < previous.size():
 		selected_page = previous[current_index]
 	var titles := {}
 	for i in mini(previous.size(), _tabs.tab_count):
-		if is_instance_valid(previous[i]):
-			titles[previous[i]] = _tabs.get_tab_title(i)
+		titles[previous[i]] = _tabs.get_tab_title(i)
 	_pages.clear()
 	for child in _body.get_children():
 		if child is Control:
@@ -77,6 +85,7 @@ func _on_tab_clicked(i: int) -> void:
 func set_current_index(i: int) -> void:
 	current_index = i
 	set_collapsed(false)
+	_apply_visibility()
 	tab_changed.emit(current_index)
 
 func set_collapsed(value: bool) -> void:
@@ -98,14 +107,14 @@ func get_page_index(page: Control) -> int:
 
 func _apply_visibility() -> void:
 	for i in _pages.size():
-		if is_instance_valid(_pages[i]):
-			_pages[i].visible = i == current_index and not collapsed
-	if _body != null:
-		_body.visible = not collapsed
-	if _tabs != null and _tabs.tab_count > 0:
-		_tabs.set_block_signals(true)
-		_tabs.current_tab = -1 if collapsed else current_index
-		_tabs.set_block_signals(false)
+		_pages[i].visible = i == current_index and not collapsed
+	# Export setters run while PackedScene is being assembled; defer and resolve authored children then.
+	$Body.visible = not collapsed
+	var tabs: TabBar = $Strip/HBox/Tabs
+	if tabs.tab_count > 0:
+		tabs.set_block_signals(true)
+		tabs.current_tab = -1 if collapsed else current_index
+		tabs.set_block_signals(false)
 
 func _build_menu() -> void:
 	var popup := _menu_btn.get_popup()
