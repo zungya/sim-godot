@@ -37,6 +37,7 @@ func _ready() -> void:
 		measure_button.set_pressed_no_signal(mode == "measure")
 		offset_button.set_pressed_no_signal(mode == "offset"))
 	measure_tool.started.connect(_on_measurement_started)
+	measure_tool.canceled.connect(_recalculate)
 	measure_tool.finished.connect(_on_measurement_finished)
 	offset_tool.changed.connect(func(offset: Vector2) -> void: _edit_draft(func(tx: SceneTransaction) -> void: tx.set_value("image", "offset", offset)))
 	real_length.text_changed.connect(func(_value: String) -> void: _recalculate())

@@ -39,9 +39,6 @@ func terrain_geometry(item: SceneNode) -> Dictionary:
 		_terrain_geometry[item.id] = {"cells": item.props.cells, "geometry": TerrainGeometry.build(item.props.cells)}
 	return _terrain_geometry[item.id].geometry
 
-func terrain_selection_cell_count() -> int:
-	return maxi(0, view.tool.selection_count())
-
 func _selection_geometry(item: SceneNode) -> Dictionary:
 	if not view.tool.preview_active: return terrain_geometry(item)
 	var cells := view.tool.preview_cells()

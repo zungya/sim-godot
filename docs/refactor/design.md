@@ -897,7 +897,7 @@ Output 与 Validation 的汇总数字统计各自范围内的全部诊断（Outp
 - **控件映射**：bool → CheckBox；int / float → SpinBox；enum → OptionButton；color → `RGBColorEditor`；bitmask32 → `CollisionMaskEditor`；vec2 → 两个 SpinBox；node_ref → 菜单按钮，从文档中列出 `targets` 类型的节点，并提供清除（取代 terrain 专用的事件菜单）；cells → 格子数量加可折叠坐标列表；asset_path / readonly → 只读标签；`percent` 以 0–100% 显示。
 - **`requires`**：属性的 `requires` 所指属性为 `""` 时，该行禁用。terrain 中 `kind == ""` 时种类属性全部禁用，并提示「未加载地形」。
 - **名称输入**：回车或失去焦点时提交；收到 `commit_pending_requested` 时立即提交。
-- **提交正在输入的字段**：收到 `commit_pending_requested` 时，只提交当前有焦点的那个输入框，不对所有数值框调用 `apply()`。SpinBox 的文本只在重绘时刷新：Inspector 隐藏（专注模式、切到别的页签）或同一帧内刚重新绑定时，文本还是旧值，`apply()` 会把旧值写回模型。
+- **提交正在输入的字段**：收到 `commit_pending_requested` 时，只提交正在编辑的那个输入框，不对所有数值框调用 `apply()`。SpinBox 的文本只在重绘时刷新：Inspector 隐藏（专注模式、切到别的页签）或同一帧内刚重新绑定时，文本还是旧值，`apply()` 会把旧值写回模型。数值框用 `get_line_edit().is_editing()` 判断，不用 `has_focus()`：回车之后焦点还留在框里，但已经不在编辑。
 - **数值精度**：
   - 数值框不能改变用户没有编辑的值。vec2 的两个分量各自提交，没有编辑的那个分量取模型中的值，不取另一个数值框显示的值。
   - 浮点数值框按固定小数位显示：步长取 0.0001，箭头的增量另设。步长不能设为 0：SpinBox 会按 16 位小数显示，2.3 显示成 `2.2999999999999998`。
@@ -914,7 +914,7 @@ Output 与 Validation 的汇总数字统计各自范围内的全部诊断（Outp
 - 相机：平移、缩放、适配，以及窗口尺寸变化时的规则（与现在一致）。
 - 导航修饰键、坐标换算、悬停格。
 - 提示栏：工具提示、notice、选区格数。
-- 托管当前工具：不在导航时，把左键手势转发给当前工具。
+- 托管当前工具：不在导航时，把左键手势转发给当前工具。左键松开在 `_input` 里转发，画布内外都只走这一条路径，一次手势只结束一次。
 - `cancel_gestures()`、`capture_view()` / `restore_view()`。
 - 隐藏时用 `is_visible_in_tree()` 阻断输入。
 - 当前文档被编辑（包括撤销 / 重做）时取消未完成的手势；网格行列变化时重新适配视图。
@@ -928,19 +928,30 @@ Output 与 Validation 的汇总数字统计各自范围内的全部诊断（Outp
 
 ```gdscript
 class_name CanvasTool extends RefCounted
+var id: StringName                    # 由 CanvasTools.create 填入
 var view: MapView
 var context: EditorContext            # 校准窗口中为 null
+var active := false                   # 手势进行中；MapView 据此转发拖动、松开和 Esc
+var preview_active := false           # 有选区预览。擦掉全部格子时预览是空集合，但仍然有效
 func hint() -> String
 func cursor() -> Control.CursorShape
 func press(cell: Vector2i, image_point: Vector2) -> void
 func drag(cell: Vector2i, image_point: Vector2) -> void
 func release(cell: Vector2i, image_point: Vector2) -> void
 func cancel() -> void
+func leave_canvas() -> void           # 鼠标离开画布；刷子据此不把离开点和重新进入的点连起来
 func draw(scene: MapScene) -> void
-func preview_cells() -> Dictionary    # 选区预览；无预览时返回空
+func preview_cells() -> Dictionary    # preview_active 为真时的选区预览
+func selection_count() -> int         # 提示栏右侧的「已选 N 格」；不适用时为 -1
 ```
 
-`CanvasTools`：`available_for(node) -> Array[StringName]`（terrain → `select` 加 6 个 terrain 工具；其他 → `select`）；`default_for(node, current)`：当前工具不可用时，terrain 回到 `terrain_brush`，其他回到 `select`；`create(id) -> CanvasTool`。
+`CanvasTools` 是一张登记表，每个工具一条：工厂、适用的节点类型、是否为该类型的默认工具、是否出现在工具栏、名称、图标、提示文字。
+
+- `available_for(node) -> Array[StringName]`：terrain → `select` 加 6 个 terrain 工具；其他 → `select`。
+- `default_for(node, current)`：当前工具不可用时，terrain 回到 `terrain_brush`，其他回到 `select`。
+- `create(id) -> CanvasTool`、`toolbar_ids()`、`title(id)`、`button_info(id)`。
+- 工具栏按钮由登记表生成（按钮模板是 `canvas_tool_button.tscn`），状态栏的工具名称也取自登记表。新增一个工具只需要一个子类加一条登记。
+- 面板里不按工具 id 写判断。「选中的节点隐藏时，哪些工具禁用」这类规则也放进登记表。
 
 | 工具 | 行为 |
 | --- | --- |
@@ -960,6 +971,7 @@ func preview_cells() -> Dictionary    # 选区预览；无预览时返回空
 - 窗口对草稿的每次修改都是一个事务：新建 `SceneTransaction` → `set_value` → `validate()` → `commit()` → 有变化时 `apply(draft)`，不进历史。`MeasureTool` / `OffsetTool` 只把结果回调给窗口。
 - 显示开关跟随表单状态：
   - 测量完成（线段不短于 1 个图片像素）并把两个端点写入草稿后，`measurement_enabled = true`；开始重新测量时置假，进行中的线由 `MeasureTool` 绘制。
+  - 测量被取消（Esc、窗口失焦、开始相机导航）时，`MeasureTool` 通知窗口，窗口回到「尚未测量」的提示文字。之前的测量在开始重新测量时已经清空，不恢复。
   - 点击预览，把行列、`cell_m`、`real_length_m` 写入草稿后，`grid_enabled = true`；重新测量或修改长度时置假。
 - 草稿始终满足第 3.3 节的不变式，确认时不再校验一遍，直接 `map_created(draft, source_path, image)` 交给 `ProjectController.create_map`。
 - 表单、按钮状态与计算规则不变，计算仍由 `GridCalibration.calculate` 完成。

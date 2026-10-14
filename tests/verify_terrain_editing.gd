@@ -92,7 +92,7 @@ func _empty_preview(f: UIFixture) -> void:
 	await f.move(point)
 	f.mouse_button(point, true)
 	await frames()
-	check(view.tool.preview_active and view.tool.preview_cells().is_empty() and view.scene.terrain_selection_cell_count() == 0
+	check(view.tool.preview_active and view.tool.preview_cells().is_empty() and view.tool.selection_count() == 0
 		and f.context.selected_node() == original, "Erasing the last cell shows an empty preview without changing the model")
 	f.mouse_button(point, false)
 	check(f.context.selected_node().props.cells.is_empty() and not view.tool.preview_active, "Release commits the empty selection and clears its preview")
@@ -183,7 +183,7 @@ func _run() -> void:
 	press.pressed = true
 	root.push_input(press, true)
 	await f.move(f.cell_point(view, Vector2i(4, 2)), root, Vector2.ZERO, true)
-	check(f.context.selected_node().props.cells.size() == 13 and view.scene.terrain_selection_cell_count() == 10, "Brush erase previews removals without changing the committed cells")
+	check(f.context.selected_node().props.cells.size() == 13 and view.tool.selection_count() == 10, "Brush erase previews removals without changing the committed cells")
 	press.pressed = false
 	press.position = f.cell_point(view, Vector2i(4, 2))
 	root.push_input(press, true)

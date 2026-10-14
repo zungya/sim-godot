@@ -421,6 +421,7 @@
 
 **范围**
 
+- 阶段 6 验收的小项：`reviews/phase-6.md` 的 Z1–Z4，放在本阶段的第一个提交。
 - Workspace 注册 design.md 8.7 表中的全部动作（`scene.export` 在阶段 8 注册）；Application 注册 `project.close`、`app.quit`。每个动作的 `enabled` / `checked` 按表中的可用条件实现。
 - MenuBarPanel 由动作驱动，包括文字、可用状态、勾选状态和快捷键文本；`MenuBar.set_process_shortcut_input(false)`。
 - 删除 `application.gd._input`、`workspace.gd._unhandled_key_input`、`NodeScriptPanel._on_editor_input` 中的快捷键处理，以及 `window_controller.gd._input` 中的 F10 / F11 处理（改为动作）；删除 `set_workspace_mode` 中增删 G / C accelerator 的代码。
@@ -429,7 +430,8 @@
 
 **验收标准**
 
-- [ ] `grep -rnE "_unhandled_key_input|_shortcut_input|func _input" editor` 只剩 `editor_actions.gd`、`map_view.gd`（相机修饰键、Esc 取消手势与画布外释放）和 `window_controller.gd`（若仍需监听窗口事件，需在报告中说明）。
+- [ ] `reviews/phase-6.md` 的 Z1–Z4 已处理，Z1、Z2 各有测试。
+- [ ] `grep -rnE "_unhandled_key_input|_shortcut_input|func _input" editor` 只剩 `editor_actions.gd`、`map_view.gd`（相机修饰键、Esc 取消手势与左键松开的转发）和 `window_controller.gd`（若仍需监听窗口事件，需在报告中说明）。
 - [ ] 原生输入测试：
   - Script 中按 G / C / Home 不影响画布，Mod+Enter 应用，Mod+S 保存；
   - Script 中 Mod+Z 只撤销文本框内容，不撤销场景；

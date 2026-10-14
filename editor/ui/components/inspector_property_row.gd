@@ -107,10 +107,10 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 
 func commit() -> void:
 	if spec.kind == &"string" and text_edit.has_focus(): _submit_text()
-	elif spec.kind in [&"int", &"float"] and number.get_line_edit().has_focus(): number.apply()
+	elif spec.kind in [&"int", &"float"] and number.get_line_edit().is_editing(): number.apply()
 	elif spec.kind == &"vec2":
 		for control in [x_edit, y_edit]:
-			if control.get_line_edit().has_focus(): control.apply()
+			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
 	_node = null

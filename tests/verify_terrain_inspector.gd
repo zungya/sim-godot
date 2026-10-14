@@ -16,11 +16,12 @@ func _numeric_regressions(f: UIFixture) -> void:
 		if f.context.selected_node().props.priority != 7.0:
 			failures.append(hidden + " input")
 			break
-		priority.get_line_edit().release_focus()
+		if hidden != "same_frame": priority.get_line_edit().release_focus()
 		await f.click(f.workspace.toolbar.tool_buttons.select)
 		if hidden == "focus": f.workspace.toggle_focus_mode()
 		elif hidden == "tab": f.workspace.inspector_dock.set_current_index(1)
 		await frames()
+		if hidden == "same_frame" and not priority.get_line_edit().has_focus(): failures.append("same_frame focus")
 		f.context.undo()
 		var node := f.context.selected_node()
 		var state := f.context.active.history.state_id()

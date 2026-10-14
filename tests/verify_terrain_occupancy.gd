@@ -14,7 +14,7 @@ func _run() -> void:
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
 	var before := f.context.selected_node()
 	await f.drag(view, [Vector2i(6, 8), Vector2i(8, 8)])
-	check(f.context.selected_node() == before and not f.context.is_project_dirty() and not view.tool.active and view.scene.terrain_selection_cell_count() == 0, "A late brush conflict rejects the whole gesture and preserves model/history")
+	check(f.context.selected_node() == before and not f.context.is_project_dirty() and not view.tool.active and view.tool.selection_count() == 0, "A late brush conflict rejects the whole gesture and preserves model/history")
 	check(view.navigation_hint.text.contains("Layer 1") and view.navigation_hint.text.contains("terrain") and not f.workspace.delete_map_dialog.visible, "Rejection identifies the occupant and coordinate without opening dialogs")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_rect)
 	await f.drag(view, [Vector2i(6, 6), Vector2i(9, 9)])

@@ -2,6 +2,7 @@
 class_name MeasureTool extends CanvasTool
 
 signal started
+signal canceled
 signal finished(start: Vector2, end: Vector2)
 var _start := Vector2.ZERO
 var _end := Vector2.ZERO
@@ -30,7 +31,9 @@ func release(cell: Vector2i, image_point: Vector2) -> void:
 	view.scene.queue_redraw()
 
 func cancel() -> void:
+	if not active: return
 	active = false
+	canceled.emit()
 	view.scene.queue_redraw()
 
 func draw(scene: MapScene) -> void:

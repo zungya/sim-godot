@@ -113,15 +113,16 @@ func _cancel_measurement(f: UIFixture, view: MapView) -> void:
 	await f.move(b, window, b - a, true)
 	await frames()
 	var preview_visible := true
+	var pixel := Color.TRANSPARENT
 	if f.native:
-		var pixel := _pixel(window, view, Vector2(100, 50))
+		pixel = _pixel(window, view, Vector2(100, 50))
 		preview_visible = pixel.b > 0.95 and pixel.g > 0.7
 	check(view.tool.active and f.snapshot(view.document) == before and preview_visible,
-		"MeasureTool draws its preview while the entire valid draft stays unchanged")
+		"MeasureTool preview/draft: active=%s unchanged=%s pixel=%s" % [view.tool.active, f.snapshot(view.document) == before, pixel])
 	f.key(KEY_ESCAPE, 0, false, window)
 	f.mouse_button(b, false, window)
 	check(not view.tool.active and f.snapshot(view.document) == before and not view.measurement_enabled
-		and not window.real_length.editable, "Esc cancels measurement without returning endpoints or changing the draft")
+		and not window.real_length.editable and window.message.text.begins_with("请先在底图上测量"), "Esc cancels measurement without returning endpoints or changing the draft")
 	await f.click(window.measure_button)
 	await f.click(window.measure_button)
 	await f.move(a, window)

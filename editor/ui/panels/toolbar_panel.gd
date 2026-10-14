@@ -79,7 +79,7 @@ func _refresh() -> void:
 	var available := CanvasTools.available_for(node)
 	for id in tool_buttons:
 		tool_buttons[id].visible = id in available
-		tool_buttons[id].disabled = node == null or (id != &"select" and not _context.active.document.is_visible(node.id))
+		tool_buttons[id].disabled = not CanvasTools.is_enabled_for(id, node, null if _context.active == null else _context.active.document)
 	if node == null: return
 	set_tool(_context.tool)
 	var size := _context.active.document.grid_size()

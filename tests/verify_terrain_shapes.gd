@@ -20,7 +20,7 @@ func _occupancy(f: UIFixture) -> void:
 	f.workspace.project_controller.save()
 	node = f.context.selected_node()
 	await f.drag(view, [Vector2i(6, 6), Vector2i(8, 8)])
-	check(f.context.selected_node() == node and not f.context.is_project_dirty() and f.workspace.map_view.scene.terrain_selection_cell_count() == 8, "An occupied outline edge rejects the whole gesture and restores its count")
+	check(f.context.selected_node() == node and not f.context.is_project_dirty() and f.workspace.map_view.tool.selection_count() == 8, "An occupied outline edge rejects the whole gesture and restores its count")
 
 func _run() -> void:
 	var size := Vector2i(32, 24)
