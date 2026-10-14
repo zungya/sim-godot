@@ -450,6 +450,7 @@
 
 **范围**
 
+- 阶段 7 验收的小项：`reviews/phase-7.md` 的 V1–V2，放在本阶段的第一个提交。
 - 新增 `editor/core/scene/scene_export.gd`：`encode`、`text`、`save`、`schema`。
 - `ProjectController.export_scene`；Workspace 注册 `scene.export` 并持有导出文件对话框；菜单 Scene → Export 由该动作驱动。
 - 新增 `tools/export_scene.gd` 与 `tools/dump_schema.gd`。
@@ -460,6 +461,7 @@
 
 **验收标准**
 
+- [ ] `reviews/phase-7.md` 的 V1–V2 已处理（不要求新测试）。
 - [ ] 导出包含所有对象类型的文档，结构与 design.md 15.1 一致：
   - 不出现任何 `sim == false` 的属性（`visible`、`opacity`、`color`、Basemap 的属性）；
   - 未加载种类的 terrain 只有 `name`、`kind`、`cells`；

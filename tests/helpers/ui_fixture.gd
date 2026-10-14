@@ -25,7 +25,8 @@ func start(with_map := true, size := Vector2i(320, 240)) -> void:
 	if native and OS.get_name() == "macOS":
 		var activation: Array = []
 		var script := "ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(%d).activateWithOptions(3);" % OS.get_process_id()
-		assert(OS.execute("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], activation, true) == 0, "Cannot activate the native Godot test application")
+		var activation_result := OS.execute("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], activation, true)
+		assert(activation_result == 0, "Cannot activate the native Godot test application")
 		suite.root.grab_focus()
 	application = load("res://editor/application.tscn").instantiate()
 	suite.root.add_child(application)

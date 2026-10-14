@@ -51,7 +51,7 @@ func _enter_project(project: Dictionary) -> void:
 	%ProjectPath.text = project.path
 	%ProjectPath.tooltip_text = project.path
 	get_window().title = "%s — sim-front" % project.name
-	%BackButton.grab_focus()
+	get_viewport().gui_release_focus()
 
 func request_project_manager() -> void:
 	_request_transition("close")

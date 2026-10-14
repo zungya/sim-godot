@@ -783,16 +783,24 @@ func clear() -> void
 
 ```gdscript
 signal state_changed
+signal triggered(id: StringName)    # 每执行一次动作发出一次；测试据此核对一次按键只执行一次
 func add(id: StringName, callable: Callable, shortcut: Shortcut = null, scope := &"global",
-	enabled := Callable(), checked := Callable(), text_safe := false) -> void
+	enabled := Callable(), checked := Callable(), text_safe := false, title := "") -> void
+func has(id) -> bool                # 菜单绑定时区分还没有注册的动作（Application 后注册的、阶段 8 的导出）
 func trigger(id: StringName) -> bool
 func is_enabled(id) -> bool
 func is_checked(id) -> bool
+func title(id) -> String            # 菜单文字
+func shortcut_for(id) -> Shortcut   # 菜单项上显示的快捷键
 func shortcut_text(id) -> String
 func refresh() -> void
+static func key_shortcut(key: Key, primary := false, shift := false) -> Shortcut   # primary：macOS 为 Command，其他为 Ctrl
 var scope_active: Callable     # (scope) -> bool，由 workspace 提供
 var blocked: Callable          # () -> bool，任一模态窗口打开时为 true
 ```
+
+- 菜单项与动作的对应关系写在 PopupMenu 节点的 `metadata/actions` 里（菜单项 id → 动作 id）。菜单文字、可用、勾选和快捷键显示都取自动作。
+- `EditorActions` 节点的 `process_mode` 为 ALWAYS。项目管理页显示时工作区被禁用，退出和窗口模式的快捷键仍要可用。
 
 - 全部快捷键都由 `EditorActions._input` 一处处理。顺序：`blocked()` 为真则忽略 → 找到匹配的动作 → 焦点在 `LineEdit` / `TextEdit` 且动作 `text_safe == false` 时忽略 → `scope_active(scope)` 为假时忽略 → `enabled` 为假时忽略 → 触发并标记事件已处理。
 - 作用域：`global`；`canvas` 仅在中心为 2D 时；`script` 仅在中心为 Script 时。作用域只影响快捷键；菜单项是否可用只由 `enabled` 决定。
