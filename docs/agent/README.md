@@ -1,8 +1,8 @@
 # 代理交接索引
 
-[文档导航](../README.md) · [共享协作流程](../../.agents/skills/sim-front-workflow/SKILL.md) · [历史迁移明细](../refactor/README.md)
+[文档导航](../README.md) · [共享协作流程](../../.agents/skills/sim-front-workflow/SKILL.md)
 
-需求记录、执行计划、汇报、返工和验收文件统一在日期目录。新记录按写入当日的用户时区归档；本次迁入的旧重构记录按首次纳入 Git 的日期归档，见迁移明细。流程规则与模板以共享 skill 为准。
+需求记录、执行计划、汇报、返工和验收文件统一在日期目录。新记录按写入当日的用户时区归档；旧重构记录按首次纳入 Git 的日期归档，来源见[清理汇报中的归档表](2026-10-14/013-project-cleanup-execution.md#重构归档来源)。流程规则与模板以共享 skill 为准。
 
 ## 当前任务
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | project-workflow：建立协作流程 | [Codex 执行汇报](2026-10-14/001-project-workflow-execution.md) | 实现完成，待 Claude Code 验收 |
 | document-organization：文档整理 | [Codex 执行汇报](2026-10-14/012-document-organization-execution.md) | 整理完成，待 Claude Code 验收 |
+| project-cleanup：清理重构残留 | [Codex 执行汇报](2026-10-14/013-project-cleanup-execution.md) | 清理完成，待 Claude Code 验收 |
 
 ## 历史任务：refactor
 

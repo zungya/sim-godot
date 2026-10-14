@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [场景格式](scene_format.md) · [后续规划](roadmap.md)
 
-遵循 [AGENTS.md](../AGENTS.md)。先读静态场景，再从 EditorContext / controller 找公开操作入口；数据、UI 和文件边界见[架构](architecture.md)。正式使用与扩展说明见[文档导航](README.md)；重构设计、实施报告与验收记录已按日期归档，见[代理交接索引](agent/README.md)和[原路径迁移表](refactor/README.md)。
+遵循 [AGENTS.md](../AGENTS.md)。先读静态场景，再从 EditorContext / controller 找公开操作入口；数据、UI 和文件边界见[架构](architecture.md)。正式使用与扩展说明见[文档导航](README.md)，任务计划、汇报与历史验收记录见[代理交接索引](agent/README.md)。
 
 需求与任务交接遵循 [sim-front-workflow](../.agents/skills/sim-front-workflow/SKILL.md)：Claude PM 讨论并交付计划，用户授权后 Codex 执行，Claude Code 验收或给出返工计划。新交接记录统一放 docs/agent/用户时区当日目录，按作者和动作提交 Git。Claude 入口见 [CLAUDE.md](../CLAUDE.md)。
 

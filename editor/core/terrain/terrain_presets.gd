@@ -1,4 +1,4 @@
-## Default templates for each group's cell terrain attributes; groups edit copies.
+## Property overrides applied when a terrain node loads or changes kind.
 class_name TerrainPresets
 extends RefCounted
 
