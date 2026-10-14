@@ -8,7 +8,7 @@
 
 涉及需求、计划、执行、验收或返工时，使用 [sim-front-workflow](.agents/skills/sim-front-workflow/SKILL.md)。默认 Claude 与用户讨论需求并写计划，Codex 执行 / 返工，Claude Code 审查 / 验收并可按流程自行修复；用户明确指定的分工与授权优先。
 
-所有实际交接 Markdown 放 `docs/agent/YYYY-MM-DD/`，每次交付提交 Git，标题用 `[Claude][plan / rework-plan / fix / review]` 或 `[Codex][execute / rework / review]` 加任务 ID 和具体动作。按 skill 保留计划版本、真实提交范围、问题 ID 和实际作者，不自动发送跨聊天消息。当前用户已经明确授权的实现步骤继续执行，无需反复确认。
+所有实际交接 Markdown 放 `docs/agent/YYYY-MM-DD/`，每次交付提交 Git，标题用 `[Claude][plan / rework-plan / fix / review]` 或 `[Codex][execute / rework / review]` 加任务 ID 和具体动作。按 skill 记录交接时的计划提交、真实提交范围、问题 ID 和实际作者，不自动发送跨聊天消息；记录交接前可原地修改，交接后冻结。当前用户已经明确授权的实现步骤继续执行，无需反复确认。
 
 ## 边界校验与模型
 
