@@ -13,7 +13,7 @@
 | bool | true / false |
 | int | 整数；满足登记的 min / max，exclusive_min=true 时必须大于 min |
 | float | 有限数值；满足 min / max / exclusive_min |
-| string | 单行名称，1–256 个 Unicode 字符，不含换行或回车；去掉首尾空白后不能为空 |
+| string | 单行名称，长度为 1–256 个 Unicode 码位，不含 U+000A（换行）或 U+000D（回车）；裁剪首尾码位不大于 U+0020 的字符后不能为空 |
 | enum | 字符串，严格属于 options，空字符串只有登记允许时才合法 |
 | vec2 | 恰好两个数值组成的 [x, y]，每个分量满足有限数值及登记范围；运行时为 32 位浮点 |
 | size | 恰好两个整数组成的 [w, h]，每个分量为 1–2147483647 |
@@ -24,6 +24,8 @@
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
 
 整数按整数类型读取；浮点数组的 1.0 仍是合法数值。cells 的网格边界和 node_ref 的存在 / 类型检查属于场景约束，不能只检查属性自身。color 的透明程度由独立 opacity 表达。
+
+名称长度按 Unicode 码位计算，不按 UTF-16 代码单元或显示字形计算，例如一个 emoji 码位计为 1。首尾裁剪范围是 U+0000–U+0020，包含 ASCII 控制字符、制表符与空格；仅用于判断名称是否为空，不是各语言通用的 Unicode 空白集合。只含 U+0001 的名称被拒绝，只含 U+00A0 或 U+3000 的名称合法；不要直接用 Python str.strip() 或 JavaScript String.length 代替这两项规则。U+000A / U+000D 无论位于名称何处都拒绝。
 
 规范文本由 NodeCodec.write 输出：tab 缩进、末尾一个换行，键按登记顺序；纯数字数组一行，其他数组每项一行，空数组 / 对象为 [] / {}。cells 按 y、x 排序。vec2 / color 使用能读回同一 float32 分量的十进制表示，例如 [0.1, -12.25]；整数不带小数部分，标量浮点带小数点或指数。JSON 键顺序用于稳定保存，读取方不应把它当作身份。
 
@@ -40,7 +42,10 @@
 		"name": "terrain",
 		"visible": true,
 		"kind": "wall_preset",
-		"cells": [[1, 1], [2, 1]],
+		"cells": [
+			[1, 1],
+			[2, 1]
+		],
 		"opacity": 1.0,
 		"color": [0.5, 0.5, 0.5],
 		"collision_layer": 2,
@@ -172,7 +177,10 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 			"properties": {
 				"name": "wall",
 				"kind": "wall_preset",
-				"cells": [[1, 1], [2, 1]],
+				"cells": [
+					[1, 1],
+					[2, 1]
+				],
 				"collision_layer": 2,
 				"collision_mask": 0,
 				"priority": 1.0,

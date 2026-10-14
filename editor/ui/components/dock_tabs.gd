@@ -11,36 +11,25 @@ signal collapsed_changed(collapsed: bool)
 		_apply_visibility.call_deferred()
 var collapsed := false
 var _pages: Array[Control] = []
-var _refresh_pending := false
-@onready var _body: PanelContainer = $Body
-@onready var _tabs: TabBar = $Strip/HBox/Tabs
+var _body: PanelContainer
+var _tabs: TabBar
 @onready var _menu_btn: MenuButton = $Strip/HBox/MenuBtn
+
+func _enter_tree() -> void:
+	_body = $Body
+	_tabs = $Strip/HBox/Tabs
+	_body.child_order_changed.connect(_refresh_pages)
+
+func _exit_tree() -> void:
+	_body.child_order_changed.disconnect(_refresh_pages)
 
 func _ready() -> void:
 	_menu_btn.about_to_popup.connect(_build_menu)
 	_menu_btn.get_popup().id_pressed.connect(set_current_index)
 	_tabs.tab_clicked.connect(_on_tab_clicked)
-	_body.child_entered_tree.connect(_queue_refresh)
-	_body.child_exiting_tree.connect(_page_exiting)
 	_refresh_pages()
 
-func _queue_refresh(_child: Node) -> void:
-	if not _refresh_pending:
-		_refresh_pending = true
-		_refresh_pages.call_deferred()
-
-func _page_exiting(child: Node) -> void:
-	var index := _pages.find(child)
-	if index >= 0:
-		# Remove cached references before the child can be freed; deferred refresh sees live pages only.
-		_pages.remove_at(index)
-		_tabs.remove_tab(index)
-		if index < current_index: current_index -= 1
-		current_index = clampi(current_index, 0, maxi(_pages.size() - 1, 0))
-	_queue_refresh(child)
-
 func _refresh_pages() -> void:
-	_refresh_pending = false
 	var previous := _pages.duplicate()
 	var selected_page: Control = null
 	if current_index < previous.size():

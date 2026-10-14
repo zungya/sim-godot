@@ -51,8 +51,32 @@ func _find_file(it: TreeItem, path: String) -> TreeItem:
 			return found
 	return null
 
+func _dock_snapshot(dock: DockTabs) -> Dictionary:
+	var tabs: TabBar = dock.get_node("Strip/HBox/Tabs")
+	var titles := PackedStringArray()
+	for index in tabs.tab_count: titles.append(tabs.get_tab_title(index))
+	return {"count": dock.get_page_count(), "titles": titles, "index": dock.current_index,
+		"selected": dock.get_page(dock.current_index), "tab": tabs.current_tab, "collapsed": dock.collapsed}
+
+func _dock_reentry() -> void:
+	var failed := PackedStringArray()
+	for scene in ["bottom_dock", "inspector_dock"]:
+		var dock: DockTabs = load("res://editor/ui/docks/" + scene + ".tscn").instantiate()
+		root.add_child(dock)
+		dock.set_current_index(1)
+		await frames(2)
+		var before := _dock_snapshot(dock)
+		root.remove_child(dock)
+		await frames(2)
+		root.add_child(dock)
+		await frames(2)
+		if _dock_snapshot(dock) != before: failed.append(scene)
+		dock.free()
+	check(failed.is_empty(), "Dock reentry preserves page count, titles and selection: " + str(failed))
+
 func _init() -> void:
 	_verify_resources("res://")
+	await _dock_reentry()
 	var workspace: EditorWorkspace = load("res://editor/workspace.tscn").instantiate()
 	var paths := {}
 	_authored_paths(workspace, ".", paths)
@@ -117,6 +141,10 @@ func _init() -> void:
 	workspace.bottom_dock.get_node("Body").remove_child(page)
 	page.free()
 	workspace.bottom_dock.set_current_index(0)
+	check(workspace.bottom_dock.get_page_count() == 3, "Removing and immediately freeing a page refreshes the dock synchronously")
+	page = VBoxContainer.new()
+	workspace.bottom_dock.get_node("Body").add_child(page)
+	page.free()
+	check(workspace.bottom_dock.get_page_count() == 3, "Freeing an attached page immediately removes its cached reference")
 	await frames()
-	check(workspace.bottom_dock.get_page_count() == 3, "Immediate page deletion is safe before the deferred dock refresh")
 	finish("Project")

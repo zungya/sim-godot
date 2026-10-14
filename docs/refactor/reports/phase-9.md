@@ -119,3 +119,16 @@ Godot 4.7.2 / macOS / Forward+。最终 `./tools/verify.sh --native`：**28 组 
 ## 遗留问题
 
 没有已知阶段 9 阻塞项。阶段实施结束，提交并标记 refactor-p9，等待最终验收；对象放置与仿真等后续能力见 roadmap。
+
+## 返工
+
+按 reviews/phase-9.md 用一个返工提交处理 R1、R2，包含验收方的 design.md / phases.md 修订和阶段 9 验收记录，重新打 refactor-p9 标签。
+
+- R1：DockTabs 改为同步响应 Body.child_order_changed，页面新增、移除或释放后立即刷新，不再把 child_exiting_tree 当作页面删除。监听在 _enter_tree 连接、_exit_tree 解除；整个停靠区移出场景树不修改页面缓存、标题或当前页，重新进入恢复监听。这个配对同时避免控件销毁时回调访问正在拆除的 Body / Strip，没有恢复生命周期守卫。
+- R1 回归：project 套件将 bottom_dock 与 inspector_dock 选中第二页、移出场景树、再放回，汇总核对页数、标题、当前索引与选中控件、TabBar 当前页及折叠状态。原有增页 / queue_free / 移除后立即释放继续检查，立即删除改为同步断言，并补直接释放仍附着页面的回归。
+- R2：节点文本及导出两个示例用 NodeCodec.text / SceneExport.text 实际生成结果替换，cells 每个坐标一行，逐字节相等；数据值保持不变。名称规则明确长度按 Unicode 码位计算，首尾裁剪仅限 U+0000–U+0020，U+000A / U+000D 在任意位置拒绝，并说明 U+0001、U+00A0、U+3000 及 UTF-16 长度的差别。
+- 文档探针验证两个规范示例字节、ASCII 控制字符与两类 Unicode 空白、emoji 的 256 / 257 码位边界、换行 / 回车拒绝；76 个本地链接及锚点有效，JSON 示例可解析，正式文档旧标识扫描无结果。
+- 验证：局部 project / terrain_panel / map_tabs / node_document_ui 为 2775 / 19 / 13 / 25 checks，全 PASS。最终 `./tools/verify.sh --native` 的 28 组 headless / 17 组 native 全 PASS，合计 **5491 / 1066 checks，0 failures**；project 比返工前增加 2 项，其余套件检查数不变。逐项审计本次日志，无 SCRIPT ERROR / ERROR，git diff --check 通过；仍无窗口控制 / 显示设置改动，不另跑 --display。
+- 首次直接连接结构信号的导入验证在销毁时失败并退出，补齐监听的连接 / 解除流程后导入和全部测试通过。最终日志、规范输出与文档探针在 `.godot/phase9-rework/`；自动测试没有输出截图或向 fixture 写项目。
+
+R1、R2 已完成，等待验收方核对这两项。
