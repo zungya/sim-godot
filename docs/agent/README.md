@@ -8,7 +8,7 @@
 
 | 任务 | 最新交接 | 状态 |
 | --- | --- | --- |
-| project-workflow：建立协作流程 | [Claude Code 验收单](2026-10-14/014-project-workflow-review.md) | 验收通过 |
+| project-workflow：建立协作流程 | [Claude 修复记录](2026-10-14/017-project-workflow-claude-fix.md) | 验收通过；已补充索引维护规则 |
 | document-organization：文档整理 | [Claude Code 验收单](2026-10-14/015-document-organization-review.md) | 验收通过 |
 | project-cleanup：清理重构残留 | [Claude Code 验收单](2026-10-14/016-project-cleanup-review.md) | 验收通过 |
 
