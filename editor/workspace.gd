@@ -23,6 +23,7 @@ signal discard_project_requested
 @onready var grid_init_window: GridInitWindow = $GridInitWindow
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
+@onready var export_dialog: FileDialog = $ExportDialog
 var _focus_mode := false
 
 func _ready() -> void:
@@ -75,9 +76,11 @@ func _wire() -> void:
 	tree_panel.context_action_requested.connect(func(_id: String, action: String) -> void:
 		actions.trigger({"delete_map": &"map.delete", "resize_grid": &"grid.resize"}[action]))
 	delete_map_dialog.confirmed.connect(func() -> void: project_controller.delete_map(context.active))
+	export_dialog.file_selected.connect(func(path: String) -> void: project_controller.export_scene(context.active, path))
 	context.active_document_changed.connect(func() -> void:
 		grid_size_dialog.hide()
 		delete_map_dialog.hide()
+		export_dialog.hide()
 		actions.refresh())
 	context.project_changed.connect(_project_changed)
 	context.documents_changed.connect(actions.refresh)
@@ -101,6 +104,10 @@ func show_new_map_dialog() -> void:
 func _delete_map() -> void:
 	delete_map_dialog.dialog_text = "删除地图「%s」？\n底图文件将保留。" % context.active.display_name()
 	delete_map_dialog.popup_centered()
+
+func _export_scene() -> void:
+	export_dialog.current_file = context.active.display_name().validate_filename() + ".simscene.json"
+	export_dialog.popup_centered()
 
 func _show_map_info() -> void:
 	var session := context.active
@@ -148,6 +155,7 @@ func _register_actions() -> void:
 	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", project, Callable(), false, "New Map…")
 	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null, Callable(), false, "Delete Map…")
 	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", normal, Callable(), false, "Resize Grid…")
+	actions.add(&"scene.export", _export_scene, EditorActions.key_shortcut(KEY_E, true), &"global", normal, Callable(), true, "Export Scene…")
 	actions.add(&"edit.undo", context.undo, EditorActions.key_shortcut(KEY_Z, true), &"global",
 		func() -> bool: return normal.call() and context.active.history.can_undo(), Callable(), false, "Undo")
 	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",

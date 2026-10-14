@@ -70,8 +70,9 @@ func decode(json_value: Variant) -> Variant:
 
 func encode(value: Variant) -> Variant:
 	match kind:
-		&"vec2", &"size": return [value.x, value.y]
-		&"color": return [value.r, value.g, value.b]
+		&"vec2": return [_component(value.x), _component(value.y)]
+		&"size": return [value.x, value.y]
+		&"color": return [_component(value.r), _component(value.g), _component(value.b)]
 		&"cells":
 			var cells: Array = value.keys()
 			cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
@@ -79,6 +80,17 @@ func encode(value: Variant) -> Variant:
 			for cell in cells: result.append([cell.x, cell.y])
 			return result
 	return value
+
+static func _component(value: float) -> float:
+	if value == 0.0: return value
+	var exponent := floori(log(abs(value)) / log(10.0))
+	var mantissa := value / pow(10.0, exponent)
+	var candidate := value
+	# Nine significant digits always round-trip a float32; start at six for readable text.
+	for digits in range(6, 10):
+		candidate = (String.num(mantissa, digits - 1) + "e%d" % exponent).to_float()
+		if Vector2(candidate, 0).x == value: break
+	return candidate
 
 func check(value: Variant) -> String:
 	var issue := check_error(value)

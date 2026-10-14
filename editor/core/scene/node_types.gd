@@ -29,6 +29,9 @@ static var _registry := _build()
 static func props(type: StringName) -> Array[PropertySpec]:
 	return _registry[type]
 
+static func types() -> PackedStringArray:
+	return PackedStringArray(_registry.keys())
+
 static func spec(type: StringName, name: String) -> PropertySpec:
 	for property in props(type):
 		if property.name == name: return property

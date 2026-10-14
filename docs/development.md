@@ -4,17 +4,25 @@
 
 后续实现遵循项目根目录的 [AGENTS.md 开发约定](../AGENTS.md)，新增节点和属性必须完整接入文本、Inspector、校验与持久化。
 
-## 重构阶段 7
+## 重构阶段 8
 
 当前应用全面使用 `SceneDocument`、[EditorContext](../editor/state/editor_context.gd)、[ProjectController](../editor/controllers/project_controller.gd) 和 `ProjectStorage`。Workspace 只负责组装；各面板自行绑定 context。Inspector 按注册表生成属性行，画布笔划与文本应用经过事务并可撤销。旧核心模块及 v1 工作区 fixture 已删除。下面仍有旧实现的扩展说明，最终文档整理属于阶段 9；重构期间以 [design.md](refactor/design.md) 与 [phases.md](refactor/phases.md) 为准。
 
-运行 `./tools/verify.sh --native --display` 验证本阶段全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。迁移覆盖见 [阶段 4 报告](refactor/reports/phase-4.md)，损坏恢复与诊断验证见 [阶段 5 报告](refactor/reports/phase-5.md)，工具拆分与 Y1–Y6 回归见 [阶段 6 报告](refactor/reports/phase-6.md)，动作、快捷键及 Z1–Z4 回归见 [阶段 7 报告](refactor/reports/phase-7.md)。
+运行 `./tools/verify.sh --native` 验证本阶段全部套件。UI / 集成检查使用公共 API 与真实输入，保留竖切 `workspace_slice`；不输出截图。迁移覆盖见 [阶段 4 报告](refactor/reports/phase-4.md)，损坏恢复与诊断验证见 [阶段 5 报告](refactor/reports/phase-5.md)，工具拆分与 Y1–Y6 回归见 [阶段 6 报告](refactor/reports/phase-6.md)，动作、快捷键及 Z1–Z4 回归见 [阶段 7 报告](refactor/reports/phase-7.md)，导出与 schema 见 [阶段 8 报告](refactor/reports/phase-8.md)。
 
 F5 预览通过 controller 创建 v2 文档，默认项目根目录是 `user://workspace_preview_v2`；自动测试覆盖为临时目录，不向仓库 fixture 保存。正常与损坏文档均可编辑 Script 草稿；损坏文档使用整场景磁盘原文叠加草稿修复，放弃恢复原文。Validation 显示项目及当前场景诊断，按节点分组并定位；底图加载失败保留有效文档与网格。
 
 画布工具集中在 [CanvasTools](../editor/ui/canvas/tools/canvas_tools.gd) 注册，新增工具只需子类与登记项；按钮、名称、可用范围和默认规则由注册表提供。MapView 负责相机、输入路由和提示，工具负责手势；校准工具把结果回调给窗口，由窗口事务修改私有草稿。
 
 菜单、工具栏、Script 操作按钮与快捷键共享 [EditorActions](../editor/state/editor_actions.gd)。Workspace 注册项目 / 文档 / 视图 / 工具动作，Application 注册关闭与退出；仅 EditorActions 分派快捷键。文本框保留自己的撤销，模态窗口阻断全局动作，窗口显示动作在项目管理页也可用。
+
+Scene → Export Scene 或 Mod+E 导出当前有效场景为 `.simscene.json`。导出前应用当前场景的草稿，失败则中止；导出不保存项目。文件仅包含模拟数据，格式见 [design.md 第 15 节](refactor/design.md#15-场景导出对外契约)。命令行读取磁盘项目，可列出场景或按 uid / 唯一名称导出；schema 工具加 `--no-header` 后标准输出是可直接解析的 JSON。
+
+```sh
+godot --headless --path . -s res://tools/export_scene.gd -- /absolute/project
+godot --headless --path . -s res://tools/export_scene.gd -- /absolute/project scene-uid /absolute/output.simscene.json
+godot --headless --no-header --path . -s res://tools/dump_schema.gd > schema.json
+```
 
 ## 修改入口
 

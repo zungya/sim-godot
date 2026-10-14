@@ -140,6 +140,22 @@ func create_map(draft: SceneDocument, source_path: String) -> bool:
 func delete_map(session: DocumentSession) -> void:
 	_context.remove_document(session)
 
+func export_scene(session: DocumentSession, path: String) -> bool:
+	_context.commit_pending_requested.emit()
+	if not session.drafts.is_empty():
+		var errors := _context.apply_drafts(session)
+		if not errors.is_empty():
+			_context.notice.emit(errors[0].message)
+			_context.output_requested.emit()
+			return false
+	var message := SceneExport.save(session.document, path)
+	if not message.is_empty():
+		_context.log_message.emit(message, &"error")
+		_context.notice.emit(message)
+		return false
+	_context.log_message.emit("场景已导出 · " + path, &"info")
+	return true
+
 func _external(uid: String, id: String, relative: String) -> Diagnostic:
 	var issue := Diagnostic.create("EXTERNAL_CHANGE", "项目文件已被外部修改，请重新读取后再保存。", id)
 	issue.scene_uid = uid

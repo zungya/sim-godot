@@ -1,0 +1,219 @@
+extends VerifySuite
+
+func _init() -> void: call_deferred("_run")
+
+func _edit(doc: SceneDocument, build: Callable) -> void:
+	var tx := SceneTransaction.new(doc, "Export fixture")
+	build.call(tx)
+	var errors := tx.validate()
+	check(errors.is_empty(), "Valid export fixture: " + (errors[0].message if not errors.is_empty() else ""))
+	var edit := tx.commit()
+	if edit != null: edit.apply(doc)
+
+func _document(path: String) -> SceneDocument:
+	var doc := SceneDocument.create("全部类型", path, Vector2i(32, 24), Vector2.ZERO, Vector2(16, 0), 8.0, 2.0, 8, 6)
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		for fixed in NodeTypes.FIXED_NODES:
+			for type in NodeTypes.item_types_for(fixed.id): tx.add_node(fixed.id, type)
+		tx.add_node("staticEntity", &"terrain"))
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
+		tx.set_value("terrain", "collision_layer", 1 << 31)
+		tx.set_value("terrain", "collision_mask", 4294967295)
+		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true})
+		SceneOps.set_terrain_kind(tx, "terrain_2", "ground_preset")
+		tx.set_value("terrain_2", "cells", {Vector2i(1, 1): true})
+		tx.set_value("terrain_2", "priority", 7.0)
+		SceneOps.set_terrain_kind(tx, "terrain_2", "")
+		SceneOps.set_visible(tx, "terrain", false)
+		SceneOps.set_visible(tx, "map", false))
+	return doc
+
+func _structure(doc: SceneDocument) -> void:
+	var encoded := SceneExport.encode(doc)
+	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "nodes"] and encoded.format == "sim-scene"
+		and encoded.version == 1 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
+	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
+	var expected_ids := PackedStringArray()
+	for id in doc.ids():
+		if NodeTypes.is_item_type(doc.node(id).type): expected_ids.append(id)
+	var actual_ids := PackedStringArray()
+	var bad := PackedStringArray()
+	for node in encoded.nodes:
+		actual_ids.append(node.id)
+		var original := doc.node(node.id)
+		var keys: Array = []
+		for spec in NodeTypes.props(original.type):
+			if spec.sim and (spec.requires.is_empty() or original.props[spec.requires] != ""):
+				keys.append(spec.name)
+		if node.keys() != ["id", "type", "parent", "properties"] or node.type != String(original.type) or node.parent != original.parent or node.properties.keys() != keys:
+			bad.append(node.id)
+	check(actual_ids == expected_ids and bad.is_empty(), "Every registered object uses exactly the sim/requires properties, in document/spec order: " + str(bad))
+	var terrain: Dictionary = encoded.nodes[0].properties
+	check(terrain.collision_layer == 1 << 31 and terrain.collision_mask == 4294967295 and terrain.destroy_event_trigger == "eventTrigger"
+		and terrain.cells == [[1, 1], [7, 5]], "Hidden loaded terrain retains 32-bit masks, stable references and sorted coordinates")
+	check(encoded.nodes.back().properties == {"name": "terrain (2)", "kind": "", "cells": [[1, 1]]}, "Unloaded terrain exports only name, kind and cells despite retained attributes")
+	var text := SceneExport.text(doc)
+	check(StrictJson.parse(text).ok and StrictJson.parse(text).value == encoded and text == SceneExport.text(doc), "Export parses strictly and is byte stable")
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		SceneOps.set_visible(tx, "map", true)
+		SceneOps.set_visible(tx, "terrain", true)
+		tx.set_value("terrain", "color", Color(0.1, 0.2, 0.3))
+		tx.set_value("terrain", "opacity", 0.3)
+		tx.set_value("image", "offset", Vector2(-12.25, 0.1)))
+	check(SceneExport.text(doc) == text, "Visibility, color, opacity and Basemap edits do not affect export bytes")
+
+func _float32() -> void:
+	var vector := NodeTypes.spec(&"Basemap", "offset")
+	var color := NodeTypes.spec(&"terrain", "color")
+	check(NodeCodec.write(vector.encode(Vector2(0.1, -12.25))) == "[0.1, -12.25]\n"
+		and NodeCodec.write(color.encode(Color(0.1, 0.2, 0.3))) == "[0.1, 0.2, 0.3]\n", "Common float32 components keep readable decimals")
+	var bits := PackedByteArray()
+	bits.resize(4)
+	var random := RandomNumberGenerator.new()
+	random.seed = 8026
+	var cases: Array = [0, 0x80000000, 1, 0x80000001, 0x007fffff, 0x00800000, 0x7f7fffff, 0xff7fffff]
+	for index in 4096: cases.append(random.randi())
+	var bad := PackedStringArray()
+	for raw in cases:
+		bits.encode_u32(0, raw)
+		var value := bits.decode_float(0)
+		if not is_finite(value): continue
+		var first := NodeCodec.write(vector.encode(Vector2(value, -value)))
+		var parsed := StrictJson.parse(first)
+		if not parsed.ok:
+			bad.append("%x parse" % raw)
+			continue
+		var decoded := Vector2(parsed.value[0], parsed.value[1])
+		if decoded != Vector2(value, -value) or NodeCodec.write(vector.encode(decoded)) != first: bad.append("%x vector" % raw)
+		var component := absf(value)
+		if component <= 1.0:
+			var rgb := Color(component, 0.1, 1.0)
+			var text := NodeCodec.write(color.encode(rgb))
+			var result: Variant = color.decode(StrictJson.parse(text).value)
+			if result != rgb or NodeCodec.write(color.encode(result)) != text: bad.append("%x color" % raw)
+	check(bad.is_empty(), "4096 deterministic random float32 values plus zero/subnormal/normal extrema round-trip byte-stably: " + str(bad))
+
+func _schema() -> void:
+	var value := SceneExport.schema()
+	var fixed_nodes: Array = []
+	for fixed in NodeTypes.FIXED_NODES: fixed_nodes.append({"id": fixed.id, "type": String(fixed.type), "parent": fixed.parent})
+	check(value.format == "sim-schema" and value.node_version == NodeCodec.VERSION and value.export_version == SceneExport.VERSION
+		and value.fixed_nodes == fixed_nodes and PackedStringArray(value.types.keys()) == NodeTypes.types(), "Schema covers every fixed and object type with independent versions")
+	var bad := PackedStringArray()
+	for type in NodeTypes.types():
+		var descriptor: Dictionary = value.types[type]
+		if descriptor.parent != (NodeTypes.item_parent(type) if NodeTypes.is_item_type(type) else ""): bad.append(type + " parent")
+		var names := PackedStringArray()
+		for property in descriptor.properties:
+			names.append(property.name)
+			var spec := NodeTypes.spec(type, property.name)
+			if property.kind != String(spec.kind) or property.sim != spec.sim or spec.decode(property.default) != spec.default:
+				bad.append(type + "." + property.name + " default")
+			var optional := {}
+			if is_finite(spec.min_value): optional["min"] = spec.min_value
+			if is_finite(spec.max_value): optional["max"] = spec.max_value
+			if spec.exclusive_min: optional["exclusive_min"] = true
+			if not spec.options.is_empty(): optional["options"] = Array(spec.options)
+			if not spec.targets.is_empty(): optional["targets"] = Array(spec.targets)
+			if not spec.requires.is_empty(): optional["requires"] = spec.requires
+			var actual: Dictionary = property.duplicate()
+			for key in ["name", "kind", "default", "sim"]: actual.erase(key)
+			if actual != optional: bad.append(type + "." + property.name + " constraints")
+		var expected := PackedStringArray()
+		for spec in NodeTypes.props(type): expected.append(spec.name)
+		if names != expected: bad.append(type + " properties")
+	check(bad.is_empty(), "Every schema property decodes its default and retains the registered constraints: " + str(bad))
+	check(StrictJson.parse(NodeCodec.write(value)).ok, "Schema is strict JSON")
+
+func _save(doc: SceneDocument) -> void:
+	var folder := temp_dir("export_save")
+	var target := folder.path_join("scene.simscene.json")
+	check(SceneExport.save(doc, target).is_empty() and FileAccess.get_file_as_string(target) == SceneExport.text(doc), "Atomic save writes canonical export bytes")
+	check(SceneExport.save(doc, target).is_empty() and DirAccess.get_files_at(folder).size() == 1, "Replacing an existing export leaves no temporary file")
+	var missing := folder.path_join("missing/out.json")
+	check(not SceneExport.save(doc, missing).is_empty() and not FileAccess.file_exists(missing) and DirAccess.get_files_at(folder).size() == 1, "Failed temporary-file creation returns a message and leaves no file")
+	var directory := folder.path_join("directory.simscene.json")
+	DirAccess.make_dir_absolute(directory)
+	var sentinel := FileAccess.open(directory.path_join("sentinel"), FileAccess.WRITE)
+	sentinel.store_string("preserve directory")
+	sentinel.close()
+	check(not SceneExport.save(doc, directory).is_empty() and FileAccess.get_file_as_string(directory.path_join("sentinel")) == "preserve directory"
+		and DirAccess.get_files_at(folder).size() == 1, "Failed rename preserves the target and removes the staged file")
+	if OS.get_name() in ["macOS", "Linux"]:
+		var output: Array = []
+		var permissions := OS.execute("/bin/chmod", ["500", folder], output, true)
+		var message := SceneExport.save(doc, target)
+		var restore := OS.execute("/bin/chmod", ["700", folder], output, true)
+		check(permissions == 0 and restore == 0 and not message.is_empty() and FileAccess.get_file_as_string(target) == SceneExport.text(doc)
+			and DirAccess.get_files_at(folder).size() == 1, "Unwritable parent preserves the existing export byte-for-byte without temporary files")
+
+func _cli(script: String, args: PackedStringArray) -> Dictionary:
+	var output: Array = []
+	var command := PackedStringArray(["--headless", "--no-header", "--path", ProjectSettings.globalize_path("res://"), "-s", "res://tools/" + script, "--"])
+	command.append_array(args)
+	var code := OS.execute(OS.get_executable_path(), command, output, true)
+	return {"code": code, "text": "".join(output)}
+
+func _tools(doc: SceneDocument, folder: String) -> void:
+	var other := SceneDocument.create(doc.display_name(), doc.node("image").props.path, Vector2i(32, 24), Vector2.ZERO, Vector2(16, 0), 8.0, 2.0, 8, 6)
+	var scenes: Array[SceneSnapshot] = []
+	for document in [doc, other]:
+		var scene := SceneSnapshot.new()
+		scene.uid = document.uid
+		scene.document = document
+		scenes.append(scene)
+	var saved := ProjectStorage.save_project(folder, scenes, doc.uid, ProjectStorage.fingerprint(folder))
+	check(saved.ok, "CLI fixture saves two distinct scenes with the same display name")
+	# One load warning and one broken scene coexist in the same on-disk project.
+	var grid: Dictionary = NodeCodec.encode(doc.node("grid"))
+	grid.properties.erase("visible")
+	_write(folder.path_join(saved.scenes[0].files.grid), NodeCodec.write(grid))
+	_write(folder.path_join(saved.scenes[1].files.map), "{broken")
+	var project_before := ProjectStorage.fingerprint(folder)
+	var listed := _cli("export_scene.gd", [folder])
+	check(listed.code == 0 and listed.text.contains(doc.uid + "\t" + doc.display_name() + "\texportable")
+		and listed.text.contains(other.uid + "\t" + other.display_name() + "\tbroken") and listed.text.contains("PROPERTY_DEFAULTED"), "CLI lists uid, name and exportability and prints load warnings")
+	var target := temp_dir("export_cli_output").path_join("scene.simscene.json")
+	var exported := _cli("export_scene.gd", [folder, doc.uid, target])
+	check(exported.code == 0 and FileAccess.get_file_as_string(target) == SceneExport.text(doc), "CLI exports by stable uid with load warnings using the same bytes as SceneExport")
+	var before := FileAccess.get_file_as_string(target)
+	var bad := PackedStringArray()
+	for selector in [doc.display_name(), "missing", other.uid]:
+		var result := _cli("export_scene.gd", [folder, selector, target])
+		if result.code == 0 or FileAccess.get_file_as_string(target) != before: bad.append(selector)
+	var failed_write := _cli("export_scene.gd", [folder, doc.uid, target.get_base_dir().path_join("missing/out.json")])
+	check(bad.is_empty() and failed_write.code != 0, "CLI rejects ambiguous names, missing scenes, broken scenes and failed writes without replacing output: " + str(bad))
+	_edit(doc, func(tx: SceneTransaction) -> void: SceneOps.rename(tx, "map", "唯一名称"))
+	_write(folder.path_join(saved.scenes[0].files.map), NodeCodec.text(doc.node("map")))
+	var by_name := _cli("export_scene.gd", [folder, doc.display_name(), target])
+	check(by_name.code == 0 and FileAccess.get_file_as_string(target) == SceneExport.text(doc), "CLI accepts a unique model name, even when manifest name differs")
+	_write(folder.path_join(saved.scenes[0].files.map), saved.scenes[0].texts.map)
+	check(ProjectStorage.fingerprint(folder) == project_before, "Listing and exporting leave all project files unchanged")
+	var schema := _cli("dump_schema.gd", [])
+	var parsed := StrictJson.parse(schema.text)
+	check(schema.code == 0 and parsed.ok and parsed.value == SceneExport.schema(), "dump_schema --no-header emits a complete strict canonical JSON document")
+	var invalid := _cli("export_scene.gd", [])
+	check(invalid.code != 0 and invalid.text.contains("用法"), "Invalid CLI arguments return a usage message and nonzero status")
+
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func _run() -> void:
+	var folder := temp_dir("export_project")
+	var source := temp_dir("export_source").path_join("image.png")
+	var image := Image.create(32, 24, false, Image.FORMAT_RGB8)
+	image.fill(Color.WHITE)
+	image.save_png(source)
+	var asset := ProjectStorage.import_asset(folder, source)
+	check(asset.ok, "Import disposable export fixture asset")
+	var doc := _document(asset.relative_path)
+	_structure(doc)
+	_float32()
+	_schema()
+	_save(doc)
+	_tools(doc, folder)
+	finish("Scene export")

@@ -46,7 +46,7 @@ func bind(actions: EditorActions) -> void:
 func _refresh() -> void:
 	for entry in _entries:
 		var popup: PopupMenu = entry.popup
-		# Application registers later than Workspace; export joins in phase 8.
+		# Application registers later than Workspace.
 		var registered := _actions.has(entry.id)
 		popup.set_item_disabled(entry.index, not registered or not _actions.is_enabled(entry.id))
 		if not registered: continue
