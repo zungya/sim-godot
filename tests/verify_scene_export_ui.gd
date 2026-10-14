@@ -41,8 +41,9 @@ func _run() -> void:
 	check(not menu.is_item_disabled(index) and menu.get_item_shortcut(index) == actions.shortcut_for(&"scene.export"), "Normal document enables the export menu and displays its shared shortcut")
 	menu.popup()
 	await f.menu_pick(menu, index)
-	check(f.workspace.export_dialog.visible and f.workspace.export_dialog.current_file == "example.simscene.json" and _counts.export == 1,
-		"Scene menu dispatches once and supplies the scene name as the default file")
+	check(f.workspace.export_dialog.visible and f.workspace.export_dialog.current_file == "example.simscene.json" and _counts.export == 1
+		and f.workspace.export_dialog.current_dir == f.folder.get_base_dir(),
+		"Scene menu dispatches once, supplies the scene name and starts in the project parent directory")
 	var target := await _choose(f, folder)
 	check(_baseline(f) == clean and FileAccess.get_file_as_string(target) == SceneExport.text(session.document)
 		and _counts.pending == 1 and _counts.log == 1, "Clean UI export commits pending input, logs success and preserves dirty state, history and disk baselines")
@@ -57,7 +58,8 @@ func _run() -> void:
 	var dirty := _baseline(f)
 	f.key(KEY_E, 0, true)
 	await frames()
-	check(f.workspace.export_dialog.visible and _counts.export == 2, "Mod+E opens the same dialog once in 2D")
+	check(f.workspace.export_dialog.visible and _counts.export == 2 and f.workspace.export_dialog.current_dir == folder,
+		"Mod+E opens the same dialog once in 2D and retains the previously selected directory")
 	var blocked: int = _counts.export
 	f.key(KEY_E, 0, true)
 	f.key(KEY_G)

@@ -41,8 +41,8 @@ static func schema() -> Dictionary:
 		var properties: Array = []
 		for spec in NodeTypes.props(type):
 			var property := {"name": spec.name, "kind": String(spec.kind), "default": spec.encode(spec.default), "sim": spec.sim}
-			if is_finite(spec.min_value): property["min"] = spec.min_value
-			if is_finite(spec.max_value): property["max"] = spec.max_value
+			if is_finite(spec.min_value): property["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
+			if is_finite(spec.max_value): property["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
 			if spec.exclusive_min: property["exclusive_min"] = true
 			if not spec.options.is_empty(): property["options"] = Array(spec.options)
 			if not spec.targets.is_empty(): property["targets"] = Array(spec.targets)

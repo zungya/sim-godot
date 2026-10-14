@@ -5,6 +5,12 @@ func _init() -> void:
 	if args.size() not in [1, 3]:
 		_fail("用法：export_scene.gd -- <项目目录> [<uid 或名称> <输出文件>]")
 		return
+	if not args[0].is_absolute_path():
+		_fail("项目目录必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。")
+		return
+	if args.size() == 3 and not args[2].is_absolute_path():
+		_fail("输出文件必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。")
+		return
 	var project := ProjectStorage.load_project(args[0])
 	if not project.manifest_ok:
 		for diagnostic in project.diagnostics: printerr(diagnostic.message)

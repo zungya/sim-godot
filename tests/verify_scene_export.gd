@@ -112,8 +112,8 @@ func _schema() -> void:
 			if property.kind != String(spec.kind) or property.sim != spec.sim or spec.decode(property.default) != spec.default:
 				bad.append(type + "." + property.name + " default")
 			var optional := {}
-			if is_finite(spec.min_value): optional["min"] = spec.min_value
-			if is_finite(spec.max_value): optional["max"] = spec.max_value
+			if is_finite(spec.min_value): optional["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
+			if is_finite(spec.max_value): optional["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
 			if spec.exclusive_min: optional["exclusive_min"] = true
 			if not spec.options.is_empty(): optional["options"] = Array(spec.options)
 			if not spec.targets.is_empty(): optional["targets"] = Array(spec.targets)
@@ -126,6 +126,10 @@ func _schema() -> void:
 		if names != expected: bad.append(type + " properties")
 	check(bad.is_empty(), "Every schema property decodes its default and retains the registered constraints: " + str(bad))
 	check(StrictJson.parse(NodeCodec.write(value)).ok, "Schema is strict JSON")
+	var parsed := StrictJson.parse(NodeCodec.write(value))
+	var grid: Array = parsed.value.types.Grid.properties
+	check(typeof(grid[1].min) == TYPE_INT and typeof(grid[1].max) == TYPE_INT
+		and typeof(grid[3].min) == TYPE_FLOAT, "Schema encodes int bounds as JSON integers and float bounds as JSON floats")
 
 func _save(doc: SceneDocument) -> void:
 	var folder := temp_dir("export_save")
@@ -196,6 +200,12 @@ func _tools(doc: SceneDocument, folder: String) -> void:
 	check(schema.code == 0 and parsed.ok and parsed.value == SceneExport.schema(), "dump_schema --no-header emits a complete strict canonical JSON document")
 	var invalid := _cli("export_scene.gd", [])
 	check(invalid.code != 0 and invalid.text.contains("用法"), "Invalid CLI arguments return a usage message and nonzero status")
+	var relative := "export-relative-" + doc.uid + ".simscene.json"
+	var relative_output := _cli("export_scene.gd", [folder, doc.uid, relative])
+	var relative_project := _cli("export_scene.gd", ["relative-project"])
+	check(relative_output.code != 0 and relative_output.text.contains("绝对路径") and relative_project.code != 0
+		and relative_project.text.contains("绝对路径") and not FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join(relative))
+		and not FileAccess.file_exists(folder.path_join(relative)), "CLI rejects relative project/output paths explicitly and writes no export file")
 
 func _write(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)

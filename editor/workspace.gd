@@ -25,6 +25,7 @@ signal discard_project_requested
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
 @onready var export_dialog: FileDialog = $ExportDialog
 var _focus_mode := false
+var _export_initialized := false
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(EditorStyle.WINDOW)
@@ -106,6 +107,9 @@ func _delete_map() -> void:
 	delete_map_dialog.popup_centered()
 
 func _export_scene() -> void:
+	if not _export_initialized:
+		export_dialog.current_dir = context.project_root.get_base_dir()
+		_export_initialized = true
 	export_dialog.current_file = context.active.display_name().validate_filename() + ".simscene.json"
 	export_dialog.popup_centered()
 

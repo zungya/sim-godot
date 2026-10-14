@@ -332,6 +332,7 @@ terrain 的种类属性直接是节点的顶层属性，都设 `requires = "kind
 
 ```gdscript
 NodeTypes.FIXED_NODES                      # [{id, type, parent}]，有序
+NodeTypes.types() -> PackedStringArray     # 全部类型（固定节点类型在前），按登记顺序；schema 用
 NodeTypes.props(type) -> Array[PropertySpec]
 NodeTypes.spec(type, name) -> PropertySpec # 只按顶层属性名查找；不存在返回 null
 NodeTypes.has_prop(type, name) -> bool
@@ -1128,18 +1129,21 @@ static func schema() -> Dictionary                             # 第 15.4 节
 ### 15.3 入口
 
 - **编辑器**：动作 `scene.export`（Scene → Export），当前文档正常时可用。打开文件对话框，默认文件名为 `<场景名>.simscene.json`，然后调用 `ProjectController.export_scene`。导出的是内存中的当前有效模型，包括尚未保存的修改；有草稿时先应用。
+  - 对话框第一次打开时定位到项目目录的上一级，之后沿用上次选择的目录。不使用进程的工作目录：从终端启动时它是编辑器仓库，从 Finder 启动的应用通常是 `/`。
 - **命令行**：`tools/export_scene.gd` 读取磁盘上已保存的项目（`ProjectStorage.load_project`）。
 
   ```sh
-  godot --headless --path . -s res://tools/export_scene.gd -- <项目目录>                        # 列出场景：uid、名称、是否可导出
-  godot --headless --path . -s res://tools/export_scene.gd -- <项目目录> <uid 或名称> <输出文件>  # 导出一个场景
+  godot --headless --no-header --path <编辑器目录> -s res://tools/export_scene.gd -- <项目目录>                        # 列出场景：uid、名称、是否可导出
+  godot --headless --no-header --path <编辑器目录> -s res://tools/export_scene.gd -- <项目目录> <uid 或名称> <输出文件>  # 导出一个场景
   ```
 
-  名称匹配到多个场景、找不到场景、场景损坏或写入失败时，打印原因并以非零退出码结束。读取时的 warning 打印出来，不阻止导出。
+  - 名称匹配到多个场景、找不到场景、场景损坏或写入失败时，打印原因并以非零退出码结束。读取时的 warning 打印到标准错误，不阻止导出。
+  - 项目目录与输出文件必须是绝对路径，相对路径直接报错。Godot 的 `--path` 会把进程的工作目录切到编辑器目录，相对路径会被解析到那里，而不是调用者所在的目录。导出成功时打印输出文件的绝对路径。
+  - `--no-header` 去掉 Godot 打印在标准输出第一行的版本横幅。用脚本读取输出时必须加。
 
 ### 15.4 Schema
 
-`SceneExport.schema()` 把注册表输出为数据，`tools/dump_schema.gd` 把它按 `NodeCodec.write` 的格式打印到标准输出。外部读取方用它生成校验或类型定义，不必手抄类型与范围。
+`SceneExport.schema()` 把注册表输出为数据，`tools/dump_schema.gd` 把它按 `NodeCodec.write` 的格式打印到标准输出（调用时加 `--no-header`）。外部读取方用它生成校验或类型定义，不必手抄类型与范围。
 
 ```json
 {
@@ -1160,7 +1164,9 @@ static func schema() -> Dictionary                             # 第 15.4 节
 }
 ```
 
-（示例为说明结构而压缩了换行，实际输出遵循 `NodeCodec.write` 的规则。）`types` 包含固定节点类型和对象类型；固定节点类型的 `parent` 为 `""`。每个属性输出 `name`、`kind`、`default`（已编码）、`sim`，以及有值的 `min`、`max`、`exclusive_min`、`options`、`targets`、`requires`。
+（示例为说明结构而压缩了换行，实际输出遵循 `NodeCodec.write` 的规则。）`types` 包含固定节点类型和对象类型；固定节点类型的 `parent` 为 `""`。每个属性输出 `name`、`kind`、`default`（已编码）、`sim`，以及有值的 `min`、`max`、`exclusive_min`、`options`、`targets`、`requires`。`int` 属性的 `min` / `max` 写成整数（`1`，不是 `1.0`）。
+
+schema 只携带按属性登记的约束。各 kind 自身的规则（`bitmask32` 的取值范围、`color` 分量在 0–1、`cells` 坐标不重复且在网格内、名称长度等）写在面向外部读取方的格式文档里（第 14 节的 `docs/scene_format.md`）。
 
 ## 16. 后续方向：编辑器内仿真与外部控制（本次不实现）
 
