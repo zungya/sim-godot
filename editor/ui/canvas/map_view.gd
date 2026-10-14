@@ -72,6 +72,8 @@ func bind(editor_context: EditorContext) -> void:
 		cancel_gestures()
 		refresh_hint())
 	context.tool_changed.connect(func(id: StringName) -> void: set_tool(CanvasTools.create(id)))
+	context.placement_changed.connect(func() -> void:
+		set_tool(CanvasTools.create(&"place" if context.placement != null else context.tool)))
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
 		if session != context.active: return
 		cancel_gestures(false)
@@ -84,7 +86,7 @@ func bind(editor_context: EditorContext) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
 	context.edit_rejected.connect(func(issues: Array[Diagnostic]) -> void:
-		if issues[0].code == "OCCUPANCY_OVERLAP": show_notice(issues[0].message))
+		show_notice(issues[0].message))
 	_bind_document()
 
 func _bind_document() -> void:
@@ -289,7 +291,8 @@ func _input(ev: InputEvent) -> void:
 		if ev.pressed: tool.cancel()
 		else: _stop_camera_drag()
 		_update_cursor()
-	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE and tool.active:
+	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE and (tool.active or (context != null and context.placement != null)):
+		if context != null: context.cancel_placement()
 		tool.cancel()
 		refresh_hint()
 		_redraw_all()

@@ -176,8 +176,9 @@ func _on_context_menu(point: Vector2, button: int) -> void:
 	var actions := PackedStringArray() if _context.active.is_broken() else NodeTypes.item_types_for(_context_node)
 	if _context_node == "map": actions.append("delete_map")
 	elif _context_node == "grid" and not _context.active.is_broken(): actions.append("resize_grid")
+	elif not _context.active.is_broken() and NodeTypes.is_item_type(_context.active.document.node(_context_node).type): actions.append("delete_node")
 	for action in actions:
-		context_menu.add_item("删除地图" if action == "delete_map" else ("重新自定义 Grid…" if action == "resize_grid" else action))
+		context_menu.add_item("删除地图" if action == "delete_map" else ("删除" if action == "delete_node" else ("重新自定义 Grid…" if action == "resize_grid" else action)))
 		context_menu.set_item_metadata(context_menu.item_count - 1, action)
 	if actions.is_empty(): return
 	context_menu.reset_size()
@@ -187,9 +188,13 @@ func _on_context_menu(point: Vector2, button: int) -> void:
 func _on_context_action(index: int) -> void:
 	var action: String = context_menu.get_item_metadata(context_menu.get_item_index(index))
 	context_menu.hide()
-	if action in ["delete_map", "resize_grid"]:
+	if action in ["delete_map", "resize_grid", "delete_node"]:
 		context_action_requested.emit(_context_node, action)
 	else:
+		for spec in NodeTypes.props(StringName(action)):
+			if spec.kind == &"cell":
+				_context.begin_placement(_context_node, StringName(action))
+				return
 		var added := PackedStringArray()
 		var errors := _context.edit("创建节点", func(tx: SceneTransaction) -> void:
 			added.append(SceneOps.add_node(tx, _context_node, StringName(action))))

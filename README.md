@@ -1,6 +1,6 @@
 # sim-front
 
-Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形编辑、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
+Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测选区、jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
 
 ## 启动
 
@@ -35,12 +35,12 @@ macOS 可用 `/Applications/Godot.app/Contents/MacOS/Godot` 替代 godot。当�
 | 分类 | 对象类型 |
 | --- | --- |
 | staticEntity | terrain、entrance、object |
-| dynamicEntity | character、camera、laser |
+| dynamicEntity | character、camera |
 | semantic | area、jump |
 | trigger | timer、detection、eventTrigger |
 | signal | noticeCli |
 
-terrain 支持画布编辑；其他对象目前只有名称、适用的显隐与文本结构，放置、图形和专用属性待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除范围外地形格子。删除地图需要确认，底图和旧版本文件保留。
+terrain 和 detection 支持画布选区；jump 支持两点放置、端点移动和画布点选。其他对象目前只有名称、适用的显隐与文本结构，专用属性与绘制待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection 的范围外格子；jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
 
 ## 地形编辑
 
@@ -48,7 +48,17 @@ terrain 支持画布编辑；其他对象目前只有名称、适用的显隐与
 
 ground_preset、floor_preset、wall_preset 提供预设属性。加载 / 切换种类写入该预设，之前的修改可用撤销找回；卸载只清空 kind，保留坐标与当前属性。Inspector 按登记属性显示名称、坐标、显隐、不透明度、RGB、32 位 Layer / Mask、Priority、摧毁开关、tick 时间和 eventTrigger 引用。未加载时种类属性禁用；当前没有实际摧毁或事件执行。
 
-两个已加载 terrain 在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。Layer 为 0 不占位；隐藏、不透明度、Mask 与 Priority 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
+两个已加载 terrain 都勾选 IndependentOccupy，且在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。三种预设默认勾选；任意一方未勾选或 Layer 为 0 时不占位；隐藏、不透明度、Mask 与 Priority 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
+
+## detection、jump 与删除对象
+
+在 trigger 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask、Priority 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
+
+在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目都会取消待创建，不留下节点或历史。
+
+选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
+
+对象节点右键「删除」，或在非文本焦点下按 Delete，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。含旧 laser 的场景会报 NODE_TYPE 并以纯文本打开；将 type 改为同父层的 character 可修复。节点版本仍为 2。
 
 ## Inspector、Script 与诊断
 
@@ -96,6 +106,7 @@ godot --headless --no-header --path /absolute/editor -s res://tools/dump_schema.
 | 撤销 / 重做 | Mod+Z / Mod+Shift+Z；文本框保留自身文本撤销 |
 | 应用草稿 / 保存 / 导出 | Mod+Enter（Script）/ Mod+S / Mod+E |
 | 新建地图 / 退出 | Mod+N / Mod+Q |
+| 删除对象 | 非文本焦点下 Delete |
 | 专注模式 | 非文本焦点下 Tab |
 | 最大化 / 全屏 | F10 / F11 |
 

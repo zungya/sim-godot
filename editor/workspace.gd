@@ -52,6 +52,8 @@ func _ready() -> void:
 	clear_workspace()
 
 func _wire() -> void:
+	context.canvas_requested.connect(viewport_workspace.show_2d)
+	context.placement_changed.connect(actions.refresh)
 	viewport_workspace.workspace_mode_changed.connect(func(_script: bool) -> void: actions.refresh())
 	viewport_workspace.script_panel.reload_requested.connect(func() -> void: actions.trigger(&"project.revert"))
 	viewport_workspace.script_panel.save_requested.connect(func() -> void: actions.trigger(&"project.save"))
@@ -74,8 +76,9 @@ func _wire() -> void:
 	context.tool_changed.connect(func(_tool: StringName) -> void: actions.refresh())
 	grid_size_dialog.size_confirmed.connect(func(columns: int, rows: int) -> void:
 		context.edit("修改网格行列", SceneOps.resize_grid.bind(columns, rows)))
-	tree_panel.context_action_requested.connect(func(_id: String, action: String) -> void:
-		actions.trigger({"delete_map": &"map.delete", "resize_grid": &"grid.resize"}[action]))
+	tree_panel.context_action_requested.connect(func(id: String, action: String) -> void:
+		if action == "delete_node": context.select(id)
+		actions.trigger({"delete_map": &"map.delete", "resize_grid": &"grid.resize", "delete_node": &"node.delete"}[action]))
 	delete_map_dialog.confirmed.connect(func() -> void: project_controller.delete_map(context.active))
 	export_dialog.file_selected.connect(func(path: String) -> void: project_controller.export_scene(context.active, path))
 	context.active_document_changed.connect(func() -> void:
@@ -164,6 +167,8 @@ func _register_actions() -> void:
 		func() -> bool: return normal.call() and context.active.history.can_undo(), Callable(), false, "Undo")
 	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",
 		func() -> bool: return normal.call() and context.active.history.can_redo(), Callable(), false, "Redo")
+	actions.add(&"node.delete", context.delete_selected, EditorActions.key_shortcut(KEY_DELETE), &"global",
+		func() -> bool: return normal.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象")
 	actions.add(&"view.toggle_grid", func() -> void: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
 		EditorActions.key_shortcut(KEY_G), &"canvas", normal, func() -> bool: return map_view.show_grid, false, "Show Grid")
 	actions.add(&"view.toggle_coords", func() -> void: map_view.set_show_coords(not map_view.show_coords), EditorActions.key_shortcut(KEY_C), &"canvas",

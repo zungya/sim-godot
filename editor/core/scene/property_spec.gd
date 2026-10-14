@@ -1,7 +1,7 @@
 class_name PropertySpec extends RefCounted
 
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
-	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"color": TYPE_COLOR,
+	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
 	&"asset_path": TYPE_STRING}
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
@@ -39,17 +39,17 @@ func decode(json_value: Variant) -> Variant:
 		&"float":
 			if typeof(value) not in [TYPE_INT, TYPE_FLOAT]: return _error("PROPERTY_TYPE", "属性值必须为数值")
 			value = float(value)
-		&"vec2", &"size", &"color":
+		&"vec2", &"size", &"cell", &"color":
 			var count := 3 if kind == &"color" else 2
 			if not value is Array or value.size() != count: return _error("PROPERTY_TYPE", "属性值必须包含 %d 个分量" % count)
 			for index in count:
-				if typeof(value[index]) not in ([TYPE_INT] if kind == &"size" else [TYPE_INT, TYPE_FLOAT]):
+				if typeof(value[index]) not in ([TYPE_INT] if kind in [&"size", &"cell"] else [TYPE_INT, TYPE_FLOAT]):
 					return _error("PROPERTY_TYPE", "分量类型不正确", "[%d]" % index)
-				var message := _range(value[index], 1 if kind == &"size" else (0 if kind == &"color" else min_value), 2147483647 if kind == &"size" else (1 if kind == &"color" else max_value))
+				var message := _range(value[index], 1 if kind == &"size" else (0 if kind in [&"cell", &"color"] else min_value), 2147483647 if kind in [&"size", &"cell"] else (1 if kind == &"color" else max_value))
 				if not message.is_empty(): return _error("PROPERTY_RANGE", message, "[%d]" % index)
 			match kind:
 				&"vec2": value = Vector2(value[0], value[1])
-				&"size": value = Vector2i(value[0], value[1])
+				&"size", &"cell": value = Vector2i(value[0], value[1])
 				&"color": value = Color(value[0], value[1], value[2], 1)
 		&"cells":
 			if not value is Array: return _error("PROPERTY_TYPE", "格子集合必须为数组")
@@ -71,7 +71,7 @@ func decode(json_value: Variant) -> Variant:
 func encode(value: Variant) -> Variant:
 	match kind:
 		&"vec2": return [_component(value.x), _component(value.y)]
-		&"size": return [value.x, value.y]
+		&"size", &"cell": return [value.x, value.y]
 		&"color": return [_component(value.r), _component(value.g), _component(value.b)]
 		&"cells":
 			var cells: Array = value.keys()
@@ -110,10 +110,10 @@ func _runtime_error(value: Variant) -> DecodeError:
 				return _error("PROPERTY_RANGE", "名称必须为非空白的单行文本，且不能超过 256 个字符")
 		&"enum":
 			if not value in options: return _error("PROPERTY_RANGE", "未知选项：" + value)
-		&"vec2", &"size", &"color":
+		&"vec2", &"size", &"cell", &"color":
 			var components: Array = [value.r, value.g, value.b] if kind == &"color" else [value.x, value.y]
 			for index in components.size():
-				var message := _range(components[index], 1 if kind == &"size" else (0 if kind == &"color" else min_value), 2147483647 if kind == &"size" else (1 if kind == &"color" else max_value))
+				var message := _range(components[index], 1 if kind == &"size" else (0 if kind in [&"cell", &"color"] else min_value), 2147483647 if kind in [&"size", &"cell"] else (1 if kind == &"color" else max_value))
 				if not message.is_empty(): return _error("PROPERTY_RANGE", message, "[%d]" % index)
 			if kind == &"color" and value.a != 1.0: return _error("PROPERTY_RANGE", "RGB 颜色的 Alpha 必须为 1，不透明度由独立属性保存")
 		&"cells":

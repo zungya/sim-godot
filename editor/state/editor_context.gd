@@ -14,6 +14,14 @@ signal log_message(message: String, severity: StringName)
 signal project_saved
 signal source_requested(line: int)
 signal output_requested
+signal canvas_requested
+signal placement_changed
+
+class Placement extends RefCounted:
+	var parent: String
+	var type: StringName
+	var points: Array[Vector2i] = []
+	var properties: Array[PropertySpec] = []
 
 class DraftValidation extends RefCounted:
 	var transaction: SceneTransaction
@@ -26,9 +34,11 @@ var tool: StringName = &"select"
 var diagnostics := DiagnosticStore.new()
 var basemaps := BasemapCache.new()
 var actions: EditorActions
+var placement: Placement
 var _saved_order := PackedStringArray()
 
 func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
+	cancel_placement()
 	project_root = root
 	documents = sessions.duplicate()
 	_saved_order = _document_order()
@@ -42,6 +52,7 @@ func open_project(root: String, sessions: Array[DocumentSession], current_uid: S
 	selection_changed.emit(selected_id())
 
 func close_project() -> void:
+	cancel_placement()
 	project_root = ""
 	documents.clear()
 	_saved_order.clear()
@@ -77,6 +88,7 @@ func move_document(session: DocumentSession, index: int) -> void:
 	documents_changed.emit()
 
 func activate(session: DocumentSession) -> void:
+	cancel_placement()
 	if active != null: active.history.seal()
 	if session != null: session.history.seal()
 	if active == session: return
@@ -85,6 +97,7 @@ func activate(session: DocumentSession) -> void:
 	selection_changed.emit(selected_id())
 
 func select(id: String) -> void:
+	cancel_placement()
 	active.history.seal()
 	if active.selection == id: return
 	active.selection = id
@@ -119,6 +132,7 @@ func cell_target() -> CellTarget:
 	return CellTarget.for_node(selected_node())
 
 func set_tool(value: StringName) -> void:
+	cancel_placement()
 	if active != null: active.history.seal()
 	if tool == value: return
 	tool = value
@@ -128,6 +142,7 @@ func edit(label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
 	return edit_in(active, label, build, merge_key)
 
 func edit_in(session: DocumentSession, label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
+	cancel_placement()
 	var tx := SceneTransaction.new(session.document, label)
 	build.call(tx)
 	if not session.drafts.is_empty():
@@ -158,6 +173,7 @@ func validate_drafts(session: DocumentSession) -> Array[Diagnostic]:
 	return errors
 
 func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
+	cancel_placement()
 	session.history.seal()
 	if session.drafts.is_empty(): return []
 	if session.is_broken():
@@ -198,6 +214,7 @@ func redo() -> void:
 	_travel_history(false)
 
 func _travel_history(reverted: bool) -> void:
+	cancel_placement()
 	if active == null or active.is_broken(): return
 	var change := active.history.next_undo() if reverted else active.history.next_redo()
 	if change == null: return
@@ -301,3 +318,51 @@ func _decode_repair(session: DocumentSession) -> NodeCodec.SceneDecodeResult:
 	var files := {}
 	for id in sources: files[id] = _source_file(session, id)
 	return NodeCodec.decode_scene(session.uid, sources, files)
+
+func begin_placement(parent: String, type: StringName) -> void:
+	canvas_requested.emit()
+	cancel_placement()
+	var pending := Placement.new()
+	pending.parent = parent
+	pending.type = type
+	for spec in NodeTypes.props(type):
+		if spec.kind == &"cell": pending.properties.append(spec)
+	placement = pending
+	placement_changed.emit()
+
+func cancel_placement() -> void:
+	if placement == null: return
+	placement = null
+	placement_changed.emit()
+
+func place_cell(cell: Vector2i) -> void:
+	if not CellShapes.contains(active.document.grid_size(), cell): return
+	var pending := placement
+	var points: Array[Vector2i] = pending.points.duplicate()
+	points.append(cell)
+	if points.size() < pending.properties.size():
+		pending.points = points
+		placement_changed.emit()
+		return
+	var added := PackedStringArray()
+	var errors := edit("放置 " + String(pending.type), func(tx: SceneTransaction) -> void:
+		added.append(SceneOps.place_node(tx, pending.parent, pending.type, points)))
+	if errors.is_empty(): select(added[0])
+	else:
+		placement = pending
+		placement_changed.emit()
+
+func delete_selected() -> void:
+	var errors := edit("删除对象", SceneOps.delete_node.bind(selected_id()))
+	if not errors.is_empty():
+		for issue in errors:
+			var message := issue.message
+			if issue.code == "NODE_REFERENCE":
+				message = "不能删除「%s」：对象「%s」仍引用它。" % [selected_node().props.name, active.document.node(issue.node_id).props.name]
+			log_message.emit(message, &"error")
+		output_requested.emit()
+
+func reject_form(id: String, property: String, code: String, message: String) -> void:
+	var issue := Diagnostic.create(code, message, id, "properties." + property)
+	issue.scene_uid = active.uid
+	_reject([issue])

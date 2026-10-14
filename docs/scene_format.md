@@ -19,11 +19,12 @@
 | size | 恰好两个整数组成的 [w, h]，每个分量为 1–2147483647 |
 | color | 恰好三个数值组成的 [r, g, b]，每个分量在 0–1；无 Alpha 分量，运行时为 32 位浮点 RGB |
 | bitmask32 | 整数 0–4294967295，保存完整无符号 32 位掩码，不能解释成有符号 int32 |
+| cell | 恰好两个整数组成的 [x, y]；分量 0–2147483647，必须在当前网格内；运行时为 Vector2i |
 | cells | 坐标数组 [[x, y], …]；每项恰好两个整数，分量在 0–2147483647；同一节点不重复，最多 10000 项，且必须在该场景当前网格内 |
 | node_ref | 空字符串表示无引用，否则为稳定节点 id；目标必须存在且类型属于 targets，按 id 精确匹配 |
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
 
-整数按整数类型读取；浮点数组的 1.0 仍是合法数值。cells 的网格边界和 node_ref 的存在 / 类型检查属于场景约束，不能只检查属性自身。color 的透明程度由独立 opacity 表达。
+整数按整数类型读取；浮点数组的 1.0 仍是合法数值。cell / cells 的网格边界和 node_ref 的存在 / 类型检查属于场景约束，不能只检查属性自身。color 的透明程度由独立 opacity 表达。
 
 名称长度按 Unicode 码位计算，不按 UTF-16 代码单元或显示字形计算，例如一个 emoji 码位计为 1。首尾裁剪范围是 U+0000–U+0020，包含 ASCII 控制字符、制表符与空格；仅用于判断名称是否为空，不是各语言通用的 Unicode 空白集合。只含 U+0001 的名称被拒绝，只含 U+00A0 或 U+3000 的名称合法；不要直接用 Python str.strip() 或 JavaScript String.length 代替这两项规则。U+000A / U+000D 无论位于名称何处都拒绝。
 
@@ -51,6 +52,7 @@
 		"collision_layer": 2,
 		"collision_mask": 0,
 		"priority": 1.0,
+		"independent_occupy": true,
 		"can_be_destroyed": true,
 		"destroy_timecost": 5,
 		"destroy_event_trigger": ""
@@ -87,7 +89,7 @@ meters_per_pixel = real_length_m / distance(measure_start, measure_end)
 cell_px = cell_m / meters_per_pixel
 ```
 
-推导值不保存。手动调整行列不要求继续覆盖整张底图；缩小时通过事务删除范围外 cells，撤销可恢复。
+推导值不保存。手动调整行列不要求继续覆盖整张底图；缩小时通过事务删除所有 cells 属性的范围外格子，撤销可恢复；单格 cell 属性不裁剪，端点越界时拒绝整个缩小事务。
 
 ### 对象属性
 
@@ -95,12 +97,14 @@ cell_px = cell_m / meters_per_pixel
 | --- | --- | --- |
 | terrain | staticEntity | name、visible、kind、cells 及下表种类属性 |
 | entrance、object | staticEntity | name、visible |
-| character、camera、laser | dynamicEntity | name、visible |
-| area、jump | semantic | name、visible |
-| timer、detection、eventTrigger | trigger | name |
+| character、camera | dynamicEntity | name、visible |
+| area | semantic | name、visible |
+| jump | semantic | name、visible、start、end、cost |
+| timer、eventTrigger | trigger | name |
+| detection | trigger | name、visible、cells、opacity、color、collision_mask、priority、detect_event_trigger |
 | noticeCli | signal | name |
 
-对象节点无其他子层级。除 terrain 外，目前没有位置或专用行为属性。
+对象节点无其他子层级。terrain、detection 与 jump 的专用属性见下文；其他对象目前只有名称与适用的显隐。
 
 terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset。空字符串表示未加载种类；cells 始终保留且在当前网格内。以下属性直接属于该节点，不按种类保存多份；全部设置 requires=kind。
 
@@ -111,13 +115,43 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | collision_layer | bitmask32 | 1 | true |
 | collision_mask | bitmask32 | 0 | true |
 | priority | float，非负 | 1.0 | true |
+| independent_occupy | bool | true | true |
 | can_be_destroyed | bool | false | true |
 | destroy_timecost | int，0–2147483647，单位 tick | 5 | true |
 | destroy_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
 
 新节点 kind 为空、cells 为空。加载 / 切换种类会写入 TerrainPresets 的完整预设覆盖值；卸载只清空 kind，保留当前属性和格子。kind 为空时不绘制、不占位，种类属性在 Inspector 禁用并从导出省略，节点文本仍保留它们。节点文本中的引用即使暂未加载也必须有效。
 
-同一格子上，两个已加载 terrain 的 collision_layer 按位与不为 0 时拒绝场景；Layer=0 不占位。隐藏、opacity、Mask 和 Priority 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
+同一格子上，两个已加载且 independent_occupy=true 的 terrain 的 collision_layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。三种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 和 Priority 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
+
+### detection 与 jump
+
+| detection 属性 | kind / 范围 | 默认值 | sim |
+| --- | --- | --- | --- |
+| name | string | detection | true |
+| visible | bool | true | false |
+| cells | cells | [] | true |
+| opacity | float，0–1 | 0.5 | false |
+| color | color | [1.0, 0.55, 0.2] | false |
+| collision_mask | bitmask32 | 0 | true |
+| priority | float，非负 | 1.0 | true |
+| detect_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
+
+detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask、Priority 和事件引用仅携带数据。Visibility 分组显示 visible、opacity、color；Collision 显示 Mask 和 Priority。
+
+| jump 属性 | kind / 范围 | 默认值 | sim |
+| --- | --- | --- | --- |
+| name | string | jump | true |
+| visible | bool | true | false |
+| start | cell | [0, 0] | true |
+| end | cell | [0, 0] | true |
+| cost | int，0–2147483647，tick | 1 | true |
+
+jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内。放置操作将创建与两个端点设置合成一个事务；待创建状态和移动预览不保存。缩小网格时 terrain 与 detection 的 cells 被裁剪，jump 的端点如果越界则整次拒绝，诊断定位到 start / end。
+
+删除对象通过事务检查未应用草稿及引用；失败不改变模型、历史或草稿。layer / mask 按完整 32 位保存；第 N 层对应 2^(N-1)。
+
+本期删除旧 laser 类型按已确认计划不增加节点版本（项目尚无需要保留的数据）。其节点文件读取时报 NODE_TYPE，整场景以纯文本打开；把 type 改成同父层的 character 可修复。terrain、detection、jump 缺少本期新增属性时按磁盘缺失属性规则补默认值并逐项报 PROPERTY_DEFAULTED，正常草稿仍拒绝。
 
 ## 私有项目格式
 
@@ -184,6 +218,7 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 				"collision_layer": 2,
 				"collision_mask": 0,
 				"priority": 1.0,
+				"independent_occupy": true,
 				"can_be_destroyed": true,
 				"destroy_timecost": 5,
 				"destroy_event_trigger": ""
@@ -199,11 +234,11 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，不能把缺失的必要模拟属性当成默认值。
 
-当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、priority、can_be_destroyed、destroy_timecost、destroy_event_trigger；kind 为空时只有 name、kind、cells。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
+当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、priority、independent_occupy、can_be_destroyed、destroy_timecost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、collision_mask、priority、detect_event_trigger；jump 导出 name、start、end、cost。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
 
-先建立所有 id → 对象的索引，再验证 node_ref：空字符串合法，否则必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain 检查同格子的 collision_layer 位交集；不能因隐藏或颜色状态豁免占位。当前 Mask、Priority 和摧毁参数只携带数据，尚未定义执行行为。
+先建立所有 id → 对象的索引，再验证 node_ref：空字符串合法，否则必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载且 independent_occupy=true 的 terrain 检查同格子的 collision_layer 位交集；不能因隐藏或颜色状态豁免占位。当前 Mask、Priority 和摧毁参数只携带数据，尚未定义执行行为。
 
 同版本新增字段允许旧读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本应明确拒绝或迁移。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 

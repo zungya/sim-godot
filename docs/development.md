@@ -40,9 +40,9 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 
 给类型加属性，在其列表加入 PropertySpec，并设置运行时默认值、kind、范围、sim 和必要的 targets / requires。模拟属性设 sim=true；编辑器显示属性设 false。requires 指向另一个字符串属性，该值为空时 Inspector 禁用、导出省略，节点文本仍完整保留。label、group、suffix、option_labels 与 editor 控制通用 Inspector；readonly 仅在创建 / 读取 / 修复时确定，正常文本编辑不能改。
 
-现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
+现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。cell 使用两个整数文本框，在表单边界严格解析，不截断小数或夹取越界值，另一分量取当前模型。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
 
-格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells 属性自动接入目标派生、范围检查与缩小网格裁剪。可占位节点由 collision_layer 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名缓存，只在格子变化时重建。当前 terrain 是唯一格子目标和绘制登记者，工具 id 保持 terrain_*；单格与帧能力在后续阶段添加。
+格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells / cell 属性自动接入目标派生与范围检查；缩小网格裁剪 cells，越界 cell 拒绝整次事务。可占位节点由 collision_layer / independent_occupy 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名缓存，只在格子变化时重建。terrain / detection 使用 cells 目标，工具 id 保持 terrain_*；jump 用 cell 目标提供移动工具，按 CellMarkers 登记 S / E。含 cell 属性的类型由树发起 context.begin_placement，PlacementTool 接管画布，context.place_cell 在所有点确定后通过 SceneOps.place_node 一次提交。待创建状态只在 context，预览只在工具，禁止提前创建节点。帧能力在后续阶段添加。
 
 更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；改名 / 删除 / 改含义 / 收紧范围增加版本并明确迁移。
 
@@ -97,6 +97,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | project / project_manager / workspace_preview | 资源加载 / 编译、打包、目录、项目导航与开发入口 |
 | grid_calibration / grid_window_layout / display / map_tabs | 校准、窗口布局 / 模式、地图与视图保持 |
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
+| object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |

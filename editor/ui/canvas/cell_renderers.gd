@@ -4,6 +4,8 @@ class_name CellRenderers extends RefCounted
 static var _registry := {
 	&"terrain": {"property": "cells", "requires": "kind",
 		"idle_hint": "选择上方工具编辑地形群", "hidden_hint": "当前地形群已隐藏", "unloaded_hint": "（未加载地形）", "edit_label": "绘制地形"},
+	&"detection": {"property": "cells", "requires": "",
+		"idle_hint": "选择上方工具编辑选区", "hidden_hint": "当前对象已隐藏", "unloaded_hint": "", "edit_label": "编辑检测选区"},
 }
 
 static func for_node(node: SceneNode) -> Dictionary:

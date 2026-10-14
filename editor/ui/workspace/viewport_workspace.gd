@@ -100,6 +100,7 @@ func _terrain_context() -> void:
 	bottom_dock.set_current_index(bottom_dock.get_page_index(terrain_panel))
 
 func show_script() -> void:
+	_context.cancel_placement()
 	if not _script_active:
 		map_view.cancel_gestures()
 	_script_active = true

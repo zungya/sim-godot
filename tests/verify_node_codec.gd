@@ -15,6 +15,12 @@ func _document() -> SceneDocument:
 	tx.set_value("terrain", "collision_layer", 1 << 31)
 	tx.set_value("terrain", "collision_mask", 4294967295)
 	tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+	tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(9, 7): true})
+	tx.set_value("detection", "collision_mask", 4294967295)
+	tx.set_value("detection", "detect_event_trigger", "eventTrigger")
+	tx.set_value("jump", "start", Vector2i(1, 1))
+	tx.set_value("jump", "end", Vector2i(9, 7))
+	tx.set_value("jump", "cost", 2147483647)
 	tx.set_value("image", "offset", Vector2(-3.5, 2.25))
 	check(tx.validate().is_empty(), "Full terrain values and reference are valid")
 	tx.commit().apply(doc)
@@ -235,5 +241,28 @@ func _init() -> void:
 	var mismatched := NodeCodec.outline({"terrain-file": sources.terrain})[0]
 	check(mismatched.id == "terrain-file" and not mismatched.ok and mismatched.type.is_empty() and mismatched.parent.is_empty(), "Outline preserves manifest identity and clears metadata when declared id differs")
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
+	var legacy := NodeCodec.encode(doc.node("character"))
+	legacy.type = "laser"
+	var removed := sources.duplicate()
+	removed.character = NodeCodec.write(legacy)
+	check(not NodeTypes.is_registered_type(&"laser") and _has(NodeCodec.decode_scene(doc.uid, removed, files).diagnostics, "NODE_TYPE"), "Removed laser rejects scene decoding without a replacement model")
+	legacy.type = "character"
+	removed.character = NodeCodec.write(legacy)
+	check(NodeCodec.decode_scene(doc.uid, removed, files).document != null, "Changing legacy laser to its sibling character repairs the full scene")
+	for id in ["terrain", "detection", "jump"]:
+		var older := NodeCodec.encode(doc.node(id))
+		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "opacity", "color", "collision_mask", "priority", "detect_event_trigger"] if id == "detection" else ["start", "end", "cost"])
+		for field in fields: older.properties.erase(field)
+		var defaulted := NodeCodec.parse_node(NodeCodec.write(older), "older.json", true)
+		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Old disk node fills every new property: " + id)
+		for field in fields: check(defaulted.node.props[field] == NodeTypes.spec(defaulted.node.type, field).default, "Registered defaults match: " + id + "." + field)
+		check(_has(NodeCodec.parse_node(NodeCodec.write(older)).diagnostics, "MISSING_PROPERTY"), "A normal draft still rejects missing new fields: " + id)
+	var bad_jump := sources.duplicate()
+	var outside := NodeCodec.encode(doc.node("jump"))
+	outside.properties.end = [10, 0]
+	bad_jump.jump = NodeCodec.write(outside)
+	var endpoint_error := NodeCodec.decode_scene(doc.uid, bad_jump, files)
+	check(endpoint_error.document == null and endpoint_error.diagnostics.size() == 1 and endpoint_error.diagnostics[0].code == "CELL_RANGE"
+		and endpoint_error.diagnostics[0].field == "properties.end" and endpoint_error.diagnostics[0].line == _line(bad_jump.jump, '"end"'), "Endpoint range error points to its exact text field and line")
 	_canonical_and_defaults()
 	finish("Node codec")

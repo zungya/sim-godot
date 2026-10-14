@@ -74,6 +74,7 @@ func _draw() -> void:
 		_draw_grid()
 	if view.has_grid():
 		_draw_cell_selection()
+		_draw_markers()
 	if view.has_grid():
 		var zero := Vector2(view.grid_axis_position(0, true), view.grid_axis_position(0, false)) - MapView.ORIGIN
 		draw_line(Vector2(0, zero.y), Vector2(size.x, zero.y), Color(0.65, 0.40, 0.44, 0.55))
@@ -103,7 +104,7 @@ func _draw_cell_sets() -> void:
 
 func _draw_cell_selection() -> void:
 	var target := null if view.context == null else view.context.cell_target()
-	if target == null or not document.is_visible(target.node_id): return
+	if target == null or target.kind != &"cells" or not document.is_visible(target.node_id): return
 	if CellRenderers.for_node(document.node(target.node_id)).is_empty(): return
 	var geometry := _selection_geometry(target)
 	_draw_cell_fill(geometry, CELL_FILL)
@@ -145,3 +146,39 @@ func _draw_grid() -> void:
 func prune_geometry() -> void:
 	for key in _cell_geometry.keys():
 		if not document.has(key[0]): _cell_geometry.erase(key)
+
+func visible_markers() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for id in document.ids():
+		if not document.is_visible(id): continue
+		result.append_array(CellMarkers.for_node(document.node(id)))
+	return result
+
+func marker_at(cell: Vector2i, node_id := "") -> Dictionary:
+	var markers := visible_markers()
+	markers.reverse()
+	for marker in markers:
+		if marker.cell == cell and (node_id.is_empty() or marker.node_id == node_id): return marker
+	return {}
+
+func _draw_markers() -> void:
+	var markers := visible_markers()
+	for preview in view.tool.preview_markers():
+		markers = markers.filter(func(marker: Dictionary) -> bool:
+			return marker.node_id != preview.node_id or marker.property != preview.property)
+		markers.append(preview)
+	var grouped := {}
+	for marker in markers:
+		var key := [marker.node_id, marker.cell]
+		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty()}
+		grouped[key].labels.append(marker.label)
+	var step := document.cell_px() * view.zoom
+	for entry in grouped.values():
+		var center := view.cam + (Vector2(entry.cell) + Vector2(0.5, 0.5)) * step
+		var radius := clampf(step * 0.35, 4, 16)
+		draw_circle(center, radius, Color("337ca9"))
+		draw_arc(center, radius, 0, TAU, 32, CELL_EDGE if entry.selected else Color("91c7ff"), 2, true)
+		var label := "/".join(entry.labels)
+		var font := get_theme_default_font()
+		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		draw_string(font, center + Vector2(-text_size.x * 0.5, 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)

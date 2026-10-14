@@ -3,7 +3,11 @@ class_name CellOccupancy extends RefCounted
 
 static func layer_bits(node: SceneNode) -> int:
 	var layer := NodeTypes.spec(node.type, "collision_layer")
-	if layer == null or (not layer.requires.is_empty() and node.props[layer.requires] == ""): return 0
+	if layer == null: return 0
+	var independent := NodeTypes.spec(node.type, "independent_occupy")
+	if independent == null or not node.props[independent.name]: return 0
+	for spec in [layer, independent]:
+		if not spec.requires.is_empty() and node.props[spec.requires] == "": return 0
 	return node.props[layer.name]
 
 static func conflict(doc: SceneDocument, target: CellTarget, cells: Dictionary) -> Dictionary:

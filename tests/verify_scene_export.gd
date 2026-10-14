@@ -21,6 +21,12 @@ func _document(path: String) -> SceneDocument:
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
 		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(7, 5): true})
+		tx.set_value("detection", "collision_mask", 4294967295)
+		tx.set_value("detection", "detect_event_trigger", "eventTrigger")
+		tx.set_value("jump", "start", Vector2i(1, 1))
+		tx.set_value("jump", "end", Vector2i(7, 5))
+		tx.set_value("jump", "cost", 2147483647)
 		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true})
 		SceneOps.set_terrain_kind(tx, "terrain_2", "ground_preset")
 		tx.set_value("terrain_2", "cells", {Vector2i(1, 1): true})
@@ -222,6 +228,14 @@ func _run() -> void:
 	check(asset.ok, "Import disposable export fixture asset")
 	var doc := _document(asset.relative_path)
 	_structure(doc)
+	var detection: Dictionary
+	var jump: Dictionary
+	for node in SceneExport.encode(doc).nodes:
+		if node.type == "detection": detection = node.properties
+		if node.type == "jump": jump = node.properties
+	check(detection == {"name": "detection", "cells": [[1, 1], [7, 5]], "collision_mask": 4294967295, "priority": 1.0, "detect_event_trigger": "eventTrigger"}, "Detection exports all simulation fields and no display properties")
+	check(jump == {"name": "jump", "start": [1, 1], "end": [7, 5], "cost": 2147483647}, "Jump exports both absolute cells and full tick cost")
+	check(not SceneExport.schema().types.has("laser") and SceneExport.schema().types.jump.properties[2].kind == "cell", "Schema registers cell and omits removed laser")
 	_float32()
 	_schema()
 	_save(doc)

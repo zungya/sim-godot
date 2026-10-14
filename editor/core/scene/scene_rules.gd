@@ -60,7 +60,7 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 				for cell in target.cells(doc):
 					if not CellShapes.contains(size, cell): outside += 1
 				if outside > 0:
-					result.append(Diagnostic.create("CELLS_RANGE", "%d 个地形格子超出当前网格范围。" % outside, id, "properties." + target.property))
+					result.append(Diagnostic.create("CELL_RANGE" if target.kind == &"cell" else "CELLS_RANGE", "%d 个格子超出当前网格范围。" % outside, id, "properties." + target.property))
 	for name in names:
 		if names[name].size() < 2: continue
 		for id in names[name]: result.append(Diagnostic.create("DUPLICATE_NAME", "对象名称重复：" + name, id, "properties.name"))
@@ -74,7 +74,7 @@ static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, 
 		result.append(Diagnostic.create("NODE_REFERENCE", "引用必须指向已存在的目标节点，允许的类型为：" + ", ".join(spec.targets), node.id, path))
 
 static func _overlap(node: SceneNode, property: String, conflict: Dictionary) -> Diagnostic:
-	return Diagnostic.create("OCCUPANCY_OVERLAP", "地形「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。" % [node.props.name, conflict.other_name, conflict.cell.x, conflict.cell.y, conflict.layer], node.id, "properties." + property)
+	return Diagnostic.create("OCCUPANCY_OVERLAP", "对象「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。" % [node.props.name, conflict.other_name, conflict.cell.x, conflict.cell.y, conflict.layer], node.id, "properties." + property)
 
 static func _with_uid(items: Array[Diagnostic], uid: String) -> Array[Diagnostic]:
 	for item in items: item.scene_uid = uid

@@ -3,6 +3,7 @@ class_name InspectorPropertyRow extends VBoxContainer
 
 signal value_changed(value: Variant, continuous: bool)
 signal editing_finished
+signal input_rejected(code: String, message: String)
 @onready var text_edit: LineEdit = $String
 @onready var check_box: CheckBox = $Bool
 @onready var number: SpinBox = $Number
@@ -11,6 +12,8 @@ signal editing_finished
 @onready var mask_editor: CollisionMaskEditor = $Mask
 @onready var x_edit: SpinBox = $Vector/X
 @onready var y_edit: SpinBox = $Vector/Y
+@onready var cell_x: LineEdit = $Cell/X
+@onready var cell_y: LineEdit = $Cell/Y
 @onready var cells_button: Button = $Cells/Header
 @onready var cells_list: ItemList = $Cells/List
 @onready var reference_button: Button = $Reference
@@ -36,6 +39,9 @@ func _ready() -> void:
 		control.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and not event.pressed: editing_finished.emit())
 	for axis in 2:
+		var cell_control: LineEdit = [cell_x, cell_y][axis]
+		cell_control.text_submitted.connect(func(_text: String) -> void: _submit_cell(axis))
+		cell_control.focus_exited.connect(func() -> void: _submit_cell(axis))
 		[x_edit, y_edit][axis].value_changed.connect(func(value: float) -> void:
 			if _binding: return
 			var vector: Vector2 = _node.props[spec.name]
@@ -52,10 +58,10 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cells, $Reference, $Readonly]: control.hide()
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Reference, $Readonly]: control.hide()
 	var kind: StringName = &"readonly" if property.editor == &"readonly" else property.kind
 	var controls := {&"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
-		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector,
+		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
 		&"cells": $Cells, &"node_ref": $Reference, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
 	controls[kind].show()
 	if kind in [&"int", &"float"]:
@@ -84,7 +90,7 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 		color_editor.popup.hide()
 		reference_menu.hide()
 	mask_editor.set_editable(enabled)
-	for control in [x_edit, y_edit]: control.editable = enabled
+	for control in [x_edit, y_edit, cell_x, cell_y]: control.editable = enabled
 	reference_button.disabled = not enabled
 	match spec.kind:
 		&"string": text_edit.text = value
@@ -93,6 +99,9 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 		&"enum": options.select(spec.options.find(value))
 		&"color": color_editor.set_color(value)
 		&"bitmask32": mask_editor.set_value(value)
+		&"cell":
+			cell_x.text = str(value.x)
+			cell_y.text = str(value.y)
 		&"vec2":
 			x_edit.set_value_no_signal(value.x)
 			y_edit.set_value_no_signal(value.y)
@@ -108,6 +117,9 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 func commit() -> void:
 	if spec.kind == &"string" and text_edit.has_focus(): _submit_text()
 	elif spec.kind in [&"int", &"float"] and number.get_line_edit().is_editing(): number.apply()
+	elif spec.kind == &"cell":
+		for axis in 2:
+			if [cell_x, cell_y][axis].has_focus(): _submit_cell(axis)
 	elif spec.kind == &"vec2":
 		for control in [x_edit, y_edit]:
 			if control.get_line_edit().is_editing(): control.apply()
@@ -115,6 +127,8 @@ func commit() -> void:
 func clear_binding() -> void:
 	_node = null
 	text_edit.editable = false
+	cell_x.editable = false
+	cell_y.editable = false
 	reference_menu.hide()
 	color_editor.popup.hide()
 
@@ -154,3 +168,19 @@ func close_popups() -> void:
 	reference_menu.hide()
 	reference_menu.clear()
 	color_editor.popup.hide()
+
+func _submit_cell(axis: int) -> void:
+	var control: LineEdit = [cell_x, cell_y][axis]
+	if _node == null or not control.editable: return
+	var current: Vector2i = _node.props[spec.name]
+	if control.text == str(current[axis]): return
+	var parsed := StrictJson.parse(control.text)
+	if not parsed.ok:
+		input_rejected.emit("PROPERTY_TYPE", "坐标分量必须为整数")
+	else:
+		var components: Array = [current.x, current.y]
+		components[axis] = parsed.value
+		var decoded: Variant = spec.decode(components)
+		if decoded is PropertySpec.DecodeError: input_rejected.emit(decoded.code, decoded.message)
+		else: _emit(decoded)
+	editing_finished.emit()

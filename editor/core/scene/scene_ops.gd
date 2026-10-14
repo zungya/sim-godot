@@ -33,7 +33,21 @@ static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	for id in view.ids():
 		var item := view.node(id)
 		for target in CellTarget.all_for_node(item):
+			if target.kind != &"cells": continue
 			var cells: Dictionary = target.cells(view).duplicate(true)
 			for cell in cells.keys():
 				if not CellShapes.contains(size, cell): cells.erase(cell)
 			tx.set_value(id, target.property, cells)
+
+static func place_node(tx: SceneTransaction, parent: String, type: StringName, points: Array[Vector2i]) -> String:
+	var node := tx.add_node(parent, type)
+	if node == null: return ""
+	var index := 0
+	for spec in NodeTypes.props(type):
+		if spec.kind != &"cell": continue
+		tx.set_value(node.id, spec.name, points[index])
+		index += 1
+	return node.id
+
+static func delete_node(tx: SceneTransaction, id: String) -> void:
+	tx.remove_node(id)

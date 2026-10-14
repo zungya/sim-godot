@@ -1,7 +1,7 @@
 ## Native SVG resources for scene controls; sized cache for data-driven Tree/canvas icons.
 class_name EIcons
 extends RefCounted
-const IDS: Array[String] = ["chevron_down", "search", "minus", "node", "select", "play", "grid", "coords", "folder", "map", "help", "pause", "stop", "plus", "expand", "updown", "file_scene", "file_script", "file_cfg", "chevron_right", "dots", "eye", "eye_off", "terrain_brush", "terrain_line", "terrain_rect", "terrain_rect_outline", "terrain_erase", "terrain_erase_rect"]
+const IDS: Array[String] = ["chevron_down", "search", "minus", "node", "select", "move", "play", "grid", "coords", "folder", "map", "help", "pause", "stop", "plus", "expand", "updown", "file_scene", "file_script", "file_cfg", "chevron_right", "dots", "eye", "eye_off", "terrain_brush", "terrain_line", "terrain_rect", "terrain_rect_outline", "terrain_erase", "terrain_erase_rect"]
 static var _cache := {}
 
 static func tex(icon_id: String, px := 16) -> Texture2D:

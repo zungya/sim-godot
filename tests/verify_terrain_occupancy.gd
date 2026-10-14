@@ -45,6 +45,19 @@ func _run() -> void:
 	check(f.context.edit("Reuse", SceneOps.set_terrain_kind.bind(b, "ground_preset")).is_empty(), "Unloading the occupant releases its Layer")
 	f.context.edit("Zero layer", func(tx: SceneTransaction) -> void: tx.set_value(b, "collision_layer", 0))
 	check(f.context.edit("Reload occupant", SceneOps.set_terrain_kind.bind(a, "ground_preset")).is_empty(), "Zero Layer bits reserve no occupancy")
+	f.context.edit("Shared cell without independence", func(tx: SceneTransaction) -> void:
+		tx.set_value(b, "independent_occupy", false)
+		tx.set_value(b, "collision_layer", 1))
+	f.context.select(b)
+	await frames()
+	before = f.context.selected_node()
+	var state := f.context.active.history.state_id()
+	var independent := f.workspace.inspector.row_for("independent_occupy").check_box
+	await f.click(independent)
+	check(is_same(before, f.context.selected_node()) and f.context.active.history.state_id() == state and not independent.button_pressed, "Re-enabling IndependentOccupy through its checkbox rejects shared occupancy and restores the control")
+	f.context.edit("Release independent occupant", func(tx: SceneTransaction) -> void: tx.set_value(a, "independent_occupy", false))
+	await f.click(independent)
+	check(f.context.selected_node().props.independent_occupy and independent.button_pressed, "Either non-independent side allows the other to occupy the shared cell")
 	var first := f.context.active
 	f.add_map("Other")
 	f.add_node(&"terrain", "ground_preset")

@@ -46,7 +46,9 @@ func _bind_selection() -> void:
 	var previous_type := &"" if _node == null else _node.type
 	var next := _context.selected_node()
 	if _session != _context.active or (_node != null and (next == null or _node.id != next.id)):
-		for row: InspectorPropertyRow in _rows.values(): row.close_popups()
+		for row: InspectorPropertyRow in _rows.values():
+			row.close_popups()
+			row.clear_binding()
 	_node = _context.selected_node()
 	_session = _context.active
 	$EmptyState.visible = _node == null
@@ -97,6 +99,7 @@ func _build_rows() -> void:
 func _connect_row(row: InspectorPropertyRow) -> void:
 	row.value_changed.connect(func(value: Variant, continuous: bool) -> void: _edit(row.spec.name, value, continuous))
 	row.editing_finished.connect(_seal)
+	row.input_rejected.connect(func(code: String, message: String) -> void: _context.reject_form(_node.id, row.spec.name, code, message))
 
 func _name_changed(value: Variant, _continuous: bool) -> void:
 	_edit("name", value, false)

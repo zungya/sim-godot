@@ -61,6 +61,7 @@ SceneOps 在事务上组合显隐、改名、创建对象、地形种类、格�
 | 项目路径、文档列表、当前文档、上次保存顺序 | EditorContext |
 | 有效模型 | DocumentSession.document |
 | 选择 | DocumentSession.selection，经 context.select 修改 |
+| 待创建状态（类型、父节点、已点击格子） | EditorContext.placement，经 begin_placement / place_cell / cancel_placement 修改，不进入模型或历史 |
 | 当前格子目标 | EditorContext.cell_target() 从选择与登记属性派生，不持有数据副本 |
 | 当前工具 | EditorContext.tool |
 | 历史与保存点 | DocumentSession.history / saved_state |
@@ -126,13 +127,15 @@ context.reveal 激活场景、选择有效节点并发出 source_requested。过
 
 MapView 管理相机、导航修饰键、坐标换算、hover、提示、视图快照及当前 CanvasTool；工具处理 press / drag / release / cancel / draw。左键松开在单一输入路径转发，画布内外都只结束一次手势。编辑、Esc、失焦、导航、切节点 / 工具 / 文档或进入 Script 都取消未完成手势。
 
-CanvasTools 登记工厂、适用目标 kind、默认工具、工具栏入口、图标和名称。当前 CellTarget 是节点 id + 属性名的地址，由 cells kind 派生；terrain 的目标为 cells。CellPaintTool 通过当前目标承担六种选区工具，拖动仅更新预览，松开一次 context.edit，以 SceneOps.edit_cell_target 提交；保留现有 terrain_* 工具 id、工具栏和提示。CanvasTool 基类只提供通用手势接口和目标格数，不判断 terrain 类型。
+CanvasTools 登记工厂、适用目标 kind、默认工具、工具栏入口、图标和名称。CellTarget 是节点 id + 属性名 + kind 的地址，由 cells / cell 登记派生；terrain 和 detection 的目标为 cells，jump 的目标为单格端点。CellPaintTool 通过当前目标承担六种选区工具，拖动仅更新预览，松开一次 context.edit，以 SceneOps.edit_cell_target 提交；保留现有 terrain_* 工具 id、工具栏和提示。CanvasTool 基类只提供通用手势接口和目标格数，不判断 terrain 类型。
 
-core/cells 的 CellShapes 负责网格范围、直线、矩形和矩形边缘；CellGeometry 负责填充 runs 与轮廓。CellOccupancy 按登记的 collision_layer 及其 requires 条件识别占位对象，扫描其全部 cells 属性，供 SceneRules 和工具增量检查共用；冲突诊断为 OCCUPANCY_OVERLAP，拖动冲突取消整次笔划。SceneRules 的范围检查与 SceneOps.resize_grid 同样扫描所有 cells 属性。
+core/cells 的 CellShapes 负责网格范围、直线、矩形和矩形边缘；CellGeometry 负责填充 runs 与轮廓。CellOccupancy 按登记的 collision_layer 及其 requires 条件识别占位对象，要求 independent_occupy=true，扫描其全部 cells / cell 属性，供 SceneRules 和工具增量检查共用；冲突诊断为 OCCUPANCY_OVERLAP，拖动冲突取消整次笔划。SceneRules 的范围检查与 SceneOps.resize_grid 同样扫描所有格子属性，cells 可裁剪，cell 越界拒绝整次缩小。
 
-CellRenderers 按节点类型登记格子集合绘制和提示，当前仅登记 terrain。MapScene 通用绘制填充、选中高亮和轮廓，不改模型；几何按节点 id + 属性名缓存，格子变化时重建，相机、缩放、名称、颜色和不透明度变化不重建拓扑。单格标记和帧目标尚未实现。
+CellRenderers 按节点类型登记格子集合绘制和提示，当前登记 terrain 与 detection。MapScene 通用绘制填充、选中高亮和轮廓，不改模型；几何按节点 id + 属性名缓存，格子变化时重建，相机、缩放、名称、颜色和不透明度变化不重建拓扑。CellMarkers 单独登记 jump 的 S / E，MapScene 负责显示、选中高亮和点选数据；不让格子填充参与点选。帧目标留待后续阶段。
 
 GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 MapView 实例。MeasureTool / OffsetTool 只回调端点和偏移，由窗口通过事务写草稿。显示开关控制占位测量 / 网格是否绘制；取消测量回到尚未测量状态，确认把有效草稿与源图片交给 ProjectController。GridCalibration 计算米与原图坐标的关系及行列，BasemapLoader 按内容解码，原图只读。
+
+PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树上选择含 cell 属性的类型时先请求 2D，S / E 全部确定后以一个事务创建。点击任何工具按钮、切选择 / 地图、Script、编辑、撤销 / 重做、关闭项目都清除待创建。CellMoveTool 只预览被拖动的端点，松开更新单个属性；同格时命中后绘制的 E。对象树菜单和 Delete 键共用 node.delete，文本焦点与模态阻断沿用 EditorActions；草稿与引用拒绝通过既有事务规则处理并显示 Output。
 
 ## 动作、文件服务与导出
 

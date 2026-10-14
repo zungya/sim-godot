@@ -32,6 +32,7 @@ func _properties() -> void:
 		[NodeTypes.spec(&"Map", "name"), "中文", "中文", 1, " \n"],
 		[NodeTypes.spec(&"terrain", "kind"), "wall_preset", "wall_preset", false, "unknown"],
 		[NodeTypes.spec(&"Basemap", "measure_start"), [1.5, 2], Vector2(1.5, 2), "1,2", [-1, 0]],
+		[NodeTypes.spec(&"jump", "start"), [2, 3], Vector2i(2, 3), [2.0, 3], [-1, 0]],
 		[NodeTypes.spec(&"Basemap", "size"), [2, 3], Vector2i(2, 3), [2.0, 3], [0, 1]],
 		[NodeTypes.spec(&"terrain", "color"), [0.25, 0.5, 1.0], Color(0.25, 0.5, 1), [0, 0], [0, 2, 0]],
 		[NodeTypes.spec(&"terrain", "collision_layer"), 4294967295, 4294967295, 1.0, -1],
@@ -143,7 +144,7 @@ func _rules() -> void:
 	twin.props.priority = 999.0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
 	check(_has(invalid, "OCCUPANCY_OVERLAP", terrain.id) and _has(invalid, "OCCUPANCY_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
-	check(invalid[0].message == "地形「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
+	check(invalid[0].message == "对象「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
 	var conflict := CellOccupancy.conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), CellTarget.for_node(twin), twin.props.cells)
 	check(conflict.cell == Vector2i(7, 5) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
 	twin.props.collision_layer = 1
@@ -296,7 +297,7 @@ func _registry_and_freeze() -> void:
 			if spec.name == "visible" or type == "Basemap": check(not spec.sim, "Editor display properties are excluded from simulation")
 			if not spec.requires.is_empty(): check(NodeTypes.has_prop(type, spec.requires), "Property dependency is registered on the same node")
 	var terrain_specs := NodeTypes.props(&"terrain")
-	check(terrain_specs.size() == 12 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has eight flat kind attributes with explicit simulation metadata")
+	check(terrain_specs.size() == 13 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has nine flat kind attributes with explicit simulation metadata")
 	var doc := _document()
 	for id in doc.ids(): check(doc.node(id).props.is_read_only(), "Created document freezes node properties: " + id)
 	var edit := _edit(doc, func(tx: SceneTransaction):
@@ -377,59 +378,54 @@ func _terrain_changes() -> void:
 	check(doc.grid_size() == Vector2i(3, 2) and doc.node("terrain_2").props.cells == {Vector2i.ONE: true}, "Resize redo applies all clipping again")
 
 func _generic_cell_targets() -> void:
-	# Temporarily extend a registered non-terrain type through its public specs.
-	# The persisted registry stays unchanged after this isolated check.
-	var specs := NodeTypes.props(&"object")
-	var original_size := specs.size()
-	specs.append_array([PropertySpec.new("footprint", &"cells", {}), PropertySpec.new("zone", &"cells", {}),
-		PropertySpec.new("collision_layer", &"bitmask32", 1)])
 	var doc := _document()
 	_edit(doc, func(tx: SceneTransaction) -> void:
-		tx.add_node("staticEntity", &"object")
-		tx.add_node("staticEntity", &"object")
-		tx.set_value("object", "footprint", {Vector2i.ONE: true, Vector2i(9, 7): true})
-		tx.set_value("object", "zone", {Vector2i(9, 6): true})
-		tx.set_value("object_2", "footprint", {Vector2i(2, 1): true})
-		tx.set_value("object_2", "zone", {Vector2i(8, 6): true}))
-	var target := CellTarget.for_node(doc.node("object"))
-	check(target.node_id == "object" and target.property == "footprint" and target.kind == &"cells"
-		and is_same(target.cells(doc), doc.node("object").props.footprint)
-		and CellTarget.all_for_node(doc.node("object")).size() == 2 and CellTarget.for_node(doc.node("grid")) == null,
-		"Cell targets derive from property kinds and read the original model without copying")
+		tx.add_node("staticEntity", &"terrain")
+		tx.add_node("trigger", &"detection")
+		SceneOps.set_terrain_kind(tx, "terrain", "ground_preset")
+		tx.set_value("terrain", "cells", {Vector2i.ONE: true, Vector2i(9, 7): true})
+		tx.set_value("detection", "cells", {Vector2i.ONE: true, Vector2i(8, 6): true}))
+	var target := CellTarget.for_node(doc.node("detection"))
+	check(target.node_id == "detection" and target.property == "cells" and target.kind == &"cells"
+		and is_same(target.cells(doc), doc.node("detection").props.cells), "A real detection target reads its registered cell set without copying")
+	check(CellOccupancy.conflict(doc, target, target.cells(doc)).is_empty(), "Detection cells may overlap terrain without occupancy")
 	var before := _snapshot(doc)
-	var tx := SceneTransaction.new(doc, "Non-terrain conflict")
-	var second := CellTarget.new("object_2", "zone")
-	var preview := CellOccupancy.conflict(doc, second, {Vector2i.ONE: true})
-	var later := NodeTypes.new_node(&"object", "later", "staticEntity")
-	later.props.name = "Later occupant"
-	later.props.zone = {Vector2i(3, 1): true}
-	var ordered := CellOccupancy.conflict(doc.overlay({later.id: later}, []), second, {Vector2i(3, 1): true, Vector2i.ONE: true})
-	check(ordered.other_id == "object" and ordered.cell == Vector2i.ONE, "Conflicts preserve the first occupant in document order regardless of pending-cell order")
-	SceneOps.edit_cell_target(tx, second, [Vector2i.ONE], [])
+	var tx := SceneTransaction.new(doc, "Detection range")
+	SceneOps.edit_cell_target(tx, target, [Vector2i(10, 0)], [])
 	var errors := tx.validate()
-	check(preview.cell == Vector2i.ONE and preview.other_id == "object" and preview.layer == 1
-		and errors.size() == 2 and errors[0].code == "OCCUPANCY_OVERLAP" and errors[0].node_id == "object_2"
-		and errors[0].field == "properties.zone" and errors[1].field == "properties.footprint" and _snapshot(doc) == before,
-		"Preview and full validation share occupancy across all registered cell properties without mutating the scene")
-	tx = SceneTransaction.new(doc, "Non-terrain range")
-	SceneOps.edit_cell_target(tx, second, [Vector2i(10, 0)], [])
-	errors = tx.validate()
-	check(errors.size() == 1 and errors[0].code == "CELLS_RANGE" and errors[0].node_id == "object_2"
-		and errors[0].field == "properties.zone" and _snapshot(doc) == before,
-		"Range validation rejects non-terrain cell properties and points to the actual field")
-	var edited := _edit(doc, func(candidate: SceneTransaction) -> void:
-		SceneOps.edit_cell_target(candidate, second, [Vector2i(2, 2)], [Vector2i(8, 6)]))
-	check(doc.node("object_2").props.zone == {Vector2i(2, 2): true}
-		and doc.node("object_2").props.footprint == {Vector2i(2, 1): true}, "A target edit changes only its addressed property")
-	edited.revert(doc)
-	check(_snapshot(doc) == before, "Undo restores the original addressed cell set")
+	check(errors.size() == 1 and errors[0].code == "CELLS_RANGE" and errors[0].node_id == "detection"
+		and errors[0].field == "properties.cells" and _snapshot(doc) == before and not errors[0].message.contains("地形"),
+		"Detection range refusal locates the property with a neutral message and preserves the model")
 	var resized := _edit(doc, func(candidate: SceneTransaction) -> void: SceneOps.resize_grid(candidate, 3, 3))
-	check(doc.node("object").props.footprint == {Vector2i.ONE: true} and doc.node("object").props.zone.is_empty()
-		and doc.node("object_2").props.footprint == {Vector2i(2, 1): true} and doc.node("object_2").props.zone.is_empty(),
-		"Grid shrink clips every cells property on every registered node")
+	check(doc.node("terrain").props.cells == {Vector2i.ONE: true} and doc.node("detection").props.cells == {Vector2i.ONE: true}, "Resize clips real terrain and detection together")
 	resized.revert(doc)
-	check(_snapshot(doc) == before, "Undo grid shrink restores all non-terrain cell properties")
-	specs.resize(original_size)
+	check(_snapshot(doc) == before, "One undo restores both real cell sets")
+	_edit(doc, func(candidate: SceneTransaction) -> void: SceneOps.place_node(candidate, "semantic", &"jump", [Vector2i(9, 7), Vector2i.ZERO]))
+	before = _snapshot(doc)
+	var jump := doc.node("jump")
+	tx = SceneTransaction.new(doc, "Endpoint shrink")
+	SceneOps.resize_grid(tx, 3, 3)
+	errors = tx.validate()
+	check(errors.size() == 1 and errors[0].code == "CELL_RANGE" and errors[0].node_id == "jump" and errors[0].field == "properties.start"
+		and _snapshot(doc) == before and is_same(jump, doc.node("jump")), "A dangling endpoint rejects the entire shrink without changing object identity")
+	var cell := NodeTypes.spec(&"jump", "start")
+	for invalid in [[true, 0], [1.0, 0], [-1, 0], [2147483648, 0], [0], [0, 0, 0], null]:
+		check(cell.decode(invalid) is PropertySpec.DecodeError, "Cell decoding rejects invalid shape, type and bounds")
+	check(cell.decode([2147483647, 2147483647]) == Vector2i(2147483647, 2147483647), "Cell preserves the int32 coordinate upper bound")
+	_edit(doc, func(candidate: SceneTransaction) -> void:
+		candidate.add_node("staticEntity", &"terrain")
+		SceneOps.set_terrain_kind(candidate, "terrain_2", "ground_preset")
+		candidate.set_value("terrain_2", "independent_occupy", false)
+		candidate.set_value("terrain_2", "cells", {Vector2i.ONE: true}))
+	before = _snapshot(doc)
+	tx = SceneTransaction.new(doc, "Reoccupy")
+	tx.set_value("terrain_2", "independent_occupy", true)
+	check(_has(tx.validate(), "OCCUPANCY_OVERLAP", "terrain_2") and _snapshot(doc) == before, "Re-enabling IndependentOccupy refuses an existing overlap")
+	_edit(doc, func(candidate: SceneTransaction) -> void: candidate.set_value("terrain", "independent_occupy", false))
+	check(CellOccupancy.conflict(doc, CellTarget.for_node(doc.node("terrain_2")), {Vector2i.ONE: true}).is_empty(), "A non-independent occupant reserves no cell")
+	tx = SceneTransaction.new(doc, "Fixed deletion")
+	SceneOps.delete_node(tx, "grid")
+	check(_has(tx.validate(), "FIXED_NODE") and doc.has("grid"), "The transaction explicitly refuses fixed-node deletion")
 
 func _init() -> void:
 	_properties()

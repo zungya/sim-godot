@@ -70,6 +70,9 @@ func replace_node(item: SceneNode) -> void:
 	_replaced[item.id] = item.clone()
 
 func remove_node(id: String) -> void:
+	if NodeTypes.is_reserved_id(id):
+		_errors.append(Diagnostic.create("FIXED_NODE", "固定节点不能删除。", id, "id"))
+		return
 	_replaced.erase(id)
 	if _document.has(id) and not id in _removed: _removed.append(id)
 

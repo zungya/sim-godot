@@ -16,11 +16,10 @@ static var ITEM_TYPES := {
 	&"object": {"parent": "staticEntity", "properties": _named(&"object")},
 	&"character": {"parent": "dynamicEntity", "properties": _named(&"character")},
 	&"camera": {"parent": "dynamicEntity", "properties": _named(&"camera")},
-	&"laser": {"parent": "dynamicEntity", "properties": _named(&"laser")},
 	&"area": {"parent": "semantic", "properties": _named(&"area")},
-	&"jump": {"parent": "semantic", "properties": _named(&"jump")},
+	&"jump": {"parent": "semantic", "properties": _jump_props()},
 	&"timer": {"parent": "trigger", "properties": _named(&"timer", false)},
-	&"detection": {"parent": "trigger", "properties": _named(&"detection", false)},
+	&"detection": {"parent": "trigger", "properties": _detection_props()},
 	&"eventTrigger": {"parent": "trigger", "properties": _named(&"eventTrigger", false)},
 	&"noticeCli": {"parent": "signal", "properties": _named(&"noticeCli", false)}}
 static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
@@ -138,16 +137,55 @@ static func _terrain_props() -> Array[PropertySpec]:
 	trigger.targets = PackedStringArray(["eventTrigger"])
 	var attributes: Array[PropertySpec] = [opacity, color,
 		PropertySpec.new("collision_layer", &"bitmask32", 1), PropertySpec.new("collision_mask", &"bitmask32", 0),
-		_number("priority", &"float", 1.0, 0), PropertySpec.new("can_be_destroyed", &"bool", false),
+		_number("priority", &"float", 1.0, 0), PropertySpec.new("independent_occupy", &"bool", true), PropertySpec.new("can_be_destroyed", &"bool", false),
 		_number("destroy_timecost", &"int", 5, 0, 2147483647), trigger]
 	attributes[2].label = "Layer"
 	attributes[3].label = "Mask"
 	attributes[4].label = "Priority"
-	attributes[5].label = "canBeDestoryed"
-	attributes[6].label = "Timecost"
-	attributes[6].suffix = "tick"
+	attributes[5].label = "IndependentOccupy"
+	attributes[6].label = "canBeDestoryed"
+	attributes[7].label = "Timecost"
+	attributes[7].suffix = "tick"
 	for index in attributes.size():
 		attributes[index].requires = "kind"
-		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 5 else "destory")
+		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 6 else "destory")
 	properties.append_array(attributes)
+	return properties
+
+static func _jump_props() -> Array[PropertySpec]:
+	var properties := _named(&"jump")
+	var start := PropertySpec.new("start", &"cell", Vector2i.ZERO)
+	start.label = "起点 S"
+	var end := PropertySpec.new("end", &"cell", Vector2i.ZERO)
+	end.label = "终点 E"
+	var cost := _number("cost", &"int", 1, 0, 2147483647)
+	cost.label = "耗时"
+	cost.suffix = "tick"
+	properties.append_array([start, end, cost])
+	return properties
+
+static func _detection_props() -> Array[PropertySpec]:
+	var properties := _named(&"detection")
+	var cells := PropertySpec.new("cells", &"cells", {})
+	cells.label = "选中单元格"
+	var opacity := _number("opacity", &"float", 0.5, 0, 1)
+	opacity.editor = &"percent"
+	opacity.label = "不透明度"
+	opacity.suffix = "%"
+	opacity.sim = false
+	opacity.group = "Visibility"
+	var color := PropertySpec.new("color", &"color", Color(1.0, 0.55, 0.2))
+	color.label = "颜色"
+	color.sim = false
+	color.group = "Visibility"
+	var mask := PropertySpec.new("collision_mask", &"bitmask32", 0)
+	mask.label = "Mask"
+	mask.group = "Collision"
+	var priority := _number("priority", &"float", 1.0, 0)
+	priority.label = "Priority"
+	priority.group = "Collision"
+	var trigger := PropertySpec.new("detect_event_trigger", &"node_ref", "")
+	trigger.label = "检测到敌人 eventTrigger"
+	trigger.targets = PackedStringArray(["eventTrigger"])
+	properties.append_array([cells, opacity, color, mask, priority, trigger])
 	return properties

@@ -26,9 +26,12 @@ func cancel() -> void:
 func preview_cells() -> Dictionary:
 	return {}
 
+func preview_markers() -> Array[Dictionary]:
+	return []
+
 func selection_count() -> int:
 	var target := null if context == null else context.cell_target()
-	return target.cells(view.document).size() if target != null else -1
+	return target.cells(view.document).size() if target != null and target.kind == &"cells" else -1
 
 func contains_image_point(point: Vector2) -> bool:
 	return Rect2(Vector2.ZERO, Vector2(view.document.node("image").props.size)).has_point(point) and (
