@@ -58,7 +58,6 @@ Inspector 的 detectionAction 列表显示每帧序号、tick 与格数，可新
 
 camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；只有当前选中帧显示检测选区，没有播放预览。隐藏 camera 或父层时标记与选区隐藏，移动和选区工具禁用。选择工具点击可见 camera 标记可选中对象。碰撞、摧毁及两个 eventTrigger 绑定会保存和导出，当前不执行仿真行为。
 
-
 在 trigger 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask、Priority 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
 
 在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。

@@ -21,5 +21,5 @@ tooltip_text = "上移"
 text = "↓"
 tooltip_text = "下移"
 [node name="Delete" type="Button" parent="Controls"]
-text = "−"
+text = "×"
 tooltip_text = "删除帧（至少保留一帧）"

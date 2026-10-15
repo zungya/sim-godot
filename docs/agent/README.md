@@ -11,7 +11,7 @@
 | project-workflow：建立协作流程 | [Claude 修复记录](2026-10-14/019-project-workflow-claude-fix.md) | 验收通过；已补充索引维护、交接前修订与交接后冻结规则 |
 | document-organization：文档整理 | [Claude Code 验收单](2026-10-14/015-document-organization-review.md) | 验收通过 |
 | project-cleanup：清理重构残留 | [Claude Code 验收单](2026-10-14/016-project-cleanup-review.md) | 验收通过 |
-| object-placement：画布工具通用化与 camera、jump、detection 放置 | [Claude Code 阶段 3 验收单](2026-10-15/006-object-placement-review.md) | 阶段 3 验收通过，R3 由 Claude Code 直接修复中 |
+| object-placement：画布工具通用化与 camera、jump、detection 放置 | [Claude 修复记录](2026-10-15/007-object-placement-claude-fix.md)（[阶段 3 验收单](2026-10-15/006-object-placement-review.md)） | 三个阶段全部验收通过，任务完成 |
 
 ## 历史任务：refactor
 
