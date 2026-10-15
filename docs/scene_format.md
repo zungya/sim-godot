@@ -182,7 +182,22 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 
 Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)、Algorithm。角色全部模拟属性导出，仅 visible / opacity / color 省略。无 requires；action_priority 只在同类型 character 之间唯一，每场景最多 10 个（含 NPC）。重复时在每个相关节点的 properties.action_priority 上报 UNIQUE_VALUE；Inspector 选占用值会同事务交换两个角色，文本 / 文件重复则整体拒绝。新建只按范围分配最小空闲值，不能分配时拒绝，不夹取到已有值。camera / detection 也有 faction，默认 blue；不同阵营为敌人，与 Layer / Mask 或显示颜色独立。
 
-角色位置参与 Layer / IndependentOccupy 占位，默认不能与墙、门或另一个角色同格，可与 ground、object、camera 同格。编辑器的放置 / 移动只改 position，不执行方向动作，不改变 facing；修改 facing 会改变人形图标的方向指示。vision 参数本阶段仅保存，选中角色尚不计算或高亮视野；范围按格心直线距离，角度为扇形角度，贴身感知为含斜角的周围圈数，0 关闭。视野计算与遮挡规则在阶段 2 实现。
+角色位置参与 Layer / IndependentOccupy 占位，默认不能与墙、门或另一个角色同格，可与 ground、object、camera 同格。编辑器的放置 / 移动只改 position，不执行方向动作，不改变 facing；修改 facing 会改变人形图标的方向指示。vision 参数决定下述可见格。选中且可见的 character 显示视野填充与轮廓，使用角色颜色，填充 Alpha=0.16、轮廓 Alpha=0.65，与角色 opacity 无关；隐藏或取消选择后不显示。高亮只属于画布派生数据，不是可编辑选区，不参与点选，不保存或导出。
+
+#### 视野计算
+
+外部程序可按以下规则得到与 CharacterVision 相同的结果：
+
+1. 格子 (x, y) 的中心为 (x+0.5, y+0.5)，y 向下。角色所在格为 P，网格内目标格为 C，d=C−P。朝向向量 up=(0,−1)、down=(0,1)、left=(−1,0)、right=(1,0)。
+2. 候选格是三者并集：P 本身；dx²+dy²≤vision_range² 且 d 与朝向夹角≤vision_angle/2 的格子（含边界，角度比较允许 1e-9 度误差，360° 为全向）；max(|dx|,|dy|)≤awareness_range 的格子。贴身感知包括斜角与身后，0 时关闭邻格感知，P 仍可见；它可超过扇形范围。结果只含当前网格内的格子。
+3. 遮挡集合只含 kind 非空、independent_occupy=true、collision_layer 与角色 Layer 按位与非零的 terrain.cells。其他角色、camera、object、未加载地形、不同层地形都不遮挡；打开的门（independent_occupy=false）不遮挡。地形显隐、不透明度、Mask、阵营不改变此集合。
+4. 候选 C 可见，当且仅当从 P 中心到 C 中心的线段不穿过 P、C 以外任一遮挡格的内部；线段若恰过整数格点，则格点四周不在线段上的两个格子不能同时属于遮挡集合。只擦过一个遮挡格的角允许通过，两个斜角相接的遮挡格阻断通路。P、C 本身即使属于遮挡集合也不阻断这条线段，所以墙格自身可见；贴身感知同样接受此检查。遮挡判断对 P / C 对称。
+
+实现以整数交叉乘积比较下一个 x / y 格边的相交时刻；相等时同时跨两个轴并检查两个旁格，避免格点误差。扇形角度使用双精度标量比较，距离使用整数平方。计算只读取有效模型，与缩放、绘制、当前选择无关。
+
+画布缓存依赖网格大小、角色 position / facing / vision_range / vision_angle / awareness_range / collision_layer 和实际遮挡格集合；相关输入变化才重新计算可见格与轮廓。颜色只更新绘制，opacity 不影响视野 Alpha；相机平移 / 缩放只变换缓存几何。地形修改、种类 / Layer / IndependentOccupy 变化和网格缩放以及撤销 / 重做均按相同输入重新求值。切地图 / 重新绑定释放视图缓存，缓存不进入节点文本、项目、导出或 session.view。
+
+#### 行动约定
 
 以下为外部读取方与后续仿真的行动约定，编辑器不执行：
 

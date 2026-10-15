@@ -190,17 +190,18 @@ func _render(f: UIFixture, id: String) -> void:
 	if f.native:
 		var center := f.cell_point(view, Vector2i(10, 10))
 		var pixel := root.get_texture().get_image().get_pixelv(Vector2i(root.get_final_transform() * center))
-		check(absf(pixel.r - 0.1) < 0.025 and absf(pixel.g - 0.4) < 0.025 and absf(pixel.b - 0.2) < 0.025, "Native person body uses its own color and opacity: " + str(pixel))
+		var expected := Color.BLACK.blend(Color(0.2, 0.8, 0.4, MapScene.VISION_FILL_ALPHA)).blend(Color(0.2, 0.8, 0.4, 0.5))
+		check(absf(pixel.r - expected.r) < 0.025 and absf(pixel.g - expected.g) < 0.025 and absf(pixel.b - expected.b) < 0.025, "Native person body uses its own color and opacity: " + str(pixel))
 		var image := root.get_texture().get_image()
 		var above := Vector2i(root.get_final_transform() * (center + Vector2(0, -17)))
 		var right := Vector2i(root.get_final_transform() * (center + Vector2(17, 0)))
-		check(image.get_pixelv(above).g > 0.2 and image.get_pixelv(right).g < 0.05, "Up-facing indicator appears above the person")
+		check(image.get_pixelv(above).g > 0.2 and image.get_pixelv(right).g < 0.8 * MapScene.VISION_FILL_ALPHA + 0.025, "Up-facing indicator appears above the person")
 	f.context.edit("Face right", func(tx: SceneTransaction) -> void: tx.set_value(id, "facing", "right"))
 	await frames()
 	if f.native:
 		var center := f.cell_point(view, Vector2i(10, 10))
 		var image := root.get_texture().get_image()
-		check(image.get_pixelv(Vector2i(root.get_final_transform() * (center + Vector2(17, 0)))).g > 0.2 and image.get_pixelv(Vector2i(root.get_final_transform() * (center + Vector2(0, -17)))).g < 0.05, "Changing facing moves the indicator to the right")
+		check(image.get_pixelv(Vector2i(root.get_final_transform() * (center + Vector2(17, 0)))).g > 0.2 and image.get_pixelv(Vector2i(root.get_final_transform() * (center + Vector2(0, -17)))).g < 0.8 * MapScene.VISION_FILL_ALPHA + 0.025, "Changing facing moves the indicator to the right")
 	f.context.edit("Hide character", SceneOps.set_visible.bind(id, false))
 	check(view.scene.marker_at(Vector2i(10, 10)).is_empty() and f.workspace.toolbar.tool_buttons.move.disabled, "Hidden characters have no marker and cannot move")
 	for size in [Vector2i(1440, 900), Vector2i(960, 600)]:

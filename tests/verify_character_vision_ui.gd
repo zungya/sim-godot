@@ -1,0 +1,180 @@
+extends VerifySuite
+
+func _init() -> void: call_deferred("_run")
+
+func _pixel(f: UIFixture, cell: Vector2i, offset := Vector2.ZERO) -> Color:
+	return root.get_texture().get_image().get_pixelv(Vector2i(root.get_final_transform() * (f.cell_point(f.workspace.map_view, cell) + offset)))
+
+func _same(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.025 and absf(a.g - b.g) < 0.025 and absf(a.b - b.b) < 0.025
+
+func _cache(f: UIFixture) -> void:
+	var scene := f.workspace.map_view.scene
+	var cached := scene.vision_cells()
+	var node := f.context.selected_node()
+	var state := f.context.active.history.state_id()
+	var text := NodeCodec.text(node)
+	for index in 3: scene.queue_redraw()
+	await frames()
+	check(is_same(cached, scene.vision_cells()) and NodeCodec.text(node) == text and f.context.active.history.state_id() == state, "Redrawing uses the same read-only vision result without editing the model/history")
+	f.context.edit("Irrelevant character input", func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "color", Color(0.2, 0.8, 0.4))
+		tx.set_value("character", "opacity", 0.0)
+		tx.set_value("character", "faction", "blue")
+		tx.set_value("character", "collision_mask", 4294967295)
+		tx.set_value("character", "quota", 3)
+		tx.set_value("character", "controller", "algorithm"))
+	check(is_same(cached, scene.vision_cells()), "Appearance, faction, Mask and controller parameters do not recompute vision")
+	f.context.edit("Irrelevant terrain input", func(tx: SceneTransaction) -> void:
+		tx.set_value("terrain", "visible", false)
+		tx.set_value("terrain", "opacity", 0.0)
+		SceneOps.rename(tx, "terrain", "Hidden wall"))
+	check(is_same(cached, scene.vision_cells()), "Terrain name and editor appearance leave the blocker set and cache unchanged")
+	f.context.undo()
+	f.context.edit("Unrelated structural edit", func(tx: SceneTransaction) -> void: tx.add_node("staticEntity", &"object"))
+	check(is_same(cached, scene.vision_cells()), "Adding an unrelated object does not invalidate the vision result")
+	f.context.undo()
+	f.workspace.map_view.zoom_step(1.2)
+	check(is_same(cached, scene.vision_cells()), "Zoom changes only drawing geometry transforms, retaining calculated cells")
+	for field in {"position": Vector2i(11, 11), "facing": "up", "vision_range": 3, "vision_angle": 360, "awareness_range": 3, "collision_layer": 4}:
+		var before := scene.vision_cells()
+		var values := {"position": Vector2i(11, 11), "facing": "up", "vision_range": 3, "vision_angle": 360, "awareness_range": 3, "collision_layer": 4}
+		f.context.edit("Relevant character input", func(tx: SceneTransaction) -> void: tx.set_value("character", field, values[field]))
+		await frames()
+		var changed := scene.vision_cells()
+		check(not is_same(before, changed) and changed == CharacterVision.cells(f.context.active.document, "character"), "Relevant character field recomputes the derived view: " + field)
+		f.context.undo()
+		check(scene.vision_cells() == before, "Character input undo restores visibility: " + field)
+		f.context.redo()
+		check(scene.vision_cells() == changed, "Character input redo restores visibility: " + field)
+		f.context.undo()
+	for field in {"cells": {Vector2i(12, 11): true}, "kind": "", "collision_layer": 4, "independent_occupy": false}:
+		var before := scene.vision_cells()
+		var values := {"cells": {Vector2i(12, 11): true}, "kind": "", "collision_layer": 4, "independent_occupy": false}
+		f.context.edit("Relevant blocker input", func(tx: SceneTransaction) -> void: tx.set_value("terrain", field, values[field]))
+		await frames()
+		check(not is_same(before, scene.vision_cells()) and scene.vision_cells().has(Vector2i(14, 10)), "Blocker field changes reveal the cells behind the wall: " + field)
+		f.context.undo()
+		check(scene.vision_cells() == before, "Blocker undo restores visibility: " + field)
+		f.context.redo()
+		check(scene.vision_cells().has(Vector2i(14, 10)), "Blocker redo restores the changed visibility: " + field)
+		f.context.undo()
+
+func _gestures(f: UIFixture) -> void:
+	var scene := f.workspace.map_view.scene
+	f.context.select("terrain")
+	await frames()
+	await f.click(f.workspace.viewport_workspace.terrain_panel.cards.wall_preset)
+	f.context.select("character")
+	check(scene.vision_cells().has(Vector2i(14, 10)), "Unloading the real terrain card reveals the wall's shadow")
+	f.context.select("terrain")
+	await frames()
+	await f.click(f.workspace.viewport_workspace.terrain_panel.cards.wall_preset)
+	f.context.select("character")
+	check(not scene.vision_cells().has(Vector2i(14, 10)), "Loading the real terrain card restores the shadow")
+	f.context.select("terrain")
+	await frames()
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
+	await f.drag(f.workspace.map_view, [Vector2i(12, 9)])
+	f.context.select("character")
+	check(not scene.vision_cells().has(Vector2i(13, 9)), "Painting another wall cell updates the selected character view")
+	f.context.undo()
+	check(scene.vision_cells().has(Vector2i(13, 9)), "Paint undo restores the grazing-corner sightline")
+	f.context.redo()
+	f.context.select("terrain")
+	await frames()
+	await f.click(f.workspace.toolbar.tool_buttons.terrain_erase)
+	await f.drag(f.workspace.map_view, [Vector2i(12, 9)])
+	f.context.select("character")
+	check(scene.vision_cells().has(Vector2i(13, 9)), "Erasing the wall cell updates the character view")
+	var before := scene.vision_cells()
+	f.context.edit("Shrink vision grid", SceneOps.resize_grid.bind(12, 12))
+	var inside := true
+	for cell in scene.vision_cells(): inside = inside and cell.x < 12 and cell.y < 12
+	check(inside and not scene.vision_cells().has(Vector2i(13, 9)), "Grid resize clips both blockers and candidate cells")
+	f.context.undo()
+	check(scene.vision_cells() == before, "Grid undo restores the original vision")
+	await f.click(f.workspace.toolbar.tool_buttons.move)
+	await f.pointer(f.cell_point(f.workspace.map_view, Vector2i(10, 11)))
+	check(f.context.selected_node().props.position == Vector2i(10, 11) and scene.vision_cells().has(Vector2i(14, 11)), "Real character movement updates its cone and wall shadow")
+	f.context.undo()
+	check(scene.vision_cells() == before, "Movement undo restores the original vision")
+
+func _pixels_and_lifecycle(f: UIFixture) -> void:
+	var view := f.workspace.map_view
+	var scene := view.scene
+	f.context.edit("Pixel fixture", func(tx: SceneTransaction) -> void:
+		SceneOps.set_visible(tx, "image", false)
+		SceneOps.set_visible(tx, "grid", false)
+		tx.set_value("character", "color", Color(0.2, 0.8, 0.4))
+		tx.set_value("character", "opacity", 0.0))
+	var state := view.capture_view()
+	state.zoom = 3.0
+	state.fit = false
+	state.cam = view.size * 0.5 - MapView.ORIGIN - Vector2(11.5, 10.5) * view.document.cell_px() * state.zoom
+	view.restore_view(state)
+	await f.move(Vector2(5, 5))
+	await frames()
+	var cached := scene.vision_cells()
+	if f.native:
+		var fill := Color(0.2, 0.8, 0.4, MapScene.VISION_FILL_ALPHA)
+		check(_same(_pixel(f, Vector2i(11, 10)), Color.BLACK.blend(fill)) and _same(_pixel(f, Vector2i(14, 10)), Color.BLACK), "Native cone fills visible cells and leaves the wall shadow unfilled")
+		check(_same(_pixel(f, Vector2i(12, 10)), Color(0.5, 0.5, 0.5).blend(fill)), "The blocking wall itself remains visible through the translucent highlight")
+		check(_pixel(f, Vector2i(9, 10), Vector2(-15, 0)).g > 0.25, "Native vision has an outer contour in the character color")
+	f.context.edit("Opaque character", func(tx: SceneTransaction) -> void: tx.set_value("character", "opacity", 1.0))
+	await frames()
+	check(is_same(cached, scene.vision_cells()), "Changing character opacity preserves cached vision")
+	if f.native: check(_same(_pixel(f, Vector2i(11, 10)), Color.BLACK.blend(Color(0.2, 0.8, 0.4, MapScene.VISION_FILL_ALPHA))), "Vision alpha is independent of character opacity")
+	f.context.edit("Change highlight color", func(tx: SceneTransaction) -> void: tx.set_value("character", "color", Color(0.8, 0.2, 0.4)))
+	await frames()
+	check(is_same(cached, scene.vision_cells()), "Color changes reuse cells and contours")
+	if f.native: check(_same(_pixel(f, Vector2i(11, 10)), Color.BLACK.blend(Color(0.8, 0.2, 0.4, MapScene.VISION_FILL_ALPHA))), "Highlight redraws using the new character color")
+	f.context.edit("Hide dynamic layer", SceneOps.set_visible.bind("dynamicEntity", false))
+	await frames()
+	check(scene.vision_cells().is_empty(), "Inherited hiding removes the selected character's vision")
+	if f.native: check(_same(_pixel(f, Vector2i(11, 10)), Color.BLACK), "Native hiding removes vision fill and contour")
+	f.context.undo()
+	check(is_same(cached, scene.vision_cells()), "Showing unchanged character reuses its previous visibility calculation")
+	await f.click(f.workspace.toolbar.tool_buttons.select)
+	var original := f.context.selected_node()
+	var history := f.context.active.history.state_id()
+	await f.pointer(f.cell_point(view, Vector2i(11, 10)))
+	check(f.context.selected_id() == "grid" and scene.vision_cells().is_empty() and is_same(original, f.context.active.document.node("character")) and f.context.active.history.state_id() == history, "Clicking highlighted cells does not pick or edit vision; normal select picks Grid")
+	if f.native: check(_same(_pixel(f, Vector2i(11, 10)), Color.BLACK), "Deselecting removes the native highlight")
+	f.context.select("character")
+	var first := f.context.active
+	var before := scene.vision_cells()
+	f.workspace.viewport_workspace.show_script()
+	f.context.edit("Edit while Script shown", func(tx: SceneTransaction) -> void: tx.set_value("character", "facing", "left"))
+	f.workspace.viewport_workspace.show_2d()
+	await frames()
+	if f.native:
+		check(_same(_pixel(f, Vector2i(6, 10)), Color.BLACK.blend(Color(0.8, 0.2, 0.4, MapScene.VISION_FILL_ALPHA))) and _same(_pixel(f, Vector2i(13, 9)), Color.BLACK), "Native return from Script redraws the new facing before querying the cache")
+	check(scene.vision_cells().has(Vector2i(6, 10)) and not scene.vision_cells().has(Vector2i(13, 9)), "Returning from Script displays changed vision without rebuilding the canvas")
+	f.context.undo()
+	check(scene.vision_cells() == before, "Script-time input undo restores the cone")
+	f.add_map("Other vision map")
+	check(scene.vision_cells().is_empty(), "Map switching clears the prior character overlay")
+	f.context.activate(first)
+	check(scene.vision_cells() == before, "Returning to a map restores vision from its session selection")
+	check(f.workspace.project_controller.save() and not f.context.is_project_dirty(), "Vision caches do not dirty a saved project")
+	var loaded := ProjectStorage.load_project(f.folder)
+	check(loaded.manifest_ok and loaded.scenes[0].document.node("character").props == f.context.selected_node().props, "Save/reload retains only registered character properties")
+	f.context.close_project()
+	check(scene.vision_cells().is_empty() and view.document == null, "Closing the project releases the vision cache and overlay")
+
+func _run() -> void:
+	var f := UIFixture.new(self)
+	await f.start()
+	var terrain := f.add_node(&"terrain", "wall_preset")
+	f.context.edit("Wall cell", func(tx: SceneTransaction) -> void: tx.set_value(terrain, "cells", {Vector2i(12, 10): true}))
+	var id := f.add_node(&"character")
+	f.context.edit("Vision fixture", func(tx: SceneTransaction) -> void:
+		tx.set_value(id, "position", Vector2i(10, 10))
+		tx.set_value(id, "facing", "right"))
+	await frames()
+	check(f.workspace.map_view.scene.vision_cells().has(Vector2i(12, 10)) and not f.workspace.map_view.scene.vision_cells().has(Vector2i(14, 10)), "Initial selected character shows the blocker and hides its shadow")
+	await _cache(f)
+	await _gestures(f)
+	await _pixels_and_lifecycle(f)
+	await f.finish("Character vision UI")

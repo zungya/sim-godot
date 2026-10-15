@@ -66,6 +66,12 @@ action_list 限定在 PropertySpec.ACTION_NAMES，编码与解码均规范为固
 
 同类型属性唯一值设 PropertySpec.unique=true，SceneRules 对所有冲突节点报 UNIQUE_VALUE；当前仅 character.action_priority，范围 1–10。新建由事务按范围取最小空闲值，交互交换用 SceneOps.set_unique_value 一次事务修改两个节点。Inspector 的选项根据文档刷新使用者，文本应用不交换。新增有向标记在 CellMarkers 声明 shape，并提供默认 / 节点 facing；人形图标与待创建预览使用同一登记。
 
+## 角色视野
+
+[CharacterVision](../editor/core/cells/character_vision.gd) 只读有效模型：cells(document, id) 组合遮挡格与 compute(size, character, blocked)，line_visible 使用整数穿格与旁格检查；不要用填充、显隐、相机或 UI 路径判断遮挡。规则见[视野计算](scene_format.md#视野计算)。修改算法时覆盖距离 / 角度边界、全向、贴身感知、墙后、关门、对角闭缝 / 单角擦过、端点对称与边缘。
+
+MapScene.vision_cells 是派生缓存的公共只读入口；比较网格、角色相关字段与实际遮挡集合，仅在输入变化时重算格集合及轮廓。测试用返回字典身份检查复用，用真实画布输入 / 像素检查重绘；不用生产计数器或访问私有缓存。颜色 / 不透明度 / 阵营 / 控制参数、平移缩放不触发视野重算。视野不登记为 CellTarget，不允许笔划修改，也不保存到 session.view。
+
 ## 文件、恢复与布局
 
 ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
@@ -107,6 +113,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | project / project_manager / workspace_preview | 资源加载 / 编译、打包、目录、项目导航与开发入口 |
 | grid_calibration / grid_window_layout / display / map_tabs | 校准、窗口布局 / 模式、地图与视图保持 |
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
+| character_vision / character_vision_ui | 核心视野规则、独立几何对照 / 射线对称、100×100 全向性能、缓存复用、地形 / 移动真实输入、原生填充 / 轮廓 / 显隐 / Script 与地图生命周期 |
 | character | 角色放置 / 占位 / 取消、人形与朝向像素、严格整数、Action 菜单 / 编辑 / 撤销、唯一 Priority 交换与上限、大小窗口 |
 | object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值和信号真实列表输入 / 撤销 / 展开、切换与保存提交、timer 输入、数量上限与删除提示 |
 | camera_placement / event_layer | camera 检测帧 / 像素、门与事件列表、具名删除拒绝 |

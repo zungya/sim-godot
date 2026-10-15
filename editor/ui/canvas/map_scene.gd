@@ -10,14 +10,22 @@ var document: SceneDocument:
 var selected: String:
 	get: return "" if view.context == null else view.context.selected_id()
 
+const VISION_FILL_ALPHA := 0.16
+const VISION_EDGE_ALPHA := 0.65
 const CELL_FILL := Color(1.0, 0.9, 0.95, 0.22)
 const CELL_EDGE := Color(1.0, 0.48, 0.73, 0.95)
+var _vision_inputs: Array = []
+var _vision_cells: Dictionary[Vector2i, bool] = {}
+var _vision_geometry := {}
 var _cell_geometry := {}
 var _preview_cells := {}
 var _preview_geometry := {}
 
 func clear_geometry() -> void:
 	hover = Vector2i(-1, -1)
+	_vision_inputs.clear()
+	_vision_cells = {}
+	_vision_geometry.clear()
 	_cell_geometry.clear()
 	_preview_cells.clear()
 	_preview_geometry.clear()
@@ -73,6 +81,7 @@ func _draw() -> void:
 	if view.has_grid() and document.is_visible("grid"):
 		_draw_grid()
 	if view.has_grid():
+		_draw_vision()
 		_draw_cell_selection()
 		_draw_markers()
 	if view.has_grid():
@@ -93,6 +102,27 @@ func draw_measurement(start: Vector2, end: Vector2) -> void:
 	draw_string(get_theme_default_font(), (a + b) * 0.5 + Vector2(8, -8), "%.1f px" % start.distance_to(end),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("b8d9ff"))
 
+## Cached derived cells are read-only; none of these values enter model or view snapshots.
+func vision_cells() -> Dictionary:
+	if document == null or view.context == null or selected.is_empty(): return {}
+	var character := document.node(selected)
+	if character == null or character.type != &"character" or not document.is_visible(selected): return {}
+	var blocked := CharacterVision.blocking_cells(document, character.props.collision_layer)
+	var inputs: Array = [document.grid_size(), character.props.position, character.props.facing,
+		character.props.vision_range, character.props.vision_angle, character.props.awareness_range,
+		character.props.collision_layer, blocked]
+	if inputs != _vision_inputs:
+		_vision_inputs = inputs
+		_vision_cells = CharacterVision.compute(document.grid_size(), character, blocked)
+		_vision_geometry = CellGeometry.build(_vision_cells)
+	return _vision_cells
+
+func _draw_vision() -> void:
+	if vision_cells().is_empty(): return
+	var color: Color = document.node(selected).props.color
+	_draw_cell_fill(_vision_geometry, Color(color, VISION_FILL_ALPHA))
+	_draw_cell_contours(_vision_geometry, Color(color, VISION_EDGE_ALPHA))
+
 func _draw_cell_sets() -> void:
 	for id in document.ids():
 		var item := document.node(id)
@@ -112,12 +142,15 @@ func _draw_cell_selection() -> void:
 	if CellRenderers.for_node(document.node(target.node_id)).is_empty(): return
 	var geometry := _selection_geometry(target)
 	_draw_cell_fill(geometry, CELL_FILL)
+	_draw_cell_contours(geometry, CELL_EDGE)
+
+func _draw_cell_contours(geometry: Dictionary, color: Color) -> void:
 	var step := document.cell_px() * view.zoom
 	for contour: PackedVector2Array in geometry.contours:
 		var points := PackedVector2Array()
 		for point in contour:
 			points.append(view.cam + point * step)
-		draw_polyline(points, CELL_EDGE, clampf(step * 0.08, 0.55, 1.25), true)
+		draw_polyline(points, color, clampf(step * 0.08, 0.55, 1.25), true)
 
 func _draw_cell_fill(geometry: Dictionary, color: Color) -> void:
 	var step := document.cell_px() * view.zoom

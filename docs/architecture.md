@@ -11,7 +11,7 @@ editor/
 ├── core/
 │   ├── scene/                    类型、不可变节点、文档、事务、规则、文本、导出
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
-│   ├── cells/                    格子目标、范围 / 形状、占位与几何
+│   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
 │   ├── terrain/                  地形预设
 │   └── map/                      底图解码与校准计算
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
@@ -147,7 +147,9 @@ KeyValuesEditor 与 SignalListEditor 使用相邻静态行模板，持有冻结�
 
 ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy 不持有本地耗时。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
 
-角色的 faction、vision 和 controller 参数保存在模型；本阶段图标从 facing 读取初始朝向，尚不计算或绘制视野，也不执行行动调度。
+角色的 faction、vision 和 controller 参数保存在模型，图标从 facing 读取初始朝向。core/cells/CharacterVision 提供 document 入口、遮挡集合、纯可见格计算与整数穿格射线检查，不依赖 state / UI；只接受有效模型，不重复表单校验。候选为扇形与贴身感知的并集，地形遮挡依照[视野格式契约](scene_format.md#视野计算)。
+
+MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网格、角色相关字段、实际遮挡格快照作为缓存键；输入相同则复用格集合与 CellGeometry 轮廓。角色颜色、opacity、阵营、控制参数及相机变化不重算；显隐只控制绘制，地形显隐不改变遮挡。MapView 既有编辑 / 撤销 / 选择信号请求重绘，MapScene 在绘制时按当前有效模型更新缓存，Script 隐藏期间不重建画布。视野绘制在标记之下，固定 Alpha 0.16 填充 / 0.65 轮廓，不进入 CellTarget、点选或保存；切地图 / 重新绑定时清空缓存。角色行动调度仍未执行。
 
 ## 动作、文件服务与导出
 
