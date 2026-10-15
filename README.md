@@ -58,7 +58,7 @@ ground_preset、floor_preset、wall_preset 提供预设属性。加载 / 切换�
 
 选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
 
-对象节点右键「删除」，或在非文本焦点下按 Delete，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。含旧 laser 的场景会报 NODE_TYPE 并以纯文本打开；将 type 改为同父层的 character 可修复。节点版本仍为 2。
+对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。含旧 laser 的场景会报 NODE_TYPE 并以纯文本打开；将 type 改为同父层的 character 可修复。节点版本仍为 2。
 
 ## Inspector、Script 与诊断
 
@@ -106,7 +106,7 @@ godot --headless --no-header --path /absolute/editor -s res://tools/dump_schema.
 | 撤销 / 重做 | Mod+Z / Mod+Shift+Z；文本框保留自身文本撤销 |
 | 应用草稿 / 保存 / 导出 | Mod+Enter（Script）/ Mod+S / Mod+E |
 | 新建地图 / 退出 | Mod+N / Mod+Q |
-| 删除对象 | 非文本焦点下 Delete |
+| 删除对象 | 非文本焦点下 Delete / Backspace（macOS 键盘的 delete） |
 | 专注模式 | 非文本焦点下 Tab |
 | 最大化 / 全屏 | F10 / F11 |
 

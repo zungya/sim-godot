@@ -355,11 +355,7 @@ func place_cell(cell: Vector2i) -> void:
 func delete_selected() -> void:
 	var errors := edit("删除对象", SceneOps.delete_node.bind(selected_id()))
 	if not errors.is_empty():
-		for issue in errors:
-			var message := issue.message
-			if issue.code == "NODE_REFERENCE":
-				message = "不能删除「%s」：对象「%s」仍引用它。" % [selected_node().props.name, active.document.node(issue.node_id).props.name]
-			log_message.emit(message, &"error")
+		for issue in errors: log_message.emit(issue.message, &"error")
 		output_requested.emit()
 
 func reject_form(id: String, property: String, code: String, message: String) -> void:

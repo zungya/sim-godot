@@ -37,14 +37,15 @@ func title(id: StringName) -> String:
 func shortcut_for(id: StringName) -> Shortcut:
 	return _actions[id].shortcut
 
-static func key_shortcut(key: Key, primary := false, shift := false) -> Shortcut:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.meta_pressed = primary and OS.get_name() == "macOS"
-	event.ctrl_pressed = primary and OS.get_name() != "macOS"
-	event.shift_pressed = shift
+static func key_shortcut(key: Key, primary := false, shift := false, alternates: Array[Key] = []) -> Shortcut:
 	var shortcut := Shortcut.new()
-	shortcut.events = [event]
+	for candidate in [key] + alternates:
+		var event := InputEventKey.new()
+		event.keycode = candidate
+		event.meta_pressed = primary and OS.get_name() == "macOS"
+		event.ctrl_pressed = primary and OS.get_name() != "macOS"
+		event.shift_pressed = shift
+		shortcut.events.append(event)
 	return shortcut
 
 func trigger(id: StringName) -> bool:
@@ -62,7 +63,10 @@ func is_checked(id: StringName) -> bool:
 
 func shortcut_text(id: StringName) -> String:
 	var shortcut: Shortcut = _actions[id].shortcut
-	return "" if shortcut == null else shortcut.get_as_text()
+	if shortcut == null: return ""
+	var labels := PackedStringArray()
+	for event in shortcut.events: labels.append(event.as_text())
+	return " / ".join(labels)
 
 func refresh() -> void:
 	state_changed.emit()

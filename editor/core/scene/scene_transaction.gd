@@ -87,7 +87,14 @@ func validate() -> Array[Diagnostic]:
 	if result.is_empty():
 		for id in _replaced: result.append_array(SceneRules.check_node(_replaced[id]))
 	if result.is_empty(): result.append_array(SceneRules.check_scene(preview()))
-	for diagnostic in result: diagnostic.scene_uid = _document.uid
+	var view := preview()
+	for diagnostic in result:
+		diagnostic.scene_uid = _document.uid
+		if diagnostic.code != "NODE_REFERENCE": continue
+		var source := view.node(diagnostic.node_id)
+		var target: String = source.props[diagnostic.field.trim_prefix("properties.")]
+		if target in _removed:
+			diagnostic.message = "不能删除「%s」：对象「%s」仍引用它。" % [_document.node(target).props.name, source.props.name]
 	return result
 
 func commit() -> SceneEdit:

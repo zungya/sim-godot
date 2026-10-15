@@ -167,7 +167,7 @@ func _register_actions() -> void:
 		func() -> bool: return normal.call() and context.active.history.can_undo(), Callable(), false, "Undo")
 	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",
 		func() -> bool: return normal.call() and context.active.history.can_redo(), Callable(), false, "Redo")
-	actions.add(&"node.delete", context.delete_selected, EditorActions.key_shortcut(KEY_DELETE), &"global",
+	actions.add(&"node.delete", context.delete_selected, EditorActions.key_shortcut(KEY_DELETE, false, false, [KEY_BACKSPACE]), &"global",
 		func() -> bool: return normal.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象")
 	actions.add(&"view.toggle_grid", func() -> void: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
 		EditorActions.key_shortcut(KEY_G), &"canvas", normal, func() -> bool: return map_view.show_grid, false, "Show Grid")
