@@ -15,6 +15,7 @@
 | event-layer：事件层、门与开发阶段格式规则 | [Claude Code 验收单](2026-10-15/010-event-layer-review.md) | 验收通过，任务完成 |
 | object-signals：物品、区域、定时器与信号列表 | [Claude Code 验收单](2026-10-15/013-object-signals-review.md) | 验收通过，任务完成 |
 | character：角色、阵营、视野与行动控制 | [阶段 2 验收单](2026-10-15/018-character-phase-2-review.md)（[阶段 1 验收单](2026-10-15/016-character-phase-1-review.md)） | 两个阶段全部验收通过，任务完成 |
+| simulation：编辑器内仿真的内核、运行界面与交互规则 | [执行计划](2026-10-15/019-simulation-plan.md) | 已确认，待 Codex 执行阶段 1 |
 
 ## 历史任务：refactor
 
@@ -44,4 +45,4 @@
 | [2026-10-12](2026-10-12/) | 重构目标与阶段计划、阶段 0–3 的早期交接 |
 | [2026-10-13](2026-10-13/) | 阶段 3 评审、3b、4a 与 4 的交接 |
 | [2026-10-14](2026-10-14/) | 阶段 5–9 的交接、协作流程配置、文档整理、项目清理及三项验收、对象放置计划与阶段 1 执行 |
-| [2026-10-15](2026-10-15/) | object-placement 阶段 1–3 的执行、返工与验收；event-layer 计划、执行与验收；object-signals 计划、执行与验收；character 计划与阶段 1–2 的执行、验收 |
+| [2026-10-15](2026-10-15/) | object-placement 阶段 1–3 的执行、返工与验收；event-layer 计划、执行与验收；object-signals 计划、执行与验收；character 计划与阶段 1–2 的执行、验收；simulation 计划 |
