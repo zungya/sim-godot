@@ -57,10 +57,15 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 			var size := Vector2i(grid.props.columns, grid.props.rows)
 			for target in CellTarget.all_for_node(node):
 				var outside := 0
+				var first := -1
+				var index := 0
 				for cell in target.cells(doc):
-					if not CellShapes.contains(size, cell): outside += 1
+					if not CellShapes.contains(size, cell):
+						outside += 1
+						if first == -1: first = index
+					index += 1
 				if outside > 0:
-					result.append(Diagnostic.create("CELL_RANGE" if target.kind == &"cell" else "CELLS_RANGE", "%d 个格子超出当前网格范围。" % outside, id, "properties." + target.property))
+					result.append(Diagnostic.create("CELL_RANGE" if target.kind == &"cell" else "CELLS_RANGE", "%d 个格子超出当前网格范围。" % outside, id, target.field() + ("[%d]" % first if target.frame_index >= 0 else "")))
 	for name in names:
 		if names[name].size() < 2: continue
 		for id in names[name]: result.append(Diagnostic.create("DUPLICATE_NAME", "对象名称重复：" + name, id, "properties.name"))

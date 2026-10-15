@@ -16,6 +16,7 @@ signal source_requested(line: int)
 signal output_requested
 signal canvas_requested
 signal placement_changed
+signal frame_selection_changed
 
 class Placement extends RefCounted:
 	var parent: String
@@ -92,7 +93,9 @@ func activate(session: DocumentSession) -> void:
 	if active != null: active.history.seal()
 	if session != null: session.history.seal()
 	if active == session: return
+	if active != null: active.selected_frame = -1
 	active = session
+	if active != null: active.selected_frame = -1
 	active_document_changed.emit()
 	selection_changed.emit(selected_id())
 
@@ -100,6 +103,7 @@ func select(id: String) -> void:
 	cancel_placement()
 	active.history.seal()
 	if active.selection == id: return
+	active.selected_frame = -1
 	active.selection = id
 	selection_changed.emit(id)
 
@@ -129,7 +133,10 @@ func selected_node() -> SceneNode:
 	return null if active == null or active.is_broken() else active.document.node(active.selection)
 
 func cell_target() -> CellTarget:
-	return CellTarget.for_node(selected_node())
+	var node := selected_node()
+	if node != null and active.selected_frame >= 0:
+		return CellTarget.new(node.id, "detection_action", &"cells", active.selected_frame)
+	return CellTarget.for_node(node)
 
 func set_tool(value: StringName) -> void:
 	cancel_placement()
@@ -268,8 +275,15 @@ func _commit(session: DocumentSession, change: SceneEdit, merge_key := "") -> vo
 
 func _edited(session: DocumentSession, change: SceneEdit, reverted: bool) -> void:
 	var restored := _restore_selection(session)
+	var frame_cleared := false
+	if session.selected_frame >= 0:
+		var node := session.document.node(session.selection)
+		if restored or session.selected_frame >= node.props.detection_action.size():
+			session.selected_frame = -1
+			frame_cleared = true
 	document_edited.emit(session, change, reverted)
 	if restored and active == session: selection_changed.emit(session.selection)
+	if frame_cleared and active == session: frame_selection_changed.emit()
 	documents_changed.emit()
 	for id in change.changed_ids():
 		if session.drafts.has(id):
@@ -362,3 +376,30 @@ func reject_form(id: String, property: String, code: String, message: String) ->
 	var issue := Diagnostic.create(code, message, id, "properties." + property)
 	issue.scene_uid = active.uid
 	_reject([issue])
+
+func select_frame(index: int) -> void:
+	cancel_placement()
+	active.history.seal()
+	if active.selected_frame == index: return
+	active.selected_frame = index
+	set_tool(&"terrain_brush" if index >= 0 else &"select")
+	frame_selection_changed.emit()
+
+func add_frame() -> void:
+	edit("新增动画帧", SceneOps.add_frame.bind(selected_id(), "detection_action"))
+
+func remove_frame(index: int) -> void:
+	var selected := active.selected_frame
+	var errors := edit("删除动画帧", SceneOps.remove_frame.bind(selected_id(), "detection_action", index))
+	if errors.is_empty():
+		select_frame(-1 if selected == index else (selected - 1 if selected > index else selected))
+
+func move_frame(index: int, destination: int) -> void:
+	var selected := active.selected_frame
+	var errors := edit("移动动画帧", SceneOps.move_frame.bind(selected_id(), "detection_action", index, destination))
+	if errors.is_empty():
+		if selected == index: select_frame(destination)
+		elif selected == destination: select_frame(index)
+
+func set_frame_ticks(index: int, ticks: Variant) -> void:
+	edit("修改动画帧持续 tick", SceneOps.frame_ticks.bind(selected_id(), "detection_action", index, ticks), selected_id() + ":detection_action")

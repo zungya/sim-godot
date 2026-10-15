@@ -35,7 +35,7 @@ func update_hover_at(p: Vector2) -> void:
 	queue_redraw()
 
 func cell_geometry(target: CellTarget) -> Dictionary:
-	var key := [target.node_id, target.property]
+	var key := [target.node_id, target.property, target.frame_index]
 	var cells := target.cells(document)
 	if not _cell_geometry.has(key) or _cell_geometry[key].cells != cells:
 		_cell_geometry[key] = {"cells": cells, "geometry": CellGeometry.build(cells)}
@@ -99,6 +99,10 @@ func _draw_cell_sets() -> void:
 		var renderer := CellRenderers.for_node(item)
 		if renderer.is_empty() or not document.is_visible(id) or not CellRenderers.fill_enabled(item, renderer): continue
 		var target := CellTarget.new(id, renderer.property)
+		if NodeTypes.spec(item.type, renderer.property).kind == &"cell_frames":
+			if id != selected: continue
+			target = view.context.cell_target()
+			if target.frame_index < 0: continue
 		var geometry := _selection_geometry(target) if id == selected else cell_geometry(target)
 		_draw_cell_fill(geometry, Color(item.props.color, item.props.opacity))
 
@@ -170,12 +174,22 @@ func _draw_markers() -> void:
 	var grouped := {}
 	for marker in markers:
 		var key := [marker.node_id, marker.cell]
-		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty()}
+		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "node_id": marker.node_id}
 		grouped[key].labels.append(marker.label)
 	var step := document.cell_px() * view.zoom
 	for entry in grouped.values():
 		var center := view.cam + (Vector2(entry.cell) + Vector2(0.5, 0.5)) * step
 		var radius := clampf(step * 0.35, 4, 16)
+		if "camera" in entry.labels:
+			var color: Color = NodeTypes.spec(&"camera", "color").default
+			if not entry.node_id.is_empty():
+				var node := document.node(entry.node_id)
+				color = Color(node.props.color, node.props.opacity)
+			var body := Rect2(center - Vector2(radius * 0.8, radius * 0.5), Vector2(radius * 1.1, radius))
+			draw_rect(body, color)
+			draw_colored_polygon(PackedVector2Array([center + Vector2(radius * 0.2, 0), center + Vector2(radius * 0.85, -radius * 0.6), center + Vector2(radius * 0.85, radius * 0.6)]), color)
+			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
+			continue
 		draw_circle(center, radius, Color("337ca9"))
 		draw_arc(center, radius, 0, TAU, 32, CELL_EDGE if entry.selected else Color("91c7ff"), 2, true)
 		var label := "/".join(entry.labels)

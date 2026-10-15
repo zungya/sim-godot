@@ -1,0 +1,10 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/cell_frames_editor.gd" id="script"]
+[node name="Frames" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Rows" type="VBoxContainer" parent="."]
+[node name="Add" type="Button" parent="."]
+text = "+ 新增帧"
+
+[node name="Repeat" type="Timer" parent="."]
+wait_time = 0.12

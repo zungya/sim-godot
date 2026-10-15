@@ -73,6 +73,9 @@ func _wire() -> void:
 	context.selection_changed.connect(func(_id: String) -> void:
 		context.set_tool(CanvasTools.default_for(context.cell_target(), context.tool))
 		actions.refresh())
+	context.frame_selection_changed.connect(func() -> void:
+		context.set_tool(CanvasTools.default_for(context.cell_target(), context.tool))
+		actions.refresh())
 	context.tool_changed.connect(func(_tool: StringName) -> void: actions.refresh())
 	grid_size_dialog.size_confirmed.connect(func(columns: int, rows: int) -> void:
 		context.edit("修改网格行列", SceneOps.resize_grid.bind(columns, rows)))

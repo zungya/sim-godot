@@ -20,10 +20,10 @@ static func edit_cells(tx: SceneTransaction, id: String, add: Array[Vector2i], r
 	edit_cell_target(tx, CellTarget.new(id, "cells"), add, remove)
 
 static func edit_cell_target(tx: SceneTransaction, target: CellTarget, add: Array[Vector2i], remove: Array[Vector2i]) -> void:
-	var cells: Dictionary = tx.node(target.node_id).props[target.property].duplicate(true)
+	var cells: Dictionary = target.cells(tx.preview()).duplicate(true)
 	for cell in remove: cells.erase(cell)
 	for cell in add: cells[cell] = true
-	tx.set_value(target.node_id, target.property, cells)
+	set_target_cells(tx, target, cells)
 
 static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	tx.set_value("grid", "columns", columns)
@@ -32,12 +32,17 @@ static func resize_grid(tx: SceneTransaction, columns: int, rows: int) -> void:
 	var size := view.grid_size()
 	for id in view.ids():
 		var item := view.node(id)
+		var frame_updates := {}
 		for target in CellTarget.all_for_node(item):
 			if target.kind != &"cells": continue
 			var cells: Dictionary = target.cells(view).duplicate(true)
 			for cell in cells.keys():
 				if not CellShapes.contains(size, cell): cells.erase(cell)
-			tx.set_value(id, target.property, cells)
+			if target.frame_index < 0: tx.set_value(id, target.property, cells)
+			else:
+				if not frame_updates.has(target.property): frame_updates[target.property] = item.props[target.property].duplicate(true)
+				frame_updates[target.property][target.frame_index].cells = cells
+		for property in frame_updates: tx.set_value(id, property, frame_updates[property])
 
 static func place_node(tx: SceneTransaction, parent: String, type: StringName, points: Array[Vector2i]) -> String:
 	var node := tx.add_node(parent, type)
@@ -51,3 +56,32 @@ static func place_node(tx: SceneTransaction, parent: String, type: StringName, p
 
 static func delete_node(tx: SceneTransaction, id: String) -> void:
 	tx.remove_node(id)
+
+static func set_target_cells(tx: SceneTransaction, target: CellTarget, cells: Dictionary) -> void:
+	if target.frame_index < 0:
+		tx.set_value(target.node_id, target.property, cells)
+	else:
+		var frames: Array = tx.node(target.node_id).props[target.property].duplicate(true)
+		frames[target.frame_index].cells = cells
+		tx.set_value(target.node_id, target.property, frames)
+
+static func add_frame(tx: SceneTransaction, id: String, property: String) -> void:
+	var frames: Array = tx.node(id).props[property].duplicate(true)
+	frames.append({"ticks": 1, "cells": {}})
+	tx.set_value(id, property, frames)
+
+static func remove_frame(tx: SceneTransaction, id: String, property: String, index: int) -> void:
+	var frames: Array = tx.node(id).props[property].duplicate(true)
+	frames.remove_at(index)
+	tx.set_value(id, property, frames)
+
+static func move_frame(tx: SceneTransaction, id: String, property: String, index: int, destination: int) -> void:
+	var frames: Array = tx.node(id).props[property].duplicate(true)
+	var frame: Dictionary = frames.pop_at(index)
+	frames.insert(destination, frame)
+	tx.set_value(id, property, frames)
+
+static func frame_ticks(tx: SceneTransaction, id: String, property: String, index: int, ticks: Variant) -> void:
+	var frames: Array = tx.node(id).props[property].duplicate(true)
+	frames[index].ticks = ticks
+	tx.set_value(id, property, frames)

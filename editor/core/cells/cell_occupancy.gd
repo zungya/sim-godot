@@ -11,6 +11,7 @@ static func layer_bits(node: SceneNode) -> int:
 	return node.props[layer.name]
 
 static func conflict(doc: SceneDocument, target: CellTarget, cells: Dictionary) -> Dictionary:
+	if target.frame_index >= 0: return {}
 	var bits := layer_bits(doc.node(target.node_id))
 	if bits == 0: return {}
 	# Preserve document order when a stroke hits several different occupants.
@@ -47,7 +48,7 @@ static func _occupants(doc: SceneDocument, excluded := "") -> Array[Dictionary]:
 		var node := doc.node(id)
 		var bits := layer_bits(node)
 		if bits == 0: continue
-		for target in CellTarget.all_for_node(node):
+		for target in CellTarget.all_for_node(node, false):
 			result.append({"target": target, "bits": bits, "name": node.props.name, "cells": target.cells(doc)})
 	return result
 

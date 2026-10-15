@@ -40,7 +40,7 @@ macOS 可用 `/Applications/Godot.app/Contents/MacOS/Godot` 替代 godot。当�
 | trigger | timer、detection、eventTrigger |
 | signal | noticeCli |
 
-terrain 和 detection 支持画布选区；jump 支持两点放置、端点移动和画布点选。其他对象目前只有名称、适用的显隐与文本结构，专用属性与绘制待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection 的范围外格子；jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
+terrain 和 detection 支持画布选区；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。其他对象目前只有名称、适用的显隐与文本结构，专用属性与绘制待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection 及 camera 各帧的范围外格子；camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
 
 ## 地形编辑
 
@@ -50,11 +50,18 @@ ground_preset、floor_preset、wall_preset 提供预设属性。加载 / 切换�
 
 两个已加载 terrain 都勾选 IndependentOccupy，且在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。三种预设默认勾选；任意一方未勾选或 Layer 为 0 时不占位；隐藏、不透明度、Mask 与 Priority 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
 
-## detection、jump 与删除对象
+## camera、detection、jump 与删除对象
+
+在 dynamicEntity 的右键菜单选择 camera 后，点击网格内单元格完成放置；一个撤销步骤创建并选中。冲突会提示占用者，保留待创建状态。camera 默认在 Layer 3，勾选 IndependentOccupy，可与三种地形预设同格。其他 Layer / IndependentOccupy 规则与 terrain 相同。选中 camera 后工具栏显示选择和移动，移动工具可点击任意目标格或拖到目标格，松开一次提交；检测帧使用绝对格子，移动 camera 保持帧选区位置。
+
+Inspector 的 detectionAction 列表显示每帧序号、tick 与格数，可新增、删除、上移、下移；至少 1 帧、最多 100 帧，持续 1–2147483647 tick。新帧追加到末尾，1 tick、空选区；tick 文本严格校验，旁边的加减按钮可按住连续调整，一个手势一个撤销步骤。点击帧行后工具栏切成选择与六种选区工具，默认涂选；再次点击同一行取消帧选择。排序时选择跟随帧，删除选中帧、切节点 / 地图或撤销移除该帧时清除选择。
+
+camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；只有当前选中帧显示检测选区，没有播放预览。隐藏 camera 或父层时标记与选区隐藏，移动和选区工具禁用。选择工具点击可见 camera 标记可选中对象。碰撞、摧毁及两个 eventTrigger 绑定会保存和导出，当前不执行仿真行为。
+
 
 在 trigger 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask、Priority 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
 
-在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目都会取消待创建，不留下节点或历史。
+在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
 
 选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
 

@@ -427,6 +427,86 @@ func _generic_cell_targets() -> void:
 	SceneOps.delete_node(tx, "grid")
 	check(_has(tx.validate(), "FIXED_NODE") and doc.has("grid"), "The transaction explicitly refuses fixed-node deletion")
 
+func _camera() -> void:
+	var expected := {"name": "camera", "visible": true, "position": Vector2i.ZERO, "opacity": 1.0, "color": Color(0.3, 0.75, 1.0), "collision_layer": 4, "collision_mask": 0, "priority": 1.0, "independent_occupy": true, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "", "detection_action": [{"ticks": 1, "cells": {}}], "detect_event_trigger": ""}
+	var properties := NodeTypes.props(&"camera")
+	var names: Array = []
+	for property in properties: names.append(property.name)
+	check(names == expected.keys() and NodeTypes.new_node(&"camera", "camera", "dynamicEntity").props == expected, "Camera property order and every runtime default match the plan")
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "detectionAction": ["detection_action", "detect_event_trigger"]}
+	for group in groups:
+		var actual: Array = []
+		for property in properties:
+			if property.group == group: actual.append(property.name)
+		check(actual == groups[group], "Camera Inspector group matches the plan: " + group)
+	for property in properties:
+		check(property.sim == (property.name not in ["visible", "opacity", "color"]) and property.requires.is_empty(), "Camera simulation metadata: " + property.name)
+	var spec := NodeTypes.spec(&"camera", "detection_action")
+	var frames: Array = [{"ticks": 1, "cells": {}}, {"ticks": 2147483647, "cells": {Vector2i(9, 7): true, Vector2i.ONE: true}}]
+	check(spec.decode(spec.encode(frames)) == frames and spec.encode(frames)[1].cells == [[1, 1], [9, 7]], "Frames preserve order and ticks while encoding cells in y/x order")
+	for invalid in [[], [{"ticks": 1}], [{"ticks": 1, "cells": [], "extra": 0}], [{"ticks": true, "cells": []}], [{"ticks": 1.0, "cells": []}], [{"ticks": 0, "cells": []}], [{"ticks": 2147483648, "cells": []}], [{"ticks": 1, "cells": [[1, 1], [1, 1]]}], [{"ticks": 1, "cells": [[-1, 0]]}], [null], null]:
+		check(spec.decode(invalid) is PropertySpec.DecodeError, "Strict frame shape, integer tick and cell validation")
+	var maximum: Array = []
+	for index in 100: maximum.append({"ticks": 1, "cells": []})
+	check(not spec.decode(maximum) is PropertySpec.DecodeError, "100 frames accepted")
+	maximum.append({"ticks": 1, "cells": []})
+	check(spec.decode(maximum) is PropertySpec.DecodeError, "101 frames refused")
+	var cells: Array = []
+	for x in 10000: cells.append([x, 0])
+	check(not spec.decode([{"ticks": 1, "cells": cells}]) is PropertySpec.DecodeError, "10000 cells per frame accepted")
+	cells.append([10000, 0])
+	check(spec.decode([{"ticks": 1, "cells": cells}]) is PropertySpec.DecodeError, "10001 cells per frame refused")
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		tx.add_node("dynamicEntity", &"camera")
+		tx.set_value("camera", "position", Vector2i.ONE)
+		tx.set_value("camera", "detection_action", frames))
+	var original := doc.node("camera")
+	check(original.props.detection_action.is_read_only() and original.props.detection_action[1].is_read_only() and original.props.detection_action[1].cells.is_read_only(), "Committed frame array, frame dictionaries and cells are frozen")
+	frames[1].cells.clear()
+	check(original.props.detection_action[1].cells.size() == 2, "Transaction clones caller-owned nested frames")
+	var copy := original.clone()
+	copy.props.detection_action[1].cells.clear()
+	check(original.props.detection_action[1].cells.size() == 2 and not copy.props.detection_action[1].is_read_only(), "Writable clone does not alias any frame containers")
+	var resized := _edit(doc, SceneOps.resize_grid.bind(5, 4))
+	check(doc.node("camera").props.detection_action[1].cells == {Vector2i.ONE: true}, "Grid shrink trims every detection frame")
+	resized.revert(doc)
+	check(is_same(original, doc.node("camera")), "Undo shrink restores the exact frozen camera")
+	var rejected := SceneTransaction.new(doc, "Position outside shrink")
+	SceneOps.resize_grid(rejected, 1, 1)
+	check(_has(rejected.validate(), "CELL_RANGE", "camera") and is_same(original, doc.node("camera")), "Outside camera position rejects the entire shrink")
+	for preset in TerrainPresets.KINDS:
+		var tx := SceneTransaction.new(doc, "Preset overlap")
+		var terrain := tx.add_node("staticEntity", &"terrain")
+		SceneOps.set_terrain_kind(tx, terrain.id, preset)
+		tx.set_value(terrain.id, "cells", {Vector2i.ONE: true})
+		check(tx.validate().is_empty(), "Default camera Layer 3 permits all three terrain presets")
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		var terrain := tx.add_node("staticEntity", &"terrain")
+		SceneOps.set_terrain_kind(tx, terrain.id, "ground_preset")
+		tx.set_value(terrain.id, "collision_layer", 4)
+		tx.set_value(terrain.id, "cells", {Vector2i(2, 2): true})
+		var other := tx.add_node("dynamicEntity", &"camera")
+		tx.set_value(other.id, "position", Vector2i(3, 3)))
+	for point in [Vector2i(2, 2), Vector2i(3, 3)]:
+		var tx := SceneTransaction.new(doc, "Camera overlap")
+		tx.set_value("camera", "position", point)
+		check(_has(tx.validate(), "OCCUPANCY_OVERLAP", "camera") and is_same(original, doc.node("camera")), "Camera refuses terrain or camera in the same independent layer")
+		for field in ["independent_occupy", "collision_layer"]:
+			tx = SceneTransaction.new(doc, "Allow overlap")
+			tx.set_value("camera", "position", point)
+			tx.set_value("camera", field, false if field == "independent_occupy" else 2)
+			check(tx.validate().is_empty(), "IndependentOccupy off or different layer permits sharing")
+	var target := CellTarget.for_node(doc.node("camera"))
+	var conflict := CellOccupancy.conflict(doc, target, {Vector2i(3, 3): true, Vector2i(2, 2): true})
+	check(conflict.other_id == "terrain", "Multiple real occupants choose document order, regardless of proposed cell order")
+	conflict = CellOccupancy.conflict(doc, target, {Vector2i(2, 2): true, Vector2i(3, 3): true})
+	check(conflict.other_id == "terrain", "Reversing proposed cells preserves the first document occupant")
+	var frame_target := CellTarget.new("camera", "detection_action", &"cells", 1)
+	check(CellOccupancy.conflict(doc, frame_target, {Vector2i(2, 2): true}).is_empty(), "Frame selection never reserves cells or checks position occupancy")
+	_edit(doc, func(tx: SceneTransaction) -> void: SceneOps.edit_cell_target(tx, frame_target, [Vector2i(2, 2)], []))
+	check(doc.node("camera").props.detection_action[0].cells.is_empty() and doc.node("camera").props.detection_action[1].cells.has(Vector2i(2, 2)), "Frame target edits only its addressed frame")
+
 func _init() -> void:
 	_properties()
 	_rules()
@@ -435,4 +515,5 @@ func _init() -> void:
 	_registry_and_freeze()
 	_terrain_changes()
 	_generic_cell_targets()
+	_camera()
 	finish("Scene model")

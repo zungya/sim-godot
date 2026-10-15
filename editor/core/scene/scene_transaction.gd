@@ -25,7 +25,7 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 	if error != null:
 		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + name + error.path))
 		return false
-	item.props[name] = value.duplicate(true) if spec.kind == &"cells" else value
+	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames"] else value
 	return true
 
 func add_node(parent: String, type: StringName) -> SceneNode:

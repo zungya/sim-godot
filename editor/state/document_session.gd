@@ -9,6 +9,7 @@ var files: Dictionary = {}
 var disk_texts: Dictionary = {}
 var saved_state := -1
 var selection := "map"
+var selected_frame := -1
 var view: Dictionary = {}
 
 func is_broken() -> bool:

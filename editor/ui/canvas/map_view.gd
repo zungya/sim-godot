@@ -71,6 +71,10 @@ func bind(editor_context: EditorContext) -> void:
 	context.selection_changed.connect(func(_id: String) -> void:
 		cancel_gestures()
 		refresh_hint())
+	context.frame_selection_changed.connect(func() -> void:
+		cancel_gestures()
+		refresh_hint()
+		_redraw_all())
 	context.tool_changed.connect(func(id: StringName) -> void: set_tool(CanvasTools.create(id)))
 	context.placement_changed.connect(func() -> void:
 		set_tool(CanvasTools.create(&"place" if context.placement != null else context.tool)))

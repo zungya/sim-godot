@@ -3,6 +3,7 @@ class_name CellMarkers extends RefCounted
 
 static var _registry := {
 	&"jump": {"start": "S", "end": "E"},
+	&"camera": {"position": "camera"},
 }
 
 static func for_node(node: SceneNode) -> Array[Dictionary]:

@@ -15,7 +15,7 @@ static var ITEM_TYPES := {
 	&"entrance": {"parent": "staticEntity", "properties": _named(&"entrance")},
 	&"object": {"parent": "staticEntity", "properties": _named(&"object")},
 	&"character": {"parent": "dynamicEntity", "properties": _named(&"character")},
-	&"camera": {"parent": "dynamicEntity", "properties": _named(&"camera")},
+	&"camera": {"parent": "dynamicEntity", "properties": _camera_props()},
 	&"area": {"parent": "semantic", "properties": _named(&"area")},
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
 	&"timer": {"parent": "trigger", "properties": _named(&"timer", false)},
@@ -188,4 +188,28 @@ static func _detection_props() -> Array[PropertySpec]:
 	trigger.label = "检测到敌人 eventTrigger"
 	trigger.targets = PackedStringArray(["eventTrigger"])
 	properties.append_array([cells, opacity, color, mask, priority, trigger])
+	return properties
+
+static func _camera_props() -> Array[PropertySpec]:
+	var properties := _named(&"camera")
+	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
+	position.label = "位置"
+	properties.append(position)
+	# Shared visibility, collision and destruction definitions retain their labels and limits.
+	var terrain := _terrain_props()
+	for index in range(4, terrain.size()):
+		var spec := terrain[index]
+		spec.requires = ""
+		if spec.name == "color": spec.default = Color(0.3, 0.75, 1.0)
+		elif spec.name == "collision_layer": spec.default = 4
+		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
+		properties.append(spec)
+	var frames := PropertySpec.new("detection_action", &"cell_frames", [{"ticks": 1, "cells": {}}])
+	frames.label = "动画帧"
+	frames.group = "detectionAction"
+	var trigger := PropertySpec.new("detect_event_trigger", &"node_ref", "")
+	trigger.label = "检测到敌人 eventTrigger"
+	trigger.targets = PackedStringArray(["eventTrigger"])
+	trigger.group = "detectionAction"
+	properties.append_array([frames, trigger])
 	return properties

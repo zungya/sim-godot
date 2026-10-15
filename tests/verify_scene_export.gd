@@ -27,6 +27,11 @@ func _document(path: String) -> SceneDocument:
 		tx.set_value("jump", "start", Vector2i(1, 1))
 		tx.set_value("jump", "end", Vector2i(7, 5))
 		tx.set_value("jump", "cost", 2147483647)
+		tx.set_value("camera", "position", Vector2i(3, 2))
+		tx.set_value("camera", "collision_mask", 4294967295)
+		tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("camera", "detect_event_trigger", "eventTrigger")
+		tx.set_value("camera", "detection_action", [{"ticks": 3, "cells": {Vector2i(2, 1): true, Vector2i.ONE: true}}, {"ticks": 2147483647, "cells": {Vector2i(7, 5): true}}])
 		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true})
 		SceneOps.set_terrain_kind(tx, "terrain_2", "ground_preset")
 		tx.set_value("terrain_2", "cells", {Vector2i(1, 1): true})
@@ -240,4 +245,8 @@ func _run() -> void:
 	_schema()
 	_save(doc)
 	_tools(doc, folder)
+	var camera: Dictionary
+	for node in SceneExport.encode(doc).nodes:
+		if node.type == "camera": camera = node.properties
+	check(camera == {"name": "camera", "position": [3, 2], "collision_layer": 4, "collision_mask": 4294967295, "priority": 1.0, "independent_occupy": true, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "eventTrigger", "detection_action": [{"ticks": 3, "cells": [[1, 1], [2, 1]]}, {"ticks": 2147483647, "cells": [[7, 5]]}], "detect_event_trigger": "eventTrigger"}, "Camera exports every simulation field and absolute ordered frame, omitting display properties")
 	finish("Scene export")

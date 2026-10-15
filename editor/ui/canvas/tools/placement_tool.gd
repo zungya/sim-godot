@@ -21,5 +21,5 @@ func preview_markers() -> Array[Dictionary]:
 	for index in pending.points.size():
 		result.append({"node_id": "", "property": pending.properties[index].name, "cell": pending.points[index], "label": pending.properties[index].label.split(" ")[-1]})
 	if view.scene.hover.x >= 0:
-		result.append({"node_id": "", "property": pending.properties[pending.points.size()].name, "cell": view.scene.hover, "label": pending.properties[pending.points.size()].label.split(" ")[-1]})
+		result.append({"node_id": "", "property": pending.properties[pending.points.size()].name, "cell": view.scene.hover, "label": "camera" if pending.type == &"camera" else pending.properties[pending.points.size()].label.split(" ")[-1]})
 	return result

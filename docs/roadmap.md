@@ -6,7 +6,9 @@
 
 ## 对象放置与专用属性
 
-优先为 entrance、object、character、camera、laser、area、jump、timer、detection、eventTrigger、noticeCli 补充位置、图形、专用参数和引用关系。目前可创建这些节点并保存基础属性，尚不能在画布放置或执行行为。
+camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / E 放置 / 移动、detection 选区，以及基于 Layer / IndependentOccupy 的通用占位已实现。camera 帧在画布上静态编辑，仿真行为与动画播放仍待后续设计。laser 已从登记中移除，旧文本修复方式见场景格式。
+
+剩余对象属性与放置工作：entrance、object、character、area、timer、eventTrigger、noticeCli 的位置、图形、专用参数与引用关系。当前这些对象可保存基础属性；事件图与运行语义未实现。
 
 新增对象类型在 NodeTypes 登记 parent 与完整 PropertySpec；给已有类型加属性也修改登记项，并决定 sim / requires、默认值和范围。树、通用 Inspector、文本、项目存储、导出及 schema 自动读取登记；额外关系进入 SceneRules，只有专用交互才添加 CanvasTool 或 Inspector 分组。扩展同时补往返、失败不修改、引用和导出测试，按[开发流程](development.md#扩展节点类型与属性)更新格式文档。新增属性补默认值，改变含义或收紧范围按[版本规则](scene_format.md#格式演进)实施。
 

@@ -3,7 +3,7 @@ class_name PropertySpec extends RefCounted
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY}
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
 class DecodeError extends RefCounted:
@@ -51,6 +51,23 @@ func decode(json_value: Variant) -> Variant:
 				&"vec2": value = Vector2(value[0], value[1])
 				&"size", &"cell": value = Vector2i(value[0], value[1])
 				&"color": value = Color(value[0], value[1], value[2], 1)
+		&"cell_frames":
+			if not value is Array: return _error("PROPERTY_TYPE", "动画帧必须为数组")
+			if value.size() < 1 or value.size() > 100: return _error("PROPERTY_RANGE", "动画必须包含 1～100 帧")
+			var frames: Array = []
+			var cells_spec := PropertySpec.new("cells", &"cells")
+			for index in value.size():
+				var frame: Variant = value[index]
+				var path := "[%d]" % index
+				if not frame is Dictionary: return _error("PROPERTY_TYPE", "每帧必须为对象", path)
+				if frame.size() != 2 or not frame.has("ticks") or not frame.has("cells"):
+					return _error("PROPERTY_FIELDS", "每帧必须恰好包含 ticks 和 cells", path)
+				if typeof(frame.ticks) != TYPE_INT: return _error("PROPERTY_TYPE", "持续 tick 必须为整数", path + ".ticks")
+				if frame.ticks < 1 or frame.ticks > 2147483647: return _error("PROPERTY_RANGE", "持续 tick 必须在 1～2147483647 范围内", path + ".ticks")
+				var cells: Variant = cells_spec.decode(frame.cells)
+				if cells is DecodeError: return _error(cells.code, cells.message, path + ".cells" + cells.path)
+				frames.append({"ticks": frame.ticks, "cells": cells})
+			return frames
 		&"cells":
 			if not value is Array: return _error("PROPERTY_TYPE", "格子集合必须为数组")
 			if value.size() > 10000: return _error("PROPERTY_RANGE", "格子集合不能超过 10000 个坐标")
@@ -73,6 +90,11 @@ func encode(value: Variant) -> Variant:
 		&"vec2": return [_component(value.x), _component(value.y)]
 		&"size", &"cell": return [value.x, value.y]
 		&"color": return [_component(value.r), _component(value.g), _component(value.b)]
+		&"cell_frames":
+			var result: Array = []
+			var cells_spec := PropertySpec.new("cells", &"cells")
+			for frame in value: result.append({"ticks": frame.ticks, "cells": cells_spec.encode(frame.cells)})
+			return result
 		&"cells":
 			var cells: Array = value.keys()
 			cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
@@ -121,6 +143,19 @@ func _runtime_error(value: Variant) -> DecodeError:
 			for cell in value:
 				if typeof(cell) != TYPE_VECTOR2I or typeof(value[cell]) != TYPE_BOOL: return _error("PROPERTY_TYPE", "格子集合必须以整数坐标为键、布尔值为值")
 				if cell.x < 0 or cell.y < 0 or not value[cell]: return _error("PROPERTY_RANGE", "格子坐标必须非负，且对应值必须为 true")
+		&"cell_frames":
+			if value.size() < 1 or value.size() > 100: return _error("PROPERTY_RANGE", "动画必须包含 1～100 帧")
+			var cells_spec := PropertySpec.new("cells", &"cells")
+			for index in value.size():
+				var frame: Variant = value[index]
+				var path := "[%d]" % index
+				if not frame is Dictionary: return _error("PROPERTY_TYPE", "每帧必须为对象", path)
+				if frame.size() != 2 or not frame.has("ticks") or not frame.has("cells"):
+					return _error("PROPERTY_FIELDS", "每帧必须恰好包含 ticks 和 cells", path)
+				if typeof(frame.ticks) != TYPE_INT: return _error("PROPERTY_TYPE", "持续 tick 必须为整数", path + ".ticks")
+				if frame.ticks < 1 or frame.ticks > 2147483647: return _error("PROPERTY_RANGE", "持续 tick 必须在 1～2147483647 范围内", path + ".ticks")
+				var issue := cells_spec.check_error(frame.cells)
+				if issue != null: return _error(issue.code, issue.message, path + ".cells" + issue.path)
 		&"node_ref":
 			if not value.is_empty() and not NodeTypes.is_valid_id(value): return _error("PROPERTY_RANGE", "节点 id 格式无效")
 		&"asset_path":

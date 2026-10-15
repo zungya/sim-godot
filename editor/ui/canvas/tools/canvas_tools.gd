@@ -17,7 +17,7 @@ static var _registry := {
 	&"terrain_erase_rect": {"factory": func() -> CanvasTool: return CellPaintTool.new(&"erase_rect"), "targets": [&"cells"], "default": false, "toolbar": true, "requires_visible": true,
 		"title": "矩形擦除", "icon": "terrain_erase_rect", "tooltip": "矩形擦除 · 左键框选，松开确认；Esc 取消"},
 	&"move": {"factory": func() -> CanvasTool: return CellMoveTool.new(), "targets": [&"cell"], "default": false, "toolbar": true, "requires_visible": true,
-		"title": "移动", "icon": "move", "tooltip": "移动 · 拖动端点，松开确认；Esc 取消"},
+		"title": "移动", "icon": "move", "tooltip": "移动 · 设置对象位置或拖动端点，松开确认；Esc 取消"},
 	&"place": {"factory": func() -> CanvasTool: return PlacementTool.new(), "targets": [], "default": false, "toolbar": false, "requires_visible": false,
 		"title": "放置", "icon": "", "tooltip": ""},
 	&"measure": {"factory": func() -> CanvasTool: return MeasureTool.new(), "targets": [], "default": false, "toolbar": false, "requires_visible": false,

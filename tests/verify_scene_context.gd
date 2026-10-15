@@ -22,7 +22,7 @@ func _run() -> void:
 			await f.menu_pick(menu, Array(types).find(type))
 			if f.context.placement != null:
 				await f.pointer(f.cell_point(f.workspace.map_view, Vector2i.ONE))
-				await f.pointer(f.cell_point(f.workspace.map_view, Vector2i(2, 2)))
+				if f.context.placement != null: await f.pointer(f.cell_point(f.workspace.map_view, Vector2i(2, 2)))
 			var id := f.context.selected_id()
 			valid = valid and f.context.selected_node().type == StringName(type) and f.row(id).get_parent().get_metadata(0) == parent
 			valid = valid and ((f.row(id).get_button_by_id(0, 0) >= 0) == f.context.active.document.supports_visibility(id))
