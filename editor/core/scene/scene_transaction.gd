@@ -25,7 +25,10 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 	if error != null:
 		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + name + error.path))
 		return false
-	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs", &"key_values", &"signal_list"] else value
+	if spec.kind == &"action_list":
+		item.props[name] = spec.encode(value)
+		return true
+	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs", &"key_values", &"signal_list", &"action_list"] else value
 	return true
 
 func add_node(parent: String, type: StringName) -> SceneNode:
@@ -52,6 +55,19 @@ func add_node(parent: String, type: StringName) -> SceneNode:
 		number += 1
 	var item := NodeTypes.new_node(type, id, parent)
 	item.props.name = name
+	for spec in NodeTypes.props(type):
+		if not spec.unique: continue
+		var used := {}
+		for other_id in view.ids():
+			var other := view.node(other_id)
+			if other.type == type: used[other.props[spec.name]] = true
+		var available := int(spec.min_value)
+		while available <= spec.max_value and used.has(available): available += 1
+		if available > spec.max_value:
+			var reason := SceneRules.creation_error(view, type)
+			_errors.append(Diagnostic.create("NODE_COUNT" if not reason.is_empty() else "UNIQUE_VALUE", reason if not reason.is_empty() else "没有可用的「%s」值。" % spec.label, id, "properties." + spec.name))
+			return null
+		item.props[spec.name] = available
 	_replaced[id] = item
 	return item
 

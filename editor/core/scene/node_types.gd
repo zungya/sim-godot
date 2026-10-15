@@ -14,7 +14,7 @@ const FIXED_NODES := [
 static var ITEM_TYPES := {
 	&"terrain": {"parent": "staticEntity", "properties": _terrain_props()},
 	&"object": {"parent": "staticEntity", "properties": _object_props()},
-	&"character": {"parent": "dynamicEntity", "properties": _named(&"character")},
+	&"character": {"parent": "dynamicEntity", "properties": _character_props(), "max_count": 10},
 	&"camera": {"parent": "dynamicEntity", "properties": _camera_props()},
 	&"area": {"parent": "semantic", "properties": _area_props()},
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
@@ -148,10 +148,25 @@ static func _terrain_props() -> Array[PropertySpec]:
 	pass_event.targets = PackedStringArray(["passEvent"])
 	pass_event.label = "PassEvent"
 	pass_event.group = "Collision"
-	attributes.insert(6, pass_event)
+	attributes.insert(5, pass_event)
 	for attribute in attributes: attribute.requires = "kind"
 	properties.append_array(attributes)
 	return properties
+
+static func _integer(name: String, value: int, lower: int, upper: int, label: String, suffix := "", group := "") -> PropertySpec:
+	var spec := _number(name, &"int", value, lower, upper)
+	spec.editor = &"integer"
+	spec.label = label
+	spec.suffix = suffix
+	spec.group = group
+	return spec
+
+static func _faction(value: String) -> PropertySpec:
+	var spec := PropertySpec.new("faction", &"enum", value)
+	spec.options = PackedStringArray(["red", "blue"])
+	spec.option_labels = {"red": "红方", "blue": "蓝方"}
+	spec.label = "阵营"
+	return spec
 
 static func _entity_attributes(independent := true) -> Array[PropertySpec]:
 	var opacity := _number("opacity", &"float", 1.0, 0, 1)
@@ -167,18 +182,15 @@ static func _entity_attributes(independent := true) -> Array[PropertySpec]:
 	trigger.targets = PackedStringArray(["eventTrigger"])
 	var attributes: Array[PropertySpec] = [opacity, color,
 		PropertySpec.new("collision_layer", &"bitmask32", 1), PropertySpec.new("collision_mask", &"bitmask32", 0),
-		_number("priority", &"float", 1.0, 0), PropertySpec.new("independent_occupy", &"bool", true), PropertySpec.new("can_be_destroyed", &"bool", false),
-		_number("destroy_timecost", &"int", 5, 0, 2147483647), trigger]
+		PropertySpec.new("independent_occupy", &"bool", true), PropertySpec.new("can_be_destroyed", &"bool", false),
+		_integer("destroy_quota_cost", 5, 1, 100, "QuotaCost", "quota"), trigger]
 	attributes[2].label = "Layer"
 	attributes[3].label = "Mask"
-	attributes[4].label = "Priority"
-	attributes[5].label = "IndependentOccupy"
-	attributes[6].label = "canBeDestoryed"
-	attributes[7].label = "Timecost"
-	attributes[7].suffix = "tick"
+	attributes[4].label = "IndependentOccupy"
+	attributes[5].label = "canBeDestoryed"
 	for index in attributes.size():
-		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 6 else "destory")
-	if not independent: attributes.remove_at(5)
+		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 5 else "destory")
+	if not independent: attributes.remove_at(4)
 	return attributes
 
 static func _jump_props() -> Array[PropertySpec]:
@@ -187,9 +199,7 @@ static func _jump_props() -> Array[PropertySpec]:
 	start.label = "起点 S"
 	var end := PropertySpec.new("end", &"cell", Vector2i.ZERO)
 	end.label = "终点 E"
-	var cost := _number("cost", &"int", 1, 0, 2147483647)
-	cost.label = "耗时"
-	cost.suffix = "tick"
+	var cost := _integer("quota_cost", 1, 1, 100, "QuotaCost", "quota")
 	properties.append_array([start, end, cost])
 	return properties
 
@@ -210,14 +220,12 @@ static func _selection_props(type: StringName, tint: Color) -> Array[PropertySpe
 	var mask := PropertySpec.new("collision_mask", &"bitmask32", 0)
 	mask.label = "Mask"
 	mask.group = "Collision"
-	var priority := _number("priority", &"float", 1.0, 0)
-	priority.label = "Priority"
-	priority.group = "Collision"
-	properties.append_array([cells, opacity, color, mask, priority])
+	properties.append_array([cells, opacity, color, mask])
 	return properties
 
 static func _detection_props() -> Array[PropertySpec]:
 	var properties := _selection_props(&"detection", Color(1.0, 0.55, 0.2))
+	properties.insert(3, _faction("blue"))
 	var trigger := PropertySpec.new("detect_event_trigger", &"node_ref", "")
 	trigger.label = "检测到敌人 eventTrigger"
 	trigger.targets = PackedStringArray(["eventTrigger"])
@@ -231,7 +239,7 @@ static func _camera_props() -> Array[PropertySpec]:
 	var properties := _named(&"camera")
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
 	position.label = "位置"
-	properties.append(position)
+	properties.append_array([position, _faction("blue")])
 	# Shared visibility, collision and destruction definitions retain their labels and limits.
 	for spec in _entity_attributes():
 		if spec.name == "color": spec.default = Color(0.3, 0.75, 1.0)
@@ -301,4 +309,34 @@ static func _object_props() -> Array[PropertySpec]:
 	custom.label = "自定义属性"
 	custom.group = "property"
 	properties.append_array([picked, trigger, custom])
+	return properties
+
+static func _character_props() -> Array[PropertySpec]:
+	var properties := _named(&"character", false)
+	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
+	position.label = "位置"
+	properties.append_array([position, _faction("red"), _visible()])
+	for spec in _entity_attributes():
+		if spec.name == "color": spec.default = Color(0.9, 0.3, 0.3)
+		elif spec.name == "collision_layer": spec.default = 2
+		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
+		properties.append(spec)
+	var facing := PropertySpec.new("facing", &"enum", "up")
+	facing.options = PackedStringArray(["up", "down", "left", "right"])
+	facing.option_labels = {"up": "上", "down": "下", "left": "左", "right": "右"}
+	facing.label = "初始朝向"
+	facing.group = "vision"
+	var priority := _integer("action_priority", 1, 1, 10, "Priority", "", "controller")
+	priority.unique = true
+	var actions := PropertySpec.new("actions", &"action_list", [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}])
+	actions.label = "Action"
+	actions.group = "controller"
+	var controller := PropertySpec.new("controller", &"enum", "directInput")
+	controller.options = PackedStringArray(["directInput", "patrolNpc", "formatInput", "algorithm"])
+	controller.option_labels = {"formatInput": "FormatInput(resp)", "algorithm": "Algorithm"}
+	controller.label = "Controller"
+	controller.group = "controller"
+	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "视野范围", "格", "vision"),
+		_integer("vision_angle", 90, 1, 360, "视野角度", "°", "vision"), _integer("awareness_range", 1, 0, 5, "贴身感知", "圈", "vision"),
+		priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller])
 	return properties

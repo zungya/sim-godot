@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/node_refs_editor.tscn" id="references"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/key_values_editor.tscn" id="key_values"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/signal_list_editor.tscn" id="signals"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/action_list_editor.tscn" id="actions"]
 [node name="PropertyRow" type="VBoxContainer"]
 size_flags_horizontal = 3
 script = ExtResource("script")
@@ -21,6 +22,9 @@ visible = false
 size_flags_horizontal = 3
 [node name="Enum" type="OptionButton" parent="."]
 visible = false
+fit_to_longest_item = false
+clip_text = true
+text_overrun_behavior = 3
 [node name="Color" parent="." instance=ExtResource("color")]
 visible = false
 [node name="Mask" parent="." instance=ExtResource("mask")]
@@ -88,3 +92,6 @@ visible = false
 [node name="Edit" type="LineEdit" parent="Integer"]
 size_flags_horizontal = 3
 [node name="Unit" type="Label" parent="Integer"]
+
+[node name="Actions" parent="." instance=ExtResource("actions")]
+visible = false

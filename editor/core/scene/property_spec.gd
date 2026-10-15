@@ -1,9 +1,10 @@
 class_name PropertySpec extends RefCounted
 
+const ACTION_NAMES := ["up", "down", "left", "right", "wait", "pick", "destroy"]
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY, &"action_list": TYPE_ARRAY}
 static var _edge_space := RegEx.create_from_string("(*UCP)(^\\s|\\s$)")
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
@@ -22,6 +23,7 @@ var options := PackedStringArray()
 var targets := PackedStringArray()
 var requires := ""
 var sim := true
+var unique := false
 var label := ""
 var suffix := ""
 var option_labels: Dictionary[String, String] = {}
@@ -84,10 +86,16 @@ func decode(json_value: Variant) -> Variant:
 				cells[point] = true
 			return cells
 	var error := _runtime_error(value)
-	return value if error == null else error
+	if error != null: return error
+	return encode(value) if kind == &"action_list" else value
 
 func encode(value: Variant) -> Variant:
 	match kind:
+		&"action_list":
+			var result: Array = []
+			for row in value: result.append({"name": row.name} if row.name == "destroy" else {"name": row.name, "quota": row.quota})
+			result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ACTION_NAMES.find(a.name) < ACTION_NAMES.find(b.name))
+			return result
 		&"key_values":
 			var result: Array = []
 			for row in value: result.append({"key": row.key, "value": row.value})
@@ -158,6 +166,24 @@ func _runtime_error(value: Variant) -> DecodeError:
 			for cell in value:
 				if typeof(cell) != TYPE_VECTOR2I or typeof(value[cell]) != TYPE_BOOL: return _error("PROPERTY_TYPE", "格子集合必须以整数坐标为键、布尔值为值")
 				if cell.x < 0 or cell.y < 0 or not value[cell]: return _error("PROPERTY_RANGE", "格子坐标必须非负，且对应值必须为 true")
+		&"action_list":
+			var seen := {}
+			for index in value.size():
+				var row: Variant = value[index]
+				var path := "[%d]" % index
+				if not row is Dictionary: return _error("PROPERTY_TYPE", "动作行必须为对象", path + ".name")
+				if not row.has("name"): return _error("MISSING_PROPERTY", "动作缺少 name", path + ".name")
+				if typeof(row.name) != TYPE_STRING or row.name not in ACTION_NAMES: return _error("PROPERTY_RANGE", "未知动作", path + ".name")
+				if seen.has(row.name): return _error("PROPERTY_RANGE", "动作不能重复：" + row.name, path + ".name")
+				seen[row.name] = true
+				if row.name == "destroy":
+					if row.size() != 1: return _error("PROPERTY_FIELDS", "destroy 只能包含 name，耗时由目标决定", path + ".quota")
+				else:
+					if not row.has("quota"): return _error("MISSING_PROPERTY", "动作缺少 quota", path + ".quota")
+					if row.size() != 2: return _error("PROPERTY_FIELDS", "动作只能包含 name 和 quota", path + ".quota")
+					if typeof(row.quota) != TYPE_INT: return _error("PROPERTY_TYPE", "动作 Quota 必须为整数", path + ".quota")
+					if row.quota < 1 or row.quota > 100: return _error("PROPERTY_RANGE", "动作 Quota 必须在 1～100 范围内", path + ".quota")
+			if not seen.has("wait"): return _error("MISSING_PROPERTY", "Action 必须包含 wait", "[%d].name" % value.size())
 		&"key_values":
 			if value.size() > 100: return _error("PROPERTY_RANGE", "自定义属性不能超过 100 行", "[100].key")
 			var seen := {}

@@ -8,7 +8,7 @@
 
 camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / E 放置 / 移动、detection 选区，以及基于 Layer / IndependentOccupy 的通用占位已实现。camera 帧在画布上静态编辑，仿真行为与动画播放仍待后续设计。object 的单格物品放置 / 移动、自定义文本属性，area 六种选区工具，timer 间隔与事件列表，以及 signalEvent 多条信号 / noticeCli 输出格式已实现。门作为 terrain 的 entrance 预设，通过 pass_event、eventTrigger.events、Event 与 Signal 的链路保存和导出；编辑器不执行事件。
 
-剩余对象工作：character 的属性与放置、area 的其他专用细节、物品种类 / 图标区分、可视化事件图、关门语义和更多信号输出目标。拾取、定时、触发与信号运行语义尚未执行；需要后续仿真任务实现。
+character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上限与单格放置 / 移动已实现；camera 和 detection 同样保存阵营。剩余对象工作：character 视野计算与高亮（阶段 2）、area 的其他专用细节、物品种类 / 图标区分、可视化事件图、关门语义和更多信号输出目标。拾取、定时、触发与信号运行语义尚未执行；需要后续仿真任务实现。
 
 新增对象类型在 NodeTypes 登记 parent 与完整 PropertySpec；给已有类型加属性也修改登记项，并决定 sim / requires、默认值和范围。树、通用 Inspector、文本、项目存储、导出及 schema 自动读取登记；额外关系进入 SceneRules，只有专用交互才添加 CanvasTool 或 Inspector 分组。扩展同时补往返、失败不修改、引用和导出测试，按[开发流程](development.md#扩展节点类型与属性)更新格式文档。新增属性补默认值，改变含义或收紧范围按[版本规则](scene_format.md#格式演进)实施。
 
@@ -20,7 +20,7 @@ camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / 
 - 编辑器内仿真与外部读取方使用同一导出结构，新增模拟属性登记 sim=true，同时进入双方输入。
 - 初始场景先发送，之后按步发送运行状态并请求动作；消息使用稳定对象 id，不用名称或数组位置。
 - 仿真规则放在不依赖 UI 的 core 模块，便于 headless 批量运行。
-- 时间按整数 tick 计。Mask / Priority、单格地形摧毁、事件触发和对象行为的运行语义另行确定。
+- 场景时间按整数 tick 计，角色耗时按 Quota 计。Mask、单格地形摧毁、事件触发和对象行为的运行语义另行确定。
 
 当前不建立运行器、端口、agent 协议或表达式语言；属性通过校验不等于行为已经实现。
 

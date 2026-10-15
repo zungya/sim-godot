@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v4，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v5，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -62,6 +62,10 @@ Event 固定分类在 Trigger 与 Signal 之间，不绘制、不提供眼睛。
 
 列表中的文本在 Enter、失焦、节点 / 地图切换、应用 / 保存前提交；拒绝后重新绑定模型恢复输入。行移除前断开提交回调。信号展开状态仅属于 Inspector，排序跟随该行，不写文件。CellMarkers 的 shape 登记同时服务绘制和放置预览，避免按标签文字分支。
 
+action_list 限定在 PropertySpec.ACTION_NAMES，编码与解码均规范为固定顺序；事务 set_value 也规范化并复制行，冻结 / 默认值按复合 kind 处理。新增整数参数使用 editor=integer 与明确范围，表单经 StrictJson / PropertySpec，拒绝提示包含 spec.label；整数与枚举不做夹取或静默替换。
+
+同类型属性唯一值设 PropertySpec.unique=true，SceneRules 对所有冲突节点报 UNIQUE_VALUE；当前仅 character.action_priority，范围 1–10。新建由事务按范围取最小空闲值，交互交换用 SceneOps.set_unique_value 一次事务修改两个节点。Inspector 的选项根据文档刷新使用者，文本应用不交换。新增有向标记在 CellMarkers 声明 shape，并提供默认 / 节点 facing；人形图标与待创建预览使用同一登记。
+
 ## 文件、恢复与布局
 
 ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
@@ -103,6 +107,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | project / project_manager / workspace_preview | 资源加载 / 编译、打包、目录、项目导航与开发入口 |
 | grid_calibration / grid_window_layout / display / map_tabs | 校准、窗口布局 / 模式、地图与视图保持 |
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
+| character | 角色放置 / 占位 / 取消、人形与朝向像素、严格整数、Action 菜单 / 编辑 / 撤销、唯一 Priority 交换与上限、大小窗口 |
 | object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值和信号真实列表输入 / 撤销 / 展开、切换与保存提交、timer 输入、数量上限与删除提示 |
 | camera_placement / event_layer | camera 检测帧 / 像素、门与事件列表、具名删除拒绝 |
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |

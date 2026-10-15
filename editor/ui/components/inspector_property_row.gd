@@ -17,6 +17,7 @@ signal input_rejected(code: String, message: String, path: String)
 @onready var cells_button: Button = $Cells/Header
 @onready var cells_list: ItemList = $Cells/List
 @onready var key_values_editor: KeyValuesEditor = $KeyValues
+@onready var actions_editor: ActionListEditor = $Actions
 @onready var signals_editor: SignalListEditor = $Signals
 @onready var integer_edit: LineEdit = $Integer/Edit
 @onready var references_editor: NodeRefsEditor = $References
@@ -29,7 +30,7 @@ var _document: SceneDocument
 var _binding := false
 
 func _ready() -> void:
-	for editor in [key_values_editor, signals_editor]:
+	for editor in [key_values_editor, signals_editor, actions_editor]:
 		editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 		editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	integer_edit.text_submitted.connect(func(_text: String) -> void: _submit_integer())
@@ -40,7 +41,7 @@ func _ready() -> void:
 	check_box.toggled.connect(func(value: bool) -> void: _emit(value))
 	number.value_changed.connect(func(value: float) -> void:
 		_emit(int(value) if spec.kind == &"int" else (round(value) / 100.0 if spec.editor == &"percent" else round(value * 10000.0) / 10000.0), true))
-	options.item_selected.connect(func(index: int) -> void: _emit(spec.options[index]))
+	options.item_selected.connect(func(index: int) -> void: _emit(options.get_item_metadata(index) if spec.unique else spec.options[index]))
 	color_editor.color_changed.connect(func(value: Color) -> void: _emit(value, true))
 	color_editor.editing_finished.connect(func() -> void: editing_finished.emit())
 	mask_editor.value_changed.connect(func(value: int) -> void: _emit(value))
@@ -69,9 +70,9 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Integer, $Readonly]: control.hide()
-	var kind: StringName = property.editor if property.editor in [&"readonly", &"integer"] else property.kind
-	var controls := {&"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Actions, $Integer, $Readonly]: control.hide()
+	var kind: StringName = &"unique" if property.unique else property.editor if property.editor in [&"readonly", &"integer"] else property.kind
+	var controls := {&"unique": $Enum, &"action_list": $Actions, &"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
 		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
 	controls[kind].show()
@@ -109,7 +110,8 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 		&"string": text_edit.text = value
 		&"bool": check_box.set_pressed_no_signal(value)
 		&"int", &"float":
-			if spec.editor == &"integer": integer_edit.text = str(value)
+			if spec.unique: _unique_options()
+			elif spec.editor == &"integer": integer_edit.text = str(value)
 			else: number.set_value_no_signal(value * (100.0 if spec.editor == &"percent" else 1.0))
 		&"enum": options.select(spec.options.find(value))
 		&"color": color_editor.set_color(value)
@@ -125,6 +127,7 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
 			if cells_button.button_pressed: _fill_cells()
+		&"action_list": actions_editor.bind_value(node, spec, enabled)
 		&"key_values": key_values_editor.bind_value(node, spec, enabled)
 		&"signal_list": signals_editor.bind_value(node, document, spec, enabled)
 		&"node_refs": references_editor.bind_value(node, document, spec, enabled)
@@ -134,7 +137,8 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	_binding = false
 
 func commit() -> void:
-	if spec.kind == &"key_values": key_values_editor.commit()
+	if spec.kind == &"action_list": actions_editor.commit()
+	elif spec.kind == &"key_values": key_values_editor.commit()
 	elif spec.kind == &"signal_list": signals_editor.commit()
 	elif spec.editor == &"integer":
 		if integer_edit.has_focus(): _submit_integer()
@@ -150,6 +154,7 @@ func commit() -> void:
 			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
+	actions_editor.clear_binding()
 	key_values_editor.clear_binding()
 	signals_editor.clear_binding()
 	integer_edit.editable = false
@@ -195,6 +200,8 @@ func _show_references() -> void:
 	reference_menu.popup()
 
 func close_popups() -> void:
+	actions_editor.menu.hide()
+	options.get_popup().hide()
 	signals_editor.menu.hide()
 	references_editor.menu.hide()
 	reference_menu.hide()
@@ -221,9 +228,20 @@ func _submit_integer() -> void:
 	if not integer_edit.editable: return
 	if integer_edit.text == str(_node.props[spec.name]): return
 	var parsed := StrictJson.parse(integer_edit.text)
-	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", "间隔必须为整数", "")
+	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", "%s必须为整数" % spec.label, "")
 	else:
 		var value: Variant = spec.decode(parsed.value)
-		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, value.message, value.path)
+		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, "%s：%s" % [spec.label, value.message], value.path)
 		else: _emit(value)
 	editing_finished.emit()
+
+func _unique_options() -> void:
+	var owners := {}
+	for id in _document.ids():
+		var item := _document.node(id)
+		if item.type == _node.type: owners[item.props[spec.name]] = item.props.name
+	options.clear()
+	for value in range(int(spec.min_value), int(spec.max_value) + 1):
+		options.add_item("%d · %s" % [value, owners.get(value, "空闲")])
+		options.set_item_metadata(options.item_count - 1, value)
+		if value == _node.props[spec.name]: options.select(options.item_count - 1)

@@ -141,9 +141,8 @@ func _rules() -> void:
 	twin.props.visible = false
 	twin.props.opacity = 0.0
 	twin.props.collision_mask = 0
-	twin.props.priority = 999.0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
-	check(_has(invalid, "OCCUPANCY_OVERLAP", terrain.id) and _has(invalid, "OCCUPANCY_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/Priority/opacity do not exempt it")
+	check(_has(invalid, "OCCUPANCY_OVERLAP", terrain.id) and _has(invalid, "OCCUPANCY_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/opacity do not exempt it")
 	check(invalid[0].message == "对象「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
 	var conflict := CellOccupancy.conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), CellTarget.for_node(twin), twin.props.cells)
 	check(conflict.cell == Vector2i(7, 5) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
@@ -297,7 +296,7 @@ func _registry_and_freeze() -> void:
 			if spec.name == "visible" or type == "Basemap": check(not spec.sim, "Editor display properties are excluded from simulation")
 			if not spec.requires.is_empty(): check(NodeTypes.has_prop(type, spec.requires), "Property dependency is registered on the same node")
 	var terrain_specs := NodeTypes.props(&"terrain")
-	check(terrain_specs.size() == 14 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has ten flat kind attributes with explicit simulation metadata")
+	check(terrain_specs.size() == 13 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has nine flat kind attributes with explicit simulation metadata")
 	var doc := _document()
 	for id in doc.ids(): check(doc.node(id).props.is_read_only(), "Created document freezes node properties: " + id)
 	var edit := _edit(doc, func(tx: SceneTransaction):
@@ -428,12 +427,12 @@ func _generic_cell_targets() -> void:
 	check(_has(tx.validate(), "FIXED_NODE") and doc.has("grid"), "The transaction explicitly refuses fixed-node deletion")
 
 func _camera() -> void:
-	var expected := {"name": "camera", "visible": true, "position": Vector2i.ZERO, "opacity": 1.0, "color": Color(0.3, 0.75, 1.0), "collision_layer": 4, "collision_mask": 0, "priority": 1.0, "independent_occupy": true, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "", "detection_action": [{"ticks": 1, "cells": {}}], "detect_event_trigger": ""}
+	var expected := {"name": "camera", "visible": true, "position": Vector2i.ZERO, "faction": "blue", "opacity": 1.0, "color": Color(0.3, 0.75, 1.0), "collision_layer": 4, "collision_mask": 0, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "detection_action": [{"ticks": 1, "cells": {}}], "detect_event_trigger": ""}
 	var properties := NodeTypes.props(&"camera")
 	var names: Array = []
 	for property in properties: names.append(property.name)
 	check(names == expected.keys() and NodeTypes.new_node(&"camera", "camera", "dynamicEntity").props == expected, "Camera property order and every runtime default match the plan")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "detectionAction": ["detection_action", "detect_event_trigger"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "detectionAction": ["detection_action", "detect_event_trigger"]}
 	for group in groups:
 		var actual: Array = []
 		for property in properties:
@@ -568,19 +567,19 @@ func _event_layer() -> void:
 	check(doc.node("terrain").props.pass_event.is_empty(), "Switching kinds clears the old door event binding")
 
 func _object_signals() -> void:
-	var expected := {"name": "object", "position": Vector2i.ZERO, "visible": true, "opacity": 1.0, "color": Color(0.95, 0.75, 0.25), "collision_layer": 2, "collision_mask": 0, "priority": 1.0, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "", "can_be_picked": true, "pickup_event_trigger": "", "custom_properties": []}
+	var expected := {"name": "object", "position": Vector2i.ZERO, "visible": true, "opacity": 1.0, "color": Color(0.95, 0.75, 0.25), "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "can_be_picked": true, "pickup_event_trigger": "", "custom_properties": []}
 	var names: Array = []
 	for spec in NodeTypes.props(&"object"):
 		names.append(spec.name)
 		check(spec.sim == (spec.name not in ["visible", "opacity", "color"]) and spec.requires.is_empty(), "Object sim and enables: " + spec.name)
 	check(names == expected.keys() and NodeTypes.new_node(&"object", "object", "staticEntity").props == expected and not NodeTypes.has_prop(&"object", "independent_occupy"), "Object property order and all defaults match the table, with no IndependentOccupy")
-	for group in {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}:
+	for group in {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}:
 		var grouped: Array = []
 		for spec in NodeTypes.props(&"object"):
 			if spec.group == group: grouped.append(spec.name)
-		var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}
+		var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}
 		check(grouped == groups[group], "Object group: " + group)
-	check(NodeTypes.new_node(&"area", "area", "semantic").props == {"name": "area", "visible": true, "cells": {}, "opacity": 0.5, "color": Color(0.35, 0.8, 0.45), "collision_mask": 0, "priority": 1.0}, "Area has the planned green selection fields and no event reference")
+	check(NodeTypes.new_node(&"area", "area", "semantic").props == {"name": "area", "visible": true, "cells": {}, "opacity": 0.5, "color": Color(0.35, 0.8, 0.45), "collision_mask": 0}, "Area has the planned green selection fields and no event reference")
 	check(NodeTypes.new_node(&"timer", "timer", "trigger").props == {"name": "timer", "interval": 1, "events": []} and NodeTypes.spec(&"timer", "events").targets == NodeTypes.spec(&"eventTrigger", "events").targets, "Timer shares the registered ordered event list")
 	for invalid in [0, -1, 1.5, true, 2147483648]: check(NodeTypes.spec(&"timer", "interval").decode(invalid) is PropertySpec.DecodeError, "Invalid interval is refused without coercion")
 	check(NodeTypes.spec(&"timer", "interval").decode(2147483647) == 2147483647, "Interval includes the integer upper boundary")
@@ -647,6 +646,62 @@ func _object_signals() -> void:
 	resized.revert(doc)
 	check(doc.node("area").props.cells.size() == 2, "Undo shrink restores the full area")
 
+func _character() -> void:
+	var node := NodeTypes.new_node(&"character", "c", "dynamicEntity")
+	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput"}
+	check(node.props == expected and node.props.keys() == expected.keys(), "Character has exactly the planned defaults and property order")
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range"], "controller": ["action_priority", "actions", "quota", "controller"]}
+	for group in groups:
+		var names: Array = []
+		for spec in NodeTypes.props(&"character"):
+			if spec.group == group: names.append(spec.name)
+		check(names == groups[group], "Character ordered group: " + group)
+	for spec in NodeTypes.props(&"character"): check(spec.sim == (spec.name not in ["visible", "opacity", "color"]), "Character simulation metadata: " + spec.name)
+	for type in [&"terrain", &"camera", &"object", &"detection", &"area"]:
+		check(not NodeTypes.has_prop(type, "priority"), "Collision Priority is removed: " + String(type))
+	for type in [&"terrain", &"camera", &"object", &"character", &"jump"]:
+		var spec := NodeTypes.spec(type, "quota_cost" if type == &"jump" else "destroy_quota_cost")
+		check(spec.default == (1 if type == &"jump" else 5) and spec.label == "QuotaCost" and spec.suffix == "quota" and spec.editor == &"integer" and spec.decode(100) == 100, "QuotaCost definition: " + String(type))
+		for invalid in [0, 101, 1.5, true, "1"]: check(spec.decode(invalid) is PropertySpec.DecodeError, "QuotaCost rejects invalid runtime/JSON values")
+	for type in [&"character", &"camera", &"detection"]:
+		var spec := NodeTypes.spec(type, "faction")
+		check(spec.default == ("red" if type == &"character" else "blue") and spec.options == PackedStringArray(["red", "blue"]) and spec.option_labels == {"red": "红方", "blue": "蓝方"} and spec.decode("green") is PropertySpec.DecodeError, "Factions are registered with display names: " + String(type))
+	var actions := NodeTypes.spec(&"character", "actions")
+	var unordered := [{"name": "destroy"}, {"name": "pick", "quota": 100}, {"name": "wait", "quota": 1}, {"name": "up", "quota": 2}]
+	var ordered := [{"name": "up", "quota": 2}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 100}, {"name": "destroy"}]
+	check(actions.decode(unordered) == ordered and actions.encode(unordered) == ordered, "Action decode and encode use fixed canonical order")
+	for invalid in [null, {}, [], [null], [{}], [{"name": "unknown"}], [{"name": "wait", "quota": 1}, {"name": "wait", "quota": 2}], [{"name": "destroy", "quota": 1}], [{"name": "wait"}], [{"name": "wait", "quota": 1, "extra": 1}], [{"name": "wait", "quota": 0}], [{"name": "wait", "quota": 101}], [{"name": "wait", "quota": 1.0}], [{"name": "wait", "quota": true}]]:
+		check(actions.decode(invalid) is PropertySpec.DecodeError, "Action list structure, required wait, identity and strict costs are checked")
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		tx.add_node("dynamicEntity", &"character")
+		tx.set_value("character", "actions", unordered)
+		for index in range(2, 11):
+			var added := tx.add_node("dynamicEntity", &"character")
+			tx.set_value(added.id, "position", Vector2i(index - 1, 0)))
+	check(doc.node("character").props.actions == ordered and doc.node("character").props.actions.is_read_only() and doc.node("character").props.actions[0].is_read_only(), "Runtime actions are canonical and deeply frozen")
+	unordered[2].quota = 9
+	var copy := doc.node("character").clone()
+	copy.props.actions[1].quota = 8
+	check(doc.node("character").props.actions[1].quota == 1 and not copy.props.actions[1].is_read_only(), "Action candidates and clones do not alias frozen rows")
+	for index in range(1, 11): check(doc.node("character" if index == 1 else "character_%d" % index).props.action_priority == index, "Unique defaults allocate the smallest free value")
+	var tx := SceneTransaction.new(doc, "Eleventh character")
+	tx.add_node("dynamicEntity", &"character")
+	check(_has(tx.validate(), "NODE_COUNT"), "An eleventh character is rejected without inventing a priority")
+	var swap := _edit(doc, SceneOps.set_unique_value.bind("character", "action_priority", 7))
+	check(doc.node("character").props.action_priority == 7 and doc.node("character_7").props.action_priority == 1, "Unique property operation swaps two nodes atomically")
+	swap.revert(doc)
+	check(doc.node("character").props.action_priority == 1 and doc.node("character_7").props.action_priority == 7, "Single undo restores both priorities")
+	tx = SceneTransaction.new(doc, "Duplicate priority")
+	tx.set_value("character", "action_priority", 7)
+	var errors := tx.validate()
+	check(errors.size() == 2 and errors[0].code == "UNIQUE_VALUE" and errors[1].code == "UNIQUE_VALUE" and errors[0].field == "properties.action_priority" and errors[1].field == errors[0].field, "Duplicate priority diagnoses both characters at the property")
+	_edit(doc, func(edit: SceneTransaction) -> void: edit.remove_node("character_3"))
+	_edit(doc, func(edit: SceneTransaction) -> void:
+		var added := edit.add_node("dynamicEntity", &"character")
+		check(added.props.action_priority == 3, "Creation reuses the smallest freed unique value")
+		edit.set_value(added.id, "position", Vector2i(2, 0)))
+
 func _init() -> void:
 	_properties()
 	_rules()
@@ -658,4 +713,5 @@ func _init() -> void:
 	_camera()
 	_event_layer()
 	_object_signals()
+	_character()
 	finish("Scene model")

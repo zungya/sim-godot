@@ -85,3 +85,14 @@ static func frame_ticks(tx: SceneTransaction, id: String, property: String, inde
 	var frames: Array = tx.node(id).props[property].duplicate(true)
 	frames[index].ticks = ticks
 	tx.set_value(id, property, frames)
+
+static func set_unique_value(tx: SceneTransaction, id: String, property: String, value: Variant) -> void:
+	var source := tx.node(id)
+	var previous: int = source.props[property]
+	var view := tx.preview()
+	for other_id in view.ids():
+		var other := view.node(other_id)
+		if other_id != id and other.type == source.type and other.props[property] == value:
+			tx.set_value(other_id, property, previous)
+			break
+	tx.set_value(id, property, value)

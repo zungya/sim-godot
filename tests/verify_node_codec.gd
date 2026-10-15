@@ -32,8 +32,20 @@ func _document() -> SceneDocument:
 	tx.set_value("detection", "detect_event_trigger", "eventTrigger")
 	tx.set_value("jump", "start", Vector2i(1, 1))
 	tx.set_value("jump", "end", Vector2i(9, 7))
-	tx.set_value("jump", "cost", 2147483647)
+	tx.set_value("jump", "quota_cost", 100)
 	tx.set_value("camera", "position", Vector2i(3, 2))
+	tx.set_value("character", "position", Vector2i(4, 2))
+	tx.set_value("character", "faction", "blue")
+	tx.set_value("character", "facing", "right")
+	tx.set_value("character", "actions", [{"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
+	tx.set_value("character", "quota", 3)
+	tx.set_value("character", "action_priority", 7)
+	tx.set_value("character", "controller", "algorithm")
+	tx.set_value("character", "vision_range", 12)
+	tx.set_value("character", "vision_angle", 180)
+	tx.set_value("character", "awareness_range", 2)
+	tx.set_value("character", "destroy_quota_cost", 9)
+	tx.set_value("character", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("camera", "collision_mask", 4294967295)
 	tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("camera", "detect_event_trigger", "eventTrigger")
@@ -176,7 +188,7 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [1, 2, 3, 5, 4.0, "4", null]:
+	for version in [1, 2, 3, 4, 6, 5.0, "5", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
@@ -198,7 +210,8 @@ func _init() -> void:
 		check(result.node == null and _has(result.diagnostics, "JSON_SYNTAX"), "Strict syntax rejected by codec")
 	for field in ["id", "type", "parent"]:
 		value = NodeCodec.encode(doc.node("map"))
-		value[field] = "character" if field == "type" else "changed"
+		value = NodeCodec.encode(NodeTypes.new_node(&"character", "map", "dynamicEntity")) if field == "type" else value
+		if field != "type": value[field] = "changed"
 		var parsed := NodeCodec.parse_node(JSON.stringify(value))
 		var tx := SceneTransaction.new(doc, "Apply text")
 		tx.replace_node(parsed.node)
@@ -260,7 +273,7 @@ func _init() -> void:
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
 	for id in ["terrain", "detection", "jump"]:
 		var older := NodeCodec.encode(doc.node(id))
-		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "opacity", "color", "collision_mask", "priority", "detect_event_trigger"] if id == "detection" else ["start", "end", "cost"])
+		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "faction", "opacity", "color", "collision_mask", "detect_event_trigger"] if id == "detection" else ["start", "end", "quota_cost"])
 		for field in fields: older.properties.erase(field)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(older), "older.json", true)
 		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Current disk node with missing fields fills every new property: " + id)
@@ -313,9 +326,9 @@ func _init() -> void:
 		var lines := StrictJson.parse(text).lines
 		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
 	var unsupported := NodeCodec.encode(doc.node("map"))
-	unsupported.version = 3
+	unsupported.version = 4
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 4", "Old node version is explicitly rejected before scene rules")
+	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 5", "Old node version is explicitly rejected before scene rules")
 	var new_sources := _sources(doc)
 	var signal_node := NodeCodec.encode(doc.node("signalEvent"))
 	var signal_cases := [
@@ -367,5 +380,46 @@ func _init() -> void:
 	incompatible.properties.signal = "noticeCli"
 	incompatible.properties.message = "old"
 	check(_has(NodeCodec.parse_node(NodeCodec.write(incompatible)).diagnostics, "UNKNOWN_PROPERTY"), "Removed single signal fields are never migrated into a new list")
+	# Action ordering and nested diagnostics retain the original source item index.
+	var action_cases := [
+		[[{"name": "wait", "quota": 1}, {"name": "unknown"}], "properties.actions[1].name"],
+		[[{"name": "wait", "quota": 1}, {"name": "wait", "quota": 2}], "properties.actions[1].name"],
+		[[{"name": "wait", "quota": 1}, {"name": "destroy", "quota": 2}], "properties.actions[1].quota"],
+		[[{"name": "wait"}], "properties.actions[0].quota"],
+		[[{"name": "wait", "quota": 1, "extra": 2}], "properties.actions[0].quota"],
+		[[{"name": "wait", "quota": 0}], "properties.actions[0].quota"],
+		[[{"name": "wait", "quota": 101}], "properties.actions[0].quota"],
+		[[{"name": "wait", "quota": 1.5}], "properties.actions[0].quota"],
+		[[{"name": "wait", "quota": true}], "properties.actions[0].quota"],
+		[[{"name": "up", "quota": 1}], "properties.actions[1].name"]]
+	for case in action_cases:
+		var item := NodeCodec.encode(doc.node("character"))
+		item.properties.actions = case[0]
+		var text := NodeCodec.write(item)
+		var parsed := NodeCodec.parse_node(text)
+		check(parsed.node == null and parsed.diagnostics.size() == 1 and parsed.diagnostics[0].field == case[1] and parsed.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, case[1]), "Action error points to the original row/field and source line")
+	var action_source := NodeCodec.encode(doc.node("character"))
+	action_source.properties.actions = [{"quota": 4, "name": "pick"}, {"name": "wait", "quota": 3}, {"name": "destroy"}]
+	var ordered_actions := NodeCodec.parse_node(NodeCodec.write(action_source)).node
+	check(ordered_actions.props.actions == [{"name": "wait", "quota": 3}, {"name": "pick", "quota": 4}, {"name": "destroy"}] and NodeCodec.text(ordered_actions) == NodeCodec.text(NodeCodec.parse_node(NodeCodec.text(ordered_actions)).node), "Unordered actions decode canonically and save byte-stably")
+	var duplicate_sources := _sources(doc)
+	var second_character := NodeTypes.new_node(&"character", "second_character", "dynamicEntity")
+	second_character.props.name = "second character"
+	second_character.props.position = Vector2i(5, 3)
+	second_character.props.action_priority = doc.node("character").props.action_priority
+	duplicate_sources[second_character.id] = NodeCodec.text(second_character)
+	var duplicate_scene := NodeCodec.decode_scene(doc.uid, duplicate_sources, {})
+	check(duplicate_scene.document == null and duplicate_scene.diagnostics.size() == 2, "Duplicate unique values reject the entire scene")
+	for issue in duplicate_scene.diagnostics:
+		check(issue.code == "UNIQUE_VALUE" and issue.field == "properties.action_priority" and issue.line == NodeCodec.field_line(StrictJson.parse(duplicate_sources[issue.node_id]).lines, issue.field), "Both duplicate priorities have their own exact source line")
+	var missing_actions := NodeCodec.encode(doc.node("character"))
+	missing_actions.properties.erase("actions")
+	var default_actions := NodeCodec.parse_node(NodeCodec.write(missing_actions), "character.json", true)
+	check(default_actions.node != null and default_actions.warnings.size() == 1 and default_actions.warnings[0].code == "PROPERTY_DEFAULTED" and default_actions.node.props.actions == NodeTypes.spec(&"character", "actions").default and not is_same(default_actions.node.props.actions, NodeTypes.spec(&"character", "actions").default), "Missing action list defaults with warning and a separate container")
+	for removed in [["terrain", "priority", 1.0], ["camera", "destroy_timecost", 5], ["jump", "cost", 1]]:
+		var item := NodeCodec.encode(doc.node(removed[0]))
+		item.properties[removed[1]] = removed[2]
+		check(_has(NodeCodec.parse_node(NodeCodec.write(item)).diagnostics, "UNKNOWN_PROPERTY"), "Removed properties reject without migration: " + removed[1])
+
 	_canonical_and_defaults()
 	finish("Node codec")

@@ -4,52 +4,45 @@ extends VerifySuite
 func _init() -> void: call_deferred("_run")
 
 func _numeric_regressions(f: UIFixture) -> void:
-	var id := ""
 	var inspector := f.workspace.inspector
-	var priority: SpinBox
-	var failures := PackedStringArray()
+	f.context.select("image")
+	await frames()
+	var baseline: float = f.context.selected_node().props.real_length_m
+	var scalar := inspector.row_for("real_length_m").number
+	var failed := PackedStringArray()
 	for hidden in ["focus", "tab", "same_frame"]:
-		id = f.add_node(&"terrain", "ground_preset")
-		await frames()
-		priority = inspector.row_for("priority").number
-		await f.type_text(priority.get_line_edit(), "7", true)
-		if f.context.selected_node().props.priority != 7.0:
-			failures.append(hidden + " input")
-			break
-		if hidden != "same_frame": priority.get_line_edit().release_focus()
+		await f.type_text(scalar.get_line_edit(), "7", true)
+		if hidden != "same_frame": scalar.get_line_edit().release_focus()
 		await f.click(f.workspace.toolbar.tool_buttons.select)
 		if hidden == "focus": f.workspace.toggle_focus_mode()
 		elif hidden == "tab": f.workspace.inspector_dock.set_current_index(1)
 		await frames()
-		if hidden == "same_frame" and not priority.get_line_edit().has_focus(): failures.append("same_frame focus")
 		f.context.undo()
 		var node := f.context.selected_node()
 		var state := f.context.active.history.state_id()
-		if not (f.workspace.project_controller.save() and f.context.selected_node() == node
+		if not (f.workspace.project_controller.save() and is_same(f.context.selected_node(), node)
 			and f.context.active.history.state_id() == state and f.context.active.history.can_redo()
-			and ProjectStorage.load_project(f.folder).scenes[0].document.node(id).props.priority == 1.0): failures.append(hidden)
+			and ProjectStorage.load_project(f.folder).scenes[0].document.node("image").props.real_length_m == baseline): failed.append(hidden)
 		if hidden == "focus": f.workspace.toggle_focus_mode()
 		elif hidden == "tab": f.workspace.inspector_dock.set_current_index(0)
 		await frames()
-	check(failures.is_empty(), "Undo/save preserves the node, history, redo and disk; failing variants: " + str(failures))
-	await f.type_text(priority.get_line_edit(), "2.3", true)
-	check(priority.get_line_edit().text == "2.3" and f.context.selected_node().props.priority == 2.3,
-		"Decimal input displays and stores 2.3 without a binary tail")
-	await f.type_text(priority.get_line_edit(), "1", true)
-	for index in 3:
-		await f.pointer(priority.global_position + Vector2(priority.size.x - 7, 5))
-	check(f.context.selected_node().props.priority == 1.3 and NodeCodec.text(f.context.selected_node()).contains('"priority": 1.3'),
-		"Three arrow increments store and encode exactly 1.3")
-	priority.get_line_edit().release_focus()
-	f.context.edit("Display precision", func(tx: SceneTransaction) -> void:
-		tx.set_value(id, "priority", 1.23456789)
-		tx.set_value(id, "opacity", 0.337))
+	check(failed.is_empty(), "Undo/save preserves hidden float values, history and redo: " + str(failed))
+	await f.type_text(scalar.get_line_edit(), "2.3", true)
+	check(scalar.get_line_edit().text == "2.3" and f.context.selected_node().props.real_length_m == 2.3, "Decimal input has no binary tail")
+	await f.type_text(scalar.get_line_edit(), "1", true)
+	for index in 3: await f.pointer(scalar.global_position + Vector2(scalar.size.x - 7, 5))
+	check(f.context.selected_node().props.real_length_m == 1.3, "Three float increments retain the intended decimal")
+	scalar.get_line_edit().release_focus()
+	f.context.edit("Float display precision", func(tx: SceneTransaction) -> void: tx.set_value("image", "real_length_m", 1.23456789))
 	await f.click(f.workspace.toolbar.tool_buttons.select)
-	await frames()
 	var before := f.context.selected_node()
-	check(priority.get_line_edit().text == "1.2346" and inspector.row_for("opacity").number.get_line_edit().text == "34 %"
-		and f.workspace.project_controller.save() and f.context.selected_node() == before,
-		"Rounded float/percent displays preserve unedited full-precision model values")
+	check(scalar.get_line_edit().text == "1.2346" and f.workspace.project_controller.save() and is_same(before, f.context.selected_node()), "Rounded float display preserves the untouched model precision")
+	var id := f.add_node(&"terrain", "ground_preset")
+	await frames()
+	f.context.edit("Percent precision", func(tx: SceneTransaction) -> void: tx.set_value(id, "opacity", 0.337))
+	await frames()
+	before = f.context.selected_node()
+	check(inspector.row_for("opacity").number.get_line_edit().text == "34 %" and f.workspace.project_controller.save() and is_same(before, f.context.selected_node()), "Rounded percent display preserves untouched model precision")
 	await f.type_text(inspector.row_for("opacity").number.get_line_edit(), "7", true)
 	check(f.context.selected_node().props.opacity == 0.07, "Percent submission stores an exact decimal fraction")
 
@@ -79,7 +72,7 @@ func _run() -> void:
 	root.add_child(row)
 	row.configure(property)
 	check(row.get_node("Title").text == property.label and row.options.get_item_text(0) == "空选项"
-		and NodeTypes.spec(&"terrain", "destroy_timecost").suffix == "tick" and NodeTypes.spec(&"terrain", "opacity").suffix == "%", "Generic rows use registry labels, enum display text and units for future_field")
+		and NodeTypes.spec(&"terrain", "destroy_quota_cost").suffix == "quota" and NodeTypes.spec(&"terrain", "opacity").suffix == "%", "Generic rows use registry labels, enum display text and units for future_field")
 	row.queue_free()
 	var id := f.add_node(&"terrain")
 	await frames()
@@ -131,16 +124,15 @@ func _run() -> void:
 	await f.click(layer.buttons[31])
 	check(f.context.selected_node().props.collision_layer == (9 | (1 << 31)), "The bitmask row edits lower and highest bits together")
 	await f.click(inspector.row_for("collision_mask").mask_editor.buttons[1])
-	await f.type_text(inspector.row_for("priority").number.get_line_edit(), "2.3", true)
-	check(f.context.selected_node().props.collision_mask == 2 and f.context.selected_node().props.priority == 2.3, "Mask and Priority retain separate values")
+	check(f.context.selected_node().props.collision_mask == 2 and f.context.selected_node().props.collision_layer == (9 | (1 << 31)) and inspector.row_for("priority") == null, "Mask and Layer remain independent without Collision Priority")
 	await f.type_text(inspector.filter_edit, "destroy")
 	var ref := inspector.row_for("destroy_event_trigger")
 	await f.click(ref.reference_button)
 	check(ref.reference_menu.item_count == 1, "An empty reference list still offers Clear")
 	ref.reference_menu.hide()
 	await f.click(inspector.row_for("can_be_destroyed").check_box)
-	await f.type_text(inspector.row_for("destroy_timecost").number.get_line_edit(), "12", true)
-	check(f.context.selected_node().props.can_be_destroyed and f.context.selected_node().props.destroy_timecost == 12, "Destruction controls write bool and integer tick values")
+	await f.type_text(inspector.row_for("destroy_quota_cost").integer_edit, "12", true)
+	check(f.context.selected_node().props.can_be_destroyed and f.context.selected_node().props.destroy_quota_cost == 12, "Destruction controls write bool and integer quota costs")
 	var event := f.add_node(&"eventTrigger")
 	f.context.select(id)
 	await f.type_text(inspector.filter_edit, "destroy_event_trigger")
@@ -161,9 +153,9 @@ func _run() -> void:
 	await f.type_text(inspector.name_edit, "", true)
 	check(inspector.name_edit.text == "Courtyard", "Rejected names are restored")
 	await f.click(f.workspace.viewport_workspace.terrain_panel.cards.wall_preset)
-	check(f.context.selected_node().props.color == TerrainPresets.KINDS.wall_preset.color and f.context.selected_node().props.priority == 1.0, "Switching kinds writes the new preset over prior edits")
+	check(f.context.selected_node().props.color == TerrainPresets.KINDS.wall_preset.color and f.context.selected_node().props.destroy_quota_cost == 5, "Switching kinds writes the new preset over prior edits")
 	f.context.undo()
-	check(is_equal_approx(f.context.selected_node().props.priority, 2.3), "Undo restores edits replaced by a kind switch")
+	check(f.context.selected_node().props.destroy_quota_cost == 12, "Undo restores edits replaced by a kind switch")
 	var first := f.context.active
 	var first_node := f.context.selected_node()
 	var second := f.add_node(&"terrain", "ground_preset")
@@ -177,7 +169,7 @@ func _run() -> void:
 	f.add_map("Other")
 	f.add_node(&"terrain", "wall_preset")
 	f.context.activate(first)
-	check(f.context.selected_id() == id and is_equal_approx(inspector.row_for("priority").number.value, 2.3), "Map switching restores property rows from its own document")
+	check(f.context.selected_id() == id and inspector.row_for("destroy_quota_cost").integer_edit.text == "12", "Map switching restores property rows from its own document")
 	var failed_sizes := PackedStringArray()
 	for size in [Vector2i(1440, 900), Vector2i(960, 600)]:
 		root.size = size

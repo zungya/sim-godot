@@ -22,7 +22,7 @@ func _detection(f: UIFixture) -> void:
 	var view := f.workspace.map_view
 	check(f.context.selected_node().type == &"detection" and f.context.selected_node().props.color == Color(1.0, 0.55, 0.2)
 		and f.context.selected_node().props.opacity == 0.5 and not f.workspace.inspector.row_for("collision_mask").mask_editor.buttons[0].button_pressed
-		and f.workspace.inspector.row_for("priority") != null and f.workspace.inspector.row_for("collision_layer") == null
+		and f.workspace.inspector.row_for("faction") != null and f.workspace.inspector.row_for("collision_layer") == null
 		and f.workspace.inspector.row_for("independent_occupy") == null, "Detection creation uses the full planned defaults and Collision fields")
 	check(CanvasTools.available_for(f.context.cell_target()).size() == 7 and not f.workspace.toolbar.tool_buttons.move.visible, "Detection exposes exactly the six selection tools plus select")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)

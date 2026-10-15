@@ -174,7 +174,7 @@ func _draw_markers() -> void:
 	var grouped := {}
 	for marker in markers:
 		var key := [marker.node_id, marker.cell]
-		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "shape": marker.shape, "color": marker.color}
+		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "shape": marker.shape, "color": marker.color, "facing": marker.facing}
 		grouped[key].labels.append(marker.label)
 	var step := document.cell_px() * view.zoom
 	for entry in grouped.values():
@@ -185,6 +185,19 @@ func _draw_markers() -> void:
 			var body := Rect2(center - Vector2(radius * 0.8, radius * 0.5), Vector2(radius * 1.1, radius))
 			draw_rect(body, color)
 			draw_colored_polygon(PackedVector2Array([center + Vector2(radius * 0.2, 0), center + Vector2(radius * 0.85, -radius * 0.6), center + Vector2(radius * 0.85, radius * 0.6)]), color)
+			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
+			continue
+		if entry.shape == &"person":
+			var color: Color = entry.color
+			draw_circle(center + Vector2(0, -radius * 0.55), radius * 0.22, color)
+			var silhouette := PackedVector2Array([Vector2(-0.2, -0.2), Vector2(-0.6, 0.13), Vector2(-0.5, 0.3), Vector2(-0.2, 0.1), Vector2(-0.18, 0.35), Vector2(-0.4, 0.8), Vector2(-0.2, 0.88), Vector2(0, 0.5), Vector2(0.2, 0.88), Vector2(0.4, 0.8), Vector2(0.18, 0.35), Vector2(0.2, 0.1), Vector2(0.5, 0.3), Vector2(0.6, 0.13), Vector2(0.2, -0.2)])
+			for index in silhouette.size(): silhouette[index] = center + silhouette[index] * radius
+			draw_colored_polygon(silhouette, color)
+			var direction: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[entry.facing]
+			var tip := center + direction * radius * 1.35
+			var base := center + direction * radius * 1.05
+			var wing := direction.orthogonal() * radius * 0.22
+			draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), color)
 			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
 			continue
 		if entry.shape == &"item":

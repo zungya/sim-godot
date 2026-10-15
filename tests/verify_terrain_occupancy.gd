@@ -22,10 +22,9 @@ func _run() -> void:
 	f.context.edit("Hidden occupant", func(tx: SceneTransaction) -> void:
 		SceneOps.set_visible(tx, a, false)
 		tx.set_value(a, "opacity", 0.0)
-		tx.set_value(a, "collision_mask", 0)
-		tx.set_value(a, "priority", 99.0))
+		tx.set_value(a, "collision_mask", 0))
 	await f.drag(view, [Vector2i(8, 8)])
-	check(f.context.selected_node() == before, "Hiding, opacity, Mask and Priority do not bypass occupancy")
+	check(f.context.selected_node() == before, "Hiding, opacity, Mask do not bypass occupancy")
 	f.context.edit("Unload", SceneOps.set_terrain_kind.bind(b, ""))
 	await f.drag(view, [Vector2i(8, 8)])
 	check(f.context.selected_node().props.cells.has(Vector2i(8, 8)) and f.context.selected_node().props.kind.is_empty(), "An unloaded group can preselect occupied coordinates")

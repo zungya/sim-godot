@@ -832,6 +832,48 @@ func _object_signals() -> void:
 		check(seen.notice == "不能删除「%s」：对象「%s」仍引用它。" % [pair[0], pair[1]] and seen.field == pair[2] and is_same(original, context.selected_node()) and session.history.state_id() == state, "New list target deletion retains named reason and nested field: " + pair[0])
 	context.free()
 
+func _character() -> void:
+	var session := _session("Character state")
+	var context := _context([session])
+	context.edit("Characters", func(tx: SceneTransaction) -> void:
+		tx.add_node("dynamicEntity", &"character")
+		var other := tx.add_node("dynamicEntity", &"character")
+		tx.set_value(other.id, "position", Vector2i(2, 1)))
+	context.select("character")
+	var original := session.document.node("character")
+	var other := session.document.node("character_2")
+	var state := session.history.state_id()
+	context.edit("Swap priority", SceneOps.set_unique_value.bind("character", "action_priority", 2))
+	check(session.document.node("character").props.action_priority == 2 and session.document.node("character_2").props.action_priority == 1, "Priority swap is one editor transaction")
+	context.undo()
+	check(is_same(original, session.document.node("character")) and is_same(other, session.document.node("character_2")) and session.history.state_id() == state, "One undo restores both priorities and their exact identities")
+	context.redo()
+	context.undo()
+	var source := NodeCodec.text(original)
+	session.drafts.set_text("character", source + " ", source)
+	var errors := context.edit("Failed swap", func(tx: SceneTransaction) -> void:
+		SceneOps.set_unique_value(tx, "character", "action_priority", 2)
+		tx.set_value("character", "vision_range", 0))
+	check(not errors.is_empty() and is_same(original, session.document.node("character")) and is_same(other, session.document.node("character_2")) and session.history.state_id() == state and session.drafts.text("character") == source + " ", "A rejected multi-node swap preserves both identities, history and draft")
+	session.drafts.clear()
+	for field in ["action_priority", "actions"]:
+		var draft := NodeCodec.encode(original)
+		if field == "action_priority": draft.properties.action_priority = 2
+		else: draft.properties.actions = [{"name": "wait", "quota": 0}]
+		_draft(session, "character", draft)
+		var text := session.drafts.text("character")
+		errors = context.apply_drafts(session)
+		check(errors.size() == (2 if field == "action_priority" else 1) and is_same(original, session.document.node("character")) and is_same(other, session.document.node("character_2")) and session.history.state_id() == state and session.drafts.text("character") == text, "Illegal character draft preserves all state: " + field)
+		if field == "action_priority": check(errors[0].code == "UNIQUE_VALUE" and errors[1].code == "UNIQUE_VALUE" and errors[0].node_id != errors[1].node_id, "Duplicate priority draft diagnoses both character identities")
+		session.drafts.clear()
+	context.edit("Action costs", func(tx: SceneTransaction) -> void: tx.set_value("character", "actions", [{"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 4}]))
+	var changed := context.selected_node()
+	context.undo()
+	check(is_same(original, context.selected_node()), "Action list edit undoes to the exact character")
+	context.redo()
+	check(is_same(changed, context.selected_node()) and changed.props.actions[0].name == "wait" and changed.props.actions[2].name == "destroy", "Action redo retains canonical order and frozen identity")
+	context.free()
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -858,5 +900,6 @@ func _run() -> void:
 	_placement_and_deletion()
 	_event_references()
 	_object_signals()
+	_character()
 	await _actions()
 	finish("Editor state")

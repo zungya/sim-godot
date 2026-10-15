@@ -50,8 +50,20 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 		tx.set_value("detection", "detect_event_trigger", "eventTrigger")
 		tx.set_value("jump", "start", Vector2i(1, 1))
 		tx.set_value("jump", "end", Vector2i(7, 5))
-		tx.set_value("jump", "cost", 2147483647)
+		tx.set_value("jump", "quota_cost", 100)
 		tx.set_value("camera", "position", Vector2i(3, 2))
+		tx.set_value("character", "position", Vector2i(4, 2))
+		tx.set_value("character", "faction", "blue")
+		tx.set_value("character", "facing", "right")
+		tx.set_value("character", "actions", [{"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
+		tx.set_value("character", "quota", 3)
+		tx.set_value("character", "action_priority", 7)
+		tx.set_value("character", "controller", "algorithm")
+		tx.set_value("character", "vision_range", 12)
+		tx.set_value("character", "vision_angle", 180)
+		tx.set_value("character", "awareness_range", 2)
+		tx.set_value("character", "destroy_quota_cost", 9)
+		tx.set_value("character", "destroy_event_trigger", "eventTrigger")
 		tx.set_value("camera", "collision_mask", 4294967295)
 		tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
 		tx.set_value("camera", "detect_event_trigger", "eventTrigger")
@@ -168,7 +180,7 @@ func _schema(project: String, original: String) -> void:
 	var value := valid.duplicate(true)
 	value["unknown"] = true
 	_manifest_reject(project, value)
-	for version in [1, 2, 3, 5, 4.0, "4", null]:
+	for version in [1, 2, 3, 4, 6, 5.0, "5", null]:
 		value = valid.duplicate(true)
 		value.version = version
 		_manifest_reject(project, value, "PROJECT_VERSION")
@@ -227,7 +239,7 @@ func _failures(source: String, original: ProjectSnapshot) -> void:
 	var empty := temp_dir("storage_empty_save")
 	var saved := ProjectStorage.save_project(empty, [], "", ProjectStorage.fingerprint(empty))
 	var loaded := ProjectStorage.load_project(empty)
-	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v4 manifests")
+	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v5 manifests")
 	var stale := loaded.fingerprint
 	_text(empty.path_join(ProjectStorage.MANIFEST), "{}")
 	refused = ProjectStorage.save_project(empty, [], "", stale)

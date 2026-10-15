@@ -27,6 +27,7 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 	var identities := {}
 	var names := {}
 	var counts := {}
+	var unique_values := {}
 	var grid := doc.node("grid")
 	for id in doc.ids():
 		var node := doc.node(id)
@@ -55,6 +56,10 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 			if not names.has(name): names[name] = PackedStringArray()
 			names[name].append(id)
 		for property in NodeTypes.props(node.type):
+			if property.unique:
+				var key := [node.type, property.name, node.props[property.name]]
+				if not unique_values.has(key): unique_values[key] = []
+				unique_values[key].append(id)
 			if property.kind == &"node_ref":
 				_reference(doc, node, property, node.props[property.name], "properties." + property.name, result)
 			elif property.kind == &"node_refs":
@@ -80,6 +85,9 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 					index += 1
 				if outside > 0:
 					result.append(Diagnostic.create("CELL_RANGE" if target.kind == &"cell" else "CELLS_RANGE", "%d 个格子超出当前网格范围。" % outside, id, target.field() + ("[%d]" % first if target.frame_index >= 0 else "")))
+	for key in unique_values:
+		if unique_values[key].size() < 2: continue
+		for id in unique_values[key]: result.append(Diagnostic.create("UNIQUE_VALUE", "同类型对象的「%s」不能重复。" % NodeTypes.spec(key[0], key[1]).label, id, "properties." + key[1]))
 	for type in counts:
 		if counts[type].size() <= NodeTypes.max_count(type): continue
 		for id in counts[type]: result.append(Diagnostic.create("NODE_COUNT", _limit_message(type), id, "type"))

@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [开发与验证](development.md)
 
-节点与清单是编辑器私有格式：sim-node / 4、sim-project / 4。外部程序读取 sim-scene / 3 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
+节点与清单是编辑器私有格式：sim-node / 5、sim-project / 5。外部程序读取 sim-scene / 4 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
 
 ## 通用 JSON 与属性 kind
 
@@ -24,6 +24,7 @@
 | cell_frames | 帧数组 [{"ticks": 1, "cells": [[x, y], …]}, …]；1–100 帧，每帧恰好包含 ticks 和 cells；ticks 为 1–2147483647 的整数，cells 遵循上行规则。运行时数组、每帧字典与每帧 cells 均被冻结为只读 |
 | node_ref | 空字符串表示无引用，否则为稳定节点 id；目标必须存在且类型属于 targets，按 id 精确匹配 |
 | node_refs | 有序稳定节点 id 数组，0–100 项，不重复、不允许空 id；每项的目标必须存在且类型属于 targets；诊断定位到 properties.<name>[i] |
+| action_list | 动作数组；每项 name 只能是 up、down、left、right、wait、pick、destroy，各最多一次且必须有 wait。destroy 只含 name，其他动作恰含 name / quota，quota 为 1–100 的整数。读取接受任意顺序，运行时与保存按上述固定顺序，数组及行冻结；诊断到 properties.<name>[i].name / .quota |
 | key_values | 有序数组 [{"key":"type","value":"medkit"}]；0–100 项，每项恰含 key、value。key 为单行 1–64 码位，首尾无 Unicode 空白且区分大小写不重复；value 为单行 0–256 码位，可以为空，原样保留空格。诊断到 properties.<name>[i].key / .value |
 | signal_list | 有序数组 [{"target":"noticeCli","payload":{"message":"测试信号"}}]；0–100 项，每项恰含 target、payload。target 为非空合法 id，存在且类型属于 targets，允许重复；payload 恰含目标类型 signal_payload 登记的字段，并逐项按其 PropertySpec 校验。诊断到 [i].target / .payload / .payload.<字段> |
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
@@ -39,7 +40,7 @@
 ```json
 {
 	"format": "sim-node",
-	"version": 4,
+	"version": 5,
 	"id": "terrain",
 	"type": "terrain",
 	"parent": "staticEntity",
@@ -55,17 +56,16 @@
 		"color": [0.5, 0.5, 0.5],
 		"collision_layer": 2,
 		"collision_mask": 0,
-		"priority": 1.0,
 		"independent_occupy": true,
 		"pass_event": "",
 		"can_be_destroyed": true,
-		"destroy_timecost": 5,
+		"destroy_quota_cost": 5,
 		"destroy_event_trigger": ""
 	}
 }
 ```
 
-外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 4；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
+外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 5；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
 
 id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分大小写唯一。对象不能使用下表任何保留 id，包括大小写变体。对象名称在同一场景内按原字符串唯一，改名不改变 id 或引用。
 
@@ -103,18 +103,18 @@ cell_px = cell_m / meters_per_pixel
 | --- | --- | --- |
 | terrain | staticEntity | name、visible、kind、cells 及下表种类属性 |
 | object | staticEntity | name、position、visible、显示 / 碰撞 / 摧毁属性、can_be_picked、pickup_event_trigger、custom_properties |
-| character | dynamicEntity | name、visible |
-| camera | dynamicEntity | name、visible、position、显示 / 碰撞 / 摧毁属性、detection_action、detect_event_trigger |
-| area | semantic | name、visible、cells、opacity、color、collision_mask、priority |
-| jump | semantic | name、visible、start、end、cost |
+| character | dynamicEntity | name、position、faction、显示 / 碰撞 / 摧毁、vision 与 controller 属性（见下表） |
+| camera | dynamicEntity | name、visible、position、faction、显示 / 碰撞 / 摧毁属性、detection_action、detect_event_trigger |
+| area | semantic | name、visible、cells、opacity、color、collision_mask |
+| jump | semantic | name、visible、start、end、quota_cost |
 | timer | trigger | name、interval、events |
 | eventTrigger | trigger | name、events |
 | passEvent | event | name |
 | signalEvent | event | name、signals |
-| detection | semantic | name、visible、cells、opacity、color、collision_mask、priority、detect_event_trigger |
+| detection | semantic | name、visible、cells、faction、opacity、color、collision_mask、detect_event_trigger |
 | noticeCli | signal | name |
 
-对象节点无其他子层级。terrain、object、camera、area、detection、jump 以及事件链的专用属性见下文；character 目前只有名称与显隐。noticeCli 只保存名称，每个场景最多一个。
+对象节点无其他子层级。terrain、object、camera、area、detection、jump 以及事件链的专用属性见下文。noticeCli 只保存名称，每个场景最多一个。
 
 terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset、entrance_preset。空字符串表示未加载种类；cells 始终保留且在当前网格内。以下属性直接属于该节点，不按种类保存多份；全部设置 requires=kind。pass_event 在 independent_occupy 之后，Inspector 标签为 Collision / PassEvent。
 
@@ -124,16 +124,15 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | color | color | [1.0, 1.0, 1.0] | false |
 | collision_layer | bitmask32 | 1 | true |
 | collision_mask | bitmask32 | 0 | true |
-| priority | float，非负 | 1.0 | true |
 | independent_occupy | bool | true | true |
 | pass_event | node_ref，targets=[passEvent] | 空字符串 | true |
 | can_be_destroyed | bool | false | true |
-| destroy_timecost | int，0–2147483647，单位 tick | 5 | true |
+| destroy_quota_cost | int，1–100，单位 quota | 5 | true |
 | destroy_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
 
 新节点 kind 为空、cells 为空。entrance_preset 是门预设：除棕色 [0.55, 0.38, 0.22] 外与 wall_preset 数值一致；所有种类的 pass_event 默认空，切换种类重置为空。加载 / 切换种类会写入 TerrainPresets 的完整预设覆盖值；卸载只清空 kind，保留当前属性和格子。kind 为空时不绘制、不占位，种类属性在 Inspector 禁用并从导出省略，节点文本仍保留它们。节点文本中的引用即使暂未加载也必须有效。
 
-同一格子上，两个具备 collision_layer、independent_occupy 且 requires 成立的对象（已加载 terrain、camera），都为 independent_occupy=true 且 Layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。四种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 和 Priority 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
+同一格子上，两个具备 collision_layer、independent_occupy 且 requires 成立的对象（已加载 terrain、camera、character），都为 independent_occupy=true 且 Layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。四种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
 
 ### camera
 
@@ -142,19 +141,59 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | name | string | camera | true | 名称 |
 | visible | bool | true | false | Visibility / Visible |
 | position | cell | [0, 0] | true | 位置 |
+| faction | enum red / blue | blue | true | 阵营（红方 / 蓝方） |
 | opacity | float，0–1 | 1.0 | false | Visibility / 不透明度 |
 | color | color | [0.3, 0.75, 1.0] | false | Visibility / 颜色 |
 | collision_layer | bitmask32 | 4（Layer 3） | true | Collision / Layer |
 | collision_mask | bitmask32 | 0 | true | Collision / Mask |
-| priority | float，非负 | 1.0 | true | Collision / Priority |
 | independent_occupy | bool | true | true | Collision / IndependentOccupy |
 | can_be_destroyed | bool | false | true | destory / canBeDestoryed |
-| destroy_timecost | int，0–2147483647 | 5 | true | destory / Timecost（tick） |
+| destroy_quota_cost | int，1–100 | 5 | true | destory / QuotaCost（quota） |
 | destroy_event_trigger | node_ref → eventTrigger | 空字符串 | true | destory / 被摧毁 eventTrigger |
 | detection_action | cell_frames | [{"ticks": 1, "cells": []}] | true | detectionAction / 动画帧 |
 | detect_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 检测到敌人 eventTrigger |
 
-camera 无 requires 属性。position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；画布只显示选中 camera 的选中帧，没有播放预览。
+camera 无 requires 属性。camera、character 的 position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；画布只显示选中 camera 的选中帧，没有播放预览。
+
+### 角色与行动模型
+
+| character 属性（按登记顺序） | kind / 范围 | 默认值 | sim / 分组 / 标签 |
+| --- | --- | --- | --- |
+| name | string | character | true / 名称 |
+| position | cell | [0, 0]，放置时写入点击格 | true / 位置 |
+| faction | enum red / blue | red | true / 阵营（红方 / 蓝方） |
+| visible | bool | true | false / Visibility / Visible |
+| opacity | float 0–1 | 1.0 | false / Visibility / 不透明度 |
+| color | color | [0.9, 0.3, 0.3] | false / Visibility / 颜色 |
+| collision_layer | bitmask32 | 2 | true / Collision / Layer |
+| collision_mask | bitmask32 | 0 | true / Collision / Mask |
+| independent_occupy | bool | true | true / Collision / IndependentOccupy |
+| can_be_destroyed | bool | false | true / destory / canBeDestoryed |
+| destroy_quota_cost | int 1–100 | 5 | true / destory / QuotaCost（quota） |
+| destroy_event_trigger | node_ref → eventTrigger | 空字符串 | true / destory / 被摧毁 eventTrigger |
+| facing | enum up / down / left / right | up | true / vision / 初始朝向（上 / 下 / 左 / 右） |
+| vision_range | int 1–30 | 5 | true / vision / 视野范围（格） |
+| vision_angle | int 1–360 | 90 | true / vision / 视野角度（°） |
+| awareness_range | int 0–5 | 1 | true / vision / 贴身感知（圈） |
+| action_priority | int 1–10，unique=true | 1，新建取最小空闲值 | true / controller / Priority |
+| actions | action_list | up / down / left / right / wait，各 1 quota | true / controller / Action |
+| quota | int 1–5 | 1 | true / controller / Quota（次 / tick） |
+| controller | enum directInput / patrolNpc / formatInput / algorithm | directInput | true / controller / Controller |
+
+Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)、Algorithm。角色全部模拟属性导出，仅 visible / opacity / color 省略。无 requires；action_priority 只在同类型 character 之间唯一，每场景最多 10 个（含 NPC）。重复时在每个相关节点的 properties.action_priority 上报 UNIQUE_VALUE；Inspector 选占用值会同事务交换两个角色，文本 / 文件重复则整体拒绝。新建只按范围分配最小空闲值，不能分配时拒绝，不夹取到已有值。camera / detection 也有 faction，默认 blue；不同阵营为敌人，与 Layer / Mask 或显示颜色独立。
+
+角色位置参与 Layer / IndependentOccupy 占位，默认不能与墙、门或另一个角色同格，可与 ground、object、camera 同格。编辑器的放置 / 移动只改 position，不执行方向动作，不改变 facing；修改 facing 会改变人形图标的方向指示。vision 参数本阶段仅保存，选中角色尚不计算或高亮视野；范围按格心直线距离，角度为扇形角度，贴身感知为含斜角的周围圈数，0 关闭。视野计算与遮挡规则在阶段 2 实现。
+
+以下为外部读取方与后续仿真的行动约定，编辑器不执行：
+
+- 场景时间按 tick 计；camera 帧时长、timer 间隔仍按 tick。Quota 为 q 的角色在每个第 k tick 的 k、k+1/q…k+(q−1)/q 时刻有行动机会；每次向所选控制方式请求恰好一个 Action 内的动作，没有动作队列。
+- 动作耗时按 Quota 计：方向移动、wait、pick 使用动作行的 quota；destroy 取目标 destroy_quota_cost；使用 jump 取其 quota_cost。耗时 c 占用 c 次行动机会，期间不再请求，也不能取消；未来昏迷 n tick 即跳过 n×q 次机会。
+- up、down、left、right 移动一格且朝向改为对应方向；wait 不做任何事。每个动作后重新判断占位、检测和视野，不跳过格子。
+- 同时到期的角色基于同一份状态决策，再按 action_priority 从小到大执行；因先执行动作而不能执行的动作失败，并报告给对应角色。
+- camera / detection 的「检测到敌人」只对敌方角色触发。directInput 到轮次时由界面请求一个动作，formatInput 由外部程序通过端口提供；patrolNpc / algorithm 以后设计。本阶段不实现输入界面、端口、算法或调度器。
+- 后续需确定动作效果在开始还是结束时生效、失败是否消耗耗时、pick / destroy 的目标，以及整数时刻 camera 帧、timer 与角色动作的先后。
+
+所有摧毁耗时由 destroy_timecost 改为 destroy_quota_cost；jump 的 cost 改为 quota_cost，两者为 1–100 quota，默认 5 / 1，Inspector 标签均为 QuotaCost。terrain / camera / object / detection / area 的 priority 已删除，旧字段均拒绝，不迁移。新增 / 改名的整数属性用严格整数输入，非法文本 / 小数 / 越界拒绝并恢复原值，提示引用属性标签。
 
 ### object 与 area
 
@@ -167,9 +206,8 @@ camera 无 requires 属性。position 参与实体占位；检测帧中的格子
 | color | color | [0.95, 0.75, 0.25] | false / Visibility |
 | collision_layer | bitmask32 | 2 | true / Collision |
 | collision_mask | bitmask32 | 0 | true / Collision |
-| priority | float，非负 | 1.0 | true / Collision |
 | can_be_destroyed | bool | false | true / destory |
-| destroy_timecost | int，0–2147483647 tick | 5 | true / destory |
+| destroy_quota_cost | int，1–100 quota | 5 | true / destory |
 | destroy_event_trigger | node_ref → eventTrigger | 空字符串 | true / destory |
 | can_be_picked | bool | true | true / pickup |
 | pickup_event_trigger | node_ref → eventTrigger | 空字符串 | true / pickup |
@@ -177,7 +215,7 @@ camera 无 requires 属性。position 参与实体占位；检测帧中的格子
 
 object 无 requires 和 independent_occupy，不参与占位，可与墙、camera 或其他 object 同格。画布单格物品图标使用自身颜色与不透明度；放置完成才创建节点。can_be_picked=false 不禁用或省略 pickup_event_trigger；编辑器不执行拾取或摧毁。custom_properties 的所有文本值原样导出，空列表表示没有自定义属性。
 
-area 的属性顺序与 detection 一致，只有 name 默认 area、color 默认 [0.35, 0.8, 0.45]，并去掉 detect_event_trigger。其余为 visible=true、cells=[]、opacity=0.5、collision_mask=0、priority=1.0；仅 name、cells、collision_mask、priority 参与模拟。Visibility / Collision 分组、六种选区工具与 detection 相同，不参与占位；缩小网格同事务裁剪 area.cells。
+area 的属性为 name、visible、cells、opacity、color、collision_mask；与 detection 相比，没有 faction 和 detect_event_trigger，name 默认 area、color 默认 [0.35, 0.8, 0.45]。其余为 visible=true、cells=[]、opacity=0.5、collision_mask=0；仅 name、cells、collision_mask 参与模拟。Visibility / Collision 分组、六种选区工具与 detection 相同，不参与占位；缩小网格同事务裁剪 area.cells。
 
 ### detection 与 jump
 
@@ -186,13 +224,13 @@ area 的属性顺序与 detection 一致，只有 name 默认 area、color 默�
 | name | string | detection | true |
 | visible | bool | true | false |
 | cells | cells | [] | true |
+| faction | enum red / blue | blue | true |
 | opacity | float，0–1 | 0.5 | false |
 | color | color | [1.0, 0.55, 0.2] | false |
 | collision_mask | bitmask32 | 0 | true |
-| priority | float，非负 | 1.0 | true |
 | detect_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
 
-detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask、Priority 和事件引用仅携带数据。Visibility 分组显示 visible、opacity、color；Collision 显示 Mask 和 Priority。
+detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask 和事件引用仅携带数据。faction 在 cells 之后，默认 blue，选项 red / blue，标签为红方 / 蓝方，sim=true。camera 的 faction 在 position 之后，定义与 detection 相同。Visibility 分组显示 visible、opacity、color；Collision 显示 Mask。
 
 | jump 属性 | kind / 范围 | 默认值 | sim |
 | --- | --- | --- | --- |
@@ -200,9 +238,9 @@ detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask、Prior
 | visible | bool | true | false |
 | start | cell | [0, 0] | true |
 | end | cell | [0, 0] | true |
-| cost | int，0–2147483647，tick | 1 | true |
+| quota_cost | int，1–100，quota | 1 | true |
 
-jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内。放置操作将创建与两个端点设置合成一个事务；待创建状态和移动预览不保存。缩小网格时 terrain、area、detection 与 camera 各帧的格子被裁剪，object / camera 位置或 jump 的端点越界则整次拒绝，诊断定位到 position / start / end。
+jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内。放置操作将创建与两个端点设置合成一个事务；待创建状态和移动预览不保存。缩小网格时 terrain、area、detection 与 camera 各帧的格子被裁剪，character / object / camera 位置或 jump 的端点越界则整次拒绝，诊断定位到 position / start / end。
 
 删除对象通过事务检查未应用草稿及引用；失败不改变模型、历史或草稿。layer / mask 按完整 32 位保存；第 N 层对应 2^(N-1)。
 
@@ -247,7 +285,7 @@ noticeCli 在类型登记中声明 max_count=1 和 signal_payload=[message:strin
 ```json
 {
 	"format": "sim-project",
-	"version": 4,
+	"version": 5,
 	"revision": "saved-revision",
 	"current_scene": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"scenes": [
@@ -270,12 +308,12 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 ## 场景导出（对外契约）
 
-外部模拟器、分析脚本和后续编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 3。
+外部模拟器、分析脚本和后续编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 4。
 
 ```json
 {
 	"format": "sim-scene",
-	"version": 3,
+	"version": 4,
 	"uid": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"name": "example",
 	"grid": {
@@ -297,11 +335,10 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 				],
 				"collision_layer": 2,
 				"collision_mask": 0,
-				"priority": 1.0,
 				"independent_occupy": true,
 				"pass_event": "",
 				"can_be_destroyed": true,
-				"destroy_timecost": 5,
+				"destroy_quota_cost": 5,
 				"destroy_event_trigger": ""
 			}
 		}
@@ -315,11 +352,11 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，不能把缺失的必要模拟属性当成默认值。
 
-当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、priority、independent_occupy、pass_event、can_be_destroyed、destroy_timecost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、collision_mask、priority、detect_event_trigger；jump 导出 name、start、end、cost。camera 导出 name、position、collision_layer、collision_mask、priority、independent_occupy、can_be_destroyed、destroy_timecost、destroy_event_trigger、detection_action、detect_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signals；timer 导出 name、interval、events；noticeCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、priority、can_be_destroyed、destroy_timecost、destroy_event_trigger、can_be_picked、pickup_event_trigger、custom_properties；area 导出 name、cells、collision_mask、priority。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
+当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、pass_event、can_be_destroyed、destroy_quota_cost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask、detect_event_trigger；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、detection_action、detect_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signals；timer 导出 name、interval、events；noticeCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、can_be_picked、pickup_event_trigger、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
 
-先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain 与 camera 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。当前 Mask、Priority 和摧毁参数只携带数据，尚未定义执行行为。
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。当前 Mask 和摧毁参数只携带数据，尚未定义执行行为。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 
@@ -335,11 +372,11 @@ export_scene 的项目目录和输出文件必须是绝对路径；相对路径�
 
 编辑器菜单 / Mod+E 导出内存中的有效场景，包括尚未保存的修改；先提交字段和应用当前场景草稿，草稿失败不写文件。CLI 只读取磁盘项目。编辑器导出首次定位项目上一级，之后记住所选目录。导出使用同目录临时文件后重命名，失败不替换旧目标，不标记项目已保存。
 
-schema 的 format 为 sim-schema，含 node_version=4、export_version=3、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
+schema 的 format 为 sim-schema，含 node_version=5、export_version=4、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
 
-有数量上限的类型额外给出 max_count（noticeCli 为 1）；信号目标类型给出 signal_payload 有序字段数组，使用与 properties 相同的描述结构。signal_list.targets 自动收集这些类型，当前为 [noticeCli]。
+有数量上限的类型额外给出 max_count（noticeCli 为 1、character 为 10）；信号目标类型给出 signal_payload 有序字段数组，使用与 properties 相同的描述结构。signal_list.targets 自动收集这些类型，当前为 [noticeCli]。
 
-每个类型的 properties 是有序数组，每项含 name、kind、default（JSON 编码值）、sim，以及有值的 min、max、exclusive_min、options、targets、requires。int 的 min / max 是整数；exclusive_min 缺省为 false，缺省 min / max 仍受 kind 固有规则约束。requires 是同节点属性名，指向属性为非空时才启用 / 导出。default 是新建节点默认值，导出为完整模拟数据，读取方不能依靠它补齐损坏的导出；加载 terrain 种类还会覆盖预设值。
+每个类型的 properties 是有序数组，每项含 name、kind、default（JSON 编码值）、sim，以及有值的 min、max、exclusive_min、options、targets、requires、unique。unique=true 表示同一类型的节点间该属性值唯一，当前为 character.action_priority；读取 / Script 不自动交换或修正。int 的 min / max 是整数；exclusive_min 缺省为 false，缺省 min / max 仍受 kind 固有规则约束。requires 是同节点属性名，指向属性为非空时才启用 / 导出。default 是新建节点默认值，导出为完整模拟数据，读取方不能依靠它补齐损坏的导出；加载 terrain 种类还会覆盖预设值。
 
 使用 schema 校验 grid 时取 types.Grid 的 sim=true 属性；校验对象时取对应类型的 sim=true 属性，再按 requires 过滤。schema 不是通用 JSON Schema，不含 kind 固有规则或全部跨节点约束；需要同时实现本文的 kind 范围、名称 / id 唯一、保留字、引用、格子边界 / 重复和占位规则。Basemap、visible 等非模拟属性虽出现在 schema 中，不出现在导出文件中。
 
@@ -347,9 +384,9 @@ schema 的 format 为 sim-schema，含 node_version=4、export_version=3、fixed
 
 新增登记属性不增加节点版本。读取磁盘缺失属性时使用登记默认值，每项生成 PROPERTY_DEFAULTED warning（含节点、字段、文件和行），文档标记已修改；保存补齐后 warning 清除。正常 Script 草稿缺失属性报 MISSING_PROPERTY，未知属性始终报 UNKNOWN_PROPERTY。
 
-当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 4」，不将旧项目打开成一组损坏场景。v3 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 4、sim-project 4、sim-scene 3。
+当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 5」，不将旧项目打开成一组损坏场景。v4 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 5、sim-project 5、sim-scene 4。
 
-导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v4。
+导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v5。
 
 ## 诊断与事务
 

@@ -29,7 +29,7 @@ func bind(context: EditorContext) -> void:
 			_summary()
 			for row: InspectorPropertyRow in _rows.values():
 				if row.spec.kind == &"node_ref" and _node.props[row.spec.name] in edit.changed_ids(): row.bind_value(_node, _session.document)
-				elif row.spec.kind in [&"node_refs", &"signal_list"]: row.bind_value(_node, _session.document))
+				elif row.spec.unique or row.spec.kind in [&"node_refs", &"signal_list"]: row.bind_value(_node, _session.document))
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_selection())
 	context.frame_selection_changed.connect(_bind_values)
@@ -108,7 +108,8 @@ func _name_changed(value: Variant, _continuous: bool) -> void:
 func _edit(property: String, value: Variant, continuous: bool) -> void:
 	var id := _node.id
 	var build := func(tx: SceneTransaction) -> void: tx.set_value(id, property, value)
-	if property == "name": build = SceneOps.rename.bind(id, value)
+	if NodeTypes.spec(_node.type, property).unique: build = SceneOps.set_unique_value.bind(id, property, value)
+	elif property == "name": build = SceneOps.rename.bind(id, value)
 	elif property == "kind": build = SceneOps.set_terrain_kind.bind(id, value)
 	elif id == "grid" and property in ["columns", "rows"]:
 		build = SceneOps.resize_grid.bind(value if property == "columns" else _node.props.columns, value if property == "rows" else _node.props.rows)

@@ -1,6 +1,6 @@
 # sim-front
 
-Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测 / 区域选区、物品 / camera / jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
+Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测 / 区域选区、角色 / 物品 / camera / jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
 
 ## 启动
 
@@ -10,7 +10,7 @@ Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多�
 godot --path .
 ```
 
-默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v4`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
+默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v5`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
 
 正常项目管理入口：
 
@@ -41,15 +41,27 @@ macOS 可用 `/Applications/Godot.app/Contents/MacOS/Godot` 替代 godot。当�
 | event | passEvent、signalEvent |
 | signal | noticeCli |
 
-terrain、detection 和 area 支持画布选区；object 支持单格放置与移动；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。timer、事件与信号只编辑数据，character 的专用属性与放置待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection / area 及 camera 各帧的范围外格子；object / camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
+terrain、detection 和 area 支持画布选区；object 支持单格放置与移动；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。character 支持单格放置、移动与行动参数；timer、角色、事件与信号都只编辑数据。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection / area 及 camera 各帧的范围外格子；character / object / camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
 
 ## 地形编辑
 
 选中 terrain 后，底部显示 Terrain 种类库，工具栏提供涂选、直线、实心矩形、矩形边缘、擦除与矩形擦除。未加载种类也可编辑选区；拖动只预览，松开一次提交，Esc 取消。画布提示栏显示选区格数。
 
-ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性。加载 / 切换种类写入该预设，之前的修改可用撤销找回；卸载只清空 kind，保留坐标与当前属性。Inspector 按登记属性显示名称、坐标、显隐、不透明度、RGB、32 位 Layer / Mask、Priority、摧毁开关、tick 时间和 eventTrigger 引用。未加载时种类属性禁用；当前没有实际摧毁或事件执行。
+ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性。加载 / 切换种类写入该预设，之前的修改可用撤销找回；卸载只清空 kind，保留坐标与当前属性。Inspector 按登记属性显示名称、坐标、显隐、不透明度、RGB、32 位 Layer / Mask、摧毁开关、Quota 耗时和 eventTrigger 引用。未加载时种类属性禁用；当前没有实际摧毁或事件执行。
 
-两个已加载 terrain 都勾选 IndependentOccupy，且在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。四种预设默认勾选；任意一方未勾选或 Layer 为 0 时不占位；隐藏、不透明度、Mask 与 Priority 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
+两个已加载 terrain 都勾选 IndependentOccupy，且在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。四种预设默认勾选；任意一方未勾选或 Layer 为 0 时不占位；隐藏、不透明度、Mask 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
+
+## 角色与行动参数
+
+在 dynamicEntity 的右键菜单选择 character，点击格子后创建；可以与物品、camera 和地面同格，墙、未打开的门和其他角色会拒绝放置并提示占用者。选择工具点击人形图标可选中，移动工具单击或拖动提交一个可撤销移动；Esc、切节点 / 地图、进入 Script 等会取消待创建。角色图标显示自身颜色、不透明度与初始朝向；隐藏角色或父层时不显示且不能移动。
+
+角色默认红方，camera 和 detection 默认蓝方，Inspector 可选红方 / 蓝方；阵营用于区分敌我，独立于显示颜色。角色的 vision 组可设置初始朝向、视野范围（1–30 格）、角度（1–360°）和贴身感知（0–5 圈）；本阶段保存这些参数，视野计算与高亮留到阶段 2。
+
+controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
+
+Action 按 up、down、left、right、wait、pick、destroy 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm，目前只保存选择，不运行动作或弹出输入界面。
+
+terrain、camera、object、character 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
 
 ## 物品、区域、camera、detection、jump 与删除对象
 
@@ -57,7 +69,7 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 property 的自定义属性是有序文本键值列表，可添加、修改、删除、上移和下移，每次操作独立撤销。最多 100 行，属性名 1–64 码位、单行、首尾无空白且区分大小写不重复；值为 0–256 码位单行文本，保留空值和空格。非法输入恢复原值；Enter、失焦、切节点 / 地图、应用或保存会提交当前输入。
 
-在 semantic 下创建 area，用六种选区工具编辑；默认绿色、不透明度 50%，有 Mask 和 Priority，没有检测事件，也不参与占位。
+在 semantic 下创建 area，用六种选区工具编辑；默认绿色、不透明度 50%，有 Mask，没有检测事件，也不参与占位。
 
 在 dynamicEntity 的右键菜单选择 camera 后，点击网格内单元格完成放置；一个撤销步骤创建并选中。冲突会提示占用者，保留待创建状态。camera 默认在 Layer 3，勾选 IndependentOccupy，可与四种地形预设同格。其他 Layer / IndependentOccupy 规则与 terrain 相同。选中 camera 后工具栏显示选择和移动，移动工具可点击任意目标格或拖到目标格，松开一次提交；检测帧使用绝对格子，移动 camera 保持帧选区位置。
 
@@ -65,13 +77,13 @@ Inspector 的 detectionAction 列表显示每帧序号、tick 与格数，可新
 
 camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；只有当前选中帧显示检测选区，没有播放预览。隐藏 camera 或父层时标记与选区隐藏，移动和选区工具禁用。选择工具点击可见 camera 标记可选中对象。碰撞、摧毁及两个 eventTrigger 绑定会保存和导出，当前不执行仿真行为。
 
-在 semantic 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask、Priority 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
+在 semantic 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
 
-在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。object、camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
+在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。character、object、camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
 
-选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
+选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，QuotaCost 是 1–100 quota，默认 1。
 
-对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 4，项目版本为 4，导出版本为 3。
+对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 5，项目版本为 5，导出版本为 4。
 
 ## 门与事件链
 
@@ -100,13 +112,13 @@ BottomDock 独立保留 Output、Validation、Map overview 及条件 Terrain 页
 | 保存项目 / Mod+S | 提交正在编辑的字段，应用全部场景草稿，再保存项目 |
 | Revert Project to Saved | 确认放弃未保存内容后重新读取整个磁盘项目 |
 
-节点格式为 sim-node / 4。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
+节点格式为 sim-node / 5。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
 
 Output / Validation 保存结构化诊断，可定位到场景、节点、文件和行；错误节点标红，warning 不标红也不阻止保存。清空活动日志保留当前诊断。损坏场景以纯文本打开，保留整场景原文，用草稿叠加原文联合修复；不构造替代模型。
 
 ## 保存与导出
 
-项目使用 sim-project / 4 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
+项目使用 sim-project / 5 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
 
 返回 Projects、关闭或退出时，有修改会询问保存、放弃或取消；保存失败不会继续关闭。外部文件变化时，干净项目自动重新读取，有修改则保留内容并报告 EXTERNAL_CHANGE。旧修订文件和未使用资产目前不自动清理。当前开发阶段不兼容旧格式，不迁移旧数据，旧项目需要重建。
 
