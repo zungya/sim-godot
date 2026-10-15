@@ -11,6 +11,11 @@ var actors: Array[String] = []
 var waiting: PackedStringArray = []
 var _turns: Dictionary = {}
 var _vision_cache: Dictionary = {}
+var _removed: Dictionary = {}
+var _opened: Dictionary = {}
+var _camera_frames: Dictionary = {}
+var _detected: Dictionary = {}
+var _pending_logs: Array[Dictionary] = []
 
 func _init(scene: Dictionary) -> void:
 	size = Vector2i(scene.grid.columns, scene.grid.rows)
@@ -18,16 +23,26 @@ func _init(scene: Dictionary) -> void:
 		var node: Dictionary = source.duplicate(true)
 		var props: Dictionary = node.properties
 		if node.type in ["character", "camera", "object"]: props.position = Vector2i(props.position[0], props.position[1])
-		if node.type == "terrain":
-			var cells: Dictionary[Vector2i, bool] = {}
-			for cell: Array in props.cells: cells[Vector2i(cell[0], cell[1])] = true
-			props.cells = cells
+		if node.type in ["terrain", "detection", "area"]: props.cells = _decode_cells(props.cells)
+		if node.type == "camera":
+			for frame: Dictionary in props.detection_action: frame.cells = _decode_cells(frame.cells)
+			_camera_frames[node.id] = 0
+		if node.type in ["camera", "detection"]: _detected[node.id] = {}
+		if node.type == "jump":
+			props.start = Vector2i(props.start[0], props.start[1])
+			props.end = Vector2i(props.end[0], props.end[1])
 		nodes[node.id] = node
 		if node.type == "character":
 			actors.append(node.id)
-			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": []}
+			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}}
 	actors.sort_custom(func(a: String, b: String) -> bool: return properties(a).action_priority < properties(b).action_priority)
+	_update_detection()
 	_request_actions()
+
+static func _decode_cells(source: Array) -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for cell: Array in source: cells[Vector2i(cell[0], cell[1])] = true
+	return cells
 
 func properties(id: String) -> Dictionary:
 	return nodes[id].properties
@@ -35,26 +50,82 @@ func properties(id: String) -> Dictionary:
 func events(id: String) -> Array:
 	return _turns[id].events.duplicate(true)
 
-func last_event(id: String) -> Dictionary:
-	return {} if _turns[id].events.is_empty() else _turns[id].events.back().duplicate()
+func last_action(id: String) -> Dictionary:
+	return _turns[id].last_action.duplicate()
 
 func carried(id: String) -> Array:
 	return _turns[id].carried.duplicate()
 
+## Removed entities retain identity/name for locked intentions and carried-item records.
+func exists(id: String) -> bool:
+	return nodes.has(id) and not _removed.has(id)
+
+func camera_frame(id: String) -> int:
+	return _camera_frames[id]
+
+func display_cells(id: String) -> Dictionary:
+	var node: Dictionary = nodes[id]
+	return node.properties.detection_action[camera_frame(id)].cells if node.type == "camera" else node.properties.cells
+
+func is_open_terrain(id: String) -> bool:
+	var props := properties(id)
+	return _opened.has(id) or (props.kind == "entrance_preset" and not props.independent_occupy)
+
+func drain_logs() -> Array[Dictionary]:
+	var result: Array[Dictionary] = _pending_logs
+	_pending_logs = []
+	return result
+
 func available_actions(id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for action: Dictionary in properties(id).actions:
-		var deferred: bool = action.name in ["pick", "destroy", "jump"]
-		result.append({"name": action.name, "cost": 0 if action.name in ["destroy", "jump"] else action.quota,
-			"enabled": not deferred, "reason": "阶段 2 实现" if deferred else ""})
+		var target := {}
+		var reason := ""
+		var cost: int = action.quota if action.name not in ["destroy", "jump"] else 0
+		match action.name:
+			"pick":
+				target = _pick_target(id)
+				if target.is_empty(): reason = "脚下没有可拾取的物品"
+			"destroy":
+				target = _destroy_target(id)
+				if target.is_empty(): reason = "面前没有可摧毁的对象"
+				else: cost = properties(target.id).destroy_quota_cost
+			"jump":
+				target = _jump_target(id)
+				if target.is_empty(): reason = "当前位置没有 jump 起点"
+				else: cost = properties(target.id).quota_cost
+		result.append({"name": action.name, "cost": cost, "enabled": reason.is_empty(), "reason": reason, "target": target})
 	return result
+
+func _pick_target(id: String) -> Dictionary:
+	for node: Dictionary in nodes.values():
+		if node.type == "object" and exists(node.id) and node.properties.can_be_picked and node.properties.position == properties(id).position: return {"id": node.id}
+	return {}
+
+func _destroy_target(id: String) -> Dictionary:
+	var props := properties(id)
+	var cell: Vector2i = props.position + MOVES[props.facing]
+	for type in ["camera", "object", "terrain"]:
+		for node: Dictionary in nodes.values():
+			if node.type != type or not exists(node.id): continue
+			var target: Dictionary = node.properties
+			if type == "terrain":
+				if target.kind.is_empty() or not target.cells.has(cell): continue
+			elif target.position != cell: continue
+			if target.can_be_destroyed: return {"id": node.id, "cell": cell}
+	return {}
+
+func _jump_target(id: String) -> Dictionary:
+	for node: Dictionary in nodes.values():
+		if node.type == "jump" and node.properties.start == properties(id).position: return {"id": node.id, "end": node.properties.end}
+	return {}
 
 ## Submitting an intention never changes world state, including for simultaneous requests.
 func submit(id: String, action_name: String) -> bool:
 	if id not in waiting: return false
 	for action in available_actions(id):
 		if action.name != action_name or not action.enabled: continue
-		_schedule(id, action.name, action.cost)
+		_schedule(id, action.name, action.cost, action.target)
 		waiting.erase(id)
 		return true
 	return false
@@ -69,9 +140,14 @@ func advance_to(deadline: int) -> void:
 	if not waiting.is_empty(): return
 	while next_time() <= deadline:
 		time = next_time()
-		# Integer camera/timer hooks belong before completions (phase 2).
+		if time % UNITS_PER_TICK == 0:
+			_switch_camera_frames()
+			_update_detection()
+			_run_timers()
 		for id in actors:
-			if _turns[id].due == time: _complete(id)
+			if _turns[id].due == time:
+				_complete(id)
+				_update_detection()
 		_request_actions()
 		if not waiting.is_empty(): return
 	time = deadline
@@ -84,7 +160,8 @@ func _request_actions() -> void:
 			for action: Dictionary in properties(id).actions:
 				if action.name == "wait": _schedule(id, "wait", action.quota)
 
-func _schedule(id: String, action_name: String, cost: int) -> void:
+func _schedule(id: String, action_name: String, cost: int, target: Dictionary = {}) -> void:
+	_turns[id].target = target.duplicate()
 	_turns[id].action = action_name
 	_turns[id].due = time + cost * (UNITS_PER_TICK / properties(id).quota)
 
@@ -93,29 +170,123 @@ func _complete(id: String) -> void:
 	var props := properties(id)
 	var success := true
 	var message := "等待完成"
+	var trigger := ""
+	var target: Dictionary = _turns[id].target
 	if MOVES.has(action):
 		props.facing = action
-		var target: Vector2i = props.position + MOVES[action]
-		if not CellShapes.contains(size, target):
+		var destination: Vector2i = props.position + MOVES[action]
+		if not CellShapes.contains(size, destination):
 			success = false
 			message = "越出网格"
 		else:
-			var blocker := occupant(id, target)
+			var blocker := occupant(id, destination)
 			if not blocker.is_empty():
 				success = false
 				message = "被「%s」挡住" % properties(blocker).name
 			else:
-				props.position = target
+				props.position = destination
 				message = "移动完成"
-	_turns[id].events.append({"time": time, "action": action, "success": success, "message": message})
+	elif action == "jump":
+		var blocker := occupant(id, target.end)
+		if not blocker.is_empty():
+			success = false
+			message = "跳跃终点被「%s」挡住" % properties(blocker).name
+		else:
+			props.position = target.end
+			message = "通过「%s」跳跃完成" % properties(target.id).name
+	elif action in ["pick", "destroy"]:
+		var present := exists(target.id)
+		if action == "destroy" and nodes[target.id].type == "terrain": present = properties(target.id).cells.has(target.cell)
+		if not present:
+			success = false
+			message = "目标「%s」已不存在" % properties(target.id).name
+		else:
+			var object := properties(target.id)
+			if action == "pick":
+				_removed[target.id] = true
+				_turns[id].carried.append(target.id)
+				trigger = object.pickup_event_trigger
+				message = "拾取「%s」" % object.name
+			else:
+				if nodes[target.id].type == "terrain": object.cells.erase(target.cell)
+				else:
+					_removed[target.id] = true
+					_detected.erase(target.id)
+				trigger = object.destroy_event_trigger
+				message = "摧毁「%s」%s" % [object.name, "的格子 (%d,%d)" % [target.cell.x, target.cell.y] if nodes[target.id].type == "terrain" else ""]
+	var record := {"time": time, "kind": "action", "action": action, "success": success, "message": message}
+	_turns[id].events.append(record)
+	_turns[id].last_action = record
 	_turns[id].action = ""
+	if action in ["pick", "destroy", "jump"]:
+		_log(action, "「%s」%s%s" % [props.name, "" if success else action + " 失败：", message], id, target.id)
+	if not trigger.is_empty(): _execute_trigger(trigger, id)
+
+func _switch_camera_frames() -> void:
+	var tick := time / UNITS_PER_TICK
+	for id: String in _camera_frames:
+		if not exists(id): continue
+		var frames: Array = properties(id).detection_action
+		var duration := 0
+		for frame: Dictionary in frames: duration += frame.ticks
+		var elapsed := tick % duration
+		for index in frames.size():
+			if elapsed < frames[index].ticks:
+				_camera_frames[id] = index
+				break
+			elapsed -= frames[index].ticks
+
+func _update_detection() -> void:
+	for node: Dictionary in nodes.values():
+		if node.type not in ["camera", "detection"] or not exists(node.id): continue
+		var cells := display_cells(node.id)
+		for actor in actors:
+			if properties(actor).faction == node.properties.faction: continue
+			var inside := cells.has(properties(actor).position)
+			if inside == _detected[node.id].has(actor): continue
+			if inside: _detected[node.id][actor] = true
+			else: _detected[node.id].erase(actor)
+			_log("enter" if inside else "exit", "「%s」%s「%s」的检测范围" % [properties(actor).name, "进入" if inside else "离开", node.properties.name], actor, node.id)
+			_execute_trigger(node.properties.enemy_enter_event_trigger if inside else node.properties.enemy_exit_event_trigger, actor)
+
+func _run_timers() -> void:
+	var tick := time / UNITS_PER_TICK
+	for node: Dictionary in nodes.values():
+		if node.type != "timer" or tick % node.properties.interval != 0: continue
+		_log("timer", "定时器「%s」触发" % node.properties.name, "", node.id)
+		for event: String in node.properties.events: _execute_event(event)
+
+func _execute_trigger(id: String, actor := "") -> void:
+	if id.is_empty(): return
+	_log("event_trigger", "执行 eventTrigger「%s」" % properties(id).name, actor, id)
+	for event: String in properties(id).events: _execute_event(event, actor)
+
+func _execute_event(id: String, actor := "") -> void:
+	var node: Dictionary = nodes[id]
+	_log("event", "执行事件「%s」" % node.properties.name, actor, id)
+	if node.type == "passEvent":
+		for terrain: Dictionary in nodes.values():
+			if terrain.type != "terrain" or terrain.properties.kind.is_empty(): continue
+			var props: Dictionary = terrain.properties
+			if props.pass_event != id or not props.independent_occupy: continue
+			props.independent_occupy = false
+			_opened[terrain.id] = true
+			_log("open", "「%s」打开「%s」" % [node.properties.name, props.name], actor, terrain.id)
+	else:
+		for row: Dictionary in node.properties.signals:
+			_log("notice", "%s → %s：%s" % [node.properties.name, properties(row.target).name, row.payload.message], actor, row.target)
+
+func _log(kind: String, message: String, actor := "", source := "") -> void:
+	var record := {"time": time, "kind": kind, "message": message, "actor_id": actor, "source_id": source}
+	_pending_logs.append(record)
+	if not actor.is_empty() and kind not in ["pick", "destroy", "jump"]: _turns[actor].events.append(record.duplicate())
 
 func occupant(actor_id: String, cell: Vector2i) -> String:
 	var actor := properties(actor_id)
 	var bits := CellOccupancy.occupancy_bits(actor.independent_occupy, actor.collision_layer)
 	if bits == 0: return ""
 	for id: String in nodes:
-		if id == actor_id: continue
+		if id == actor_id or not exists(id): continue
 		var node: Dictionary = nodes[id]
 		var props: Dictionary = node.properties
 		if node.type == "terrain":

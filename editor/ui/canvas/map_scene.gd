@@ -12,12 +12,15 @@ var selected: String:
 
 const VISION_FILL_ALPHA := 0.16
 const VISION_EDGE_ALPHA := 0.65
+const OPEN_DOOR_ALPHA := 0.2
+const OPEN_DOOR_EDGE := Color(0.3, 0.9, 0.65)
 const CELL_FILL := Color(1.0, 0.9, 0.95, 0.22)
 const CELL_EDGE := Color(1.0, 0.48, 0.73, 0.95)
 var _vision_inputs: Array = []
 var _vision_cells: Dictionary[Vector2i, bool] = {}
 var _vision_geometry := {}
 var _cell_geometry := {}
+var _runtime_geometry := {}
 var _preview_cells := {}
 var _preview_geometry := {}
 
@@ -27,6 +30,7 @@ func clear_geometry() -> void:
 	_vision_cells = {}
 	_vision_geometry.clear()
 	_cell_geometry.clear()
+	_runtime_geometry.clear()
 	_preview_cells.clear()
 	_preview_geometry.clear()
 	queue_redraw()
@@ -48,6 +52,13 @@ func cell_geometry(target: CellTarget) -> Dictionary:
 	if not _cell_geometry.has(key) or _cell_geometry[key].cells != cells:
 		_cell_geometry[key] = {"cells": cells, "geometry": CellGeometry.build(cells)}
 	return _cell_geometry[key].geometry
+
+## Runtime cells are mutable, so cache a snapshot rather than aliasing the live set.
+func runtime_cell_geometry(id: String) -> Dictionary:
+	var cells := view.context.simulation.kernel.display_cells(id)
+	if not _runtime_geometry.has(id) or _runtime_geometry[id].cells != cells:
+		_runtime_geometry[id] = {"cells": cells.duplicate(), "geometry": CellGeometry.build(cells)}
+	return _runtime_geometry[id].geometry
 
 func _selection_geometry(target: CellTarget) -> Dictionary:
 	if not view.tool.preview_active: return cell_geometry(target)
@@ -135,6 +146,15 @@ func _draw_cell_sets() -> void:
 		var item := document.node(id)
 		var renderer := CellRenderers.for_node(item)
 		if renderer.is_empty() or not document.is_visible(id) or not CellRenderers.fill_enabled(item, renderer): continue
+		if view.context != null and view.context.simulation != null:
+			var kernel := view.context.simulation.kernel
+			if not kernel.exists(id): continue
+			var runtime_geometry := runtime_cell_geometry(id)
+			if item.type == &"terrain" and kernel.is_open_terrain(id):
+				_draw_cell_fill(runtime_geometry, Color(item.props.color, item.props.opacity * OPEN_DOOR_ALPHA))
+				_draw_cell_contours(runtime_geometry, Color(OPEN_DOOR_EDGE, item.props.opacity))
+			else: _draw_cell_fill(runtime_geometry, Color(item.props.color, item.props.opacity))
+			continue
 		var target := CellTarget.new(id, renderer.property)
 		if NodeTypes.spec(item.type, renderer.property).kind == &"cell_frames":
 			if id != selected: continue
@@ -147,7 +167,7 @@ func _draw_cell_selection() -> void:
 	var target := null if view.context == null else view.context.cell_target()
 	if target == null or target.kind != &"cells" or not document.is_visible(target.node_id): return
 	if CellRenderers.for_node(document.node(target.node_id)).is_empty(): return
-	var geometry := _selection_geometry(target)
+	var geometry := _selection_geometry(target) if view.context.simulation == null else runtime_cell_geometry(target.node_id)
 	_draw_cell_fill(geometry, CELL_FILL)
 	_draw_cell_contours(geometry, CELL_EDGE)
 
@@ -195,6 +215,7 @@ func visible_markers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id in document.ids():
 		if not document.is_visible(id): continue
+		if view.context != null and view.context.simulation != null and not view.context.simulation.kernel.exists(id): continue
 		var markers := CellMarkers.for_node(document.node(id))
 		if view.context != null and view.context.simulation != null and document.node(id).type == &"character":
 			var props := view.context.simulation.kernel.properties(id)

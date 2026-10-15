@@ -197,13 +197,13 @@ Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)�
 
 #### 行动约定
 
-编辑器阶段 1 和外部读取方共用以下确定性规则。character 不能被摧毁，旧 destory 组三个属性全部拒绝。动作只可从该角色登记的 actions 中选择；方向与 wait 不因目标被挡住而禁用。pick、destroy、jump 在阶段 1 显示但禁用，提示「阶段 2 实现」。
+编辑器内仿真和外部读取方共用以下确定性规则。character 不能被摧毁，旧 destory 组三个属性全部拒绝。动作只可从该角色登记的 actions 中选择；方向与 wait 不因目标被挡住而禁用。pick、destroy、jump 只在存在下述目标时可选，没有目标时按钮禁用并说明原因。
 
 - 时间以 tick 计，从 0 开始。Quota 为 q 的角色在第 k tick 的 k、k+1/q…k+(q−1)/q 各有一次行动机会。时间精确表示，不能按浮点近似比较；内核采用每 tick 60 个整数单位，覆盖 q=1–5 的全部机会。
 - 决策时只记录动作意图，不改变位置或朝向。动作耗时 c 在决策后的第 c 次机会完成，即 t+c/q；执行期间不请求新动作，不能取消、替换或排队。完成时先结算，再请求下一动作。
 - up、down、left、right 在完成时转向该方向并尝试移动一格。目标越出网格，或与同 Layer 且双方 IndependentOccupy=true 的已加载地形、camera、character 冲突，则原地转向，失败原因进入该角色自己的事件记录。失败照样消耗全部耗时。object 不占位；ground、camera 默认与角色无共同 Layer，可同格。打开的门不占位。wait 完成时不改变位置与朝向。
 - 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
-- 包含阶段 2 的完整时刻顺序是：整数时刻先切 camera 帧并更新检测，再执行到期 timer，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。阶段 1 只执行移动 / wait 与请求；camera 播放、检测、事件、timer 和交互在阶段 2 接入。
+- 同一时刻的完整顺序是：整数时刻先切换全部 camera 帧并更新检测，再执行到期 timer，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。分数时刻同样在每次动作结算后更新检测，不能等到整数 tick 才判断。动作触发的事件当下执行，随后才更新检测。
 - 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
 - directInput 按 Priority 逐个请求一个动作；所有同时到期的 directInput 都提交后才恢复时间。patrolNpc、formatInput、algorithm 在阶段 1、2 中使用 wait 原地等待，开始时 Output 提示；外部控制与按角色的信息协议属于阶段 3。
 - 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器显隐只控制显示，隐藏角色、地形照常参与调度、占位与视线判断。Mask 和 area 暂无运行语义。
@@ -211,6 +211,24 @@ Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)�
 运行前提交当前表单、应用全部场景草稿，要求当前地图未损坏且无 error 诊断。运行输入是当前内存文档经 SceneExport.encode 得到的独立数据，包含未保存修改。运行期间 Inspector / 树显示只读初始值，Script 只读，拒绝编辑、历史、增删节点、网格与地图变更；保存 / 导出仍写编辑文档，不保存运行状态。切地图、关闭项目先停止；结束丢弃运行数据并恢复编辑画布，模型、历史和磁盘不会因动作改变。
 
 没有待输入时以每秒 4 tick 推进；等待输入冻结时间，暂停冻结时间并禁用动作输入，运行按钮继续，结束恢复编辑。右侧「运行」页签显示精确 tick（整数加约分分数）、状态、当前角色、阵营、Quota、携带物品、上个动作结果和动作耗时；开始与新输入时切到前台，结束恢复之前的页签。运行按钮 / Run 菜单使用同一组动作，无运行输入快捷键。
+
+#### 检测、事件与 timer
+
+camera 从 tick 0 的第 0 帧开始循环，每帧持续 detection_action 中的 ticks 个整数 tick；总周期为所有帧持续时间之和，用 64 位整数累加。在整数交界先切到新帧，再检测角色的当前位置，避免用已经结束的帧误报。所有未被摧毁的 camera 都参与检测；detection 的范围始终为自身 cells。角色视野、碰撞、Mask 和编辑器显隐均不改变检测范围。
+
+每个检测源为每个敌方角色分别记录是否在范围内；阵营不同即为敌方。同一次检测更新按检测源的文档顺序、再按角色的 action_priority 升序处理。范围外变为范围内时执行 enemy_enter_event_trigger，范围内变为范围外时执行 enemy_exit_event_trigger；停留不重复触发，离开后重入再次触发。空引用不执行事件，但仍记录进入 / 离开。运行初始化在首次请求动作之前更新一次检测，tick 0 已在范围内的敌人触发一次进入。被摧毁的 camera 立即退出检测，不因消失发出离开事件，也不再切帧。
+
+eventTrigger 立即按 events 列表顺序执行事件；没有延迟队列。passEvent 将所有已加载、pass_event 指向该事件的 terrain 的 independent_occupy 设为 false，整个地形群一直保持打开，立即停止占位和遮挡视线；重复打开没有额外状态变化。signalEvent 按 signals 行顺序输出 noticeCli 的 payload.message。timer 在 interval、2×interval… 的整数 tick 按 events 顺序执行，不在 tick 0 执行；同时到期的多个 timer 按文档顺序执行。
+
+#### pick、destroy 与 jump
+
+- pick 在脚下存在 can_be_picked=true 且未移除的 object 时可选，按文档顺序取第一个，耗时取动作行 quota。决策时锁定该物品的稳定 id；完成时仍存在，则从地图移除、将 id 记入角色携带列表，并立即执行 pickup_event_trigger。物品已被其他角色拾取或摧毁时失败，不改取脚下另一个物品。
+- destroy 在按决策时朝向的面前一格有可摧毁目标时可选，不区分阵营。先按 camera、object、已加载 terrain 格子的类型顺序，再按同类型文档顺序取第一个 can_be_destroyed=true 的目标。决策时锁定对象 id、地形格坐标与目标的 destroy_quota_cost。完成时对象 / 格子仍在，则移除并执行 destroy_event_trigger；terrain 只移除该格，群中其他格子保留。目标已消失时失败，不重新选目标。未加载地形和 character 不参与目标选择。
+- jump 在角色位于某个 jump 的 start（S）时可选，同一 S 有多个 jump 时取文档顺序第一个。决策时锁定该 jump 的 id、end（E）与 quota_cost，E 当时被占也不禁用。完成时按移动相同的占位规则判断 E；可通行则直接移入，朝向不变，否则失败。S 与 E 相同时不与角色自身冲突。
+
+以上动作在完成前不改变世界；失败也消耗全部锁定耗时并保留失败原因。被拾取 / 摧毁的对象不再参与显示、交互、占位和检测；内部可保留 id / 名称元数据以说明已锁定目标的失败和携带物品，不重新使用这些 id。角色各自保存动作结果与相关检测 / 事件记录；「上一个动作」独立保存，后续 notice 或检测不会覆盖动作结果。
+
+运行画布按编辑器显隐显示所有未移除 camera 的当前帧，与选中状态无关；移除的对象 / 格子不显示。打开的地形群使用较淡填充和绿色轮廓，区别于关闭状态。颜色、opacity、visible 仍只来自编辑文档，不进入运行输入。Output 按实际执行顺序记录进入 / 离开、eventTrigger、事件、timer、开门、拾取、摧毁、jump 和 noticeCli，带精确 tick；例如 `[tick 1/5] 警报 → noticeCli：发现敌人`，整数与约分分数格式与运行页签一致。
 
 所有摧毁耗时由 destroy_timecost 改为 destroy_quota_cost；jump 的 cost 改为 quota_cost，两者为 1–100 quota，默认 5 / 1，Inspector 标签均为 QuotaCost。terrain / camera / object / detection / area 的 priority 已删除，旧字段均拒绝，不迁移。新增 / 改名的整数属性用严格整数输入，非法文本 / 小数 / 越界拒绝并恢复原值，提示引用属性标签。
 
@@ -376,7 +394,7 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
 
-先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。Mask 尚无运行语义，摧毁与检测的执行属于阶段 2。
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 和 area 尚无运行语义。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 

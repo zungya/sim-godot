@@ -158,14 +158,16 @@ MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网�
 
 EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 只在 2D、script 只在 Script，global 通用；文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
-ProjectStorage 管理 sim-project / 5 私有项目目录，节点为 sim-node / 5。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
+ProjectStorage 管理 sim-project / 6 私有项目目录，节点为 sim-node / 6。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 
 SceneExport 以 sim-scene / 5 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
 
-## 仿真阶段 1
+## 编辑器内仿真
 
-[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖 Quota 1–5；先按 Priority 完成动作，再交出同一时刻的 waiting 列表。submit 只锁定意图和完成时间，advance_to 到决策边界停下；每个角色单独保存完成事件。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。
+[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。
 
-[SimulationSession](../editor/state/simulation_session.gd) 只负责暂停、当前输入角色和每秒 4 tick 的墙钟节奏。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间或输入推进，simulation_input_requested 表示新的角色请求。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。事件沿 eventTrigger / events / signals 的登记顺序立即执行；passEvent 改运行地形占位，noticeCli 生成纯数据日志。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
 
-InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态并提交意图，Inspector / 树 / Script 显示只读初始值。MapScene 的标记和视野从 simulation 取运行位置与朝向，颜色 / 显隐仍读编辑文档；常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。切地图 / 关闭项目先丢弃 simulation，运行数据不进入保存、导出、历史或 session.view。
+[SimulationSession](../editor/state/simulation_session.gd) 只负责暂停、当前输入角色和每秒 4 tick 的墙钟节奏。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间或输入推进，simulation_input_requested 表示新的角色请求。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+
+InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、目标耗时、携带名称与 last_action，并提交意图；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。切地图 / 关闭项目先丢弃 simulation，运行数据不进入保存、导出、历史或 session.view。

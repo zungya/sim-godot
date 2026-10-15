@@ -38,11 +38,11 @@ func _refresh() -> void:
 	var kernel := session.kernel
 	var props := kernel.properties(_actor)
 	actor_label.text = "%s\n%s · Quota %d 次 / tick" % [props.name, "红方" if props.faction == "red" else "蓝方", props.quota]
-	var last := kernel.last_event(_actor)
+	var last := kernel.last_action(_actor)
 	if not last.is_empty():
 		result_label.text = "上一个动作：%s · %s（tick %s）" % [last.action, last.message, Simulation.format_time(last.time)]
 	var carried := kernel.carried(_actor)
-	if not carried.is_empty(): carried_label.text = "携带物品：" + ", ".join(carried)
+	if not carried.is_empty(): carried_label.text = "携带物品：" + ", ".join(carried.map(func(id: String) -> String: return kernel.properties(id).name))
 	for action in kernel.available_actions(_actor):
 		var button := action_button(action.name)
 		button.show()

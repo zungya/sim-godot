@@ -145,8 +145,8 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 ## 仿真开发与验证
 
-内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 范围固定为 1–5，每 tick 60 单位的整数时间覆盖全部机会；新增 Quota 范围时必须同时审视精确时间表示。提交动作只记录意图，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
+内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 范围固定为 1–5，每 tick 60 单位的整数时间覆盖全部机会；新增 Quota 范围时必须同时审视精确时间表示。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
 
-运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。新阶段沿用整数 camera / timer → Priority 动作逐个完成 → 全部请求的顺序，在对应步骤接入规则。
+运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → timer → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，触发链立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
 
-局部执行 `./tools/verify.sh --native simulation simulation_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。交付运行全套 `./tools/verify.sh --native`。阶段 1 的 pick / destroy / jump 保持禁用，camera / detection / timer / event 行为等待阶段 2。
+局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、事件和 timer 顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`，外部接口与信息协议留待阶段 3。

@@ -474,6 +474,7 @@ func start_simulation() -> void:
 	for id in simulation.kernel.actors:
 		var props := simulation.kernel.properties(id)
 		if props.controller != "directInput": log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
+	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()
 
@@ -504,6 +505,7 @@ func _process(delta: float) -> void:
 	var previous := simulation.kernel.time
 	var actor := simulation.current_actor()
 	simulation.advance(delta)
+	_flush_simulation_logs()
 	if previous != simulation.kernel.time: simulation_updated.emit()
 	if actor != simulation.current_actor(): _request_simulation_input()
 
@@ -512,3 +514,7 @@ func _request_simulation_input() -> void:
 	if actor.is_empty(): return
 	select(actor)
 	simulation_input_requested.emit()
+
+func _flush_simulation_logs() -> void:
+	for entry in simulation.kernel.drain_logs():
+		log_message.emit("[tick %s] %s" % [Simulation.format_time(entry.time), entry.message], &"info")

@@ -78,7 +78,7 @@ func _run() -> void:
 	var panel := w.simulation_panel
 	check(panel.actor_label.text.contains("未保存角色") and panel.actor_label.text.contains("红方") and panel.actor_label.text.contains("Quota 2") and panel.carried_label.text.contains("无") and panel.result_label.text.contains("—") and panel.action_button("right").text.contains("2 tick"), "Runtime tab shows actor, faction, quota, carried items, result and exact action duration")
 	for action in ["pick", "destroy", "jump"]:
-		check(panel.action_button(action).visible and panel.action_button(action).disabled and panel.action_button(action).tooltip_text == "阶段 2 实现", "Deferred action is shown with its phase-2 explanation: " + action)
+		check(panel.action_button(action).visible and panel.action_button(action).disabled and not panel.action_button(action).tooltip_text.is_empty(), "Interaction without a target is disabled with an explanation: " + action)
 	check(w.menu_bar.run_button.disabled and not w.menu_bar.pause_button.disabled and not w.menu_bar.stop_button.disabled and run_menu.is_item_disabled(0) and not run_menu.is_item_disabled(1), "Run menu and top-right buttons share enabled state")
 	await frames(12)
 	check(c.simulation.kernel.time == 0, "Waiting for input freezes time")
