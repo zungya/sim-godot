@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [开发与验证](development.md)
 
-节点与清单是编辑器私有格式：sim-node / 2、sim-project / 2。外部程序读取 sim-scene / 1 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
+节点与清单是编辑器私有格式：sim-node / 3、sim-project / 3。外部程序读取 sim-scene / 2 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
 
 ## 通用 JSON 与属性 kind
 
@@ -23,6 +23,7 @@
 | cells | 坐标数组 [[x, y], …]；每项恰好两个整数，分量在 0–2147483647；同一集合内不重复，最多 10000 项，且必须在该场景当前网格内 |
 | cell_frames | 帧数组 [{"ticks": 1, "cells": [[x, y], …]}, …]；1–100 帧，每帧恰好包含 ticks 和 cells；ticks 为 1–2147483647 的整数，cells 遵循上行规则。运行时数组、每帧字典与每帧 cells 均被冻结为只读 |
 | node_ref | 空字符串表示无引用，否则为稳定节点 id；目标必须存在且类型属于 targets，按 id 精确匹配 |
+| node_refs | 有序稳定节点 id 数组，0–100 项，不重复、不允许空 id；每项的目标必须存在且类型属于 targets；诊断定位到 properties.<name>[i] |
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
 
 整数按整数类型读取；浮点数组的 1.0 仍是合法数值。cell / cells / cell_frames 的网格边界和 node_ref 的存在 / 类型检查属于场景约束，不能只检查属性自身。color 的透明程度由独立 opacity 表达。
@@ -36,7 +37,7 @@
 ```json
 {
 	"format": "sim-node",
-	"version": 2,
+	"version": 3,
 	"id": "terrain",
 	"type": "terrain",
 	"parent": "staticEntity",
@@ -54,6 +55,7 @@
 		"collision_mask": 0,
 		"priority": 1.0,
 		"independent_occupy": true,
+		"pass_event": "",
 		"can_be_destroyed": true,
 		"destroy_timecost": 5,
 		"destroy_event_trigger": ""
@@ -61,7 +63,7 @@
 }
 ```
 
-外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 2；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
+外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 3；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
 
 id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分大小写唯一。对象不能使用下表任何保留 id，包括大小写变体。对象名称在同一场景内按原字符串唯一，改名不改变 id 或引用。
 
@@ -77,6 +79,7 @@ id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分�
 | dynamicEntity | Layer | entity | visible: bool |
 | semantic | Layer | map | visible: bool |
 | trigger | LogicLayer | map | 无属性，properties 为 {} |
+| event | LogicLayer | map | 无属性，properties 为 {} |
 | signal | LogicLayer | map | 无属性，properties 为 {} |
 
 固定节点齐全且身份 / 类型 / parent 必须匹配。visible 是本地显示开关，父层隐藏不改写子节点属性。
@@ -97,18 +100,21 @@ cell_px = cell_m / meters_per_pixel
 | type | 唯一允许的 parent | 节点文本属性 |
 | --- | --- | --- |
 | terrain | staticEntity | name、visible、kind、cells 及下表种类属性 |
-| entrance、object | staticEntity | name、visible |
+| object | staticEntity | name、visible |
 | character | dynamicEntity | name、visible |
 | camera | dynamicEntity | name、visible、position、显示 / 碰撞 / 摧毁属性、detection_action、detect_event_trigger |
 | area | semantic | name、visible |
 | jump | semantic | name、visible、start、end、cost |
-| timer、eventTrigger | trigger | name |
-| detection | trigger | name、visible、cells、opacity、color、collision_mask、priority、detect_event_trigger |
+| timer | trigger | name |
+| eventTrigger | trigger | name、events |
+| passEvent | event | name |
+| signalEvent | event | name、signal、message |
+| detection | semantic | name、visible、cells、opacity、color、collision_mask、priority、detect_event_trigger |
 | noticeCli | signal | name |
 
-对象节点无其他子层级。terrain、camera、detection 与 jump 的专用属性见下文；其他对象目前只有名称与适用的显隐。
+对象节点无其他子层级。terrain、camera、detection、jump 以及事件链的专用属性见下文；object、character、area、timer、noticeCli 目前只有名称与适用的显隐。
 
-terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset。空字符串表示未加载种类；cells 始终保留且在当前网格内。以下属性直接属于该节点，不按种类保存多份；全部设置 requires=kind。
+terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset、entrance_preset。空字符串表示未加载种类；cells 始终保留且在当前网格内。以下属性直接属于该节点，不按种类保存多份；全部设置 requires=kind。pass_event 在 independent_occupy 之后，Inspector 标签为 Collision / PassEvent。
 
 | 属性 | kind / 范围 | 新节点默认值 | sim |
 | --- | --- | --- | --- |
@@ -118,13 +124,14 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | collision_mask | bitmask32 | 0 | true |
 | priority | float，非负 | 1.0 | true |
 | independent_occupy | bool | true | true |
+| pass_event | node_ref，targets=[passEvent] | 空字符串 | true |
 | can_be_destroyed | bool | false | true |
 | destroy_timecost | int，0–2147483647，单位 tick | 5 | true |
 | destroy_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
 
-新节点 kind 为空、cells 为空。加载 / 切换种类会写入 TerrainPresets 的完整预设覆盖值；卸载只清空 kind，保留当前属性和格子。kind 为空时不绘制、不占位，种类属性在 Inspector 禁用并从导出省略，节点文本仍保留它们。节点文本中的引用即使暂未加载也必须有效。
+新节点 kind 为空、cells 为空。entrance_preset 是门预设：除棕色 [0.55, 0.38, 0.22] 外与 wall_preset 数值一致；所有种类的 pass_event 默认空，切换种类重置为空。加载 / 切换种类会写入 TerrainPresets 的完整预设覆盖值；卸载只清空 kind，保留当前属性和格子。kind 为空时不绘制、不占位，种类属性在 Inspector 禁用并从导出省略，节点文本仍保留它们。节点文本中的引用即使暂未加载也必须有效。
 
-同一格子上，两个具备 collision_layer、independent_occupy 且 requires 成立的对象（已加载 terrain、camera），都为 independent_occupy=true 且 Layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。三种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 和 Priority 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
+同一格子上，两个具备 collision_layer、independent_occupy 且 requires 成立的对象（已加载 terrain、camera），都为 independent_occupy=true 且 Layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。四种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 和 Priority 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
 
 ### camera
 
@@ -146,8 +153,6 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | detect_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 检测到敌人 eventTrigger |
 
 camera 无 requires 属性。position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；画布只显示选中 camera 的选中帧，没有播放预览。
-
-旧 camera 缺失新增属性时补 [0, 0]、Layer 3、IndependentOccupy=true 等默认值并逐项 warning，文档视为已修改。多个旧 camera 因默认位置重合而冲突时，整场景以原始文本打开；修改位置或占位属性后联合解码修复。本期按已确认计划接受此边界，节点版本保持 2，导出版本保持 1。
 
 ### detection 与 jump
 
@@ -176,7 +181,26 @@ jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内
 
 删除对象通过事务检查未应用草稿及引用；失败不改变模型、历史或草稿。layer / mask 按完整 32 位保存；第 N 层对应 2^(N-1)。
 
-本期删除旧 laser 类型按已确认计划不增加节点版本（项目尚无需要保留的数据）。其节点文件读取时报 NODE_TYPE，整场景以纯文本打开；把 type 改成同父层的 character 可修复。terrain、camera、detection、jump 缺少本期新增属性时按磁盘缺失属性规则补默认值并逐项报 PROPERTY_DEFAULTED，正常草稿仍拒绝。
+### Event、Trigger 与 Signal
+
+Event 固定分类位于 trigger 与 signal 之间，不在画布绘制且无 visible 属性。passEvent 与 signalEvent 只能在 event 下创建；它们也无 visible。event 是保留 id（不区分大小写）。detection 位于 semantic 并继承其显隐；trigger 下只有 timer、eventTrigger。
+
+| 类型 | 属性 | kind / targets | 默认值 | sim / 标签 |
+| --- | --- | --- | --- | --- |
+| eventTrigger | name | string | eventTrigger | true / 名称 |
+| eventTrigger | events | node_refs → passEvent、signalEvent | [] | true / 事件列表 |
+| passEvent | name | string | passEvent | true / 名称 |
+| signalEvent | name | string | signalEvent | true / 名称 |
+| signalEvent | signal | node_ref → noticeCli | 空字符串 | true / 输出到 |
+| signalEvent | message | string（单行 1–256 码位） | 测试信号 | true / 文字 |
+
+以下是供外部 RL 程序实现的执行约定，编辑器不执行：
+
+- 对象通过 destroy_event_trigger、detect_event_trigger 触发 eventTrigger；eventTrigger 按 events 列表顺序调用事件。
+- passEvent 执行时，所有 pass_event 指向它的 terrain 的 independent_occupy 变为 false，同层占位者即可通过。为空的 pass_event 表示普通地形，没有关门语义。
+- signalEvent 把 message 发送到 signal 指向的节点，noticeCli 将文字输出到终端。signal 为空时不输出；当前没有其他输出目标或文字模板。
+
+删除仍被 pass_event 或 events 引用的事件会拒绝；诊断指出引用者，事件列表保留具体 [i] 路径。事件引用数组保存顺序，冻结后只读，重命名只改显示名称、不改引用 id。
 
 ## 私有项目格式
 
@@ -192,7 +216,7 @@ jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内
 ```json
 {
 	"format": "sim-project",
-	"version": 2,
+	"version": 3,
 	"revision": "saved-revision",
 	"current_scene": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"scenes": [
@@ -215,12 +239,12 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 ## 场景导出（对外契约）
 
-外部模拟器、分析脚本和后续编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 1。
+外部模拟器、分析脚本和后续编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 2。
 
 ```json
 {
 	"format": "sim-scene",
-	"version": 1,
+	"version": 2,
 	"uid": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"name": "example",
 	"grid": {
@@ -244,6 +268,7 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 				"collision_mask": 0,
 				"priority": 1.0,
 				"independent_occupy": true,
+				"pass_event": "",
 				"can_be_destroyed": true,
 				"destroy_timecost": 5,
 				"destroy_event_trigger": ""
@@ -259,13 +284,13 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，不能把缺失的必要模拟属性当成默认值。
 
-当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、priority、independent_occupy、can_be_destroyed、destroy_timecost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、collision_mask、priority、detect_event_trigger；jump 导出 name、start、end、cost。camera 导出 name、position、collision_layer、collision_mask、priority、independent_occupy、can_be_destroyed、destroy_timecost、destroy_event_trigger、detection_action、detect_event_trigger。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
+当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、priority、independent_occupy、pass_event、can_be_destroyed、destroy_timecost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、collision_mask、priority、detect_event_trigger；jump 导出 name、start、end、cost。camera 导出 name、position、collision_layer、collision_mask、priority、independent_occupy、can_be_destroyed、destroy_timecost、destroy_event_trigger、detection_action、detect_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signal、message。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
 
-先建立所有 id → 对象的索引，再验证 node_ref：空字符串合法，否则必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain 与 camera 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。当前 Mask、Priority 和摧毁参数只携带数据，尚未定义执行行为。
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain 与 camera 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。当前 Mask、Priority 和摧毁参数只携带数据，尚未定义执行行为。
 
-同版本新增字段允许旧读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本应明确拒绝或迁移。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
+同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 
 ### Schema 与工具
 
@@ -279,7 +304,7 @@ export_scene 的项目目录和输出文件必须是绝对路径；相对路径�
 
 编辑器菜单 / Mod+E 导出内存中的有效场景，包括尚未保存的修改；先提交字段和应用当前场景草稿，草稿失败不写文件。CLI 只读取磁盘项目。编辑器导出首次定位项目上一级，之后记住所选目录。导出使用同目录临时文件后重命名，失败不替换旧目标，不标记项目已保存。
 
-schema 的 format 为 sim-schema，含 node_version=2、export_version=1、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
+schema 的 format 为 sim-schema，含 node_version=3、export_version=2、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
 
 每个类型的 properties 是有序数组，每项含 name、kind、default（JSON 编码值）、sim，以及有值的 min、max、exclusive_min、options、targets、requires。int 的 min / max 是整数；exclusive_min 缺省为 false，缺省 min / max 仍受 kind 固有规则约束。requires 是同节点属性名，指向属性为非空时才启用 / 导出。default 是新建节点默认值，导出为完整模拟数据，读取方不能依靠它补齐损坏的导出；加载 terrain 种类还会覆盖预设值。
 
@@ -289,9 +314,9 @@ schema 的 format 为 sim-schema，含 node_version=2、export_version=1、fixed
 
 新增登记属性不增加节点版本。读取磁盘缺失属性时使用登记默认值，每项生成 PROPERTY_DEFAULTED warning（含节点、字段、文件和行），文档标记已修改；保存补齐后 warning 清除。正常 Script 草稿缺失属性报 MISSING_PROPERTY，未知属性始终报 UNKNOWN_PROPERTY。
 
-改名、删除属性、改变含义、收紧范围或新增固定节点是不兼容变更：增加节点版本，在解析之后、属性解码之前明确迁移外层对象。新增对象类型不影响旧节点。当前只支持上述节点 / 项目版本，没有提前建立通用迁移框架。
+当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 3」，不将旧项目打开成一组损坏场景。v2 节点文本报 VERSION；当前仅支持 sim-node 3、sim-project 3、sim-scene 2。
 
-导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并明确迁移或拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。
+导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v3。
 
 ## 诊断与事务
 

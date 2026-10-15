@@ -53,6 +53,10 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		for property in NodeTypes.props(node.type):
 			if property.kind == &"node_ref":
 				_reference(doc, node, property, node.props[property.name], "properties." + property.name, result)
+			elif property.kind == &"node_refs":
+				var targets: Array = node.props[property.name]
+				for index in targets.size():
+					_reference(doc, node, property, targets[index], "properties.%s[%d]" % [property.name, index], result)
 		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
 			for target in CellTarget.all_for_node(node):

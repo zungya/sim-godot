@@ -21,6 +21,10 @@ func _document(path: String) -> SceneDocument:
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
 		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("terrain", "pass_event", "passEvent")
+		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
+		tx.set_value("signalEvent", "signal", "noticeCli")
+		tx.set_value("signalEvent", "message", "警报测试")
 		tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(7, 5): true})
 		tx.set_value("detection", "collision_mask", 4294967295)
 		tx.set_value("detection", "detect_event_trigger", "eventTrigger")
@@ -44,7 +48,7 @@ func _document(path: String) -> SceneDocument:
 func _structure(doc: SceneDocument) -> void:
 	var encoded := SceneExport.encode(doc)
 	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "nodes"] and encoded.format == "sim-scene"
-		and encoded.version == 1 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
+		and encoded.version == 2 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
 	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
 	var expected_ids := PackedStringArray()
 	for id in doc.ids():
@@ -240,7 +244,7 @@ func _run() -> void:
 		if node.type == "jump": jump = node.properties
 	check(detection == {"name": "detection", "cells": [[1, 1], [7, 5]], "collision_mask": 4294967295, "priority": 1.0, "detect_event_trigger": "eventTrigger"}, "Detection exports all simulation fields and no display properties")
 	check(jump == {"name": "jump", "start": [1, 1], "end": [7, 5], "cost": 2147483647}, "Jump exports both absolute cells and full tick cost")
-	check(not SceneExport.schema().types.has("laser") and SceneExport.schema().types.jump.properties[2].kind == "cell", "Schema registers cell and omits removed laser")
+	check(not SceneExport.schema().types.has("entrance") and SceneExport.schema().types.jump.properties[2].kind == "cell", "Schema registers cell and omits removed entrance")
 	_float32()
 	_schema()
 	_save(doc)
@@ -249,4 +253,9 @@ func _run() -> void:
 	for node in SceneExport.encode(doc).nodes:
 		if node.type == "camera": camera = node.properties
 	check(camera == {"name": "camera", "position": [3, 2], "collision_layer": 4, "collision_mask": 4294967295, "priority": 1.0, "independent_occupy": true, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "eventTrigger", "detection_action": [{"ticks": 3, "cells": [[1, 1], [2, 1]]}, {"ticks": 2147483647, "cells": [[7, 5]]}], "detect_event_trigger": "eventTrigger"}, "Camera exports every simulation field and absolute ordered frame, omitting display properties")
+	var events := {}
+	for node in SceneExport.encode(doc).nodes: events[node.id] = node
+	check(events.terrain.properties.pass_event == "passEvent" and not events.terrain_2.properties.has("pass_event"), "Loaded terrain exports its PassEvent while unloaded terrain omits it")
+	check(events.eventTrigger.properties == {"name": "eventTrigger", "events": ["signalEvent", "passEvent"]} and events.passEvent.properties == {"name": "passEvent"} and events.signalEvent.properties == {"name": "signalEvent", "signal": "noticeCli", "message": "警报测试"}, "Event chain exports all simulation fields and ordered references")
+	check(events.detection.parent == "semantic" and SceneExport.schema().node_version == 3 and SceneExport.schema().export_version == 2 and SceneExport.schema().types.eventTrigger.properties[1].kind == "node_refs", "Export and schema use the new versions, semantic detection and reference-list kind")
 	finish("Scene export")

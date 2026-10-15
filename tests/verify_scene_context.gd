@@ -13,7 +13,7 @@ func _run() -> void:
 	await f.start()
 	var menu := f.workspace.tree_panel.context_menu
 	var valid := true
-	for parent in ["staticEntity", "dynamicEntity", "semantic", "trigger", "signal"]:
+	for parent in ["staticEntity", "dynamicEntity", "semantic", "trigger", "event", "signal"]:
 		await f.tree_click(parent, MOUSE_BUTTON_RIGHT)
 		var types := NodeTypes.item_types_for(parent)
 		valid = valid and menu.visible and _actions(menu) == types
@@ -36,7 +36,7 @@ func _run() -> void:
 	f.add_node(&"object")
 	check(f.workspace.tree_panel.filter_edit.text.is_empty() and f.row(f.context.selected_id()).visible, "Selecting a filtered creation reveals its row")
 	f.context.edit("Hide parent", SceneOps.set_visible.bind("staticEntity", false))
-	var child := f.add_node(&"entrance")
+	var child := f.add_node(&"object")
 	check(not f.context.active.document.is_visible(child) and f.context.selected_node().props.visible, "Creation preserves inherited hiding and the local flag")
 	var first := f.context.active
 	f.context.edit("Border cells", func(tx: SceneTransaction) -> void: tx.set_value("terrain", "cells", {Vector2i(2, 2): true, Vector2i(30, 20): true}))

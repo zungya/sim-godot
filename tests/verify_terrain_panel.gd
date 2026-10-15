@@ -11,7 +11,7 @@ func _run() -> void:
 	check(dock.get_page_count() == 3 and not panel.visible, "Ordinary selection has three independent bottom pages")
 	dock.set_current_index(0)
 	dock.set_collapsed(true)
-	f.add_node(&"entrance")
+	f.add_node(&"object")
 	check(dock.collapsed and dock.get_page_count() == 3, "A non-terrain object does not open the library")
 	var id := f.add_node(&"terrain")
 	await frames()
@@ -19,7 +19,7 @@ func _run() -> void:
 	viewport.show_script()
 	check(panel.visible and viewport.is_script_active(), "Script and the terrain library remain visible together")
 	viewport.show_2d()
-	check(panel.cards.keys() == ["ground_preset", "floor_preset", "wall_preset"] and f.context.selected_node().props.kind.is_empty(), "Exactly three presets begin unselected")
+	check(panel.cards.keys() == ["ground_preset", "floor_preset", "wall_preset", "entrance_preset"] and f.context.selected_node().props.kind.is_empty(), "Exactly four presets begin unselected")
 	if f.native:
 		var colors_match := true
 		for kind in panel.cards:
@@ -27,7 +27,7 @@ func _run() -> void:
 			var pixel := root.get_texture().get_image().get_pixelv(Vector2i(root.get_final_transform() * swatch.get_global_rect().get_center()))
 			var expected: Color = TerrainPresets.KINDS[kind].color
 			colors_match = colors_match and Vector3(pixel.r, pixel.g, pixel.b).distance_to(Vector3(expected.r, expected.g, expected.b)) < 0.01
-		check(colors_match, "All three native library swatches render their registered preset colors")
+		check(colors_match, "All four native library swatches render their registered preset colors")
 	var camera := f.workspace.map_view.capture_view()
 	await f.click(panel.cards.ground_preset)
 	await f.click(panel.cards.wall_preset)
@@ -37,7 +37,7 @@ func _run() -> void:
 	await f.click(panel.cards.floor_preset)
 	check(panel.get_node("%SelectionLabel").text == "floor_preset" and f.workspace.map_view.cam == camera.cam and f.workspace.map_view.zoom == camera.zoom, "Kind binding updates its label without painting or moving the camera")
 	var plus: Button = panel.get_node("%CustomPreset")
-	check(plus.disabled and plus.visible and plus.get_index() == panel.cards.wall_preset.get_index() + 1, "Custom-kind + remains the final reserved entry")
+	check(plus.disabled and plus.visible and plus.get_index() == panel.cards.entrance_preset.get_index() + 1, "Custom-kind + remains the final reserved entry")
 	var fits := true
 	for size in [Vector2i(1440, 900), Vector2i(960, 600)]:
 		root.size = size

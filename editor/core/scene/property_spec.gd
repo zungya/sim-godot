@@ -3,7 +3,7 @@ class_name PropertySpec extends RefCounted
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY}
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
 class DecodeError extends RefCounted:
@@ -87,6 +87,7 @@ func decode(json_value: Variant) -> Variant:
 
 func encode(value: Variant) -> Variant:
 	match kind:
+		&"node_refs": return value.duplicate()
 		&"vec2": return [_component(value.x), _component(value.y)]
 		&"size", &"cell": return [value.x, value.y]
 		&"color": return [_component(value.r), _component(value.g), _component(value.b)]
@@ -143,6 +144,16 @@ func _runtime_error(value: Variant) -> DecodeError:
 			for cell in value:
 				if typeof(cell) != TYPE_VECTOR2I or typeof(value[cell]) != TYPE_BOOL: return _error("PROPERTY_TYPE", "格子集合必须以整数坐标为键、布尔值为值")
 				if cell.x < 0 or cell.y < 0 or not value[cell]: return _error("PROPERTY_RANGE", "格子坐标必须非负，且对应值必须为 true")
+		&"node_refs":
+			if value.size() > 100: return _error("PROPERTY_RANGE", "事件列表不能超过 100 项", "[100]")
+			var seen := {}
+			for index in value.size():
+				var target: Variant = value[index]
+				var path := "[%d]" % index
+				if typeof(target) != TYPE_STRING: return _error("PROPERTY_TYPE", "引用必须为节点 id 字符串", path)
+				if not NodeTypes.is_valid_id(target): return _error("PROPERTY_RANGE", "节点 id 格式无效", path)
+				if seen.has(target): return _error("PROPERTY_RANGE", "事件列表不能重复引用同一个节点", path)
+				seen[target] = true
 		&"cell_frames":
 			if value.size() < 1 or value.size() > 100: return _error("PROPERTY_RANGE", "动画必须包含 1～100 帧")
 			var cells_spec := PropertySpec.new("cells", &"cells")

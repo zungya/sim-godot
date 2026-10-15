@@ -16,8 +16,8 @@ func _begin_jump(f: UIFixture) -> void:
 func _detection(f: UIFixture) -> void:
 	var terrain := f.add_node(&"terrain", "ground_preset")
 	f.edit_cells(terrain, [Vector2i(3, 2)])
-	await f.tree_click("trigger", MOUSE_BUTTON_RIGHT)
-	await f.menu_pick(f.workspace.tree_panel.context_menu, Array(NodeTypes.item_types_for("trigger")).find("detection"))
+	await f.tree_click("semantic", MOUSE_BUTTON_RIGHT)
+	await f.menu_pick(f.workspace.tree_panel.context_menu, Array(NodeTypes.item_types_for("semantic")).find("detection"))
 	var id := f.context.selected_id()
 	var view := f.workspace.map_view
 	check(f.context.selected_node().type == &"detection" and f.context.selected_node().props.color == Color(1.0, 0.55, 0.2)

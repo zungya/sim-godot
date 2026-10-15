@@ -15,6 +15,10 @@ func _document() -> SceneDocument:
 	tx.set_value("terrain", "collision_layer", 1 << 31)
 	tx.set_value("terrain", "collision_mask", 4294967295)
 	tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+	tx.set_value("terrain", "pass_event", "passEvent")
+	tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
+	tx.set_value("signalEvent", "signal", "noticeCli")
+	tx.set_value("signalEvent", "message", "警报测试")
 	tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(9, 7): true})
 	tx.set_value("detection", "collision_mask", 4294967295)
 	tx.set_value("detection", "detect_event_trigger", "eventTrigger")
@@ -149,7 +153,7 @@ func _init() -> void:
 	check(scene.document.uid == doc.uid and scene.document.ids() == doc.ids(), "Scene identity and node order preserved")
 	for id in doc.ids(): check(NodeCodec.encode(scene.document.node(id)) == NodeCodec.encode(doc.node(id)), "Scene roundtrip preserves " + id)
 	var reordered := {}
-	for id in ["terrain", "grid", "image", "map", "signal", "trigger", "semantic", "dynamicEntity", "staticEntity", "entity"]:
+	for id in ["terrain", "grid", "image", "map", "signal", "event", "trigger", "semantic", "dynamicEntity", "staticEntity", "entity"]:
 		reordered[id] = sources[id]
 	for id in doc.ids():
 		if not reordered.has(id): reordered[id] = sources[id]
@@ -164,7 +168,7 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [1, 3, 2.0, "2", null]:
+	for version in [1, 2, 4, 3.0, "3", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
@@ -246,20 +250,12 @@ func _init() -> void:
 	var mismatched := NodeCodec.outline({"terrain-file": sources.terrain})[0]
 	check(mismatched.id == "terrain-file" and not mismatched.ok and mismatched.type.is_empty() and mismatched.parent.is_empty(), "Outline preserves manifest identity and clears metadata when declared id differs")
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
-	var legacy := NodeCodec.encode(doc.node("character"))
-	legacy.type = "laser"
-	var removed := sources.duplicate()
-	removed.character = NodeCodec.write(legacy)
-	check(not NodeTypes.is_registered_type(&"laser") and _has(NodeCodec.decode_scene(doc.uid, removed, files).diagnostics, "NODE_TYPE"), "Removed laser rejects scene decoding without a replacement model")
-	legacy.type = "character"
-	removed.character = NodeCodec.write(legacy)
-	check(NodeCodec.decode_scene(doc.uid, removed, files).document != null, "Changing legacy laser to its sibling character repairs the full scene")
 	for id in ["terrain", "detection", "jump"]:
 		var older := NodeCodec.encode(doc.node(id))
 		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "opacity", "color", "collision_mask", "priority", "detect_event_trigger"] if id == "detection" else ["start", "end", "cost"])
 		for field in fields: older.properties.erase(field)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(older), "older.json", true)
-		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Old disk node fills every new property: " + id)
+		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Current disk node with missing fields fills every new property: " + id)
 		for field in fields: check(defaulted.node.props[field] == NodeTypes.spec(defaulted.node.type, field).default, "Registered defaults match: " + id + "." + field)
 		check(_has(NodeCodec.parse_node(NodeCodec.write(older)).diagnostics, "MISSING_PROPERTY"), "A normal draft still rejects missing new fields: " + id)
 	var bad_jump := sources.duplicate()
@@ -270,14 +266,14 @@ func _init() -> void:
 	check(endpoint_error.document == null and endpoint_error.diagnostics.size() == 1 and endpoint_error.diagnostics[0].code == "CELL_RANGE"
 		and endpoint_error.diagnostics[0].field == "properties.end" and endpoint_error.diagnostics[0].line == _line(bad_jump.jump, '"end"'), "Endpoint range error points to its exact text field and line")
 	var camera := NodeCodec.encode(doc.node("camera"))
-	var old_camera := camera.duplicate(true)
-	for field in old_camera.properties.keys():
-		if field not in ["name", "visible"]: old_camera.properties.erase(field)
-	var filled := NodeCodec.parse_node(NodeCodec.write(old_camera), "camera.json", true)
-	check(filled.node != null and filled.warnings.size() == 12 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Old camera receives all defaults and individual warnings")
+	var missing_camera := camera.duplicate(true)
+	for field in missing_camera.properties.keys():
+		if field not in ["name", "visible"]: missing_camera.properties.erase(field)
+	var filled := NodeCodec.parse_node(NodeCodec.write(missing_camera), "camera.json", true)
+	check(filled.node != null and filled.warnings.size() == 12 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Missing camera receives all defaults and individual warnings")
 	filled.node.props.detection_action[0].cells[Vector2i.ONE] = true
-	check(NodeTypes.spec(&"camera", "detection_action").default[0].cells.is_empty(), "Old camera frame defaults do not alias registry containers")
-	check(_has(NodeCodec.parse_node(NodeCodec.write(old_camera)).diagnostics, "MISSING_PROPERTY"), "Normal camera draft cannot omit new fields")
+	check(NodeTypes.spec(&"camera", "detection_action").default[0].cells.is_empty(), "Missing camera frame defaults do not alias registry containers")
+	check(_has(NodeCodec.parse_node(NodeCodec.write(missing_camera)).diagnostics, "MISSING_PROPERTY"), "Normal camera draft cannot omit new fields")
 	var invalid_camera := camera.duplicate(true)
 	invalid_camera.properties.detection_action.append({"ticks": 1, "cells": [[1, 1], [2, 2], [3, 3], [10, 0]]})
 	var frame_sources := sources.duplicate()
@@ -290,12 +286,27 @@ func _init() -> void:
 	check(bad_parse.node == null and bad_parse.diagnostics[0].field == "properties.detection_action[2].cells[3][0]" and bad_parse.diagnostics[0].line == _line(bad_text, "invalid-frame-coordinate"), "Frame decode error locates the nested component and line")
 	var decoded_camera := NodeCodec.decode_scene(doc.uid, sources, files).document.node("camera")
 	check(decoded_camera.props.detection_action.is_read_only() and decoded_camera.props.detection_action[0].is_read_only() and decoded_camera.props.detection_action[0].cells.is_read_only(), "Disk decode freezes all frame containers")
-	var duplicate_camera := sources.duplicate()
-	var twin_camera := old_camera.duplicate(true)
-	twin_camera.id = "old_camera_2"
-	twin_camera.properties.name = "old camera 2"
-	duplicate_camera.camera = NodeCodec.write(old_camera)
-	duplicate_camera.old_camera_2 = NodeCodec.write(twin_camera)
-	check(_has(NodeCodec.decode_scene(doc.uid, duplicate_camera, files).diagnostics, "OCCUPANCY_OVERLAP"), "Overlapping defaulted old cameras require text repair")
+	var list_node := NodeCodec.encode(doc.node("eventTrigger"))
+	var defaulted_list := list_node.duplicate(true)
+	defaulted_list.properties.erase("events")
+	var filled_list := NodeCodec.parse_node(NodeCodec.write(defaulted_list), "event.json", true)
+	check(filled_list.node != null and filled_list.warnings.size() == 1 and filled_list.node.props.events.is_empty(), "Missing current-version event list defaults with one warning")
+	filled_list.node.props.events.append("passEvent")
+	check(NodeTypes.spec(&"eventTrigger", "events").default.is_empty(), "Default-filled reference list does not alias the registry")
+	var frozen_list := NodeCodec.decode_scene(doc.uid, sources, files).document.node("eventTrigger")
+	check(frozen_list.props.events == ["signalEvent", "passEvent"] and frozen_list.props.events.is_read_only(), "Decoded event references retain order and freeze")
+	for invalid in ["missing", "noticeCli", "signalEvent", 123, "bad:id"]:
+		var candidate := list_node.duplicate(true)
+		candidate.properties.events = ["signalEvent", invalid]
+		var text := NodeCodec.write(candidate)
+		var candidates := sources.duplicate()
+		candidates.eventTrigger = text
+		var rejected := NodeCodec.decode_scene(doc.uid, candidates, files)
+		var lines := StrictJson.parse(text).lines
+		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
+	var unsupported := NodeCodec.encode(doc.node("map"))
+	unsupported.version = 2
+	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
+	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 3", "Old node version is explicitly rejected before scene rules")
 	_canonical_and_defaults()
 	finish("Node codec")

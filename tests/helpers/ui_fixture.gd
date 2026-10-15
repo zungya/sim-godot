@@ -1,4 +1,4 @@
-## Shared authored application and real input, with disposable v2 projects.
+## Shared authored application and real input, with disposable v3 projects.
 class_name UIFixture extends RefCounted
 
 var suite: VerifySuite

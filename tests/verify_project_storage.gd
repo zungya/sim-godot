@@ -33,6 +33,10 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
 		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("terrain", "pass_event", "passEvent")
+		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
+		tx.set_value("signalEvent", "signal", "noticeCli")
+		tx.set_value("signalEvent", "message", "警报测试")
 		tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(7, 5): true})
 		tx.set_value("detection", "collision_mask", 4294967295)
 		tx.set_value("detection", "detect_event_trigger", "eventTrigger")
@@ -156,7 +160,7 @@ func _schema(project: String, original: String) -> void:
 	var value := valid.duplicate(true)
 	value["unknown"] = true
 	_manifest_reject(project, value)
-	for version in [1, 3, 2.0, "2", null]:
+	for version in [1, 2, 4, 3.0, "3", null]:
 		value = valid.duplicate(true)
 		value.version = version
 		_manifest_reject(project, value, "PROJECT_VERSION")
@@ -215,7 +219,7 @@ func _failures(source: String, original: ProjectSnapshot) -> void:
 	var empty := temp_dir("storage_empty_save")
 	var saved := ProjectStorage.save_project(empty, [], "", ProjectStorage.fingerprint(empty))
 	var loaded := ProjectStorage.load_project(empty)
-	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v2 manifests")
+	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v3 manifests")
 	var stale := loaded.fingerprint
 	_text(empty.path_join(ProjectStorage.MANIFEST), "{}")
 	refused = ProjectStorage.save_project(empty, [], "", stale)
@@ -328,15 +332,6 @@ func _init() -> void:
 	var unchanged := ProjectStorage.save_project(project, reopened.scenes, first.uid, reopened.fingerprint)
 	check(unchanged.ok and _files(project.path_join("scenes")) == after_files, "Unchanged save reuses all node files")
 	var stable := ProjectStorage.load_project(project)
-	var character_path := project.path_join(stable.scenes[0].files.character)
-	var character_text: String = stable.scenes[0].texts.character
-	var legacy_text := character_text.replace('"type": "character"', '"type": "laser"')
-	_text(character_path, legacy_text)
-	var legacy := ProjectStorage.load_project(project)
-	check(legacy.manifest_ok and legacy.scenes[0].document == null and _has(legacy.scenes[0].diagnostics, "NODE_TYPE", "character")
-		and legacy.scenes[0].texts.character == legacy_text, "A disk laser keeps the entire broken scene as exact source without a substitute model")
-	_text(character_path, legacy_text.replace('"type": "laser"', '"type": "character"'))
-	check(ProjectStorage.load_project(project).scenes[0].document != null, "Changing the laser disk type to character repairs the saved project")
 	var manifest_bytes := FileAccess.get_file_as_bytes(manifest_path)
 	var terrain_path := project.path_join(stable.scenes[0].files.terrain)
 	var terrain_text: String = stable.scenes[0].texts.terrain

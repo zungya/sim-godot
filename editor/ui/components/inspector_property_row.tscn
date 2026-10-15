@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/rgb_color_editor.tscn" id="color"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/collision_mask_editor.tscn" id="mask"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/cell_frames_editor.tscn" id="frames"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/node_refs_editor.tscn" id="references"]
 [node name="PropertyRow" type="VBoxContainer"]
 size_flags_horizontal = 3
 script = ExtResource("script")
@@ -71,4 +72,7 @@ custom_minimum_size = Vector2(160, 0)
 theme_override_font_sizes/font_size = 12
 
 [node name="Frames" parent="." instance=ExtResource("frames")]
+visible = false
+
+[node name="References" parent="." instance=ExtResource("references")]
 visible = false

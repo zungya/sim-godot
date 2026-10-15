@@ -2,9 +2,9 @@
 class_name ProjectStorage extends RefCounted
 
 const FORMAT := "sim-project"
-const VERSION := 2
+const VERSION := 3
 const MANIFEST := "project.sim.json"
-const EMPTY_FINGERPRINT := "sim-project:v2:manifest-missing"
+const EMPTY_FINGERPRINT := "sim-project:v3:manifest-missing"
 static var _uid_pattern := RegEx.create_from_string("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
 class FileRead extends RefCounted:
@@ -16,6 +16,17 @@ class ManifestRead extends RefCounted:
 	var value: Dictionary = {}
 	var diagnostics: Array[Diagnostic] = []
 	var lines: Dictionary = {}
+
+## Opening UI rejects unsupported formats before loading any node files.
+static func version_diagnostic(root: String) -> Diagnostic:
+	var path := ProjectPaths.resolve(root, MANIFEST)
+	if path.is_empty() or not FileAccess.file_exists(path): return null
+	var content := _read(path)
+	if not content.ok: return null
+	var manifest := _manifest(content.bytes.get_string_from_utf8(), path)
+	for issue in manifest.diagnostics:
+		if issue.code == "PROJECT_VERSION": return issue
+	return null
 
 static func load_project(root: String) -> ProjectSnapshot:
 	var result := ProjectSnapshot.new()
@@ -267,9 +278,10 @@ static func _manifest(text: String, file: String) -> ManifestRead:
 	var value: Dictionary = parsed.value
 	if not _keys(value, ["format", "version", "revision", "current_scene", "scenes"], "", file, result): return result
 	if typeof(value.format) != TYPE_STRING or value.format != FORMAT or typeof(value.version) != TYPE_INT or value.version != VERSION:
-		var issue := _diagnostic("PROJECT_VERSION", "仅支持 sim-project 格式版本 2。", file, "", "", "version")
+		var issue := _diagnostic("PROJECT_VERSION", "仅支持 sim-project 格式版本 %d。" % VERSION, file, "", "", "version")
 		issue.line = NodeCodec.field_line(result.lines, "version")
 		result.diagnostics.append(issue)
+		return result
 	if typeof(value.revision) != TYPE_STRING or value.revision.is_empty() or value.revision in [".", ".."] or not value.revision.is_valid_filename():
 		_schema(result, "revision 必须为非空的合法版本目录名。", "revision", file)
 	if typeof(value.current_scene) != TYPE_STRING: _schema(result, "current_scene 必须为字符串。", "current_scene", file)

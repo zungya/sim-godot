@@ -239,7 +239,7 @@ func _drafts() -> void:
 	for field in ["id", "type", "parent"]:
 		var value := NodeCodec.encode(session.document.node("terrain"))
 		if field == "id": value.id = "terrain_2"
-		elif field == "type": value = NodeCodec.encode(NodeTypes.new_node(&"entrance", "terrain", "staticEntity"))
+		elif field == "type": value = NodeCodec.encode(NodeTypes.new_node(&"object", "terrain", "staticEntity"))
 		else: value.parent = "dynamicEntity"
 		_draft(session, "terrain", value)
 		var before := _sources(session.document)
@@ -695,7 +695,7 @@ func _placement_and_deletion() -> void:
 	var context := _context([session, other])
 	context.edit("Areas", func(tx: SceneTransaction) -> void:
 		tx.add_node("staticEntity", &"terrain")
-		tx.add_node("trigger", &"detection")
+		tx.add_node("semantic", &"detection")
 		tx.add_node("trigger", &"eventTrigger")
 		tx.set_value("terrain", "cells", {Vector2i(7, 5): true})
 		tx.set_value("detection", "cells", {Vector2i(7, 5): true}))
@@ -748,6 +748,43 @@ func _placement_and_deletion() -> void:
 	check(context.placement == null and context.documents.is_empty(), "Closing clears pending placement state")
 	context.free()
 
+func _event_references() -> void:
+	var session := _session("Event references")
+	var context := _context([session])
+	context.edit("Event graph", func(tx: SceneTransaction) -> void:
+		tx.add_node("event", &"passEvent")
+		tx.add_node("event", &"signalEvent")
+		tx.add_node("trigger", &"eventTrigger")
+		tx.add_node("signal", &"noticeCli")
+		tx.set_value("eventTrigger", "events", ["passEvent", "signalEvent"]))
+	context.select("eventTrigger")
+	var original := context.selected_node()
+	var state := session.history.state_id()
+	var duplicate := context.edit("Duplicate event", func(tx: SceneTransaction) -> void: tx.set_value("eventTrigger", "events", ["passEvent", "passEvent"]))
+	check(not duplicate.is_empty() and duplicate[0].field == "properties.events[1]" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Invalid event list edit is atomic in editor state")
+	var draft := NodeCodec.encode(original)
+	draft.properties.events = ["passEvent", "noticeCli"]
+	_draft(session, "eventTrigger", draft)
+	var text := session.drafts.text("eventTrigger")
+	var errors := context.apply_drafts(session)
+	check(errors.size() == 1 and errors[0].code == "NODE_REFERENCE" and errors[0].field == "properties.events[1]" and errors[0].line == StrictJson.parse(text).lines["properties.events[1]"] and is_same(original, context.selected_node()) and session.history.state_id() == state and session.drafts.text("eventTrigger") == text, "Bad list reference draft retains exact text, identity and history with an item line")
+	session.drafts.clear()
+	context.edit("Reorder events", func(tx: SceneTransaction) -> void: tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"]))
+	context.undo()
+	check(is_same(original, context.selected_node()) and session.history.state_id() == state, "Reference reorder undo restores the original frozen list")
+	context.redo()
+	check(context.selected_node().props.events == ["signalEvent", "passEvent"], "Reference reorder redo restores order")
+	var seen := {"notice": "", "log": "", "field": ""}
+	context.notice.connect(func(message: String) -> void: seen.notice = message)
+	context.log_message.connect(func(message: String, _severity: StringName) -> void: seen.log = message)
+	context.edit_rejected.connect(func(items: Array[Diagnostic]) -> void: seen.field = items[0].field)
+	context.select("passEvent")
+	original = context.selected_node()
+	state = session.history.state_id()
+	context.delete_selected()
+	check(seen.notice == "不能删除「passEvent」：对象「eventTrigger」仍引用它。" and seen.log == seen.notice and seen.field == "properties.events[1]" and is_same(original, context.selected_node()) and session.history.state_id() == state, "List-target deletion propagates the same named reason and preserves editor state")
+	context.free()
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -772,5 +809,6 @@ func _run() -> void:
 	_reveal()
 	_merge_history()
 	_placement_and_deletion()
+	_event_references()
 	await _actions()
 	finish("Editor state")

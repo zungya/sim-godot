@@ -10,7 +10,7 @@ func _run() -> void:
 	var id := f.add_node(&"terrain", "wall_preset")
 	f.edit_cells(id, [Vector2i(2, 2), Vector2i(3, 2)])
 	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(id, "destroy_event_trigger", event))
-	check(f.workspace.project_controller.save() and f.context.active.files.size() == 11 and f.workspace.fs_panel.tree.get_root().get_child_count() >= 3, "Saving creates individual node files, portable assets and a refreshed FileSystem")
+	check(f.workspace.project_controller.save() and f.context.active.files.size() == NodeTypes.FIXED_NODES.size() + 2 and f.workspace.fs_panel.tree.get_root().get_child_count() >= 3, "Saving creates individual node files, portable assets and a refreshed FileSystem")
 	var panel := f.workspace.viewport_workspace.script_panel
 	f.context.reveal(f.context.active.uid, id)
 	await frames()

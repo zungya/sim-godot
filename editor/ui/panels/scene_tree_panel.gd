@@ -14,7 +14,7 @@ var _outline_entries: Array[Dictionary] = []
 const VISIBILITY_BUTTON := 0
 const SCRIPT_BUTTON := 1
 const ERROR_COLOR := Color("f08b8b")
-const FIXED_TITLES := {"image": "底图", "grid": "Grid", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "signal": "Signal"}
+const FIXED_TITLES := {"image": "底图", "grid": "Grid", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "event": "Event", "signal": "Signal"}
 
 func _ready() -> void:
 	tree.cell_selected.connect(func() -> void:

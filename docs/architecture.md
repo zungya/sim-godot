@@ -38,7 +38,7 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 [NodeTypes](../editor/core/scene/node_types.gd) 定义固定结构、对象类型、parent 与有序 PropertySpec；树创建菜单、Inspector、NodeCodec、SceneExport 和 schema 都读取它。PropertySpec 定义 kind、默认值、范围、引用 targets、requires、sim 以及 UI 提示。sim 决定属性是否导出，requires 决定条件属性是否启用 / 导出；节点文本始终保留全部登记属性。
 
-只在文本、文件 IO、事务和表单输入边界校验，内部信任模型。SceneRules 处理节点关系、引用、名称、校准、格子范围和占位；PropertySpec 处理属性类型与范围。未知字段拒绝，磁盘读取缺失登记属性补默认值并报 warning；正常文本草稿不补默认值。完整格式见[场景格式](scene_format.md)。
+只在文本、文件 IO、事务和表单输入边界校验，内部信任模型。SceneRules 处理节点关系、单值 / 有序列表引用、名称、校准、格子范围和占位；PropertySpec 处理属性类型与范围。未知字段拒绝，磁盘读取缺失登记属性补默认值并报 warning；正常文本草稿不补默认值。当前为开发阶段，不兼容变更升版并明确拒绝旧版本，旧项目重建，没有迁移分支；新增同版本属性仍允许磁盘补默认值。完整格式见[场景格式](scene_format.md)。
 
 ```mermaid
 flowchart TD
@@ -139,10 +139,14 @@ GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 Ma
 
 PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树上选择含 cell 属性的类型时先请求 2D，camera 单点或 jump 的 S / E 全部确定后以一个事务创建。点击任何工具按钮、切选择 / 地图、Script、编辑、撤销 / 重做、关闭项目都清除待创建。CellMoveTool 对单格对象接受任意目标格的点击或拖动，对多端点对象要求命中标记；只预览位置，松开更新单个属性，不移动帧格子；同格时命中后绘制的 E。对象树菜单和 Delete / Backspace 键共用 node.delete，文本焦点与模态阻断沿用 EditorActions；草稿与引用拒绝通过既有事务规则处理并显示 Output。
 
+Event 是 Trigger 与 Signal 之间的固定 LogicLayer，不渲染、不提供显隐。eventTrigger.events 按顺序引用 passEvent / signalEvent；terrain.pass_event 引用 passEvent；signalEvent.signal 引用 noticeCli，message 保存输出文字。编辑器只保存、校验与导出关系，外部执行约定见场景格式。detection 位于 semantic，继承 Semantic 显隐。
+
+NodeRefsEditor 使用静态行模板显示当前模型的有序引用，添加菜单读取登记 targets 并排除已有项，添加 / 移除 / 排序经 InspectorPropertyRow 提交候选数组。引用目标重命名或增删后刷新标签与可选项；不持有可变数据副本。SceneRules 产生带 [i] 的引用诊断，SceneTransaction 在删除时从该路径定位引用目标并统一生成具名拒绝原因。
+
 ## 动作、文件服务与导出
 
 EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 只在 2D、script 只在 Script，global 通用；文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
-ProjectStorage 管理编辑器私有项目目录。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
+ProjectStorage 管理 sim-project / 3 私有项目目录，节点为 sim-node / 3。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 
-SceneExport 只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是后续仿真输入的唯一模型转换入口。
+SceneExport 以 sim-scene / 2 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是后续仿真输入的唯一模型转换入口。

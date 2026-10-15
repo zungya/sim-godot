@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v2，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v3，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -36,15 +36,17 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 &"door": {"parent": "staticEntity", "properties": _named(&"door")}
 ```
 
-这是登记示例，当前没有 door 类型。树创建菜单、通用 Inspector、文本、保存、导出与 schema 会自动接入，不在多个面板复制类型分支。对象自身需要的跨节点规则加到 SceneRules，专用绘图 / 操作需要时才添加 MapScene 或 CanvasTool。
+这是登记示例，当前没有 door 类型；门由 terrain 的 entrance_preset 和 pass_event 绑定表达。树创建菜单、通用 Inspector、文本、保存、导出与 schema 会自动接入，不在多个面板复制类型分支。对象自身需要的跨节点规则加到 SceneRules，专用绘图 / 操作需要时才添加 MapScene 或 CanvasTool。
 
 给类型加属性，在其列表加入 PropertySpec，并设置运行时默认值、kind、范围、sim 和必要的 targets / requires。模拟属性设 sim=true；编辑器显示属性设 false。requires 指向另一个字符串属性，该值为空时 Inspector 禁用、导出省略，节点文本仍完整保留。label、group、suffix、option_labels 与 editor 控制通用 Inspector；readonly 仅在创建 / 读取 / 修复时确定，正常文本编辑不能改。
 
-现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。cell 使用两个整数文本框，在表单边界严格解析，不截断小数或夹取越界值，另一分量取当前模型。cell_frames 严格校验帧对象字段、帧数、整数 tick 与 cells，冻结数组及各层字典。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
+现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。cell 使用两个整数文本框，在表单边界严格解析，不截断小数或夹取越界值，另一分量取当前模型。cell_frames 严格校验帧对象字段、帧数、整数 tick 与 cells，冻结数组及各层字典。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。node_refs 是有序、无重复的稳定 id 数组，0–100 项，PropertySpec 校验形状与 id，SceneRules 对每项按 targets 校验引用并保留 [i] 路径。提交后数组只读，NodeCodec 补默认值和事务候选都复制容器。Inspector 的 NodeRefsEditor 使用静态行模板，添加菜单排除已加入项，排序 / 移除只提交候选数组，不持有可变用户数据副本。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
 
 格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名 + 可选帧索引），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells / cell / cell_frames 属性自动接入目标派生与范围检查；缩小网格裁剪 cells 及各帧，越界 cell 拒绝整次事务。可占位节点由 collision_layer / independent_occupy 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名 + 帧索引缓存，只在格子变化时重建。terrain / detection 使用 cells 目标，工具 id 保持 terrain_*；jump 用 cell 目标提供移动工具，按 CellMarkers 登记 S / E。含 cell 属性的类型由树发起 context.begin_placement，PlacementTool 接管画布，context.place_cell 在所有点确定后通过 SceneOps.place_node 一次提交。待创建状态只在 context，预览只在工具，禁止提前创建节点。camera 未选帧时提供选择和移动，单点移动接受任意目标格；选中帧后 context.cell_target 指向 detection_action 的该帧，六种选区工具继续复用。帧目标不参与占位，SceneOps.set_target_cells 以完整属性候选提交。帧选择仅保存在 session.selected_frame，不进入模型、草稿或导出。Inspector 使用静态 CellFramesEditor / cell_frame_row，tick 严格解析，按住加减连续更新并在松开时封口；删除选中帧清除选择，排序跟随，节点 / 地图切换清除。
 
-更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；改名 / 删除 / 改含义 / 收紧范围增加版本并明确迁移。
+Event 固定分类在 Trigger 与 Signal 之间，不绘制、不提供眼睛。detection 位于 Semantic，继承其显隐；Event 下只创建 passEvent / signalEvent。所有事件只是编辑数据，外部执行约定见 scene_format。地形切种类的预设包含 pass_event 空值，卸载保留当前属性。旧格式在解析边界明确拒绝，项目管理页遇到 PROJECT_VERSION 留在管理页并显示存储层诊断。开发工具和编辑器均不自动删除旧项目；已授权的一次性清理在交接汇报记录。
+
+更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；开发阶段不兼容变更（含 parent 和固定结构变化）增加对应版本，旧版本拒绝、旧项目重建，不写迁移或兼容分支；新增属性的默认值规则保留。
 
 ## 事务、连续输入与动作
 

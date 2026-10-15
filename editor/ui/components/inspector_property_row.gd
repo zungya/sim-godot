@@ -16,6 +16,7 @@ signal input_rejected(code: String, message: String)
 @onready var cell_y: LineEdit = $Cell/Y
 @onready var cells_button: Button = $Cells/Header
 @onready var cells_list: ItemList = $Cells/List
+@onready var references_editor: NodeRefsEditor = $References
 @onready var frames_editor: CellFramesEditor = $Frames
 @onready var reference_button: Button = $Reference
 @onready var reference_menu: PopupMenu = $Reference/Menu
@@ -25,6 +26,7 @@ var _document: SceneDocument
 var _binding := false
 
 func _ready() -> void:
+	references_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 	text_edit.text_submitted.connect(func(_text: String) -> void: _submit_text())
 	text_edit.focus_exited.connect(_submit_text)
 	check_box.toggled.connect(func(value: bool) -> void: _emit(value))
@@ -59,11 +61,11 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $Readonly]: control.hide()
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $Readonly]: control.hide()
 	var kind: StringName = &"readonly" if property.editor == &"readonly" else property.kind
 	var controls := {&"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
-		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
+		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
 	controls[kind].show()
 	if kind in [&"int", &"float"]:
 		number.min_value = property.min_value * (100.0 if property.editor == &"percent" else 1.0)
@@ -111,6 +113,7 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
 			if cells_button.button_pressed: _fill_cells()
+		&"node_refs": references_editor.bind_value(node, document, spec, enabled)
 		&"cell_frames": pass
 		_: $Readonly.text = str(value)
 	if spec.editor == &"readonly": $Readonly.text = str(value)
@@ -128,6 +131,7 @@ func commit() -> void:
 			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
+	references_editor.clear_binding()
 	frames_editor.clear_binding()
 	_node = null
 	text_edit.editable = false
@@ -169,6 +173,7 @@ func _show_references() -> void:
 	reference_menu.popup()
 
 func close_popups() -> void:
+	references_editor.menu.hide()
 	reference_menu.hide()
 	reference_menu.clear()
 	color_editor.popup.hide()

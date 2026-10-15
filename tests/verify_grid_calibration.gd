@@ -188,7 +188,7 @@ func _run() -> void:
 	await f.click(window.create_button)
 	check(not window.visible and f.context.documents.size() == 1 and f.context.is_project_dirty() and f.workspace.map_view.has_grid(), "Confirmation activates one unsaved document and closes the draft")
 	check(f.context.active.document.node("image").props.measure_end.is_equal_approx(Vector2(250, 50)) and f.context.active.document.node("image").props.offset.is_equal_approx(Vector2(-20, -15))
-		and f.context.active.document.ids().size() == 9 and f.context.active.document.node("image").props.path.begins_with("assets/"), "Handoff retains calibration and alignment and immediately imports a portable asset")
+		and f.context.active.document.ids().size() == NodeTypes.FIXED_NODES.size() and f.context.active.document.node("image").props.path.begins_with("assets/"), "Handoff retains calibration and alignment and immediately imports a portable asset")
 	check(FileAccess.get_file_as_bytes(f.image_path) == original and not FileAccess.file_exists(f.folder.path_join(ProjectStorage.MANIFEST)), "Creation preserves the source and leaves the manifest unsaved")
 	f.workspace.new_map_dialog.load_basemap(f.image_path)
 	await frames()

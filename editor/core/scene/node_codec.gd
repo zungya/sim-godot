@@ -1,7 +1,7 @@
 class_name NodeCodec extends RefCounted
 
 const FORMAT := "sim-node"
-const VERSION := 2
+const VERSION := 3
 const FIELDS := ["format", "version", "id", "type", "parent", "properties"]
 
 class NodeParseResult extends RefCounted:
@@ -68,7 +68,7 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 		if not value.has(field): _issue(result, "NODE_SCHEMA", "缺少字段：" + field, field, file)
 	if not result.diagnostics.is_empty(): return result
 	if typeof(value.format) != TYPE_STRING or value.format != FORMAT: _issue(result, "FORMAT", "节点格式必须为 sim-node", "format", file)
-	if typeof(value.version) != TYPE_INT or value.version != VERSION: _issue(result, "VERSION", "仅支持 sim-node 格式版本 2", "version", file)
+	if typeof(value.version) != TYPE_INT or value.version != VERSION: _issue(result, "VERSION", "仅支持 sim-node 格式版本 %d" % VERSION, "version", file)
 	for field in ["id", "type", "parent"]:
 		if typeof(value[field]) != TYPE_STRING: _issue(result, "NODE_SCHEMA", "字段必须为字符串：" + field, field, file)
 	if not value.properties is Dictionary: _issue(result, "PROPERTY_TYPE", "properties 必须为 JSON 对象", "properties", file)
@@ -88,7 +88,7 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 		var path := "properties." + spec.name
 		if not value.properties.has(spec.name):
 			if fill_missing:
-				node.props[spec.name] = spec.default.duplicate(true) if spec.kind in [&"cells", &"cell_frames"] else spec.default
+				node.props[spec.name] = spec.default.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs"] else spec.default
 				var warning := Diagnostic.create("PROPERTY_DEFAULTED", "读取时缺少属性「%s」，已补默认值。" % spec.name, node.id, path)
 				warning.severity = &"warning"
 				warning.file = file

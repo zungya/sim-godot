@@ -9,18 +9,20 @@ const FIXED_NODES := [
 	{"id": "dynamicEntity", "type": &"Layer", "parent": "entity"},
 	{"id": "semantic", "type": &"Layer", "parent": "map"},
 	{"id": "trigger", "type": &"LogicLayer", "parent": "map"},
+	{"id": "event", "type": &"LogicLayer", "parent": "map"},
 	{"id": "signal", "type": &"LogicLayer", "parent": "map"}]
 static var ITEM_TYPES := {
 	&"terrain": {"parent": "staticEntity", "properties": _terrain_props()},
-	&"entrance": {"parent": "staticEntity", "properties": _named(&"entrance")},
 	&"object": {"parent": "staticEntity", "properties": _named(&"object")},
 	&"character": {"parent": "dynamicEntity", "properties": _named(&"character")},
 	&"camera": {"parent": "dynamicEntity", "properties": _camera_props()},
 	&"area": {"parent": "semantic", "properties": _named(&"area")},
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
 	&"timer": {"parent": "trigger", "properties": _named(&"timer", false)},
-	&"detection": {"parent": "trigger", "properties": _detection_props()},
-	&"eventTrigger": {"parent": "trigger", "properties": _named(&"eventTrigger", false)},
+	&"detection": {"parent": "semantic", "properties": _detection_props()},
+	&"eventTrigger": {"parent": "trigger", "properties": _event_trigger_props()},
+	&"passEvent": {"parent": "event", "properties": _named(&"passEvent", false)},
+	&"signalEvent": {"parent": "event", "properties": _signal_event_props()},
 	&"noticeCli": {"parent": "signal", "properties": _named(&"noticeCli", false)}}
 static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _registry := _build()
@@ -118,12 +120,23 @@ static func _terrain_props() -> Array[PropertySpec]:
 	var properties := _named(&"terrain")
 	var kind := PropertySpec.new("kind", &"enum", "")
 	kind.label = "地形种类"
-	kind.options = PackedStringArray(["", "ground_preset", "floor_preset", "wall_preset"])
+	kind.options = PackedStringArray(["", "ground_preset", "floor_preset", "wall_preset", "entrance_preset"])
 	kind.option_labels[""] = "未加载地形"
 	var cells: Dictionary[Vector2i, bool] = {}
 	var coordinates := PropertySpec.new("cells", &"cells", cells)
 	coordinates.label = "选中单元格"
 	properties.append_array([kind, coordinates])
+	var attributes := _entity_attributes()
+	var pass_event := PropertySpec.new("pass_event", &"node_ref", "")
+	pass_event.targets = PackedStringArray(["passEvent"])
+	pass_event.label = "PassEvent"
+	pass_event.group = "Collision"
+	attributes.insert(6, pass_event)
+	for attribute in attributes: attribute.requires = "kind"
+	properties.append_array(attributes)
+	return properties
+
+static func _entity_attributes() -> Array[PropertySpec]:
 	var opacity := _number("opacity", &"float", 1.0, 0, 1)
 	opacity.editor = &"percent"
 	opacity.label = "不透明度"
@@ -147,10 +160,8 @@ static func _terrain_props() -> Array[PropertySpec]:
 	attributes[7].label = "Timecost"
 	attributes[7].suffix = "tick"
 	for index in attributes.size():
-		attributes[index].requires = "kind"
 		attributes[index].group = "Visibility" if index < 2 else ("Collision" if index < 6 else "destory")
-	properties.append_array(attributes)
-	return properties
+	return attributes
 
 static func _jump_props() -> Array[PropertySpec]:
 	var properties := _named(&"jump")
@@ -196,10 +207,7 @@ static func _camera_props() -> Array[PropertySpec]:
 	position.label = "位置"
 	properties.append(position)
 	# Shared visibility, collision and destruction definitions retain their labels and limits.
-	var terrain := _terrain_props()
-	for index in range(4, terrain.size()):
-		var spec := terrain[index]
-		spec.requires = ""
+	for spec in _entity_attributes():
 		if spec.name == "color": spec.default = Color(0.3, 0.75, 1.0)
 		elif spec.name == "collision_layer": spec.default = 4
 		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
@@ -212,4 +220,22 @@ static func _camera_props() -> Array[PropertySpec]:
 	trigger.targets = PackedStringArray(["eventTrigger"])
 	trigger.group = "detectionAction"
 	properties.append_array([frames, trigger])
+	return properties
+
+static func _event_trigger_props() -> Array[PropertySpec]:
+	var properties := _named(&"eventTrigger", false)
+	var events := PropertySpec.new("events", &"node_refs", [])
+	events.targets = PackedStringArray(["passEvent", "signalEvent"])
+	events.label = "事件列表"
+	properties.append(events)
+	return properties
+
+static func _signal_event_props() -> Array[PropertySpec]:
+	var properties := _named(&"signalEvent", false)
+	var signal_target := PropertySpec.new("signal", &"node_ref", "")
+	signal_target.targets = PackedStringArray(["noticeCli"])
+	signal_target.label = "输出到"
+	var message := PropertySpec.new("message", &"string", "测试信号")
+	message.label = "文字"
+	properties.append_array([signal_target, message])
 	return properties

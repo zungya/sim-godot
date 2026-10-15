@@ -75,6 +75,11 @@ func open_project(path: String) -> bool:
 		error_dialog.dialog_text = project.error
 		error_dialog.popup_centered()
 		return false
+	var version_error := ProjectStorage.version_diagnostic(project.path)
+	if version_error != null:
+		error_dialog.dialog_text = version_error.message
+		error_dialog.popup_centered()
+		return false
 	project_opened.emit(project)
 	return true
 

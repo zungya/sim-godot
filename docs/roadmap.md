@@ -6,9 +6,9 @@
 
 ## 对象放置与专用属性
 
-camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / E 放置 / 移动、detection 选区，以及基于 Layer / IndependentOccupy 的通用占位已实现。camera 帧在画布上静态编辑，仿真行为与动画播放仍待后续设计。laser 已从登记中移除，旧文本修复方式见场景格式。
+camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / E 放置 / 移动、detection 选区，以及基于 Layer / IndependentOccupy 的通用占位已实现。camera 帧在画布上静态编辑，仿真行为与动画播放仍待后续设计。门作为 terrain 的 entrance 预设，通过 pass_event、eventTrigger.events、Event 与 Signal 的链路保存和导出；编辑器不执行事件。
 
-剩余对象属性与放置工作：entrance、object、character、area、timer、eventTrigger、noticeCli 的位置、图形、专用参数与引用关系。当前这些对象可保存基础属性；事件图与运行语义未实现。
+剩余对象属性与放置工作：object、character、area、timer、noticeCli 的位置、图形、专用参数与引用关系。当前这些对象可保存基础属性；timer 的事件列表、可视化事件图、关门语义、更多输出目标与运行语义待后续设计。
 
 新增对象类型在 NodeTypes 登记 parent 与完整 PropertySpec；给已有类型加属性也修改登记项，并决定 sim / requires、默认值和范围。树、通用 Inspector、文本、项目存储、导出及 schema 自动读取登记；额外关系进入 SceneRules，只有专用交互才添加 CanvasTool 或 Inspector 分组。扩展同时补往返、失败不修改、引用和导出测试，按[开发流程](development.md#扩展节点类型与属性)更新格式文档。新增属性补默认值，改变含义或收紧范围按[版本规则](scene_format.md#格式演进)实施。
 
@@ -29,7 +29,7 @@ camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / 
 - 另存为、项目 / 地图导入、页签关闭与重排 UI。
 - 自动保存、崩溃后的草稿恢复与更丰富的损坏清单修复。
 - 历史版本浏览 / 回退，以及节点版本和资产的保留 / 清理策略。未经策略确认不删除未被当前清单引用的文件。
-- 出现实际不兼容变更时提供版本迁移；不预建通用迁移框架。
+- 开发阶段不兼容变更只升版本并拒绝旧版本，旧项目重建，不建立迁移或兼容框架。
 
 ## 网格、底图与地形
 

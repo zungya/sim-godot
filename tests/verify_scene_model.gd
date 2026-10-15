@@ -81,9 +81,9 @@ func _rules() -> void:
 		check(not NodeTypes.is_valid_id(id), "Central id rule rejects unsafe and overlong ids")
 	var doc := _document()
 	check(SceneRules.check_scene(doc).is_empty(), "Valid fixed structure")
-	check(doc.ids().size() == 9 and doc.uid[14] == "4" and doc.uid[19] in "89ab", "Nine fixed nodes and UUID v4")
+	check(doc.ids().size() == 10 and doc.uid[14] == "4" and doc.uid[19] in "89ab", "Ten fixed nodes and UUID v4")
 	check(is_equal_approx(doc.meters_per_pixel(), 0.2) and is_equal_approx(doc.cell_px(), 10), "Calibration values are derived")
-	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "signal"]), "Children follow node order")
+	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal"]), "Children follow node order")
 	check(_has(SceneRules.check_scene(doc.overlay({}, PackedStringArray(["grid"]))), "MISSING_NODE", "grid"), "Missing fixed node rejected")
 	var grid := doc.node("grid").clone()
 	grid.props.columns = 200
@@ -297,7 +297,7 @@ func _registry_and_freeze() -> void:
 			if spec.name == "visible" or type == "Basemap": check(not spec.sim, "Editor display properties are excluded from simulation")
 			if not spec.requires.is_empty(): check(NodeTypes.has_prop(type, spec.requires), "Property dependency is registered on the same node")
 	var terrain_specs := NodeTypes.props(&"terrain")
-	check(terrain_specs.size() == 13 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has nine flat kind attributes with explicit simulation metadata")
+	check(terrain_specs.size() == 14 and NodeTypes.spec(&"terrain", "opacity").requires == "kind" and not NodeTypes.spec(&"terrain", "color").sim and NodeTypes.spec(&"terrain", "collision_layer").sim, "Terrain has ten flat kind attributes with explicit simulation metadata")
 	var doc := _document()
 	for id in doc.ids(): check(doc.node(id).props.is_read_only(), "Created document freezes node properties: " + id)
 	var edit := _edit(doc, func(tx: SceneTransaction):
@@ -381,7 +381,7 @@ func _generic_cell_targets() -> void:
 	var doc := _document()
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		tx.add_node("staticEntity", &"terrain")
-		tx.add_node("trigger", &"detection")
+		tx.add_node("semantic", &"detection")
 		SceneOps.set_terrain_kind(tx, "terrain", "ground_preset")
 		tx.set_value("terrain", "cells", {Vector2i.ONE: true, Vector2i(9, 7): true})
 		tx.set_value("detection", "cells", {Vector2i.ONE: true, Vector2i(8, 6): true}))
@@ -480,7 +480,7 @@ func _camera() -> void:
 		var terrain := tx.add_node("staticEntity", &"terrain")
 		SceneOps.set_terrain_kind(tx, terrain.id, preset)
 		tx.set_value(terrain.id, "cells", {Vector2i.ONE: true})
-		check(tx.validate().is_empty(), "Default camera Layer 3 permits all three terrain presets")
+		check(tx.validate().is_empty(), "Default camera Layer 3 permits all terrain presets")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		var terrain := tx.add_node("staticEntity", &"terrain")
 		SceneOps.set_terrain_kind(tx, terrain.id, "ground_preset")
@@ -507,6 +507,66 @@ func _camera() -> void:
 	_edit(doc, func(tx: SceneTransaction) -> void: SceneOps.edit_cell_target(tx, frame_target, [Vector2i(2, 2)], []))
 	check(doc.node("camera").props.detection_action[0].cells.is_empty() and doc.node("camera").props.detection_action[1].cells.has(Vector2i(2, 2)), "Frame target edits only its addressed frame")
 
+func _event_layer() -> void:
+	check(NodeTypes.item_types_for("event") == PackedStringArray(["passEvent", "signalEvent"]) and not NodeTypes.is_registered_type(&"entrance"), "Event owns exactly its two executable types; entrance is removed")
+	check(NodeTypes.item_parent(&"detection") == "semantic" and NodeTypes.item_types_for("trigger") == PackedStringArray(["timer", "eventTrigger"]), "Detection belongs only to semantic")
+	check(NodeTypes.is_reserved_id("event") and NodeTypes.is_reserved_id("EVENT") and not NodeTypes.has_prop(&"LogicLayer", "visible"), "Event is reserved without a visibility property")
+	var terrain_properties: Array = []
+	for property in NodeTypes.props(&"terrain"): terrain_properties.append(property.name)
+	check(terrain_properties.find("pass_event") == terrain_properties.find("independent_occupy") + 1 and NodeTypes.spec(&"terrain", "pass_event").group == "Collision" and NodeTypes.spec(&"terrain", "pass_event").requires == "kind" and NodeTypes.spec(&"terrain", "pass_event").targets == PackedStringArray(["passEvent"]), "Terrain PassEvent is conditional and immediately after IndependentOccupy")
+	var wall := TerrainPresets.kind_attributes("wall_preset")
+	var door := TerrainPresets.kind_attributes("entrance_preset")
+	check(door.color == Color(0.55, 0.38, 0.22) and wall.pass_event.is_empty() and door.pass_event.is_empty(), "Door preset is brown and new kinds reset PassEvent")
+	door.color = wall.color
+	check(door == wall, "Door and wall have identical remaining preset values")
+	check(NodeTypes.new_node(&"passEvent", "passEvent", "event").props == {"name": "passEvent"} and NodeTypes.new_node(&"signalEvent", "signalEvent", "event").props == {"name": "signalEvent", "signal": "", "message": "测试信号"}, "Event types have exactly the planned defaults")
+	for type in [&"eventTrigger", &"passEvent", &"signalEvent"]:
+		for property in NodeTypes.props(type): check(property.sim, "All event data is simulation input")
+	var spec := NodeTypes.spec(&"eventTrigger", "events")
+	check(spec.default == [] and spec.targets == PackedStringArray(["passEvent", "signalEvent"]) and spec.decode(["second", "first"]) == ["second", "first"], "Event references preserve order with an empty default and explicit target types")
+	for invalid in [null, "passEvent", [1], [true], [""], ["bad:id"], ["passEvent", "passEvent"]]:
+		check(spec.decode(invalid) is PropertySpec.DecodeError, "Reference list rejects wrong shape, item type, identity or duplicates")
+	var hundred: Array = []
+	for index in 100: hundred.append("event_%d" % index)
+	check(spec.check(hundred).is_empty(), "Reference list accepts 100 unique ids")
+	hundred.append("event_100")
+	var limit: Variant = spec.decode(hundred)
+	check(limit is PropertySpec.DecodeError and limit.path == "[100]", "101st reference is rejected at its own index")
+	var message := NodeTypes.spec(&"signalEvent", "message")
+	check(message.check("信".repeat(256)).is_empty(), "Signal text accepts the 256-codepoint boundary")
+	for invalid in ["", "  ", "two\nlines", "two\rlines", "信".repeat(257)]: check(not message.check(invalid).is_empty(), "Signal text follows strict single-line string rules")
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		tx.add_node("event", &"passEvent")
+		tx.add_node("event", &"signalEvent")
+		tx.add_node("trigger", &"eventTrigger")
+		tx.add_node("signal", &"noticeCli")
+		tx.add_node("staticEntity", &"terrain")
+		tx.add_node("semantic", &"detection")
+		SceneOps.set_terrain_kind(tx, "terrain", "entrance_preset")
+		tx.set_value("terrain", "pass_event", "passEvent")
+		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
+		tx.set_value("signalEvent", "signal", "noticeCli"))
+	var original := doc.node("eventTrigger")
+	check(original.props.events.is_read_only() and original.clone().props.events == ["signalEvent", "passEvent"] and not original.clone().props.events.is_read_only(), "Committed reference arrays freeze and clone into independent editable arrays")
+	for invalid in [["missing"], ["passEvent", "noticeCli"], ["passEvent", "passEvent"]]:
+		var tx := SceneTransaction.new(doc, "Invalid references")
+		tx.set_value("eventTrigger", "events", invalid)
+		var errors := tx.validate()
+		check(not errors.is_empty() and errors[0].field.begins_with("properties.events[") and is_same(original, doc.node("eventTrigger")), "Invalid reference candidates keep the original node and locate an item")
+	for case in [["terrain", "pass_event", "signalEvent"], ["signalEvent", "signal", "passEvent"]]:
+		var tx := SceneTransaction.new(doc, "Wrong single reference type")
+		tx.set_value(case[0], case[1], case[2])
+		check(_has(tx.validate(), "NODE_REFERENCE", case[0]), "Single event links enforce their target types")
+	var tx := SceneTransaction.new(doc, "Referenced removal")
+	tx.remove_node("signalEvent")
+	var errors := tx.validate()
+	check(errors.size() == 1 and errors[0].field == "properties.events[0]" and errors[0].message == "不能删除「signalEvent」：对象「eventTrigger」仍引用它。", "Deleting an event list target gives a named item diagnostic")
+	_edit(doc, SceneOps.set_visible.bind("semantic", false))
+	check(not doc.is_visible("detection") and doc.node("detection").props.visible, "Detection inherits semantic visibility")
+	_edit(doc, SceneOps.set_terrain_kind.bind("terrain", "floor_preset"))
+	check(doc.node("terrain").props.pass_event.is_empty(), "Switching kinds clears the old door event binding")
+
 func _init() -> void:
 	_properties()
 	_rules()
@@ -516,4 +576,5 @@ func _init() -> void:
 	_terrain_changes()
 	_generic_cell_targets()
 	_camera()
+	_event_layer()
 	finish("Scene model")

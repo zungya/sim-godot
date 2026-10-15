@@ -66,6 +66,14 @@ tooltip_text = "wall_preset · 灰色；Layer 2，Mask 全不选，单元格地�
 preset_id = "wall_preset"
 preset_color = Color(0.5, 0.5, 0.5, 1)
 
+[node name="EntrancePreset" parent="Scroll/Presets" instance=ExtResource("card")]
+unique_name_in_owner = true
+layout_mode = 2
+button_group = SubResource("presets")
+tooltip_text = "entrance_preset · 棕色门；Layer 2，Mask 全不选，可摧毁；在 Collision 绑定 PassEvent"
+preset_id = "entrance_preset"
+preset_color = Color(0.55, 0.38, 0.22, 1)
+
 [node name="CustomPreset" type="Button" parent="Scroll/Presets"]
 unique_name_in_owner = true
 layout_mode = 2

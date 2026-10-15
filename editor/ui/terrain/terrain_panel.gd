@@ -1,7 +1,7 @@
 ## Kind selection is a scene edit; cards only display the selected terrain.
 class_name TerrainPanel extends VBoxContainer
 
-@onready var cards := {"ground_preset": %GroundPreset, "floor_preset": %FloorPreset, "wall_preset": %WallPreset}
+@onready var cards := {"ground_preset": %GroundPreset, "floor_preset": %FloorPreset, "wall_preset": %WallPreset, "entrance_preset": %EntrancePreset}
 var _context: EditorContext
 
 func _ready() -> void:
