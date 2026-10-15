@@ -107,6 +107,9 @@ func check_external_changes() -> void:
 	_failure(errors)
 
 func create_map(draft: SceneDocument, source_path: String) -> bool:
+	if not _context.can_edit():
+		_context.locked_error()
+		return false
 	var asset := ProjectStorage.import_asset(_context.project_root, source_path)
 	if not asset.ok:
 		_context.log_message.emit(asset.diagnostics[0].message, &"error")

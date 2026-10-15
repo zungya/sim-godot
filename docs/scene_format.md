@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [开发与验证](development.md)
 
-节点与清单是编辑器私有格式：sim-node / 5、sim-project / 5。外部程序读取 sim-scene / 4 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
+节点与清单是编辑器私有格式：sim-node / 6、sim-project / 6。外部程序读取 sim-scene / 5 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
 
 ## 通用 JSON 与属性 kind
 
@@ -24,7 +24,7 @@
 | cell_frames | 帧数组 [{"ticks": 1, "cells": [[x, y], …]}, …]；1–100 帧，每帧恰好包含 ticks 和 cells；ticks 为 1–2147483647 的整数，cells 遵循上行规则。运行时数组、每帧字典与每帧 cells 均被冻结为只读 |
 | node_ref | 空字符串表示无引用，否则为稳定节点 id；目标必须存在且类型属于 targets，按 id 精确匹配 |
 | node_refs | 有序稳定节点 id 数组，0–100 项，不重复、不允许空 id；每项的目标必须存在且类型属于 targets；诊断定位到 properties.<name>[i] |
-| action_list | 动作数组；每项 name 只能是 up、down、left、right、wait、pick、destroy，各最多一次且必须有 wait。destroy 只含 name，其他动作恰含 name / quota，quota 为 1–100 的整数。读取接受任意顺序，运行时与保存按上述固定顺序，数组及行冻结；诊断到 properties.<name>[i].name / .quota |
+| action_list | 动作数组；每项 name 只能是 up、down、left、right、wait、pick、destroy、jump，各最多一次且必须有 wait。destroy 和 jump 只含 name，其他动作恰含 name / quota，quota 为 1–100 的整数。读取接受任意顺序，运行时与保存按上述固定顺序，数组及行冻结；诊断到 properties.<name>[i].name / .quota |
 | key_values | 有序数组 [{"key":"type","value":"medkit"}]；0–100 项，每项恰含 key、value。key 为单行 1–64 码位，首尾无 Unicode 空白且区分大小写不重复；value 为单行 0–256 码位，可以为空，原样保留空格。诊断到 properties.<name>[i].key / .value |
 | signal_list | 有序数组 [{"target":"noticeCli","payload":{"message":"测试信号"}}]；0–100 项，每项恰含 target、payload。target 为非空合法 id，存在且类型属于 targets，允许重复；payload 恰含目标类型 signal_payload 登记的字段，并逐项按其 PropertySpec 校验。诊断到 [i].target / .payload / .payload.<字段> |
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
@@ -40,7 +40,7 @@
 ```json
 {
 	"format": "sim-node",
-	"version": 5,
+	"version": 6,
 	"id": "terrain",
 	"type": "terrain",
 	"parent": "staticEntity",
@@ -65,7 +65,7 @@
 }
 ```
 
-外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 5；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
+外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 6；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
 
 id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分大小写唯一。对象不能使用下表任何保留 id，包括大小写变体。对象名称在同一场景内按原字符串唯一，改名不改变 id 或引用。
 
@@ -103,15 +103,15 @@ cell_px = cell_m / meters_per_pixel
 | --- | --- | --- |
 | terrain | staticEntity | name、visible、kind、cells 及下表种类属性 |
 | object | staticEntity | name、position、visible、显示 / 碰撞 / 摧毁属性、can_be_picked、pickup_event_trigger、custom_properties |
-| character | dynamicEntity | name、position、faction、显示 / 碰撞 / 摧毁、vision 与 controller 属性（见下表） |
-| camera | dynamicEntity | name、visible、position、faction、显示 / 碰撞 / 摧毁属性、detection_action、detect_event_trigger |
+| character | dynamicEntity | name、position、faction、显示 / 碰撞、vision 与 controller 属性（见下表） |
+| camera | dynamicEntity | name、visible、position、faction、显示 / 碰撞 / 摧毁属性、detection_action、enemy_enter_event_trigger、enemy_exit_event_trigger |
 | area | semantic | name、visible、cells、opacity、color、collision_mask |
 | jump | semantic | name、visible、start、end、quota_cost |
 | timer | trigger | name、interval、events |
 | eventTrigger | trigger | name、events |
 | passEvent | event | name |
 | signalEvent | event | name、signals |
-| detection | semantic | name、visible、cells、faction、opacity、color、collision_mask、detect_event_trigger |
+| detection | semantic | name、visible、cells、faction、opacity、color、collision_mask、enemy_enter_event_trigger、enemy_exit_event_trigger |
 | noticeCli | signal | name |
 
 对象节点无其他子层级。terrain、object、camera、area、detection、jump 以及事件链的专用属性见下文。noticeCli 只保存名称，每个场景最多一个。
@@ -151,7 +151,8 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | destroy_quota_cost | int，1–100 | 5 | true | destory / QuotaCost（quota） |
 | destroy_event_trigger | node_ref → eventTrigger | 空字符串 | true | destory / 被摧毁 eventTrigger |
 | detection_action | cell_frames | [{"ticks": 1, "cells": []}] | true | detectionAction / 动画帧 |
-| detect_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 检测到敌人 eventTrigger |
+| enemy_enter_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 敌人进入时 eventTrigger |
+| enemy_exit_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 敌人离开时 eventTrigger |
 
 camera 无 requires 属性。camera、character 的 position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；画布只显示选中 camera 的选中帧，没有播放预览。
 
@@ -168,9 +169,6 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 | collision_layer | bitmask32 | 2 | true / Collision / Layer |
 | collision_mask | bitmask32 | 0 | true / Collision / Mask |
 | independent_occupy | bool | true | true / Collision / IndependentOccupy |
-| can_be_destroyed | bool | false | true / destory / canBeDestoryed |
-| destroy_quota_cost | int 1–100 | 5 | true / destory / QuotaCost（quota） |
-| destroy_event_trigger | node_ref → eventTrigger | 空字符串 | true / destory / 被摧毁 eventTrigger |
 | facing | enum up / down / left / right | up | true / vision / 初始朝向（上 / 下 / 左 / 右） |
 | vision_range | int 1–30 | 5 | true / vision / 视野范围（格） |
 | vision_angle | int 1–360 | 90 | true / vision / 视野角度（°） |
@@ -199,14 +197,20 @@ Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)�
 
 #### 行动约定
 
-以下为外部读取方与后续仿真的行动约定，编辑器不执行：
+编辑器阶段 1 和外部读取方共用以下确定性规则。character 不能被摧毁，旧 destory 组三个属性全部拒绝。动作只可从该角色登记的 actions 中选择；方向与 wait 不因目标被挡住而禁用。pick、destroy、jump 在阶段 1 显示但禁用，提示「阶段 2 实现」。
 
-- 场景时间按 tick 计；camera 帧时长、timer 间隔仍按 tick。Quota 为 q 的角色在每个第 k tick 的 k、k+1/q…k+(q−1)/q 时刻有行动机会；每次向所选控制方式请求恰好一个 Action 内的动作，没有动作队列。
-- 动作耗时按 Quota 计：方向移动、wait、pick 使用动作行的 quota；destroy 取目标 destroy_quota_cost；使用 jump 取其 quota_cost。耗时 c 占用 c 次行动机会，期间不再请求，也不能取消；未来昏迷 n tick 即跳过 n×q 次机会。
-- up、down、left、right 移动一格且朝向改为对应方向；wait 不做任何事。每个动作后重新判断占位、检测和视野，不跳过格子。
-- 同时到期的角色基于同一份状态决策，再按 action_priority 从小到大执行；因先执行动作而不能执行的动作失败，并报告给对应角色。
-- camera / detection 的「检测到敌人」只对敌方角色触发。directInput 到轮次时由界面请求一个动作，formatInput 由外部程序通过端口提供；patrolNpc / algorithm 以后设计。本阶段不实现输入界面、端口、算法或调度器。
-- 后续需确定动作效果在开始还是结束时生效、失败是否消耗耗时、pick / destroy 的目标，以及整数时刻 camera 帧、timer 与角色动作的先后。
+- 时间以 tick 计，从 0 开始。Quota 为 q 的角色在第 k tick 的 k、k+1/q…k+(q−1)/q 各有一次行动机会。时间精确表示，不能按浮点近似比较；内核采用每 tick 60 个整数单位，覆盖 q=1–5 的全部机会。
+- 决策时只记录动作意图，不改变位置或朝向。动作耗时 c 在决策后的第 c 次机会完成，即 t+c/q；执行期间不请求新动作，不能取消、替换或排队。完成时先结算，再请求下一动作。
+- up、down、left、right 在完成时转向该方向并尝试移动一格。目标越出网格，或与同 Layer 且双方 IndependentOccupy=true 的已加载地形、camera、character 冲突，则原地转向，失败原因进入该角色自己的事件记录。失败照样消耗全部耗时。object 不占位；ground、camera 默认与角色无共同 Layer，可同格。打开的门不占位。wait 完成时不改变位置与朝向。
+- 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
+- 包含阶段 2 的完整时刻顺序是：整数时刻先切 camera 帧并更新检测，再执行到期 timer，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。阶段 1 只执行移动 / wait 与请求；camera 播放、检测、事件、timer 和交互在阶段 2 接入。
+- 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
+- directInput 按 Priority 逐个请求一个动作；所有同时到期的 directInput 都提交后才恢复时间。patrolNpc、formatInput、algorithm 在阶段 1、2 中使用 wait 原地等待，开始时 Output 提示；外部控制与按角色的信息协议属于阶段 3。
+- 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器显隐只控制显示，隐藏角色、地形照常参与调度、占位与视线判断。Mask 和 area 暂无运行语义。
+
+运行前提交当前表单、应用全部场景草稿，要求当前地图未损坏且无 error 诊断。运行输入是当前内存文档经 SceneExport.encode 得到的独立数据，包含未保存修改。运行期间 Inspector / 树显示只读初始值，Script 只读，拒绝编辑、历史、增删节点、网格与地图变更；保存 / 导出仍写编辑文档，不保存运行状态。切地图、关闭项目先停止；结束丢弃运行数据并恢复编辑画布，模型、历史和磁盘不会因动作改变。
+
+没有待输入时以每秒 4 tick 推进；等待输入冻结时间，暂停冻结时间并禁用动作输入，运行按钮继续，结束恢复编辑。右侧「运行」页签显示精确 tick（整数加约分分数）、状态、当前角色、阵营、Quota、携带物品、上个动作结果和动作耗时；开始与新输入时切到前台，结束恢复之前的页签。运行按钮 / Run 菜单使用同一组动作，无运行输入快捷键。
 
 所有摧毁耗时由 destroy_timecost 改为 destroy_quota_cost；jump 的 cost 改为 quota_cost，两者为 1–100 quota，默认 5 / 1，Inspector 标签均为 QuotaCost。terrain / camera / object / detection / area 的 priority 已删除，旧字段均拒绝，不迁移。新增 / 改名的整数属性用严格整数输入，非法文本 / 小数 / 越界拒绝并恢复原值，提示引用属性标签。
 
@@ -230,7 +234,7 @@ Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)�
 
 object 无 requires 和 independent_occupy，不参与占位，可与墙、camera 或其他 object 同格。画布单格物品图标使用自身颜色与不透明度；放置完成才创建节点。can_be_picked=false 不禁用或省略 pickup_event_trigger；编辑器不执行拾取或摧毁。custom_properties 的所有文本值原样导出，空列表表示没有自定义属性。
 
-area 的属性为 name、visible、cells、opacity、color、collision_mask；与 detection 相比，没有 faction 和 detect_event_trigger，name 默认 area、color 默认 [0.35, 0.8, 0.45]。其余为 visible=true、cells=[]、opacity=0.5、collision_mask=0；仅 name、cells、collision_mask 参与模拟。Visibility / Collision 分组、六种选区工具与 detection 相同，不参与占位；缩小网格同事务裁剪 area.cells。
+area 的属性为 name、visible、cells、opacity、color、collision_mask；与 detection 相比，没有 faction 和进入 / 离开检测引用，name 默认 area、color 默认 [0.35, 0.8, 0.45]。其余为 visible=true、cells=[]、opacity=0.5、collision_mask=0；仅 name、cells、collision_mask 参与模拟。Visibility / Collision 分组、六种选区工具与 detection 相同，不参与占位；缩小网格同事务裁剪 area.cells。
 
 ### detection 与 jump
 
@@ -243,7 +247,8 @@ area 的属性为 name、visible、cells、opacity、color、collision_mask；�
 | opacity | float，0–1 | 0.5 | false |
 | color | color | [1.0, 0.55, 0.2] | false |
 | collision_mask | bitmask32 | 0 | true |
-| detect_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true |
+| enemy_enter_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true（敌人进入时 eventTrigger） |
+| enemy_exit_event_trigger | node_ref，targets=[eventTrigger] | 空字符串 | true（敌人离开时 eventTrigger） |
 
 detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask 和事件引用仅携带数据。faction 在 cells 之后，默认 blue，选项 red / blue，标签为红方 / 蓝方，sim=true。camera 的 faction 在 position 之后，定义与 detection 相同。Visibility 分组显示 visible、opacity、color；Collision 显示 Mask。
 
@@ -279,7 +284,7 @@ noticeCli 在类型登记中声明 max_count=1 和 signal_payload=[message:strin
 
 以下是供外部 RL 程序实现的执行约定，编辑器不执行：
 
-- 对象通过 destroy_event_trigger、detect_event_trigger 触发 eventTrigger；eventTrigger 按 events 列表顺序调用事件。
+- 对象通过 destroy_event_trigger、enemy_enter_event_trigger、enemy_exit_event_trigger 触发 eventTrigger；eventTrigger 按 events 列表顺序调用事件。
 - passEvent 执行时，所有 pass_event 指向它的 terrain 的 independent_occupy 变为 false，同层占位者即可通过。为空的 pass_event 表示普通地形，没有关门语义。
 - timer 运行后在第 interval、2×interval… 个 tick 按顺序执行 events；列表遵循 eventTrigger 同样的 0–100 项、不重复规则。
 - signalEvent 按 signals 顺序把每行 payload 发送到 target 指向的节点，noticeCli 将 payload.message 输出到终端。空列表不输出；当前没有其他输出目标或文字模板。
@@ -300,7 +305,7 @@ noticeCli 在类型登记中声明 max_count=1 和 signal_payload=[message:strin
 ```json
 {
 	"format": "sim-project",
-	"version": 5,
+	"version": 6,
 	"revision": "saved-revision",
 	"current_scene": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"scenes": [
@@ -323,12 +328,12 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 ## 场景导出（对外契约）
 
-外部模拟器、分析脚本和后续编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 4。
+外部模拟器、分析脚本和编辑器内仿真都使用此文件，不读取私有节点文件。每场景一个 `.simscene.json`，当前 format=sim-scene、version=整数 5。
 
 ```json
 {
 	"format": "sim-scene",
-	"version": 4,
+	"version": 5,
 	"uid": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"name": "example",
 	"grid": {
@@ -367,11 +372,11 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，不能把缺失的必要模拟属性当成默认值。
 
-当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、pass_event、can_be_destroyed、destroy_quota_cost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask、detect_event_trigger；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、detection_action、detect_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signals；timer 导出 name、interval、events；noticeCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、can_be_picked、pickup_event_trigger、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
+当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、pass_event、can_be_destroyed、destroy_quota_cost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask、enemy_enter_event_trigger、enemy_exit_event_trigger；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、detection_action、enemy_enter_event_trigger、enemy_exit_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signals；timer 导出 name、interval、events；noticeCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、can_be_picked、pickup_event_trigger、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
 
-先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger 和 detect_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。当前 Mask 和摧毁参数只携带数据，尚未定义执行行为。
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。Mask 尚无运行语义，摧毁与检测的执行属于阶段 2。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 
@@ -387,7 +392,7 @@ export_scene 的项目目录和输出文件必须是绝对路径；相对路径�
 
 编辑器菜单 / Mod+E 导出内存中的有效场景，包括尚未保存的修改；先提交字段和应用当前场景草稿，草稿失败不写文件。CLI 只读取磁盘项目。编辑器导出首次定位项目上一级，之后记住所选目录。导出使用同目录临时文件后重命名，失败不替换旧目标，不标记项目已保存。
 
-schema 的 format 为 sim-schema，含 node_version=5、export_version=4、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
+schema 的 format 为 sim-schema，含 node_version=6、export_version=5、fixed_nodes 数组与 types 对象。fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
 
 有数量上限的类型额外给出 max_count（noticeCli 为 1、character 为 10）；信号目标类型给出 signal_payload 有序字段数组，使用与 properties 相同的描述结构。signal_list.targets 自动收集这些类型，当前为 [noticeCli]。
 
@@ -399,9 +404,9 @@ schema 的 format 为 sim-schema，含 node_version=5、export_version=4、fixed
 
 新增登记属性不增加节点版本。读取磁盘缺失属性时使用登记默认值，每项生成 PROPERTY_DEFAULTED warning（含节点、字段、文件和行），文档标记已修改；保存补齐后 warning 清除。正常 Script 草稿缺失属性报 MISSING_PROPERTY，未知属性始终报 UNKNOWN_PROPERTY。
 
-当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 5」，不将旧项目打开成一组损坏场景。v4 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 5、sim-project 5、sim-scene 4。
+当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 6」，不将旧项目打开成一组损坏场景。v5 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 6、sim-project 6、sim-scene 5。
 
-导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v5。
+导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v6。
 
 ## 诊断与事务
 

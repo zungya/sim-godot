@@ -29,7 +29,8 @@ func _document() -> SceneDocument:
 	tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}])
 	tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(9, 7): true})
 	tx.set_value("detection", "collision_mask", 4294967295)
-	tx.set_value("detection", "detect_event_trigger", "eventTrigger")
+	tx.set_value("detection", "enemy_enter_event_trigger", "eventTrigger")
+	tx.set_value("detection", "enemy_exit_event_trigger", "eventTrigger")
 	tx.set_value("jump", "start", Vector2i(1, 1))
 	tx.set_value("jump", "end", Vector2i(9, 7))
 	tx.set_value("jump", "quota_cost", 100)
@@ -37,18 +38,17 @@ func _document() -> SceneDocument:
 	tx.set_value("character", "position", Vector2i(4, 2))
 	tx.set_value("character", "faction", "blue")
 	tx.set_value("character", "facing", "right")
-	tx.set_value("character", "actions", [{"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
+	tx.set_value("character", "actions", [{"name": "jump"}, {"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
 	tx.set_value("character", "quota", 3)
 	tx.set_value("character", "action_priority", 7)
 	tx.set_value("character", "controller", "algorithm")
 	tx.set_value("character", "vision_range", 12)
 	tx.set_value("character", "vision_angle", 180)
 	tx.set_value("character", "awareness_range", 2)
-	tx.set_value("character", "destroy_quota_cost", 9)
-	tx.set_value("character", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("camera", "collision_mask", 4294967295)
 	tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
-	tx.set_value("camera", "detect_event_trigger", "eventTrigger")
+	tx.set_value("camera", "enemy_enter_event_trigger", "eventTrigger")
+	tx.set_value("camera", "enemy_exit_event_trigger", "eventTrigger")
 	tx.set_value("camera", "detection_action", [{"ticks": 3, "cells": {Vector2i(2, 1): true, Vector2i.ONE: true}}, {"ticks": 2147483647, "cells": {Vector2i(7, 5): true}}])
 	tx.set_value("image", "offset", Vector2(-3.5, 2.25))
 	check(tx.validate().is_empty(), "Full terrain values and reference are valid")
@@ -188,7 +188,7 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [1, 2, 3, 4, 6, 5.0, "5", null]:
+	for version in [1, 2, 3, 4, 5, 7, 6.0, "6", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
@@ -273,7 +273,7 @@ func _init() -> void:
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
 	for id in ["terrain", "detection", "jump"]:
 		var older := NodeCodec.encode(doc.node(id))
-		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "faction", "opacity", "color", "collision_mask", "detect_event_trigger"] if id == "detection" else ["start", "end", "quota_cost"])
+		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "faction", "opacity", "color", "collision_mask", "enemy_enter_event_trigger", "enemy_exit_event_trigger"] if id == "detection" else ["start", "end", "quota_cost"])
 		for field in fields: older.properties.erase(field)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(older), "older.json", true)
 		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Current disk node with missing fields fills every new property: " + id)
@@ -291,7 +291,7 @@ func _init() -> void:
 	for field in missing_camera.properties.keys():
 		if field not in ["name", "visible"]: missing_camera.properties.erase(field)
 	var filled := NodeCodec.parse_node(NodeCodec.write(missing_camera), "camera.json", true)
-	check(filled.node != null and filled.warnings.size() == 12 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Missing camera receives all defaults and individual warnings")
+	check(filled.node != null and filled.warnings.size() == 13 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Missing camera receives all defaults and individual warnings")
 	filled.node.props.detection_action[0].cells[Vector2i.ONE] = true
 	check(NodeTypes.spec(&"camera", "detection_action").default[0].cells.is_empty(), "Missing camera frame defaults do not alias registry containers")
 	check(_has(NodeCodec.parse_node(NodeCodec.write(missing_camera)).diagnostics, "MISSING_PROPERTY"), "Normal camera draft cannot omit new fields")
@@ -326,9 +326,9 @@ func _init() -> void:
 		var lines := StrictJson.parse(text).lines
 		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
 	var unsupported := NodeCodec.encode(doc.node("map"))
-	unsupported.version = 4
+	unsupported.version = 5
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 5", "Old node version is explicitly rejected before scene rules")
+	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 6", "Old node version is explicitly rejected before scene rules")
 	var new_sources := _sources(doc)
 	var signal_node := NodeCodec.encode(doc.node("signalEvent"))
 	var signal_cases := [

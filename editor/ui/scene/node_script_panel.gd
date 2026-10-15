@@ -16,6 +16,8 @@ signal save_requested
 @onready var reload_button: Button = $Actions/Reload
 @onready var save_button: Button = $Actions/Save
 var _path := ""
+var _has_document := false
+var _read_only := false
 var _updating := false
 var _diagnostic_lines: Array[int] = []
 
@@ -37,6 +39,7 @@ func _ready() -> void:
 
 func set_document(path: String, text: String, dirty: bool = false, diagnostics: Array[Diagnostic] = []) -> void:
 	_path = path
+	_has_document = true
 	_updating = true
 	if editor.text != text:
 		var line := editor.get_caret_line()
@@ -44,7 +47,7 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 		editor.text = text
 		editor.set_caret_line(mini(line, editor.get_line_count() - 1))
 		editor.set_caret_column(column)
-	editor.editable = true
+	editor.editable = not _read_only
 	_updating = false
 	path_label.text = path if not path.is_empty() else "节点文档 · 尚未保存到磁盘"
 	path_label.tooltip_text = path_label.text
@@ -61,6 +64,7 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 	_mark_diagnostics(diagnostics)
 
 func clear_context() -> void:
+	_has_document = false
 	_path = ""
 	_updating = true
 	editor.text = ""
@@ -93,3 +97,7 @@ func _mark_diagnostics(diagnostics: Array[Diagnostic]) -> void:
 func set_draft_actions(can_apply: bool, can_discard: bool) -> void:
 	apply_button.disabled = not can_apply
 	discard_button.disabled = not can_discard
+
+func set_read_only(value: bool) -> void:
+	_read_only = value
+	editor.editable = _has_document and not value

@@ -427,12 +427,12 @@ func _generic_cell_targets() -> void:
 	check(_has(tx.validate(), "FIXED_NODE") and doc.has("grid"), "The transaction explicitly refuses fixed-node deletion")
 
 func _camera() -> void:
-	var expected := {"name": "camera", "visible": true, "position": Vector2i.ZERO, "faction": "blue", "opacity": 1.0, "color": Color(0.3, 0.75, 1.0), "collision_layer": 4, "collision_mask": 0, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "detection_action": [{"ticks": 1, "cells": {}}], "detect_event_trigger": ""}
+	var expected := {"name": "camera", "visible": true, "position": Vector2i.ZERO, "faction": "blue", "opacity": 1.0, "color": Color(0.3, 0.75, 1.0), "collision_layer": 4, "collision_mask": 0, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "detection_action": [{"ticks": 1, "cells": {}}], "enemy_enter_event_trigger": "", "enemy_exit_event_trigger": ""}
 	var properties := NodeTypes.props(&"camera")
 	var names: Array = []
 	for property in properties: names.append(property.name)
 	check(names == expected.keys() and NodeTypes.new_node(&"camera", "camera", "dynamicEntity").props == expected, "Camera property order and every runtime default match the plan")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "detectionAction": ["detection_action", "detect_event_trigger"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "detectionAction": ["detection_action", "enemy_enter_event_trigger", "enemy_exit_event_trigger"]}
 	for group in groups:
 		var actual: Array = []
 		for property in properties:
@@ -648,9 +648,9 @@ func _object_signals() -> void:
 
 func _character() -> void:
 	var node := NodeTypes.new_node(&"character", "c", "dynamicEntity")
-	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "", "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput"}
+	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput"}
 	check(node.props == expected and node.props.keys() == expected.keys(), "Character has exactly the planned defaults and property order")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "destory": ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range"], "controller": ["action_priority", "actions", "quota", "controller"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range"], "controller": ["action_priority", "actions", "quota", "controller"]}
 	for group in groups:
 		var names: Array = []
 		for spec in NodeTypes.props(&"character"):
@@ -659,7 +659,7 @@ func _character() -> void:
 	for spec in NodeTypes.props(&"character"): check(spec.sim == (spec.name not in ["visible", "opacity", "color"]), "Character simulation metadata: " + spec.name)
 	for type in [&"terrain", &"camera", &"object", &"detection", &"area"]:
 		check(not NodeTypes.has_prop(type, "priority"), "Collision Priority is removed: " + String(type))
-	for type in [&"terrain", &"camera", &"object", &"character", &"jump"]:
+	for type in [&"terrain", &"camera", &"object", &"jump"]:
 		var spec := NodeTypes.spec(type, "quota_cost" if type == &"jump" else "destroy_quota_cost")
 		check(spec.default == (1 if type == &"jump" else 5) and spec.label == "QuotaCost" and spec.suffix == "quota" and spec.editor == &"integer" and spec.decode(100) == 100, "QuotaCost definition: " + String(type))
 		for invalid in [0, 101, 1.5, true, "1"]: check(spec.decode(invalid) is PropertySpec.DecodeError, "QuotaCost rejects invalid runtime/JSON values")

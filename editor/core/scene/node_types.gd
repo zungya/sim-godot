@@ -226,11 +226,18 @@ static func _selection_props(type: StringName, tint: Color) -> Array[PropertySpe
 static func _detection_props() -> Array[PropertySpec]:
 	var properties := _selection_props(&"detection", Color(1.0, 0.55, 0.2))
 	properties.insert(3, _faction("blue"))
-	var trigger := PropertySpec.new("detect_event_trigger", &"node_ref", "")
-	trigger.label = "检测到敌人 eventTrigger"
-	trigger.targets = PackedStringArray(["eventTrigger"])
-	properties.append(trigger)
+	properties.append_array(_detection_triggers())
 	return properties
+
+static func _detection_triggers(group := "") -> Array[PropertySpec]:
+	var result: Array[PropertySpec] = []
+	for entry in [["enemy_enter_event_trigger", "敌人进入时 eventTrigger"], ["enemy_exit_event_trigger", "敌人离开时 eventTrigger"]]:
+		var spec := PropertySpec.new(entry[0], &"node_ref", "")
+		spec.label = entry[1]
+		spec.targets = PackedStringArray(["eventTrigger"])
+		spec.group = group
+		result.append(spec)
+	return result
 
 static func _area_props() -> Array[PropertySpec]:
 	return _selection_props(&"area", Color(0.35, 0.8, 0.45))
@@ -249,11 +256,8 @@ static func _camera_props() -> Array[PropertySpec]:
 	var frames := PropertySpec.new("detection_action", &"cell_frames", [{"ticks": 1, "cells": {}}])
 	frames.label = "动画帧"
 	frames.group = "detectionAction"
-	var trigger := PropertySpec.new("detect_event_trigger", &"node_ref", "")
-	trigger.label = "检测到敌人 eventTrigger"
-	trigger.targets = PackedStringArray(["eventTrigger"])
-	trigger.group = "detectionAction"
-	properties.append_array([frames, trigger])
+	properties.append(frames)
+	properties.append_array(_detection_triggers("detectionAction"))
 	return properties
 
 static func _events() -> PropertySpec:
@@ -316,10 +320,9 @@ static func _character_props() -> Array[PropertySpec]:
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
 	position.label = "位置"
 	properties.append_array([position, _faction("red"), _visible()])
-	for spec in _entity_attributes():
+	for spec in _entity_attributes().slice(0, 5):
 		if spec.name == "color": spec.default = Color(0.9, 0.3, 0.3)
 		elif spec.name == "collision_layer": spec.default = 2
-		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
 		properties.append(spec)
 	var facing := PropertySpec.new("facing", &"enum", "up")
 	facing.options = PackedStringArray(["up", "down", "left", "right"])

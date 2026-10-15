@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/panels/simulation_panel.gd" id="1"]
+
+[node name="SimulationPanel" type="VBoxContainer"]
+layout_mode = 2
+script = ExtResource("1")
+metadata/dock_enabled = false
+metadata/dock_title = "运行"
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "tick 0"
+max_lines_visible = 2
+text_overrun_behavior = 3
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Actor" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Carried" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Result" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Actions" type="VBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+
+[node name="up" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="down" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="left" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="right" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="wait" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="pick" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="destroy" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2
+
+[node name="jump" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2

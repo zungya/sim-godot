@@ -14,6 +14,7 @@ func bind(context: EditorContext) -> void:
 	_context = context
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	context.active_document_changed.connect(_refresh)
+	context.simulation_changed.connect(_refresh)
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _refresh())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
@@ -25,6 +26,6 @@ func _refresh() -> void:
 	var node := _context.selected_node()
 	var active := node != null and node.type == &"terrain"
 	for id in cards:
-		cards[id].disabled = not active
+		cards[id].disabled = not active or not _context.can_edit()
 		cards[id].set_pressed_no_signal(active and node.props.kind == id)
 	%SelectionLabel.text = node.props.kind if active and not node.props.kind.is_empty() else "未选择"

@@ -1,6 +1,6 @@
 class_name PropertySpec extends RefCounted
 
-const ACTION_NAMES := ["up", "down", "left", "right", "wait", "pick", "destroy"]
+const ACTION_NAMES := ["up", "down", "left", "right", "wait", "pick", "destroy", "jump"]
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
@@ -93,7 +93,7 @@ func encode(value: Variant) -> Variant:
 	match kind:
 		&"action_list":
 			var result: Array = []
-			for row in value: result.append({"name": row.name} if row.name == "destroy" else {"name": row.name, "quota": row.quota})
+			for row in value: result.append({"name": row.name} if row.name in ["destroy", "jump"] else {"name": row.name, "quota": row.quota})
 			result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ACTION_NAMES.find(a.name) < ACTION_NAMES.find(b.name))
 			return result
 		&"key_values":
@@ -176,8 +176,8 @@ func _runtime_error(value: Variant) -> DecodeError:
 				if typeof(row.name) != TYPE_STRING or row.name not in ACTION_NAMES: return _error("PROPERTY_RANGE", "未知动作", path + ".name")
 				if seen.has(row.name): return _error("PROPERTY_RANGE", "动作不能重复：" + row.name, path + ".name")
 				seen[row.name] = true
-				if row.name == "destroy":
-					if row.size() != 1: return _error("PROPERTY_FIELDS", "destroy 只能包含 name，耗时由目标决定", path + ".quota")
+				if row.name in ["destroy", "jump"]:
+					if row.size() != 1: return _error("PROPERTY_FIELDS", "%s 只能包含 name，耗时由目标决定" % row.name, path + ".quota")
 				else:
 					if not row.has("quota"): return _error("MISSING_PROPERTY", "动作缺少 quota", path + ".quota")
 					if row.size() != 2: return _error("PROPERTY_FIELDS", "动作只能包含 name 和 quota", path + ".quota")

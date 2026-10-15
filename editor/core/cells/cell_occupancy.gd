@@ -5,10 +5,16 @@ static func layer_bits(node: SceneNode) -> int:
 	var layer := NodeTypes.spec(node.type, "collision_layer")
 	if layer == null: return 0
 	var independent := NodeTypes.spec(node.type, "independent_occupy")
-	if independent == null or not node.props[independent.name]: return 0
+	if independent == null: return 0
 	for spec in [layer, independent]:
 		if not spec.requires.is_empty() and node.props[spec.requires] == "": return 0
-	return node.props[layer.name]
+	return occupancy_bits(node.props[independent.name], node.props[layer.name])
+
+static func occupancy_bits(independent: bool, layer: int) -> int:
+	return layer if independent else 0
+
+static func shared_bits(first: int, second: int) -> int:
+	return first & second
 
 static func conflict(doc: SceneDocument, target: CellTarget, cells: Dictionary) -> Dictionary:
 	if target.frame_index >= 0: return {}
@@ -53,7 +59,7 @@ static func _occupants(doc: SceneDocument, excluded := "") -> Array[Dictionary]:
 	return result
 
 static func _shared(cell: Vector2i, bits: int, entry: Dictionary) -> Dictionary:
-	bits &= entry.bits
+	bits = shared_bits(bits, entry.bits)
 	if bits == 0: return {}
 	var layer := 1
 	while (bits & 1) == 0:

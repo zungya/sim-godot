@@ -1,6 +1,6 @@
 # sim-front
 
-Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测 / 区域选区、角色 / 物品 / camera / jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
+Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测 / 区域选区、角色 / 物品 / camera / jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。支持编辑器内仿真阶段 1：精确时间调度、移动、转向、视野和 directInput。
 
 ## 启动
 
@@ -10,7 +10,7 @@ Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多�
 godot --path .
 ```
 
-默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v5`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
+默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v6`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
 
 正常项目管理入口：
 
@@ -41,7 +41,7 @@ macOS 可用 `/Applications/Godot.app/Contents/MacOS/Godot` 替代 godot。当�
 | event | passEvent、signalEvent |
 | signal | noticeCli |
 
-terrain、detection 和 area 支持画布选区；object 支持单格放置与移动；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。character 支持单格放置、移动与行动参数；timer、角色、事件与信号都只编辑数据。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection / area 及 camera 各帧的范围外格子；character / object / camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
+terrain、detection 和 area 支持画布选区；object 支持单格放置与移动；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。character 支持单格放置、移动与行动参数；timer、事件与信号目前只编辑数据。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection / area 及 camera 各帧的范围外格子；character / object / camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
 
 ## 地形编辑
 
@@ -59,9 +59,17 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
 
-Action 按 up、down、left、right、wait、pick、destroy 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm，目前只保存选择，不运行动作或弹出输入界面。
+Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm，运行时 directInput 逐次输入，其他三种暂时原地等待并在 Output 提示。
 
-terrain、camera、object、character 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
+terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
+
+## 运行仿真
+
+点击窗口右上角「运行」或 Run 菜单开始，先提交输入和应用草稿；地图损坏、草稿错误或场景错误会在状态栏和 Output 说明原因。运行使用当前内存数据，允许未保存修改。
+
+右侧新增「运行」页签，轮到 directInput 角色时自动选中该角色并显示动作按钮、耗时、阵营、Quota、物品和上个动作结果；点击一个动作提交。移动在耗时结束时生效，被挡住或越界仍会转向并消耗时间；同时到期的动作按 Priority 结算。等待输入时冻结时间，其余时间每秒推进 4 tick。阶段 1 的 pick、destroy、jump 显示但禁用；角色不能被摧毁。
+
+「暂停」冻结时间并禁用输入，「运行」继续，「结束」返回编辑场景与原来的右侧页签。运行期间可选择、平移和缩放，可切回 Inspector / Script 查看初始只读数据；编辑、撤销 / 重做、增删对象、调整网格和增删地图被锁定。保存和导出仍写入编辑时的场景。切地图或关闭项目先停止；动作不会写回文档、历史或文件。运行没有快捷键、单步或调速。
 
 ## 物品、区域、camera、detection、jump 与删除对象
 
@@ -75,15 +83,15 @@ property 的自定义属性是有序文本键值列表，可添加、修改、�
 
 Inspector 的 detectionAction 列表显示每帧序号、tick 与格数，可新增、删除、上移、下移；至少 1 帧、最多 100 帧，持续 1–2147483647 tick。新帧追加到末尾，1 tick、空选区；tick 文本严格校验，旁边的加减按钮可按住连续调整，一个手势一个撤销步骤。点击帧行后工具栏切成选择与六种选区工具，默认涂选；再次点击同一行取消帧选择。排序时选择跟随帧，删除选中帧、切节点 / 地图或撤销移除该帧时清除选择。
 
-camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；只有当前选中帧显示检测选区，没有播放预览。隐藏 camera 或父层时标记与选区隐藏，移动和选区工具禁用。选择工具点击可见 camera 标记可选中对象。碰撞、摧毁及两个 eventTrigger 绑定会保存和导出，当前不执行仿真行为。
+camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；只有当前选中帧显示检测选区，没有播放预览。隐藏 camera 或父层时标记与选区隐藏，移动和选区工具禁用。选择工具点击可见 camera 标记可选中对象。碰撞参与角色的移动判断；摧毁和敌人进入 / 离开的两个 eventTrigger 绑定会保存和导出，其执行属于阶段 2。
 
-在 semantic 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
+在 semantic 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask 和敌人进入 / 离开时的两个 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
 
 在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。character、object、camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
 
 选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，QuotaCost 是 1–100 quota，默认 1。
 
-对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 5，项目版本为 5，导出版本为 4。
+对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 6，项目版本为 6，导出版本为 5。
 
 ## 门与事件链
 

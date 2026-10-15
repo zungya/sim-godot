@@ -12,6 +12,7 @@ editor/
 │   ├── scene/                    类型、不可变节点、文档、事务、规则、文本、导出
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
 │   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
+│   ├── sim/                      独立运行世界、精确调度、动作与角色事件
 │   ├── terrain/                  地形预设
 │   └── map/                      底图解码与校准计算
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
@@ -64,6 +65,8 @@ SceneOps 在事务上组合显隐、改名、创建对象、地形种类、格�
 | 待创建状态（类型、父节点、已点击格子） | EditorContext.placement，经 begin_placement / place_cell / cancel_placement 修改，不进入模型或历史 |
 | 当前格子目标 | EditorContext.cell_target() 从选择与登记属性派生，不持有数据副本 |
 | 当前工具 | EditorContext.tool |
+| 运行会话 / 暂停 / 节奏 | EditorContext.simulation（SimulationSession） |
+| 运行节点 / 意图 / 完成事件 | SimulationSession.kernel（Simulation） |
 | 历史与保存点 | DocumentSession.history / saved_state |
 | 文本草稿 | DocumentSession.drafts（SourceDrafts） |
 | 文件关联与磁盘原文 | DocumentSession.files / disk_texts |
@@ -145,7 +148,7 @@ NodeRefsEditor 使用静态行模板显示当前模型的有序引用，添加�
 
 KeyValuesEditor 与 SignalListEditor 使用相邻静态行模板，持有冻结模型引用、表单控件和界面展开状态；只在提交时生成候选数组，不保存用户数据副本。信号格式字段来自目标类型的 signal_payload 登记；PropertySpec 检查列表结构，SceneRules 按目标类型检查 payload。节点 / 地图切换在改变状态之前发出 commit_pending_requested，应用与保存同样先提交表单；清理行先断开焦点回调。展开状态不入模型，重排跟随行，重新选中节点时清空。
 
-ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy 不持有本地耗时。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
+ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy / jump 不持有本地耗时。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
 
 角色的 faction、vision 和 controller 参数保存在模型，图标从 facing 读取初始朝向。core/cells/CharacterVision 提供 document 入口、遮挡集合、纯可见格计算与整数穿格射线检查，不依赖 state / UI；只接受有效模型，不重复表单校验。候选为扇形与贴身感知的并集，地形遮挡依照[视野格式契约](scene_format.md#视野计算)。
 
@@ -157,4 +160,12 @@ EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦
 
 ProjectStorage 管理 sim-project / 5 私有项目目录，节点为 sim-node / 5。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 
-SceneExport 以 sim-scene / 4 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是后续仿真输入的唯一模型转换入口。
+SceneExport 以 sim-scene / 5 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
+
+## 仿真阶段 1
+
+[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖 Quota 1–5；先按 Priority 完成动作，再交出同一时刻的 waiting 列表。submit 只锁定意图和完成时间，advance_to 到决策边界停下；每个角色单独保存完成事件。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。
+
+[SimulationSession](../editor/state/simulation_session.gd) 只负责暂停、当前输入角色和每秒 4 tick 的墙钟节奏。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间或输入推进，simulation_input_requested 表示新的角色请求。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+
+InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态并提交意图，Inspector / 树 / Script 显示只读初始值。MapScene 的标记和视野从 simulation 取运行位置与朝向，颜色 / 显隐仍读编辑文档；常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。切地图 / 关闭项目先丢弃 simulation，运行数据不进入保存、导出、历史或 session.view。

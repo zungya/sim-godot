@@ -19,11 +19,14 @@ signal discard_project_requested
 @onready var tree_panel: SceneTreePanel = left_dock.tree_panel
 @onready var fs_panel: FileSystemPanel = left_dock.filesystem_panel
 @onready var inspector: InspectorPanel = inspector_dock.get_node("%InspectorPanel")
+@onready var simulation_panel: SimulationPanel = inspector_dock.get_node("%SimulationPanel")
 @onready var new_map_dialog: NewMapDialog = $NewMapDialog
 @onready var grid_init_window: GridInitWindow = $GridInitWindow
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
 @onready var export_dialog: FileDialog = $ExportDialog
+var _simulation_return_index := 0
+var _simulation_ui_active := false
 var _focus_mode := false
 var _export_initialized := false
 
@@ -44,6 +47,7 @@ func _ready() -> void:
 	viewport_workspace.validation_panel.bind(context)
 	tree_panel.bind(context)
 	inspector.bind(context)
+	simulation_panel.bind(context)
 	viewport_workspace.output_panel.bind(context)
 	status_bar.bind(context)
 	script_controller.setup(context, viewport_workspace.script_panel)
@@ -54,6 +58,10 @@ func _ready() -> void:
 func _wire() -> void:
 	context.canvas_requested.connect(viewport_workspace.show_2d)
 	context.placement_changed.connect(actions.refresh)
+	context.simulation_changed.connect(actions.refresh)
+	context.simulation_changed.connect(_update_simulation_dock)
+	context.simulation_input_requested.connect(func() -> void:
+		inspector_dock.set_current_index(inspector_dock.get_page_index(simulation_panel)))
 	viewport_workspace.workspace_mode_changed.connect(func(_script: bool) -> void: actions.refresh())
 	viewport_workspace.script_panel.reload_requested.connect(func() -> void: actions.trigger(&"project.revert"))
 	viewport_workspace.script_panel.save_requested.connect(func() -> void: actions.trigger(&"project.save"))
@@ -160,26 +168,31 @@ func _modal_open() -> bool:
 func _register_actions() -> void:
 	var project := func() -> bool: return not context.project_root.is_empty()
 	var normal := func() -> bool: return context.active != null and not context.active.is_broken()
+	var editable := func() -> bool: return normal.call() and context.can_edit()
+	var editable_project := func() -> bool: return project.call() and context.can_edit()
+	actions.add(&"simulation.run", context.start_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
+	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
+	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")
 	actions.add(&"project.save", project_controller.save, EditorActions.key_shortcut(KEY_S, true), &"global", project, Callable(), true, "Save Project")
-	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global", project, Callable(), false, "Revert Project to Saved")
-	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", project, Callable(), false, "New Map…")
-	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null, Callable(), false, "Delete Map…")
-	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", normal, Callable(), false, "Resize Grid…")
+	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global", editable_project, Callable(), false, "Revert Project to Saved")
+	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", editable_project, Callable(), false, "New Map…")
+	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null and context.can_edit(), Callable(), false, "Delete Map…")
+	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", editable, Callable(), false, "Resize Grid…")
 	actions.add(&"scene.export", _export_scene, EditorActions.key_shortcut(KEY_E, true), &"global", normal, Callable(), true, "Export Scene…")
 	actions.add(&"edit.undo", context.undo, EditorActions.key_shortcut(KEY_Z, true), &"global",
-		func() -> bool: return normal.call() and context.active.history.can_undo(), Callable(), false, "Undo")
+		func() -> bool: return editable.call() and context.active.history.can_undo(), Callable(), false, "Undo")
 	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",
-		func() -> bool: return normal.call() and context.active.history.can_redo(), Callable(), false, "Redo")
+		func() -> bool: return editable.call() and context.active.history.can_redo(), Callable(), false, "Redo")
 	actions.add(&"node.delete", context.delete_selected, EditorActions.key_shortcut(KEY_DELETE, false, false, [KEY_BACKSPACE]), &"global",
-		func() -> bool: return normal.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象")
+		func() -> bool: return editable.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象")
 	actions.add(&"view.toggle_grid", func() -> void: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
-		EditorActions.key_shortcut(KEY_G), &"canvas", normal, func() -> bool: return map_view.show_grid, false, "Show Grid")
+		EditorActions.key_shortcut(KEY_G), &"canvas", editable, func() -> bool: return map_view.show_grid, false, "Show Grid")
 	actions.add(&"view.toggle_coords", func() -> void: map_view.set_show_coords(not map_view.show_coords), EditorActions.key_shortcut(KEY_C), &"canvas",
 		normal, func() -> bool: return map_view.show_coords, false, "Show Coords")
 	actions.add(&"view.fit", map_view.reset_view, EditorActions.key_shortcut(KEY_HOME), &"canvas", normal, Callable(), false, "Fit Map to Viewport")
 	actions.add(&"view.zoom_in", map_view.zoom_step.bind(1.15), null, &"canvas", normal, Callable(), false, "Zoom In")
 	actions.add(&"view.zoom_out", map_view.zoom_step.bind(1.0 / 1.15), null, &"canvas", normal, Callable(), false, "Zoom Out")
-	actions.add(&"view.focus_mode", toggle_focus_mode, EditorActions.key_shortcut(KEY_TAB), &"global", project,
+	actions.add(&"view.focus_mode", toggle_focus_mode, EditorActions.key_shortcut(KEY_TAB), &"global", editable_project,
 		func() -> bool: return _focus_mode, false, "Distraction Free")
 	actions.add(&"view.fullscreen", window_controller.toggle_fullscreen, EditorActions.key_shortcut(KEY_F11), &"global", Callable(),
 		func() -> bool: return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN], true, "Fullscreen")
@@ -188,11 +201,25 @@ func _register_actions() -> void:
 	actions.add(&"mode.script", viewport_workspace.show_script, null, &"global", func() -> bool: return context.active != null,
 		func() -> bool: return viewport_workspace.is_script_active(), false, "Script")
 	actions.add(&"script.apply", script_controller.apply, EditorActions.key_shortcut(KEY_ENTER, true), &"script",
-		func() -> bool: return context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
+		func() -> bool: return context.can_edit() and context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
 	actions.add(&"script.discard", script_controller.discard, null, &"script",
-		func() -> bool: return context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
+		func() -> bool: return context.can_edit() and context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
 	actions.add(&"help.canvas", _show_canvas_help, null, &"global", Callable(), Callable(), false, "Shortcuts")
 	for id in CanvasTools.toolbar_ids():
 		actions.add(StringName("tool." + id), context.set_tool.bind(id), null, &"canvas",
-			func() -> bool: return normal.call() and CanvasTools.is_enabled_for(id, context.cell_target(), context.active.document),
+			func() -> bool: return normal.call() and (context.can_edit() or id == &"select") and CanvasTools.is_enabled_for(id, context.cell_target(), context.active.document),
 			func() -> bool: return context.tool == id, false, CanvasTools.title(id))
+
+func _update_simulation_dock() -> void:
+	var running := context.simulation != null
+	if running == _simulation_ui_active: return
+	_simulation_ui_active = running
+	if running:
+		if _focus_mode: toggle_focus_mode()
+		_simulation_return_index = inspector_dock.current_index
+		viewport_workspace.show_2d()
+		inspector_dock.set_page_enabled(simulation_panel, true)
+		inspector_dock.set_current_index(inspector_dock.get_page_index(simulation_panel))
+	else:
+		inspector_dock.set_page_enabled(simulation_panel, false)
+		inspector_dock.set_current_index(_simulation_return_index)

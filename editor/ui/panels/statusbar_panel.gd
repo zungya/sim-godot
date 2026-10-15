@@ -15,7 +15,7 @@ var _project_name := ""
 
 
 func _ready() -> void:
-	msg_timer.timeout.connect(func() -> void: msg_lbl.text = _idle_message)
+	msg_timer.timeout.connect(_refresh_simulation)
 
 func set_map_active(active: bool) -> void:
 	msg_timer.stop()
@@ -68,6 +68,8 @@ var _has_document := false
 func bind(context: EditorContext) -> void:
 	_context = context
 	context.notice.connect(flash)
+	context.simulation_changed.connect(_refresh_simulation)
+	context.simulation_updated.connect(_refresh_simulation)
 	context.tool_changed.connect(func(tool: StringName) -> void: set_tool_name(CanvasTools.title(tool)))
 	context.project_changed.connect(_refresh_project)
 	context.documents_changed.connect(_refresh_document)
@@ -89,3 +91,7 @@ func _refresh_project() -> void:
 	_has_document = _context.active != null
 	set_map_active(_has_document)
 	_refresh_document()
+
+func _refresh_simulation() -> void:
+	msg_timer.stop()
+	msg_lbl.text = _idle_message if _context.simulation == null else _context.simulation.status()

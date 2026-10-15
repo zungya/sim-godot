@@ -3,6 +3,8 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/dock_tabs.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://editor/ui/panels/inspector_panel.tscn" id="2"]
 
+[ext_resource type="PackedScene" path="res://editor/ui/panels/simulation_panel.tscn" id="simulation"]
+
 [node name="InspectorDock" instance=ExtResource("1")]
 custom_minimum_size = Vector2(276, 0)
 layout_mode = 2
@@ -33,3 +35,7 @@ current_tab = 0
 tab_count = 2
 tab_0/title = "Inspector"
 tab_1/title = "Node"
+
+[node name="SimulationPanel" parent="Body" instance=ExtResource("simulation")]
+unique_name_in_owner = true
+layout_mode = 2

@@ -107,13 +107,20 @@ func vision_cells() -> Dictionary:
 	if document == null or view.context == null or selected.is_empty(): return {}
 	var character := document.node(selected)
 	if character == null or character.type != &"character" or not document.is_visible(selected): return {}
+	if view.context.simulation != null:
+		var cells := view.context.simulation.kernel.vision_cells(selected)
+		if cells != _vision_cells:
+			_vision_inputs.clear()
+			_vision_cells = cells
+			_vision_geometry = CellGeometry.build(cells)
+		return _vision_cells
 	var blocked := CharacterVision.blocking_cells(document, character.props.collision_layer)
 	var inputs: Array = [document.grid_size(), character.props.position, character.props.facing,
 		character.props.vision_range, character.props.vision_angle, character.props.awareness_range,
 		character.props.collision_layer, blocked]
 	if inputs != _vision_inputs:
 		_vision_inputs = inputs
-		_vision_cells = CharacterVision.compute(document.grid_size(), character, blocked)
+		_vision_cells = CharacterVision.compute(document.grid_size(), character.props.position, character.props.facing, character.props.vision_range, character.props.vision_angle, character.props.awareness_range, blocked)
 		_vision_geometry = CellGeometry.build(_vision_cells)
 	return _vision_cells
 
@@ -188,7 +195,13 @@ func visible_markers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id in document.ids():
 		if not document.is_visible(id): continue
-		result.append_array(CellMarkers.for_node(document.node(id)))
+		var markers := CellMarkers.for_node(document.node(id))
+		if view.context != null and view.context.simulation != null and document.node(id).type == &"character":
+			var props := view.context.simulation.kernel.properties(id)
+			for marker in markers:
+				marker.cell = props.position
+				marker.facing = props.facing
+		result.append_array(markers)
 	return result
 
 func marker_at(cell: Vector2i, node_id := "") -> Dictionary:

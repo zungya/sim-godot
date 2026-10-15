@@ -2,9 +2,9 @@
 class_name ProjectStorage extends RefCounted
 
 const FORMAT := "sim-project"
-const VERSION := 5
+const VERSION := 6
 const MANIFEST := "project.sim.json"
-const EMPTY_FINGERPRINT := "sim-project:v5:manifest-missing"
+const EMPTY_FINGERPRINT := "sim-project:v6:manifest-missing"
 static var _uid_pattern := RegEx.create_from_string("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
 class FileRead extends RefCounted:

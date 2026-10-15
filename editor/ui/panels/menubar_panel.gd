@@ -14,6 +14,9 @@ const WINDOW_PRESETS := [Vector2i(1280, 720), Vector2i(1440, 900), Vector2i(1024
 @onready var script_tab: Button = $HBox/WorkspaceBox/ScriptTab
 @onready var _window_menu: PopupMenu = $HBox/Menus/View/WindowMode
 @onready var _size_menu: PopupMenu = $HBox/Menus/View/WindowSize
+@onready var run_button: Button = $HBox/RunBtn
+@onready var pause_button: Button = $HBox/PauseBtn
+@onready var stop_button: Button = $HBox/StopBtn
 var _actions: EditorActions
 var _entries: Array[Dictionary] = []
 
@@ -36,6 +39,8 @@ func _ready() -> void:
 			if id != null: _actions.trigger(id))
 	edit_tab.pressed.connect(func() -> void: _actions.trigger(&"mode.canvas"))
 	script_tab.pressed.connect(func() -> void: _actions.trigger(&"mode.script"))
+	for entry in [[run_button, &"simulation.run"], [pause_button, &"simulation.pause"], [stop_button, &"simulation.stop"]]:
+		entry[0].pressed.connect(func() -> void: _actions.trigger(entry[1]))
 	set_window_mode(get_window().mode)
 
 func bind(actions: EditorActions) -> void:
@@ -44,6 +49,9 @@ func bind(actions: EditorActions) -> void:
 	_refresh()
 
 func _refresh() -> void:
+	for entry in [[run_button, &"simulation.run"], [pause_button, &"simulation.pause"], [stop_button, &"simulation.stop"]]:
+		entry[0].disabled = not _actions.is_enabled(entry[1])
+		entry[0].tooltip_text = _actions.title(entry[1])
 	for entry in _entries:
 		var popup: PopupMenu = entry.popup
 		# Application registers later than Workspace.

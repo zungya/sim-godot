@@ -40,6 +40,7 @@ func bind(context: EditorContext) -> void:
 	_context = context
 	context.project_changed.connect(_update_tabs)
 	context.documents_changed.connect(_update_tabs)
+	context.simulation_changed.connect(_update_tabs)
 	context.active_document_changed.connect(_update_tabs)
 	context.source_requested.connect(func(_line: int) -> void: show_script())
 	context.output_requested.connect(show_output)
@@ -64,7 +65,7 @@ func _update_tabs() -> void:
 		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
 	map_tabs.add_tab("+")
 	map_tabs.set_tab_tooltip(_context.documents.size(), "创建新地图")
-	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty())
+	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty() or not _context.can_edit())
 	map_tabs.current_tab = _context.documents.find(_context.active)
 	map_tabs.set_block_signals(false)
 	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)

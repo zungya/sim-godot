@@ -68,6 +68,10 @@ func _process(dt: float) -> void:
 func bind(editor_context: EditorContext) -> void:
 	context = editor_context
 	context.active_document_changed.connect(_bind_document)
+	context.simulation_changed.connect(func() -> void:
+		cancel_gestures()
+		_redraw_all())
+	context.simulation_updated.connect(_redraw_all)
 	context.selection_changed.connect(func(_id: String) -> void:
 		cancel_gestures()
 		refresh_hint())
@@ -134,6 +138,7 @@ func refresh_grid() -> void:
 	_redraw_all()
 
 func set_tool(value: CanvasTool) -> void:
+	if context != null and not context.can_edit() and value.id != &"select": return
 	tool.cancel()
 	tool = value
 	tool.view = self

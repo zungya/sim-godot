@@ -38,6 +38,9 @@ func bind(context: EditorContext) -> void:
 func _refresh() -> void:
 	var node := _context.selected_node()
 	var available := CanvasTools.available_for(_context.cell_target())
+	if not _context.can_edit():
+		available.clear()
+		available.append(&"select")
 	for id in tool_buttons:
 		var action := StringName("tool." + id)
 		tool_buttons[id].visible = id in available

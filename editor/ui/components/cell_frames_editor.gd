@@ -18,6 +18,8 @@ func _ready() -> void:
 func bind(context: EditorContext, id: String) -> void:
 	_context = context
 	var frames: Array = context.active.document.node(id).props.detection_action
+	var locked := not context.can_edit()
+	if locked: _finish_step()
 	if $Rows.get_child_count() != frames.size():
 		clear_binding()
 		for index in frames.size():
@@ -42,15 +44,17 @@ func bind(context: EditorContext, id: String) -> void:
 			row.get_node("Controls/Delete").pressed.connect(func() -> void: _context.remove_frame(index))
 	for index in frames.size():
 		var row := $Rows.get_child(index)
+		row.get_node("Select").disabled = locked
+		row.get_node("Controls/Ticks").editable = not locked
 		row.get_node("Select").text = "帧 %d · %d 格" % [index + 1, frames[index].cells.size()]
 		row.get_node("Select").set_pressed_no_signal(context.active.selected_frame == index)
 		row.get_node("Controls/Ticks").text = str(frames[index].ticks)
-		row.get_node("Controls/TickDown").disabled = frames[index].ticks == 1
-		row.get_node("Controls/TickUp").disabled = frames[index].ticks == 2147483647
-		row.get_node("Controls/Up").disabled = index == 0
-		row.get_node("Controls/Down").disabled = index == frames.size() - 1
-		row.get_node("Controls/Delete").disabled = frames.size() == 1
-	$Add.disabled = frames.size() == 100
+		row.get_node("Controls/TickDown").disabled = locked or frames[index].ticks == 1
+		row.get_node("Controls/TickUp").disabled = locked or frames[index].ticks == 2147483647
+		row.get_node("Controls/Up").disabled = locked or index == 0
+		row.get_node("Controls/Down").disabled = locked or index == frames.size() - 1
+		row.get_node("Controls/Delete").disabled = locked or frames.size() == 1
+	$Add.disabled = locked or frames.size() == 100
 
 func clear_binding() -> void:
 	_finish_step()

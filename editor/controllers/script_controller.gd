@@ -23,6 +23,7 @@ func setup(context: EditorContext, script_panel: NodeScriptPanel) -> void:
 		_refresh())
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	context.project_saved.connect(_refresh)
+	context.simulation_changed.connect(_refresh)
 	context.documents_changed.connect(_refresh_actions)
 	context.actions.state_changed.connect(_refresh_actions)
 	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
@@ -54,10 +55,15 @@ func _refresh() -> void:
 	_refresh_actions()
 
 func _refresh_actions() -> void:
+	_panel.set_read_only(not _context.can_edit())
+	_panel.reload_button.disabled = not _context.actions.is_enabled(&"project.revert")
 	if _context.active == null: return
 	_panel.set_draft_actions(_context.actions.is_enabled(&"script.apply"), _context.actions.is_enabled(&"script.discard"))
 
 func _edited(text: String) -> void:
+	if not _context.can_edit():
+		_refresh()
+		return
 	var session := _context.active
 	var id := session.selection
 	var canonical: String = session.disk_texts[id] if session.is_broken() else NodeCodec.text(session.document.node(id))
@@ -83,6 +89,9 @@ func apply() -> void:
 	_refresh()
 
 func discard() -> void:
+	if not _context.can_edit():
+		_context.locked_error()
+		return
 	var session := _context.active
 	session.history.seal()
 	session.drafts.remove(session.selection)

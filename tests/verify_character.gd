@@ -68,8 +68,8 @@ func _fields(f: UIFixture, id: String) -> void:
 	check(inspector.row_for("faction").options.get_item_text(0) == "红方" and inspector.row_for("faction").options.get_item_text(1) == "蓝方", "Faction labels are red and blue teams")
 	await _option(f, inspector.row_for("faction").options, 1)
 	check(f.context.selected_node().props.faction == "blue", "Faction selection stores the registered enum")
-	for field in ["destroy_quota_cost", "vision_range", "vision_angle", "awareness_range", "quota"]:
-		# Filtering opens the relevant group, including collapsed destory.
+	for field in ["vision_range", "vision_angle", "awareness_range", "quota"]:
+		# Filtering opens the relevant registered group.
 		await f.type_text(inspector.filter_edit, field)
 		var row := inspector.row_for(field)
 		var original := f.context.selected_node()
@@ -89,7 +89,7 @@ func _fields(f: UIFixture, id: String) -> void:
 	await f.type_text(inspector.filter_edit, "actions")
 	check(_actions(f).get_node("Rows").get_child_count() == 5 and _ar(f, 4).get_node("Remove").disabled, "Default Action contains five directions/wait and wait cannot be removed")
 	await f.click(_actions(f).add_button)
-	check(_actions(f).menu.item_count == 2 and _actions(f).menu.get_item_metadata(0) == "pick" and _actions(f).menu.get_item_metadata(1) == "destroy", "Action Add only lists unused fixed actions")
+	check(_actions(f).menu.item_count == 3 and _actions(f).menu.get_item_metadata(0) == "pick" and _actions(f).menu.get_item_metadata(1) == "destroy", "Action Add only lists unused fixed actions")
 	await f.menu_pick(_actions(f).menu, 1)
 	check(f.context.selected_node().props.actions.back() == {"name": "destroy"} and _ar(f, 5).get_node("TargetCost").visible and not _ar(f, 5).get_node("Quota").visible, "Destroy has no local quota and displays target-owned cost")
 	f.context.undo()
@@ -97,7 +97,10 @@ func _fields(f: UIFixture, id: String) -> void:
 	f.context.redo()
 	await f.click(_actions(f).add_button)
 	await f.menu_pick(_actions(f).menu, 0)
-	check(f.context.selected_node().props.actions[5] == {"name": "pick", "quota": 1} and _actions(f).add_button.disabled, "Pick inserts before destroy in fixed order and exhausts the menu")
+	check(f.context.selected_node().props.actions[5] == {"name": "pick", "quota": 1} and not _actions(f).add_button.disabled, "Pick inserts before destroy in fixed order")
+	await f.click(_actions(f).add_button)
+	await f.menu_pick(_actions(f).menu, 0)
+	check(f.context.selected_node().props.actions.back() == {"name": "jump"} and _ar(f, 7).get_node("TargetCost").text == "由 jump 决定" and not _ar(f, 7).get_node("Quota").visible and _actions(f).add_button.disabled, "Jump is last, has target-owned cost and exhausts the Add menu")
 	var original := f.context.selected_node()
 	var state := f.context.active.history.state_id()
 	for invalid in ["0", "101", "1.5", "true", "wrong"]:

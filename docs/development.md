@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v5，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v6，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -68,7 +68,7 @@ action_list 限定在 PropertySpec.ACTION_NAMES，编码与解码均规范为固
 
 ## 角色视野
 
-[CharacterVision](../editor/core/cells/character_vision.gd) 只读有效模型：cells(document, id) 组合遮挡格与 compute(size, character, blocked)，line_visible 使用整数穿格与旁格检查；不要用填充、显隐、相机或 UI 路径判断遮挡。规则见[视野计算](scene_format.md#视野计算)。修改算法时覆盖距离 / 角度边界、全向、贴身感知、墙后、关门、对角闭缝 / 单角擦过、端点对称与边缘。
+[CharacterVision](../editor/core/cells/character_vision.gd) 的 compute 使用纯数值；编辑器包装接口只读有效模型：cells(document, id) 组合遮挡格与 compute(size, origin, facing, distance, angle, awareness, blocked)，line_visible 使用整数穿格与旁格检查；不要用填充、显隐、相机或 UI 路径判断遮挡。规则见[视野计算](scene_format.md#视野计算)。修改算法时覆盖距离 / 角度边界、全向、贴身感知、墙后、关门、对角闭缝 / 单角擦过、端点对称与边缘。
 
 MapScene.vision_cells 是派生缓存的公共只读入口；比较网格、角色相关字段与实际遮挡集合，仅在输入变化时重算格集合及轮廓。测试用返回字典身份检查复用，用真实画布输入 / 像素检查重绘；不用生产计数器或访问私有缓存。颜色 / 不透明度 / 阵营 / 控制参数、平移缩放不触发视野重算。视野不登记为 CellTarget，不允许笔划修改，也不保存到 session.view。
 
@@ -142,3 +142,11 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 ```
 
 可选 --app、--project=绝对路径、--new-map-dialog、--create-dialog、--image=绝对路径、--measure=x1,y1,x2,y2、--real-length=米、--cell-length=米、--image-offset=x,y、--commit-grid、--size=宽x高、--focus。这些是人工工具参数，图像路径和测量坐标属于调用者输入；不要对仓库示例项目保存测试数据。
+
+## 仿真开发与验证
+
+内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 范围固定为 1–5，每 tick 60 单位的整数时间覆盖全部机会；新增 Quota 范围时必须同时审视精确时间表示。提交动作只记录意图，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
+
+运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。新阶段沿用整数 camera / timer → Priority 动作逐个完成 → 全部请求的顺序，在对应步骤接入规则。
+
+局部执行 `./tools/verify.sh --native simulation simulation_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。交付运行全套 `./tools/verify.sh --native`。阶段 1 的 pick / destroy / jump 保持禁用，camera / detection / timer / event 行为等待阶段 2。

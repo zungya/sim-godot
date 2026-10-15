@@ -16,6 +16,9 @@ signal source_requested(line: int)
 signal output_requested
 signal canvas_requested
 signal placement_changed
+signal simulation_changed
+signal simulation_updated
+signal simulation_input_requested
 signal frame_selection_changed
 
 class Placement extends RefCounted:
@@ -28,6 +31,7 @@ class DraftValidation extends RefCounted:
 	var transaction: SceneTransaction
 	var diagnostics: Array[Diagnostic] = []
 
+var simulation: SimulationSession
 var project_root: String
 var documents: Array[DocumentSession] = []
 var active: DocumentSession
@@ -39,6 +43,7 @@ var placement: Placement
 var _saved_order := PackedStringArray()
 
 func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
+	stop_simulation()
 	cancel_placement()
 	project_root = root
 	documents = sessions.duplicate()
@@ -53,6 +58,7 @@ func open_project(root: String, sessions: Array[DocumentSession], current_uid: S
 	selection_changed.emit(selected_id())
 
 func close_project() -> void:
+	stop_simulation()
 	cancel_placement()
 	project_root = ""
 	documents.clear()
@@ -67,11 +73,17 @@ func close_project() -> void:
 	selection_changed.emit("")
 
 func add_document(session: DocumentSession) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	documents.append(session)
 	documents_changed.emit()
 	activate(session)
 
 func remove_document(session: DocumentSession) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	var index := documents.find(session)
 	documents.remove_at(index)
 	diagnostics.set_channel("scene:" + session.uid, [])
@@ -82,6 +94,9 @@ func remove_document(session: DocumentSession) -> void:
 	documents_changed.emit()
 
 func move_document(session: DocumentSession, index: int) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	var previous := documents.find(session)
 	if previous == index: return
 	documents.remove_at(previous)
@@ -89,6 +104,7 @@ func move_document(session: DocumentSession, index: int) -> void:
 	documents_changed.emit()
 
 func activate(session: DocumentSession) -> void:
+	if active != session: stop_simulation()
 	if active != null and active != session: commit_pending_requested.emit()
 	cancel_placement()
 	if active != null: active.history.seal()
@@ -141,6 +157,7 @@ func cell_target() -> CellTarget:
 	return CellTarget.for_node(node)
 
 func set_tool(value: StringName) -> void:
+	if not can_edit() and value != &"select": return
 	cancel_placement()
 	if active != null: active.history.seal()
 	if tool == value: return
@@ -151,6 +168,7 @@ func edit(label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
 	return edit_in(active, label, build, merge_key)
 
 func edit_in(session: DocumentSession, label: String, build: Callable, merge_key := "") -> Array[Diagnostic]:
+	if not can_edit(): return locked_error()
 	cancel_placement()
 	var tx := SceneTransaction.new(session.document, label)
 	build.call(tx)
@@ -182,6 +200,10 @@ func validate_drafts(session: DocumentSession) -> Array[Diagnostic]:
 	return errors
 
 func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
+	if not can_edit():
+		if not session.drafts.is_empty(): return locked_error()
+		var empty: Array[Diagnostic] = []
+		return empty
 	cancel_placement()
 	session.history.seal()
 	if session.drafts.is_empty(): return []
@@ -194,15 +216,16 @@ func apply_drafts(session: DocumentSession) -> Array[Diagnostic]:
 		session.history.clear()
 		session.saved_state = -1
 		session.drafts.clear()
-		diagnostics.set_channel("draft:" + session.uid, [])
-		diagnostics.set_channel("load:" + session.uid, repaired.warnings)
 		var image_error := basemaps.load(project_root, session.document)
 		var image_errors: Array[Diagnostic] = []
 		if image_error != null: image_errors.append(image_error)
-		diagnostics.set_channel("scene:" + session.uid, image_errors)
 		var restored := _restore_selection(session)
+		# Rebind source-only views before diagnostics ask them to refresh valid model rows.
 		document_replaced.emit(session)
 		if restored and active == session: selection_changed.emit(session.selection)
+		diagnostics.set_channel("draft:" + session.uid, [])
+		diagnostics.set_channel("load:" + session.uid, repaired.warnings)
+		diagnostics.set_channel("scene:" + session.uid, image_errors)
 		documents_changed.emit()
 		return []
 	var validation := _draft_transaction(session)
@@ -223,6 +246,9 @@ func redo() -> void:
 	_travel_history(false)
 
 func _travel_history(reverted: bool) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	cancel_placement()
 	if active == null or active.is_broken(): return
 	var change := active.history.next_undo() if reverted else active.history.next_redo()
@@ -336,6 +362,9 @@ func _decode_repair(session: DocumentSession) -> NodeCodec.SceneDecodeResult:
 	return NodeCodec.decode_scene(session.uid, sources, files)
 
 func begin_placement(parent: String, type: StringName) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	canvas_requested.emit()
 	cancel_placement()
 	var pending := Placement.new()
@@ -352,6 +381,9 @@ func cancel_placement() -> void:
 	placement_changed.emit()
 
 func place_cell(cell: Vector2i) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	if not CellShapes.contains(active.document.grid_size(), cell): return
 	var pending := placement
 	var points: Array[Vector2i] = pending.points.duplicate()
@@ -380,6 +412,9 @@ func reject_form(id: String, property: String, code: String, message: String) ->
 	_reject([issue])
 
 func select_frame(index: int) -> void:
+	if not can_edit():
+		locked_error()
+		return
 	cancel_placement()
 	active.history.seal()
 	if active.selected_frame == index: return
@@ -405,3 +440,75 @@ func move_frame(index: int, destination: int) -> void:
 
 func set_frame_ticks(index: int, ticks: Variant) -> void:
 	edit("修改动画帧持续 tick", SceneOps.frame_ticks.bind(selected_id(), "detection_action", index, ticks), selected_id() + ":detection_action")
+
+func can_edit() -> bool:
+	return simulation == null
+
+func locked_error() -> Array[Diagnostic]:
+	var errors: Array[Diagnostic] = [Diagnostic.create("SIMULATION_RUNNING", "运行期间不能修改场景，请先结束运行。")]
+	_reject(errors)
+	return errors
+
+func start_simulation() -> void:
+	if simulation != null:
+		simulation.paused = false
+		simulation_changed.emit()
+		return
+	commit_pending_requested.emit()
+	if active == null or active.is_broken():
+		_simulation_failure("请先打开未损坏的地图。")
+		return
+	for session in documents:
+		var errors := apply_drafts(session)
+		if not errors.is_empty():
+			_simulation_failure(errors[0].message)
+			return
+	for issue in diagnostics.for_scene(active.uid):
+		if issue.severity == &"error":
+			_simulation_failure(issue.message)
+			return
+	cancel_placement()
+	set_tool(&"select")
+	active.selected_frame = -1
+	simulation = SimulationSession.new(SceneExport.encode(active.document))
+	for id in simulation.kernel.actors:
+		var props := simulation.kernel.properties(id)
+		if props.controller != "directInput": log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
+	simulation_changed.emit()
+	_request_simulation_input()
+
+func _simulation_failure(message: String) -> void:
+	message = "无法运行：" + message
+	notice.emit(message)
+	log_message.emit(message, &"error")
+	output_requested.emit()
+
+func pause_simulation() -> void:
+	if simulation == null: return
+	simulation.paused = true
+	simulation_changed.emit()
+
+func stop_simulation() -> void:
+	if simulation == null: return
+	simulation = null
+	simulation_changed.emit()
+
+func submit_simulation_action(action: String) -> bool:
+	if simulation == null or not simulation.submit(action): return false
+	simulation_updated.emit()
+	_request_simulation_input()
+	return true
+
+func _process(delta: float) -> void:
+	if simulation == null: return
+	var previous := simulation.kernel.time
+	var actor := simulation.current_actor()
+	simulation.advance(delta)
+	if previous != simulation.kernel.time: simulation_updated.emit()
+	if actor != simulation.current_actor(): _request_simulation_input()
+
+func _request_simulation_input() -> void:
+	var actor := simulation.current_actor()
+	if actor.is_empty(): return
+	select(actor)
+	simulation_input_requested.emit()

@@ -88,12 +88,12 @@ func configure(property: PropertySpec) -> void:
 		for value in property.options: options.add_item(property.option_labels.get(value, value))
 	_binding = false
 
-func bind_value(node: SceneNode, document: SceneDocument) -> void:
+func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> void:
 	_node = node
 	_document = document
 	_binding = true
 	var value: Variant = node.props[spec.name]
-	var enabled: bool = spec.requires.is_empty() or not node.props[spec.requires].is_empty()
+	var enabled: bool = writable and (spec.requires.is_empty() or not node.props[spec.requires].is_empty())
 	integer_edit.editable = enabled
 	text_edit.editable = enabled
 	check_box.disabled = not enabled

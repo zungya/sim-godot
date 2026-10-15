@@ -15,14 +15,10 @@ static func blocking_cells(document: SceneDocument, layer: int) -> Dictionary[Ve
 
 static func cells(document: SceneDocument, character_id: String) -> Dictionary[Vector2i, bool]:
 	var character := document.node(character_id)
-	return compute(document.grid_size(), character, blocking_cells(document, character.props.collision_layer))
+	return compute(document.grid_size(), character.props.position, character.props.facing, character.props.vision_range, character.props.vision_angle, character.props.awareness_range, blocking_cells(document, character.props.collision_layer))
 
-static func compute(size: Vector2i, character: SceneNode, blocked: Dictionary) -> Dictionary[Vector2i, bool]:
-	var origin: Vector2i = character.props.position
-	var distance: int = character.props.vision_range
-	var awareness: int = character.props.awareness_range
-	var angle: int = character.props.vision_angle
-	var direction: Vector2i = DIRECTIONS[character.props.facing]
+static func compute(size: Vector2i, origin: Vector2i, facing: String, distance: int, angle: int, awareness: int, blocked: Dictionary) -> Dictionary[Vector2i, bool]:
+	var direction: Vector2i = DIRECTIONS[facing]
 	var cosine := cos(deg_to_rad(angle * 0.5 + ANGLE_EPSILON_DEGREES))
 	var extent := maxi(distance, awareness)
 	var result: Dictionary[Vector2i, bool] = {}

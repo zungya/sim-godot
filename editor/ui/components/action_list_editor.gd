@@ -22,7 +22,7 @@ func _ready() -> void:
 	menu.id_pressed.connect(func(index: int) -> void:
 		var name: String = menu.get_item_metadata(menu.get_item_index(index))
 		var candidate: Array = _node.props[_spec.name].duplicate(true)
-		candidate.append({"name": name} if name == "destroy" else {"name": name, "quota": 1})
+		candidate.append({"name": name} if name in ["destroy", "jump"] else {"name": name, "quota": 1})
 		_emit(candidate))
 
 func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
@@ -45,13 +45,14 @@ func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
 	for index in values.size():
 		var row := $Rows.get_child(index)
 		var action: Dictionary = values[index]
-		var target_cost: bool = action.name == "destroy"
+		var target_cost: bool = action.name in ["destroy", "jump"]
 		row.get_node("Name").text = action.name
 		row.get_node("Quota").visible = not target_cost
 		row.get_node("Quota").editable = enabled and not target_cost
 		if not target_cost: row.get_node("Quota").text = str(action.quota)
 		row.get_node("Unit").visible = not target_cost
 		row.get_node("TargetCost").visible = target_cost
+		row.get_node("TargetCost").text = "由 jump 决定" if action.name == "jump" else "由目标决定"
 		row.get_node("Remove").disabled = not enabled or action.name == "wait"
 	add_button.disabled = not enabled or _available().is_empty()
 

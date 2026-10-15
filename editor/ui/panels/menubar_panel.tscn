@@ -122,10 +122,14 @@ item_3/text = "21:9   ·   1680 × 720"
 item_3/id = 3
 
 [node name="Run" type="PopupMenu" parent="HBox/Menus"]
-item_count = 1
-item_0/text = "Test Run"
+metadata/actions = {1: &"simulation.run", 2: &"simulation.pause", 3: &"simulation.stop"}
+item_count = 3
+item_0/text = "运行 / 继续"
 item_0/id = 1
-item_0/disabled = true
+item_1/text = "暂停"
+item_1/id = 2
+item_2/text = "结束"
+item_2/id = 3
 
 [node name="Help" type="PopupMenu" parent="HBox/Menus"]
 metadata/actions = {1: &"help.canvas"}

@@ -28,11 +28,14 @@ func bind(context: EditorContext) -> void:
 		elif _node != null:
 			_summary()
 			for row: InspectorPropertyRow in _rows.values():
-				if row.spec.kind == &"node_ref" and _node.props[row.spec.name] in edit.changed_ids(): row.bind_value(_node, _session.document)
-				elif row.spec.unique or row.spec.kind in [&"node_refs", &"signal_list"]: row.bind_value(_node, _session.document))
+				if row.spec.kind == &"node_ref" and _node.props[row.spec.name] in edit.changed_ids(): row.bind_value(_node, _session.document, _context.can_edit())
+				elif row.spec.unique or row.spec.kind in [&"node_refs", &"signal_list"]: row.bind_value(_node, _session.document, _context.can_edit()))
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_selection())
 	context.frame_selection_changed.connect(_bind_values)
+	context.simulation_changed.connect(func() -> void:
+		for row: InspectorPropertyRow in _rows.values(): row.close_popups()
+		_bind_values())
 	context.documents_changed.connect(_status)
 	context.diagnostics.changed.connect(_status)
 	context.edit_rejected.connect(func(_issues: Array[Diagnostic]) -> void: _bind_values())
@@ -122,7 +125,7 @@ func _bind_values() -> void:
 	_node = _context.selected_node()
 	if _node == null: return
 	for row: InspectorPropertyRow in _rows.values():
-		row.bind_value(_node, _session.document)
+		row.bind_value(_node, _session.document, _context.can_edit())
 		if row.spec.kind == &"cell_frames": row.frames_editor.bind(_context, _node.id)
 	$ObjectRow/ObjectName.text = _node.props.name if NodeTypes.has_prop(_node.type, "name") else _node.id
 	$Scroll/Form/NoKind.visible = _node.type == &"terrain" and _node.props.kind.is_empty()

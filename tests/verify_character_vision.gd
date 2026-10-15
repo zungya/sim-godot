@@ -16,27 +16,27 @@ func _character(position := Vector2i(5, 5), facing := "up", distance := 5, angle
 func _candidates() -> void:
 	var size := Vector2i(11, 11)
 	var node := _character(Vector2i(5, 5), "up", 5, 90)
-	var cells := CharacterVision.compute(size, node, {})
+	var cells := CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 	check(cells.has(Vector2i(5, 5)) and cells.has(Vector2i(5, 0)) and cells.has(Vector2i(2, 2)) and cells.has(Vector2i(8, 2)) and not cells.has(Vector2i(1, 1)) and not cells.has(Vector2i(9, 2)) and not cells.has(Vector2i(5, 6)), "Cone includes origin, range and angle edges but rejects distant/outside/behind cells")
 	for facing in CharacterVision.DIRECTIONS:
 		node = _character(Vector2i(5, 5), facing, 3, 1)
 		var direction: Vector2i = CharacterVision.DIRECTIONS[facing]
-		cells = CharacterVision.compute(size, node, {})
+		cells = CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 		check(cells.size() == 4 and cells.has(node.props.position + direction * 3), "Narrow cone follows cardinal facing: " + facing)
 	for angle in [89, 90, 91, 179, 180, 181, 269, 270, 271, 359, 360]:
 		node = _character(Vector2i(5, 5), "up", 5, angle)
-		cells = CharacterVision.compute(size, node, {})
+		cells = CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 		check(cells.has(Vector2i(6, 4)) == (angle >= 90) and cells.has(Vector2i(6, 5)) == (angle >= 180) and cells.has(Vector2i(6, 6)) == (angle >= 270) and cells.has(Vector2i(5, 6)) == (angle == 360), "Angle boundaries include exact diagonal, side and rear: %d" % angle)
 	node = _character(Vector2i(5, 5), "up", 1, 1, 2)
-	cells = CharacterVision.compute(size, node, {})
+	cells = CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 	check(cells.size() == 25 and cells.has(Vector2i(3, 7)) and not cells.has(Vector2i(5, 2)), "Awareness uses Chebyshev rings, includes diagonals/behind, and may exceed cone distance")
 	node.props.awareness_range = 0
-	check(CharacterVision.compute(size, node, {}).size() == 2, "Zero awareness leaves only origin and narrow cone")
+	check(CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {}).size() == 2, "Zero awareness leaves only origin and narrow cone")
 	node = _character(Vector2i.ZERO, "down", 30, 360, 5)
-	cells = CharacterVision.compute(Vector2i(4, 3), node, {})
+	cells = CharacterVision.compute(Vector2i(4, 3), node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 	check(cells.size() == 12 and cells.is_read_only(), "Vision clips to the grid and returns a read-only result")
 	node = _character(Vector2i(5, 5), "up", 5, 360)
-	cells = CharacterVision.compute(size, node, {})
+	cells = CharacterVision.compute(size, node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {})
 	check(cells.has(Vector2i(8, 9)) and not cells.has(Vector2i(9, 9)), "Full vision uses center-to-center Euclidean radius rather than a square")
 
 func _lines() -> void:
@@ -50,7 +50,7 @@ func _lines() -> void:
 	check(not CharacterVision.line_visible(Vector2i.ZERO, Vector2i(4, 4), {Vector2i(2, 2): true}), "A diagonal blocker interior occludes a longer ray")
 	check(not CharacterVision.line_visible(Vector2i.ZERO, Vector2i(3, 1), {Vector2i(2, 0): true, Vector2i(1, 1): true}), "Non-45-degree rays also detect exact corner ties")
 	var node := _character(Vector2i.ZERO, "right", 5, 90, 2)
-	var cells := CharacterVision.compute(Vector2i(6, 6), node, {Vector2i(1, 0): true, Vector2i(0, 1): true})
+	var cells := CharacterVision.compute(Vector2i(6, 6), node.props.position, node.props.facing, node.props.vision_range, node.props.vision_angle, node.props.awareness_range, {Vector2i(1, 0): true, Vector2i(0, 1): true})
 	check(cells.has(Vector2i(1, 0)) and cells.has(Vector2i(0, 1)) and not cells.has(Vector2i.ONE), "Awareness candidates obey the same corner occlusion")
 
 # Independent oracle: clip the segment against open blocker rectangles, then inspect grid vertices.

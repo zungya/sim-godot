@@ -142,6 +142,12 @@ func _repair_and_validation(f: UIFixture) -> void:
 	await f.click(panel.apply_button)
 	check(not broken.is_broken() and f.snapshot(broken.document) == expected and broken.is_dirty() and not broken.history.can_undo()
 		and broken.drafts.is_empty() and f.workspace.map_view.texture != null, "Apply decodes all repair drafts together, restores exact data and starts an unsaved document with empty history")
+	var missing_buttons := PackedStringArray()
+	for id in broken.document.ids():
+		if not broken.document.supports_visibility(id): continue
+		var row := f.row(id)
+		if row.get_button_by_id(0, SceneTreePanel.VISIBILITY_BUTTON) < 0 or row.get_button_by_id(0, SceneTreePanel.SCRIPT_BUTTON) < 0: missing_buttons.append(id)
+	check(missing_buttons.is_empty(), "Repair replaces source-only tree rows with visibility and Script buttons before diagnostic refresh: " + str(missing_buttons))
 	check(not f.workspace.toolbar.tool_buttons.terrain_brush.disabled and viewport.terrain_panel.cards.ground_preset.button_pressed
 		and f.row(terrain).get_parent().get_metadata(0) == "staticEntity", "Replacement refreshes tools/kind/parent: disabled=%s pressed=%s parent=%s" % [f.workspace.toolbar.tool_buttons.terrain_brush.disabled, viewport.terrain_panel.cards.ground_preset.button_pressed, f.row(terrain).get_parent().get_metadata(0)])
 	await f.click(f.application.get_node("%SaveButton"))

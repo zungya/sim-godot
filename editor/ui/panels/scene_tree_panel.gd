@@ -29,6 +29,9 @@ func bind(context: EditorContext) -> void:
 	_context = context
 	context.project_changed.connect(_rebuild)
 	context.active_document_changed.connect(_rebuild)
+	context.simulation_changed.connect(func() -> void:
+		dismiss_context_menu()
+		_update_rows())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _rebuild())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
@@ -134,6 +137,7 @@ func _update_rows() -> void:
 		if not session.is_broken():
 			item.set_text(0, _title(session.document.node(id)))
 			if session.document.supports_visibility(id):
+				item.set_button_disabled(0, item.get_button_by_id(0, VISIBILITY_BUTTON), not _context.can_edit())
 				var visible: bool = session.document.node(id).props.visible
 				item.set_button(0, VISIBILITY_BUTTON, EIcons.tex("eye" if visible else "eye_off", 16))
 				var inherited := visible and not session.document.is_visible(id)
@@ -168,7 +172,7 @@ func _on_button(item: TreeItem, column: int, button: int, mouse_button: int) -> 
 		_context.edit("修改显隐", SceneOps.set_visible.bind(id, not _context.active.document.node(id).props.visible))
 
 func _on_context_menu(point: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_RIGHT: return
+	if button != MOUSE_BUTTON_RIGHT or not _context.can_edit(): return
 	var item := tree.get_item_at_position(point)
 	if item == null: return
 	dismiss_context_menu()
