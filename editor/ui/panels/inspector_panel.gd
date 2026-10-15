@@ -21,7 +21,6 @@ func bind(context: EditorContext) -> void:
 	context.project_changed.connect(_bind_selection)
 	context.active_document_changed.connect(_bind_selection)
 	context.selection_changed.connect(func(_id: String) -> void:
-		name_row.commit()
 		_bind_selection())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
 		if session != context.active: return
@@ -30,7 +29,7 @@ func bind(context: EditorContext) -> void:
 			_summary()
 			for row: InspectorPropertyRow in _rows.values():
 				if row.spec.kind == &"node_ref" and _node.props[row.spec.name] in edit.changed_ids(): row.bind_value(_node, _session.document)
-				elif row.spec.kind == &"node_refs": row.bind_value(_node, _session.document))
+				elif row.spec.kind in [&"node_refs", &"signal_list"]: row.bind_value(_node, _session.document))
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_selection())
 	context.frame_selection_changed.connect(_bind_values)
@@ -101,7 +100,7 @@ func _build_rows() -> void:
 func _connect_row(row: InspectorPropertyRow) -> void:
 	row.value_changed.connect(func(value: Variant, continuous: bool) -> void: _edit(row.spec.name, value, continuous))
 	row.editing_finished.connect(_seal)
-	row.input_rejected.connect(func(code: String, message: String) -> void: _context.reject_form(_node.id, row.spec.name, code, message))
+	row.input_rejected.connect(func(code: String, message: String, path: String) -> void: _context.reject_form(_node.id, row.spec.name + path, code, message))
 
 func _name_changed(value: Variant, _continuous: bool) -> void:
 	_edit("name", value, false)

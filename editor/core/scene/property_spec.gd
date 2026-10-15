@@ -3,7 +3,8 @@ class_name PropertySpec extends RefCounted
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY}
+static var _edge_space := RegEx.create_from_string("(*UCP)(^\\s|\\s$)")
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
 class DecodeError extends RefCounted:
@@ -87,6 +88,19 @@ func decode(json_value: Variant) -> Variant:
 
 func encode(value: Variant) -> Variant:
 	match kind:
+		&"key_values":
+			var result: Array = []
+			for row in value: result.append({"key": row.key, "value": row.value})
+			return result
+		&"signal_list":
+			var result: Array = []
+			for row in value:
+				var payload := {}
+				var fields: Array = row.payload.keys()
+				fields.sort()
+				for field in fields: payload[field] = row.payload[field]
+				result.append({"target": row.target, "payload": payload})
+			return result
 		&"node_refs": return value.duplicate()
 		&"vec2": return [_component(value.x), _component(value.y)]
 		&"size", &"cell": return [value.x, value.y]
@@ -144,6 +158,36 @@ func _runtime_error(value: Variant) -> DecodeError:
 			for cell in value:
 				if typeof(cell) != TYPE_VECTOR2I or typeof(value[cell]) != TYPE_BOOL: return _error("PROPERTY_TYPE", "格子集合必须以整数坐标为键、布尔值为值")
 				if cell.x < 0 or cell.y < 0 or not value[cell]: return _error("PROPERTY_RANGE", "格子坐标必须非负，且对应值必须为 true")
+		&"key_values":
+			if value.size() > 100: return _error("PROPERTY_RANGE", "自定义属性不能超过 100 行", "[100].key")
+			var seen := {}
+			for index in value.size():
+				var row: Variant = value[index]
+				var path := "[%d]" % index
+				if not row is Dictionary: return _error("PROPERTY_TYPE", "自定义属性行必须为对象", path + ".key")
+				if not row.has("key"): return _error("MISSING_PROPERTY", "缺少属性名 key", path + ".key")
+				if not row.has("value"): return _error("MISSING_PROPERTY", "缺少文本值 value", path + ".value")
+				if row.size() != 2: return _error("UNKNOWN_PROPERTY", "属性行只能包含 key 和 value", path + ".key")
+				if typeof(row.key) != TYPE_STRING: return _error("PROPERTY_TYPE", "属性名必须为文本", path + ".key")
+				if row.key.is_empty() or row.key.length() > 64 or row.key.contains("\n") or row.key.contains("\r") or _edge_space.search(row.key) != null:
+					return _error("PROPERTY_RANGE", "属性名须为 1～64 个码位的单行文本，首尾不能有空白", path + ".key")
+				if seen.has(row.key): return _error("PROPERTY_RANGE", "属性名不能重复：" + row.key, path + ".key")
+				seen[row.key] = true
+				if typeof(row.value) != TYPE_STRING: return _error("PROPERTY_TYPE", "自定义属性值必须为文本", path + ".value")
+				if row.value.length() > 256 or row.value.contains("\n") or row.value.contains("\r"):
+					return _error("PROPERTY_RANGE", "属性值必须为不超过 256 个码位的单行文本，可以为空", path + ".value")
+		&"signal_list":
+			if value.size() > 100: return _error("PROPERTY_RANGE", "信号列表不能超过 100 行", "[100].target")
+			for index in value.size():
+				var row: Variant = value[index]
+				var path := "[%d]" % index
+				if not row is Dictionary: return _error("PROPERTY_TYPE", "信号行必须为对象", path + ".target")
+				if not row.has("target"): return _error("MISSING_PROPERTY", "缺少信号目标 target", path + ".target")
+				if not row.has("payload"): return _error("MISSING_PROPERTY", "缺少信号内容 payload", path + ".payload")
+				if row.size() != 2: return _error("UNKNOWN_PROPERTY", "信号行只能包含 target 和 payload", path + ".payload")
+				if typeof(row.target) != TYPE_STRING: return _error("PROPERTY_TYPE", "信号目标必须为节点 id", path + ".target")
+				if not NodeTypes.is_valid_id(row.target): return _error("PROPERTY_RANGE", "信号目标须为非空的合法节点 id", path + ".target")
+				if not row.payload is Dictionary: return _error("PROPERTY_TYPE", "信号内容 payload 必须为对象", path + ".payload")
 		&"node_refs":
 			if value.size() > 100: return _error("PROPERTY_RANGE", "事件列表不能超过 100 项", "[100]")
 			var seen := {}

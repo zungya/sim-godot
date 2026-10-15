@@ -1,4 +1,4 @@
-## The authored application, real input, and v3 persistence in one vertical slice.
+## The authored application, real input, and v4 persistence in one vertical slice.
 extends VerifySuite
 
 var native := false
@@ -42,10 +42,10 @@ func _run() -> void:
 		tx.set_value(terrain.id, "destroy_event_trigger", event.id)
 		tx.set_value(terrain.id, "cells", {Vector2i(1, 1): true, Vector2i(2, 1): true})
 		tx.set_value("image", "offset", Vector2(3, 4))).is_empty(), "Fixture enters the same transaction boundary as UI edits")
-	check(controller.save(), "Controller saves the initial v3 project")
+	check(controller.save(), "Controller saves the initial v4 project")
 	_application.request_project_manager()
 	check(_application.project_manager.visible and not context.is_project_dirty(), "Closing a saved project returns to the manager")
-	check(_application.project_manager.open_project(_folder), "The manager loads the saved v3 project")
+	check(_application.project_manager.open_project(_folder), "The manager loads the saved v4 project")
 	await frames()
 	first = context.active
 	var tree := workspace.tree_panel.tree
@@ -88,7 +88,7 @@ func _run() -> void:
 	root.add_child(preview)
 	await frames()
 	check(preview.startup_error.is_empty() and preview.application.workspace.context.active.document.grid_size() == Vector2i(45, 45)
-		and FileAccess.get_file_as_bytes(preview.image_path) == original_image, "The development entry creates a v3 preview without writing the fixture image")
+		and FileAccess.get_file_as_bytes(preview.image_path) == original_image, "The development entry creates a v4 preview without writing the fixture image")
 	preview.queue_free()
 	await frames()
 	finish("Workspace slice", " · " + ("native" if native else "headless"))

@@ -19,7 +19,7 @@ func preview_markers() -> Array[Dictionary]:
 	var pending := context.placement
 	var result: Array[Dictionary] = []
 	for index in pending.points.size():
-		result.append({"node_id": "", "property": pending.properties[index].name, "cell": pending.points[index], "label": pending.properties[index].label.split(" ")[-1]})
+		result.append(CellMarkers.at(pending.type, pending.properties[index].name, pending.points[index]))
 	if view.scene.hover.x >= 0:
-		result.append({"node_id": "", "property": pending.properties[pending.points.size()].name, "cell": view.scene.hover, "label": "camera" if pending.type == &"camera" else pending.properties[pending.points.size()].label.split(" ")[-1]})
+		result.append(CellMarkers.at(pending.type, pending.properties[pending.points.size()].name, view.scene.hover))
 	return result

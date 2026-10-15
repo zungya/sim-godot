@@ -25,7 +25,7 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 	if error != null:
 		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + name + error.path))
 		return false
-	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs"] else value
+	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs", &"key_values", &"signal_list"] else value
 	return true
 
 func add_node(parent: String, type: StringName) -> SceneNode:
@@ -95,7 +95,8 @@ func validate() -> Array[Diagnostic]:
 		var field := diagnostic.field.trim_prefix("properties.")
 		var bracket := field.find("[")
 		var property := field if bracket < 0 else field.left(bracket)
-		var target: String = source.props[property] if bracket < 0 else source.props[property][field.substr(bracket + 1).trim_suffix("]").to_int()]
+		var reference: Variant = source.props[property] if bracket < 0 else source.props[property][field.substr(bracket + 1, field.find("]") - bracket - 1).to_int()]
+		var target: String = reference.target if field.ends_with(".target") else reference
 		if target in _removed:
 			diagnostic.message = "不能删除「%s」：对象「%s」仍引用它。" % [_document.node(target).props.name, source.props.name]
 	return result

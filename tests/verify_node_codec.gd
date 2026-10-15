@@ -17,8 +17,16 @@ func _document() -> SceneDocument:
 	tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("terrain", "pass_event", "passEvent")
 	tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
-	tx.set_value("signalEvent", "signal", "noticeCli")
-	tx.set_value("signalEvent", "message", "警报测试")
+	tx.set_value("object", "position", Vector2i(2, 2))
+	tx.set_value("object", "can_be_picked", false)
+	tx.set_value("object", "pickup_event_trigger", "eventTrigger")
+	tx.set_value("object", "destroy_event_trigger", "eventTrigger")
+	tx.set_value("object", "custom_properties", [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}])
+	tx.set_value("area", "cells", {Vector2i.ONE: true, Vector2i(7, 5): true})
+	tx.set_value("area", "collision_mask", 4294967295)
+	tx.set_value("timer", "interval", 7)
+	tx.set_value("timer", "events", ["passEvent", "signalEvent"])
+	tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}])
 	tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(9, 7): true})
 	tx.set_value("detection", "collision_mask", 4294967295)
 	tx.set_value("detection", "detect_event_trigger", "eventTrigger")
@@ -168,7 +176,7 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [1, 2, 4, 3.0, "3", null]:
+	for version in [1, 2, 3, 5, 4.0, "4", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
@@ -190,7 +198,7 @@ func _init() -> void:
 		check(result.node == null and _has(result.diagnostics, "JSON_SYNTAX"), "Strict syntax rejected by codec")
 	for field in ["id", "type", "parent"]:
 		value = NodeCodec.encode(doc.node("map"))
-		value[field] = "object" if field == "type" else "changed"
+		value[field] = "character" if field == "type" else "changed"
 		var parsed := NodeCodec.parse_node(JSON.stringify(value))
 		var tx := SceneTransaction.new(doc, "Apply text")
 		tx.replace_node(parsed.node)
@@ -305,8 +313,59 @@ func _init() -> void:
 		var lines := StrictJson.parse(text).lines
 		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
 	var unsupported := NodeCodec.encode(doc.node("map"))
-	unsupported.version = 2
+	unsupported.version = 3
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 3", "Old node version is explicitly rejected before scene rules")
+	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 4", "Old node version is explicitly rejected before scene rules")
+	var new_sources := _sources(doc)
+	var signal_node := NodeCodec.encode(doc.node("signalEvent"))
+	var signal_cases := [
+		[{"target": "missing", "payload": {"message": "ok"}}, "properties.signals[0].target"],
+		[{"target": "object", "payload": {"message": "ok"}}, "properties.signals[0].target"],
+		[{"target": "noticeCli", "payload": {"message": " "}}, "properties.signals[0].payload.message"],
+		[{"target": "noticeCli", "payload": {"message": "x\ny"}}, "properties.signals[0].payload.message"],
+		[{"target": "noticeCli", "payload": {"message": "x".repeat(257)}}, "properties.signals[0].payload.message"],
+		[{"target": "noticeCli", "payload": {"message": true}}, "properties.signals[0].payload.message"],
+		[{"target": "noticeCli", "payload": {}}, "properties.signals[0].payload.message"],
+		[{"target": "noticeCli", "payload": {"message": "x", "extra": "bad"}}, "properties.signals[0].payload"],
+		[{"target": "noticeCli"}, "properties.signals[0].payload"],
+		[{"payload": {}}, "properties.signals[0].target"],
+		[{"target": "noticeCli", "payload": {}, "extra": 0}, "properties.signals[0].payload"]]
+	for case in signal_cases:
+		var candidate := signal_node.duplicate(true)
+		candidate.properties.signals = [case[0]]
+		var text := NodeCodec.write(candidate)
+		var inputs := new_sources.duplicate()
+		inputs.signalEvent = text
+		var rejection := NodeCodec.decode_scene(doc.uid, inputs, files)
+		check(rejection.document == null and rejection.diagnostics[0].field == case[1] and rejection.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, case[1]), "Signal structure/target/payload failure has the precise nested path and source line")
+	var custom_node := NodeCodec.encode(doc.node("object"))
+	for case in [[{"key": "", "value": "x"}, "key"], [{"key": "x ", "value": "x"}, "key"], [{"key": "x", "value": "a\nb"}, "value"], [{"key": "x"}, "value"], [{"key": "x", "value": "y", "extra": 0}, "key"]]:
+		var candidate := custom_node.duplicate(true)
+		candidate.properties.custom_properties = [case[0]]
+		var text := NodeCodec.write(candidate)
+		var rejected := NodeCodec.parse_node(text)
+		var path: String = "properties.custom_properties[0]." + case[1]
+		check(rejected.node == null and rejected.diagnostics[0].field == path and rejected.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, path), "Custom key/value error retains the exact nested field and source line")
+	var decoded_new := NodeCodec.decode_scene(doc.uid, new_sources, files).document
+	check(decoded_new.node("object").props.custom_properties[0].is_read_only() and decoded_new.node("signalEvent").props.signals[0].payload.is_read_only(), "Disk decoding freezes nested custom and signal fields")
+	for id in ["object", "signalEvent"]:
+		var candidate := NodeCodec.encode(doc.node(id))
+		var property := "custom_properties" if id == "object" else "signals"
+		candidate.properties.erase(property)
+		var defaulted := NodeCodec.parse_node(NodeCodec.write(candidate), "current-missing.json", true)
+		check(defaulted.node != null and defaulted.warnings.size() == 1 and defaulted.node.props[property] == [], "Missing new current-version container receives an individual default warning")
+		defaulted.node.props[property].append({})
+		check(NodeTypes.spec(defaulted.node.type, property).default.is_empty(), "New container defaults are independent writable candidates")
+	var extra_output := NodeCodec.encode(doc.node("noticeCli"))
+	extra_output.id = "noticeCli_2"
+	extra_output.properties.name = "second output"
+	var counted := new_sources.duplicate()
+	counted.noticeCli_2 = NodeCodec.write(extra_output)
+	check(_has(NodeCodec.decode_scene(doc.uid, counted, files).diagnostics, "NODE_COUNT"), "A second output in disk sources is rejected without a replacement model")
+	var incompatible := signal_node.duplicate(true)
+	incompatible.properties.erase("signals")
+	incompatible.properties.signal = "noticeCli"
+	incompatible.properties.message = "old"
+	check(_has(NodeCodec.parse_node(NodeCodec.write(incompatible)).diagnostics, "UNKNOWN_PROPERTY"), "Removed single signal fields are never migrated into a new list")
 	_canonical_and_defaults()
 	finish("Node codec")

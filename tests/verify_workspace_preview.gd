@@ -7,7 +7,7 @@ func _run() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
 	check(path == "res://tests/scenes/workspace_preview.tscn", "F5 starts the authored development scene")
 	var default_preview: WorkspacePreview = load(path).instantiate()
-	check(default_preview.project_root == "user://workspace_preview_v3", "F5 default project directory belongs to format version 3")
+	check(default_preview.project_root == "user://workspace_preview_v4", "F5 default project directory belongs to format version 4")
 	default_preview.free()
 	var original := FileAccess.get_file_as_bytes("res://tests/fixtures/workspace/example.png")
 	var preview := WorkspaceFixture.create_preview(self)
@@ -18,7 +18,7 @@ func _run() -> void:
 	var workspace := preview.application.workspace
 	var context := workspace.context
 	var document := context.active.document
-	check(preview.startup_error.is_empty() and not preview.application.project_manager.visible and context.documents.size() == 1, "Preview enters one active v3 map without selection/calibration dialogs")
+	check(preview.startup_error.is_empty() and not preview.application.project_manager.visible and context.documents.size() == 1, "Preview enters one active v4 map without selection/calibration dialogs")
 	check(document.display_name() == "example" and document.node("image").props.size == Vector2i(1080, 1080) and workspace.map_view.texture != null, "The example image reaches the retained canvas")
 	check(document.grid_size() == Vector2i(45, 45) and document.node("grid").props.cell_m == 20.0 and workspace.map_view.has_measurement(), "Preview retains its grid, calibration and ruler data")
 	check(workspace.inspector.get_node("%MapSize").text == "45 × 45" and workspace.map_view.top_ruler.visible, "Inspector and rulers show the initialized dimensions")
@@ -28,7 +28,7 @@ func _run() -> void:
 	check(workspace.new_map_dialog.visible and context.active.document == document, "The + entry preserves the example while creating another map")
 	workspace.new_map_dialog.dismiss()
 	context.edit("Saved preview", SceneOps.rename.bind("map", "Saved preview"))
-	check(workspace.project_controller.save(), "A preview saves a real v3 project")
+	check(workspace.project_controller.save(), "A preview saves a real v4 project")
 	preview.application.request_project_manager()
 	check(preview.application.project_manager.visible and context.documents.is_empty(), "Back clears development sessions normally")
 	preview.queue_free()

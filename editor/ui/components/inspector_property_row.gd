@@ -3,7 +3,7 @@ class_name InspectorPropertyRow extends VBoxContainer
 
 signal value_changed(value: Variant, continuous: bool)
 signal editing_finished
-signal input_rejected(code: String, message: String)
+signal input_rejected(code: String, message: String, path: String)
 @onready var text_edit: LineEdit = $String
 @onready var check_box: CheckBox = $Bool
 @onready var number: SpinBox = $Number
@@ -16,6 +16,9 @@ signal input_rejected(code: String, message: String)
 @onready var cell_y: LineEdit = $Cell/Y
 @onready var cells_button: Button = $Cells/Header
 @onready var cells_list: ItemList = $Cells/List
+@onready var key_values_editor: KeyValuesEditor = $KeyValues
+@onready var signals_editor: SignalListEditor = $Signals
+@onready var integer_edit: LineEdit = $Integer/Edit
 @onready var references_editor: NodeRefsEditor = $References
 @onready var frames_editor: CellFramesEditor = $Frames
 @onready var reference_button: Button = $Reference
@@ -26,6 +29,11 @@ var _document: SceneDocument
 var _binding := false
 
 func _ready() -> void:
+	for editor in [key_values_editor, signals_editor]:
+		editor.value_changed.connect(func(value: Array) -> void: _emit(value))
+		editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
+	integer_edit.text_submitted.connect(func(_text: String) -> void: _submit_integer())
+	integer_edit.focus_exited.connect(_submit_integer)
 	references_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 	text_edit.text_submitted.connect(func(_text: String) -> void: _submit_text())
 	text_edit.focus_exited.connect(_submit_text)
@@ -61,12 +69,13 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $Readonly]: control.hide()
-	var kind: StringName = &"readonly" if property.editor == &"readonly" else property.kind
-	var controls := {&"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Integer, $Readonly]: control.hide()
+	var kind: StringName = property.editor if property.editor in [&"readonly", &"integer"] else property.kind
+	var controls := {&"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
 		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
 	controls[kind].show()
+	$Integer/Unit.text = property.suffix
 	if kind in [&"int", &"float"]:
 		number.min_value = property.min_value * (100.0 if property.editor == &"percent" else 1.0)
 		number.max_value = property.max_value * (100.0 if property.editor == &"percent" else 1.0)
@@ -84,6 +93,7 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	_binding = true
 	var value: Variant = node.props[spec.name]
 	var enabled: bool = spec.requires.is_empty() or not node.props[spec.requires].is_empty()
+	integer_edit.editable = enabled
 	text_edit.editable = enabled
 	check_box.disabled = not enabled
 	number.editable = enabled
@@ -98,7 +108,9 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	match spec.kind:
 		&"string": text_edit.text = value
 		&"bool": check_box.set_pressed_no_signal(value)
-		&"int", &"float": number.set_value_no_signal(value * (100.0 if spec.editor == &"percent" else 1.0))
+		&"int", &"float":
+			if spec.editor == &"integer": integer_edit.text = str(value)
+			else: number.set_value_no_signal(value * (100.0 if spec.editor == &"percent" else 1.0))
 		&"enum": options.select(spec.options.find(value))
 		&"color": color_editor.set_color(value)
 		&"bitmask32": mask_editor.set_value(value)
@@ -113,6 +125,8 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
 			if cells_button.button_pressed: _fill_cells()
+		&"key_values": key_values_editor.bind_value(node, spec, enabled)
+		&"signal_list": signals_editor.bind_value(node, document, spec, enabled)
 		&"node_refs": references_editor.bind_value(node, document, spec, enabled)
 		&"cell_frames": pass
 		_: $Readonly.text = str(value)
@@ -120,6 +134,11 @@ func bind_value(node: SceneNode, document: SceneDocument) -> void:
 	_binding = false
 
 func commit() -> void:
+	if spec.kind == &"key_values": key_values_editor.commit()
+	elif spec.kind == &"signal_list": signals_editor.commit()
+	elif spec.editor == &"integer":
+		if integer_edit.has_focus(): _submit_integer()
+		return
 	if spec.kind == &"cell_frames": frames_editor.commit()
 	if spec.kind == &"string" and text_edit.has_focus(): _submit_text()
 	elif spec.kind in [&"int", &"float"] and number.get_line_edit().is_editing(): number.apply()
@@ -131,6 +150,9 @@ func commit() -> void:
 			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
+	key_values_editor.clear_binding()
+	signals_editor.clear_binding()
+	integer_edit.editable = false
 	references_editor.clear_binding()
 	frames_editor.clear_binding()
 	_node = null
@@ -173,6 +195,7 @@ func _show_references() -> void:
 	reference_menu.popup()
 
 func close_popups() -> void:
+	signals_editor.menu.hide()
 	references_editor.menu.hide()
 	reference_menu.hide()
 	reference_menu.clear()
@@ -185,11 +208,22 @@ func _submit_cell(axis: int) -> void:
 	if control.text == str(current[axis]): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", "坐标分量必须为整数")
+		input_rejected.emit("PROPERTY_TYPE", "坐标分量必须为整数", "")
 	else:
 		var components: Array = [current.x, current.y]
 		components[axis] = parsed.value
 		var decoded: Variant = spec.decode(components)
-		if decoded is PropertySpec.DecodeError: input_rejected.emit(decoded.code, decoded.message)
+		if decoded is PropertySpec.DecodeError: input_rejected.emit(decoded.code, decoded.message, decoded.path)
 		else: _emit(decoded)
+	editing_finished.emit()
+
+func _submit_integer() -> void:
+	if not integer_edit.editable: return
+	if integer_edit.text == str(_node.props[spec.name]): return
+	var parsed := StrictJson.parse(integer_edit.text)
+	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", "间隔必须为整数", "")
+	else:
+		var value: Variant = spec.decode(parsed.value)
+		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, value.message, value.path)
+		else: _emit(value)
 	editing_finished.emit()

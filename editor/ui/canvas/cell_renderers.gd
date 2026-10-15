@@ -2,6 +2,8 @@
 class_name CellRenderers extends RefCounted
 
 static var _registry := {
+	&"area": {"property": "cells", "requires": "",
+		"idle_hint": "选择上方工具编辑选区", "hidden_hint": "当前对象已隐藏", "unloaded_hint": "", "edit_label": "编辑区域选区"},
 	&"camera": {"property": "detection_action", "requires": "",
 		"idle_hint": "选择动画帧后编辑检测选区", "hidden_hint": "当前对象已隐藏", "unloaded_hint": "", "edit_label": "编辑检测帧选区"},
 	&"terrain": {"property": "cells", "requires": "kind",

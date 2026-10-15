@@ -1,7 +1,7 @@
 class_name NodeCodec extends RefCounted
 
 const FORMAT := "sim-node"
-const VERSION := 3
+const VERSION := 4
 const FIELDS := ["format", "version", "id", "type", "parent", "properties"]
 
 class NodeParseResult extends RefCounted:
@@ -88,7 +88,7 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 		var path := "properties." + spec.name
 		if not value.properties.has(spec.name):
 			if fill_missing:
-				node.props[spec.name] = spec.default.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs"] else spec.default
+				node.props[spec.name] = spec.default.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs", &"key_values", &"signal_list"] else spec.default
 				var warning := Diagnostic.create("PROPERTY_DEFAULTED", "读取时缺少属性「%s」，已补默认值。" % spec.name, node.id, path)
 				warning.severity = &"warning"
 				warning.file = file

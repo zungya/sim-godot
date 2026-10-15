@@ -1,0 +1,7 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/key_values_editor.gd" id="script"]
+[node name="KeyValues" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Rows" type="VBoxContainer" parent="."]
+[node name="Add" type="Button" parent="."]
+text = "+ 添加属性"

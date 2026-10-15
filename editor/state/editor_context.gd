@@ -89,6 +89,7 @@ func move_document(session: DocumentSession, index: int) -> void:
 	documents_changed.emit()
 
 func activate(session: DocumentSession) -> void:
+	if active != null and active != session: commit_pending_requested.emit()
 	cancel_placement()
 	if active != null: active.history.seal()
 	if session != null: session.history.seal()
@@ -100,6 +101,7 @@ func activate(session: DocumentSession) -> void:
 	selection_changed.emit(selected_id())
 
 func select(id: String) -> void:
+	if active.selection != id: commit_pending_requested.emit()
 	cancel_placement()
 	active.history.seal()
 	if active.selection == id: return

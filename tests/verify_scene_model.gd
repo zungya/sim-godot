@@ -519,7 +519,7 @@ func _event_layer() -> void:
 	check(door.color == Color(0.55, 0.38, 0.22) and wall.pass_event.is_empty() and door.pass_event.is_empty(), "Door preset is brown and new kinds reset PassEvent")
 	door.color = wall.color
 	check(door == wall, "Door and wall have identical remaining preset values")
-	check(NodeTypes.new_node(&"passEvent", "passEvent", "event").props == {"name": "passEvent"} and NodeTypes.new_node(&"signalEvent", "signalEvent", "event").props == {"name": "signalEvent", "signal": "", "message": "测试信号"}, "Event types have exactly the planned defaults")
+	check(NodeTypes.new_node(&"passEvent", "passEvent", "event").props == {"name": "passEvent"} and NodeTypes.new_node(&"signalEvent", "signalEvent", "event").props == {"name": "signalEvent", "signals": []}, "Event types have exactly the planned defaults")
 	for type in [&"eventTrigger", &"passEvent", &"signalEvent"]:
 		for property in NodeTypes.props(type): check(property.sim, "All event data is simulation input")
 	var spec := NodeTypes.spec(&"eventTrigger", "events")
@@ -532,7 +532,7 @@ func _event_layer() -> void:
 	hundred.append("event_100")
 	var limit: Variant = spec.decode(hundred)
 	check(limit is PropertySpec.DecodeError and limit.path == "[100]", "101st reference is rejected at its own index")
-	var message := NodeTypes.spec(&"signalEvent", "message")
+	var message := NodeTypes.signal_payload(&"noticeCli")[0]
 	check(message.check("信".repeat(256)).is_empty(), "Signal text accepts the 256-codepoint boundary")
 	for invalid in ["", "  ", "two\nlines", "two\rlines", "信".repeat(257)]: check(not message.check(invalid).is_empty(), "Signal text follows strict single-line string rules")
 	var doc := _document()
@@ -546,7 +546,7 @@ func _event_layer() -> void:
 		SceneOps.set_terrain_kind(tx, "terrain", "entrance_preset")
 		tx.set_value("terrain", "pass_event", "passEvent")
 		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
-		tx.set_value("signalEvent", "signal", "noticeCli"))
+		tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "测试信号"}}]))
 	var original := doc.node("eventTrigger")
 	check(original.props.events.is_read_only() and original.clone().props.events == ["signalEvent", "passEvent"] and not original.clone().props.events.is_read_only(), "Committed reference arrays freeze and clone into independent editable arrays")
 	for invalid in [["missing"], ["passEvent", "noticeCli"], ["passEvent", "passEvent"]]:
@@ -554,7 +554,7 @@ func _event_layer() -> void:
 		tx.set_value("eventTrigger", "events", invalid)
 		var errors := tx.validate()
 		check(not errors.is_empty() and errors[0].field.begins_with("properties.events[") and is_same(original, doc.node("eventTrigger")), "Invalid reference candidates keep the original node and locate an item")
-	for case in [["terrain", "pass_event", "signalEvent"], ["signalEvent", "signal", "passEvent"]]:
+	for case in [["terrain", "pass_event", "signalEvent"]]:
 		var tx := SceneTransaction.new(doc, "Wrong single reference type")
 		tx.set_value(case[0], case[1], case[2])
 		check(_has(tx.validate(), "NODE_REFERENCE", case[0]), "Single event links enforce their target types")
@@ -567,6 +567,86 @@ func _event_layer() -> void:
 	_edit(doc, SceneOps.set_terrain_kind.bind("terrain", "floor_preset"))
 	check(doc.node("terrain").props.pass_event.is_empty(), "Switching kinds clears the old door event binding")
 
+func _object_signals() -> void:
+	var expected := {"name": "object", "position": Vector2i.ZERO, "visible": true, "opacity": 1.0, "color": Color(0.95, 0.75, 0.25), "collision_layer": 2, "collision_mask": 0, "priority": 1.0, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "", "can_be_picked": true, "pickup_event_trigger": "", "custom_properties": []}
+	var names: Array = []
+	for spec in NodeTypes.props(&"object"):
+		names.append(spec.name)
+		check(spec.sim == (spec.name not in ["visible", "opacity", "color"]) and spec.requires.is_empty(), "Object sim and enables: " + spec.name)
+	check(names == expected.keys() and NodeTypes.new_node(&"object", "object", "staticEntity").props == expected and not NodeTypes.has_prop(&"object", "independent_occupy"), "Object property order and all defaults match the table, with no IndependentOccupy")
+	for group in {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}:
+		var grouped: Array = []
+		for spec in NodeTypes.props(&"object"):
+			if spec.group == group: grouped.append(spec.name)
+		var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "priority"], "destory": ["can_be_destroyed", "destroy_timecost", "destroy_event_trigger"], "pickup": ["can_be_picked", "pickup_event_trigger"], "property": ["custom_properties"]}
+		check(grouped == groups[group], "Object group: " + group)
+	check(NodeTypes.new_node(&"area", "area", "semantic").props == {"name": "area", "visible": true, "cells": {}, "opacity": 0.5, "color": Color(0.35, 0.8, 0.45), "collision_mask": 0, "priority": 1.0}, "Area has the planned green selection fields and no event reference")
+	check(NodeTypes.new_node(&"timer", "timer", "trigger").props == {"name": "timer", "interval": 1, "events": []} and NodeTypes.spec(&"timer", "events").targets == NodeTypes.spec(&"eventTrigger", "events").targets, "Timer shares the registered ordered event list")
+	for invalid in [0, -1, 1.5, true, 2147483648]: check(NodeTypes.spec(&"timer", "interval").decode(invalid) is PropertySpec.DecodeError, "Invalid interval is refused without coercion")
+	check(NodeTypes.spec(&"timer", "interval").decode(2147483647) == 2147483647, "Interval includes the integer upper boundary")
+	var custom := NodeTypes.spec(&"object", "custom_properties")
+	var accepted: Array = [{"key": "Key", "value": ""}, {"key": "key", "value": " true "}, {"key": "字".repeat(64), "value": "值".repeat(256)}]
+	check(custom.decode(custom.encode(accepted)) == accepted, "Custom fields retain order, case-sensitive keys, empty/whitespace values and Unicode limits")
+	for invalid in [null, {}, [null], [{"value": ""}], [{"key": "x"}], [{"key": "x", "value": "", "extra": 1}], [{"key": "", "value": ""}], [{"key": " x", "value": ""}], [{"key": "x ", "value": ""}], [{"key": "　x", "value": ""}], [{"key": "x\n", "value": ""}], [{"key": "x".repeat(65), "value": ""}], [{"key": "x", "value": "x".repeat(257)}], [{"key": "x", "value": "a\rb"}], [{"key": 1, "value": ""}], [{"key": "x", "value": false}], [{"key": "x", "value": "1"}, {"key": "x", "value": "2"}]]:
+		check(custom.decode(invalid) is PropertySpec.DecodeError, "Custom field structure, key/value type, length, whitespace, newline and duplicate validation")
+	var maximum: Array = []
+	for index in 100: maximum.append({"key": "field_%d" % index, "value": ""})
+	check(not custom.decode(maximum) is PropertySpec.DecodeError, "100 custom fields are accepted")
+	maximum.append({"key": "field_100", "value": ""})
+	check(custom.decode(maximum) is PropertySpec.DecodeError, "101 custom fields are refused")
+	var signals := NodeTypes.spec(&"signalEvent", "signals")
+	check(signals.targets == NodeTypes.signal_types() and NodeTypes.max_count(&"noticeCli") == 1 and NodeTypes.signal_payload(&"noticeCli")[0].default == "测试信号", "Signal targets, payload defaults and count limit derive from the type registry")
+	for invalid in [null, {}, [null], [{"payload": {}}], [{"target": "noticeCli"}], [{"target": "noticeCli", "payload": {}, "extra": 0}], [{"target": "", "payload": {}}], [{"target": 1, "payload": {}}], [{"target": "noticeCli", "payload": []}]]:
+		check(signals.decode(invalid) is PropertySpec.DecodeError, "Signal structural validation is independent of target lookup")
+	var doc := _document()
+	_edit(doc, func(tx: SceneTransaction) -> void:
+		tx.add_node("staticEntity", &"terrain")
+		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
+		tx.set_value("terrain", "cells", {Vector2i.ONE: true})
+		tx.add_node("dynamicEntity", &"camera")
+		tx.set_value("camera", "position", Vector2i.ONE)
+		for index in 2:
+			var node := tx.add_node("staticEntity", &"object")
+			tx.set_value(node.id, "position", Vector2i.ONE)
+		tx.set_value("object", "custom_properties", accepted)
+		tx.add_node("semantic", &"area")
+		tx.set_value("area", "cells", {Vector2i.ONE: true, Vector2i(7, 5): true})
+		tx.add_node("signal", &"noticeCli")
+		tx.add_node("event", &"passEvent")
+		tx.add_node("trigger", &"timer")
+		tx.set_value("timer", "events", ["passEvent"])
+		tx.add_node("event", &"signalEvent")
+		tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "A"}}, {"target": "noticeCli", "payload": {"message": "B"}}]))
+	check(CellOccupancy.layer_bits(doc.node("object")) == 0 and SceneRules.check_scene(doc).is_empty(), "Objects and area may overlap walls, cameras and other objects; repeated signal targets are valid")
+	check(doc.node("object").props.custom_properties.is_read_only() and doc.node("object").props.custom_properties[0].is_read_only() and doc.node("signalEvent").props.signals.is_read_only() and doc.node("signalEvent").props.signals[0].is_read_only() and doc.node("signalEvent").props.signals[0].payload.is_read_only(), "Both new container kinds freeze every nested container")
+	var clone := doc.node("signalEvent").clone()
+	clone.props.signals[0].payload.message = "changed"
+	check(doc.node("signalEvent").props.signals[0].payload.message == "A", "Writable signal clone does not alias frozen payloads")
+	var tx := SceneTransaction.new(doc, "Second output")
+	tx.add_node("signal", &"noticeCli")
+	check(_has(tx.validate(), "NODE_COUNT") and not SceneRules.creation_error(doc, &"noticeCli").is_empty() and not doc.has("noticeCli_2"), "Any transaction adding a second noticeCli fails and uses the same creation limit")
+	for row in [{"target": "missing", "payload": {"message": "x"}}, {"target": "passEvent", "payload": {"message": "x"}}, {"target": "noticeCli", "payload": {}}, {"target": "noticeCli", "payload": {"extra": "x", "message": "x"}}, {"target": "noticeCli", "payload": {"message": " "}}, {"target": "noticeCli", "payload": {"message": "a\nb"}}, {"target": "noticeCli", "payload": {"message": "x".repeat(257)}}, {"target": "noticeCli", "payload": {"message": true}}]:
+		tx = SceneTransaction.new(doc, "Invalid output")
+		tx.set_value("signalEvent", "signals", [row])
+		var errors := tx.validate()
+		check(not errors.is_empty() and errors[0].field.begins_with("properties.signals[0]."), "Scene validation enforces target and registered payload fields")
+	maximum.clear()
+	for index in 100: maximum.append({"target": "noticeCli", "payload": {"message": "message %d" % index}})
+	tx = SceneTransaction.new(doc, "100 outputs")
+	tx.set_value("signalEvent", "signals", maximum)
+	check(tx.validate().is_empty(), "100 repeated-target messages are accepted")
+	maximum.append({"target": "noticeCli", "payload": {"message": "overflow"}})
+	check(signals.decode(maximum) is PropertySpec.DecodeError, "101 signal rows are refused")
+	for target in ["noticeCli", "passEvent"]:
+		tx = SceneTransaction.new(doc, "Referenced removal")
+		tx.remove_node(target)
+		var errors := tx.validate()
+		check(not errors.is_empty() and errors[0].message.contains("仍引用") and (errors[0].field == "properties.signals[0].target" if target == "noticeCli" else errors[0].field == "properties.events[0]"), "Signal and timer references reject removal with a named nested diagnostic")
+	var resized := _edit(doc, SceneOps.resize_grid.bind(4, 3))
+	check(doc.node("area").props.cells == {Vector2i.ONE: true}, "Grid shrink clips the registered area selection")
+	resized.revert(doc)
+	check(doc.node("area").props.cells.size() == 2, "Undo shrink restores the full area")
+
 func _init() -> void:
 	_properties()
 	_rules()
@@ -577,4 +657,5 @@ func _init() -> void:
 	_generic_cell_targets()
 	_camera()
 	_event_layer()
+	_object_signals()
 	finish("Scene model")

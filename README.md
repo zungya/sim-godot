@@ -1,6 +1,6 @@
 # sim-front
 
-Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测选区、jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
+Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多地图、场景树、地形 / 检测 / 区域选区、物品 / camera / jump 放置、节点 JSON 与 Inspector 同步、撤销 / 重做、本地保存和场景导出。当前编辑场景数据，尚未运行仿真或执行对象行为。
 
 ## 启动
 
@@ -10,7 +10,7 @@ Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多�
 godot --path .
 ```
 
-默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v3`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
+默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v4`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
 
 正常项目管理入口：
 
@@ -41,7 +41,7 @@ macOS 可用 `/Applications/Godot.app/Contents/MacOS/Godot` 替代 godot。当�
 | event | passEvent、signalEvent |
 | signal | noticeCli |
 
-terrain 和 detection 支持画布选区；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。事件层只编辑数据；object、character、area、timer、noticeCli 的专用属性与绘制待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection 及 camera 各帧的范围外格子；camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
+terrain、detection 和 area 支持画布选区；object 支持单格放置与移动；camera 支持单格放置、移动与检测帧选区；jump 支持两点放置、端点移动和画布点选。timer、事件与信号只编辑数据，character 的专用属性与放置待开发。树的眼睛修改本地显隐，父层隐藏不改写子节点的开关。修改 Grid 行列保留校准与格长，缩小时在同一可撤销操作中删除 terrain / detection / area 及 camera 各帧的范围外格子；object / camera 位置或 jump 端点会越界时拒绝整个缩小操作并提示字段。删除地图需要确认，底图和旧版本文件保留。
 
 ## 地形编辑
 
@@ -51,7 +51,13 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 两个已加载 terrain 都勾选 IndependentOccupy，且在同一格子有共同 Layer 位时，整个操作被拒绝并提示占用者。四种预设默认勾选；任意一方未勾选或 Layer 为 0 时不占位；隐藏、不透明度、Mask 与 Priority 不改变占位判断。添加格子、加载种类、修改 Layer、文本应用都遵守同一规则。
 
-## camera、detection、jump 与删除对象
+## 物品、区域、camera、detection、jump 与删除对象
+
+在 staticEntity 的右键菜单选择 object，点击单元格后建立物品，一个撤销步骤。选中后工具栏提供选择和移动，操作方式与 camera 相同。物品显示金色图标，使用自己的颜色和不透明度；没有 IndependentOccupy，可以与墙、camera 或其他物品同格。Inspector 含 Visibility、Collision、destory、pickup、property；canBePicked 默认勾选，「被捡起 eventTrigger」独立填写。
+
+property 的自定义属性是有序文本键值列表，可添加、修改、删除、上移和下移，每次操作独立撤销。最多 100 行，属性名 1–64 码位、单行、首尾无空白且区分大小写不重复；值为 0–256 码位单行文本，保留空值和空格。非法输入恢复原值；Enter、失焦、切节点 / 地图、应用或保存会提交当前输入。
+
+在 semantic 下创建 area，用六种选区工具编辑；默认绿色、不透明度 50%，有 Mask 和 Priority，没有检测事件，也不参与占位。
 
 在 dynamicEntity 的右键菜单选择 camera 后，点击网格内单元格完成放置；一个撤销步骤创建并选中。冲突会提示占用者，保留待创建状态。camera 默认在 Layer 3，勾选 IndependentOccupy，可与四种地形预设同格。其他 Layer / IndependentOccupy 规则与 terrain 相同。选中 camera 后工具栏显示选择和移动，移动工具可点击任意目标格或拖到目标格，松开一次提交；检测帧使用绝对格子，移动 camera 保持帧选区位置。
 
@@ -61,11 +67,11 @@ camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；�
 
 在 semantic 的右键菜单创建 detection 后，用同样六个选区工具编辑。它有显隐、不透明度、颜色、Mask、Priority 和检测到敌人的 eventTrigger 引用；没有 Layer 或 IndependentOccupy，不参与占位。默认橙色、不透明度 50%，选中时显示高亮轮廓。
 
-在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
+在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。object、camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
 
-选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
+选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，cost 是 0–2147483647 tick，默认 1。
 
-对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 3，项目版本为 3，导出版本为 2。
+对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 4，项目版本为 4，导出版本为 3。
 
 ## 门与事件链
 
@@ -73,7 +79,11 @@ camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；�
 
 在 Event 分类下创建 passEvent 或 signalEvent。eventTrigger 的事件列表可按顺序添加、移除、上移和下移，每次操作可独立撤销；最多 100 项，不可重复，添加菜单只列出未加入的可用事件。camera / detection 的检测事件及对象的摧毁事件仍绑定到 eventTrigger，形成「对象 → eventTrigger → Event」的关系链。删除仍被地形或事件列表引用的事件会拒绝，并指出引用者。
 
-signalEvent 可选择输出到哪个 noticeCli，并填写单行 1–256 字的文字，默认「测试信号」；留空输出目标表示不输出。运行语义约定是 eventTrigger 按列表顺序调用事件，passEvent 将绑定地形的 IndependentOccupy 变为 false，signalEvent 把文字发给 noticeCli 输出到终端。编辑器当前只保存 / 导出这些数据，不执行触发、开门或信号输出。
+timer 的「间隔」位于事件列表上方，默认 1 tick，严格接受 1–2147483647 的整数。它使用与 eventTrigger 相同的有序事件列表；运行约定是在第 interval、2×interval… tick 调用列表。
+
+每个场景最多一个 noticeCli；存在就表示启用终端输出，创建菜单会禁用第二个。signalEvent 的信号列表最多 100 条，可为空，同一目标可以重复添加。点「+ 添加信号」选择 noticeCli，新行默认展开并显示「文字」，默认「测试信号」，单行 1–256 码位且不能全为空白。行可收起显示文字摘要，修改、排序、删除均可独立撤销；展开状态跟随排序，仅属于界面，重新选中节点时全部收起。输出格式由目标类型登记。
+
+运行语义约定是 eventTrigger 按列表顺序调用事件，passEvent 将绑定地形的 IndependentOccupy 变为 false，signalEvent 按顺序把每行 payload 发给 target 指向的 noticeCli 输出到终端。删除仍被信号或 timer 引用的节点会拒绝并指出引用者。编辑器当前只保存 / 导出这些数据，不执行触发、定时、拾取、开门或信号输出。
 
 ## Inspector、Script 与诊断
 
@@ -90,13 +100,13 @@ BottomDock 独立保留 Output、Validation、Map overview 及条件 Terrain 页
 | 保存项目 / Mod+S | 提交正在编辑的字段，应用全部场景草稿，再保存项目 |
 | Revert Project to Saved | 确认放弃未保存内容后重新读取整个磁盘项目 |
 
-节点格式为 sim-node / 3。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
+节点格式为 sim-node / 4。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
 
 Output / Validation 保存结构化诊断，可定位到场景、节点、文件和行；错误节点标红，warning 不标红也不阻止保存。清空活动日志保留当前诊断。损坏场景以纯文本打开，保留整场景原文，用草稿叠加原文联合修复；不构造替代模型。
 
 ## 保存与导出
 
-项目使用 sim-project / 3 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
+项目使用 sim-project / 4 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
 
 返回 Projects、关闭或退出时，有修改会询问保存、放弃或取消；保存失败不会继续关闭。外部文件变化时，干净项目自动重新读取，有修改则保留内容并报告 EXTERNAL_CHANGE。旧修订文件和未使用资产目前不自动清理。当前开发阶段不兼容旧格式，不迁移旧数据，旧项目需要重建。
 

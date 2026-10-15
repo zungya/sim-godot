@@ -1,7 +1,7 @@
 class_name SceneExport extends RefCounted
 
 const FORMAT := "sim-scene"
-const VERSION := 2
+const VERSION := 3
 
 static func encode(doc: SceneDocument) -> Dictionary:
 	var nodes: Array = []
@@ -38,17 +38,9 @@ static func schema() -> Dictionary:
 		fixed_nodes.append({"id": fixed.id, "type": String(fixed.type), "parent": fixed.parent})
 	var types := {}
 	for type in NodeTypes.types():
-		var properties: Array = []
-		for spec in NodeTypes.props(type):
-			var property := {"name": spec.name, "kind": String(spec.kind), "default": spec.encode(spec.default), "sim": spec.sim}
-			if is_finite(spec.min_value): property["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
-			if is_finite(spec.max_value): property["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
-			if spec.exclusive_min: property["exclusive_min"] = true
-			if not spec.options.is_empty(): property["options"] = Array(spec.options)
-			if not spec.targets.is_empty(): property["targets"] = Array(spec.targets)
-			if not spec.requires.is_empty(): property["requires"] = spec.requires
-			properties.append(property)
-		types[String(type)] = {"parent": NodeTypes.item_parent(type) if NodeTypes.is_item_type(type) else "", "properties": properties}
+		types[String(type)] = {"parent": NodeTypes.item_parent(type) if NodeTypes.is_item_type(type) else "", "properties": _schema_properties(NodeTypes.props(type))}
+		if NodeTypes.max_count(type) > 0: types[String(type)]["max_count"] = NodeTypes.max_count(type)
+		if type in NodeTypes.signal_types(): types[String(type)]["signal_payload"] = _schema_properties(NodeTypes.signal_payload(type))
 	return {"format": "sim-schema", "node_version": NodeCodec.VERSION, "export_version": VERSION,
 		"fixed_nodes": fixed_nodes, "types": types}
 
@@ -57,4 +49,17 @@ static func _properties(node: SceneNode) -> Dictionary:
 	for spec in NodeTypes.props(node.type):
 		if spec.sim and (spec.requires.is_empty() or node.props[spec.requires] != ""):
 			properties[spec.name] = spec.encode(node.props[spec.name])
+	return properties
+
+static func _schema_properties(specs: Array[PropertySpec]) -> Array:
+	var properties: Array = []
+	for spec in specs:
+		var property := {"name": spec.name, "kind": String(spec.kind), "default": spec.encode(spec.default), "sim": spec.sim}
+		if is_finite(spec.min_value): property["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
+		if is_finite(spec.max_value): property["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
+		if spec.exclusive_min: property["exclusive_min"] = true
+		if not spec.options.is_empty(): property["options"] = Array(spec.options)
+		if not spec.targets.is_empty(): property["targets"] = Array(spec.targets)
+		if not spec.requires.is_empty(): property["requires"] = spec.requires
+		properties.append(property)
 	return properties

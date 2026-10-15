@@ -1,0 +1,17 @@
+[gd_scene format=3]
+[node name="Property" type="VBoxContainer"]
+[node name="Header" type="HBoxContainer" parent="."]
+[node name="Key" type="LineEdit" parent="Header"]
+size_flags_horizontal = 3
+placeholder_text = "属性名"
+[node name="Up" type="Button" parent="Header"]
+text = "↑"
+tooltip_text = "上移"
+[node name="Down" type="Button" parent="Header"]
+text = "↓"
+tooltip_text = "下移"
+[node name="Remove" type="Button" parent="Header"]
+text = "×"
+tooltip_text = "删除属性"
+[node name="Value" type="LineEdit" parent="."]
+placeholder_text = "文本值（可以为空）"

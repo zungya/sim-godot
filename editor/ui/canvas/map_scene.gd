@@ -174,23 +174,26 @@ func _draw_markers() -> void:
 	var grouped := {}
 	for marker in markers:
 		var key := [marker.node_id, marker.cell]
-		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "node_id": marker.node_id}
+		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "shape": marker.shape, "color": marker.color}
 		grouped[key].labels.append(marker.label)
 	var step := document.cell_px() * view.zoom
 	for entry in grouped.values():
 		var center := view.cam + (Vector2(entry.cell) + Vector2(0.5, 0.5)) * step
 		var radius := clampf(step * 0.35, 4, 16)
-		if "camera" in entry.labels:
-			var color: Color = NodeTypes.spec(&"camera", "color").default
-			if not entry.node_id.is_empty():
-				var node := document.node(entry.node_id)
-				color = Color(node.props.color, node.props.opacity)
+		if entry.shape == &"camera":
+			var color: Color = entry.color
 			var body := Rect2(center - Vector2(radius * 0.8, radius * 0.5), Vector2(radius * 1.1, radius))
 			draw_rect(body, color)
 			draw_colored_polygon(PackedVector2Array([center + Vector2(radius * 0.2, 0), center + Vector2(radius * 0.85, -radius * 0.6), center + Vector2(radius * 0.85, radius * 0.6)]), color)
 			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
 			continue
-		draw_circle(center, radius, Color("337ca9"))
+		if entry.shape == &"item":
+			var color: Color = entry.color
+			var corners := PackedVector2Array([center + Vector2(0, -radius * 0.85), center + Vector2(radius * 0.8, -radius * 0.4), center + Vector2(radius * 0.8, radius * 0.45), center + Vector2(0, radius * 0.9), center + Vector2(-radius * 0.8, radius * 0.45), center + Vector2(-radius * 0.8, -radius * 0.4)])
+			draw_colored_polygon(corners, color)
+			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
+			continue
+		draw_circle(center, radius, entry.color)
 		draw_arc(center, radius, 0, TAU, 32, CELL_EDGE if entry.selected else Color("91c7ff"), 2, true)
 		var label := "/".join(entry.labels)
 		var font := get_theme_default_font()

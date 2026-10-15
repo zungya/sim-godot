@@ -23,8 +23,16 @@ func _document(path: String) -> SceneDocument:
 		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
 		tx.set_value("terrain", "pass_event", "passEvent")
 		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
-		tx.set_value("signalEvent", "signal", "noticeCli")
-		tx.set_value("signalEvent", "message", "警报测试")
+		tx.set_value("object", "position", Vector2i(2, 2))
+		tx.set_value("object", "can_be_picked", false)
+		tx.set_value("object", "pickup_event_trigger", "eventTrigger")
+		tx.set_value("object", "destroy_event_trigger", "eventTrigger")
+		tx.set_value("object", "custom_properties", [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}])
+		tx.set_value("area", "cells", {Vector2i.ONE: true, Vector2i(7, 5): true})
+		tx.set_value("area", "collision_mask", 4294967295)
+		tx.set_value("timer", "interval", 7)
+		tx.set_value("timer", "events", ["passEvent", "signalEvent"])
+		tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}])
 		tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(7, 5): true})
 		tx.set_value("detection", "collision_mask", 4294967295)
 		tx.set_value("detection", "detect_event_trigger", "eventTrigger")
@@ -48,7 +56,7 @@ func _document(path: String) -> SceneDocument:
 func _structure(doc: SceneDocument) -> void:
 	var encoded := SceneExport.encode(doc)
 	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "nodes"] and encoded.format == "sim-scene"
-		and encoded.version == 2 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
+		and encoded.version == 3 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
 	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
 	var expected_ids := PackedStringArray()
 	for id in doc.ids():
@@ -256,6 +264,10 @@ func _run() -> void:
 	var events := {}
 	for node in SceneExport.encode(doc).nodes: events[node.id] = node
 	check(events.terrain.properties.pass_event == "passEvent" and not events.terrain_2.properties.has("pass_event"), "Loaded terrain exports its PassEvent while unloaded terrain omits it")
-	check(events.eventTrigger.properties == {"name": "eventTrigger", "events": ["signalEvent", "passEvent"]} and events.passEvent.properties == {"name": "passEvent"} and events.signalEvent.properties == {"name": "signalEvent", "signal": "noticeCli", "message": "警报测试"}, "Event chain exports all simulation fields and ordered references")
-	check(events.detection.parent == "semantic" and SceneExport.schema().node_version == 3 and SceneExport.schema().export_version == 2 and SceneExport.schema().types.eventTrigger.properties[1].kind == "node_refs", "Export and schema use the new versions, semantic detection and reference-list kind")
+	check(events.eventTrigger.properties == {"name": "eventTrigger", "events": ["signalEvent", "passEvent"]} and events.passEvent.properties == {"name": "passEvent"} and events.signalEvent.properties == {"name": "signalEvent", "signals": [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}]}, "Event chain exports all simulation fields and ordered references")
+	check(events.detection.parent == "semantic" and SceneExport.schema().node_version == 4 and SceneExport.schema().export_version == 3 and SceneExport.schema().types.eventTrigger.properties[1].kind == "node_refs", "Export and schema use the new versions, semantic detection and reference-list kind")
+	check(events.object.properties == {"name": "object", "position": [2, 2], "collision_layer": 2, "collision_mask": 0, "priority": 1.0, "can_be_destroyed": false, "destroy_timecost": 5, "destroy_event_trigger": "eventTrigger", "can_be_picked": false, "pickup_event_trigger": "eventTrigger", "custom_properties": [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}]}, "Object exports every simulation field and ordered text property without display fields or IndependentOccupy")
+	check(events.area.properties == {"name": "area", "cells": [[1, 1], [7, 5]], "collision_mask": 4294967295, "priority": 1.0} and events.timer.properties == {"name": "timer", "interval": 7, "events": ["passEvent", "signalEvent"]}, "Area and timer export the exact new simulation fields")
+	var notice_schema: Dictionary = SceneExport.schema().types.noticeCli
+	check(notice_schema.max_count == 1 and notice_schema.signal_payload == [{"name": "message", "kind": "string", "default": "测试信号", "sim": true}] and SceneExport.schema().types.object.properties.back().kind == "key_values" and SceneExport.schema().types.signalEvent.properties[1].kind == "signal_list", "Schema contains count limits, target-owned payload metadata and both new kinds")
 	finish("Scene export")

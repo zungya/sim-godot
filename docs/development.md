@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v3，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v4，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -58,6 +58,10 @@ Event 固定分类在 Trigger 与 Signal 之间，不绘制、不提供眼睛。
 
 跨模块只调用公共接口。面板 bind(context)，监听 document_edited 等信号，根据 changed_ids / structural 刷新；不得用集中刷新补状态副本。日志 / 短提示 / 诊断定位通过 context 信号与 reveal。
 
+新增信号目标在 NodeTypes 登记 signal_payload（有序 PropertySpec，目前只允许 JSON / 运行时值相同的 string kind）；signal_list.targets 自动取声明格式的类型。数量限制登记 max_count，由 SceneRules 验证并同步创建菜单禁用原因，schema 自动输出这两项元数据。key_values / signal_list 的数组、行字典和 payload 都要冻结、复制隔离；新增复合 kind 的诊断保留嵌套路径和行号。
+
+列表中的文本在 Enter、失焦、节点 / 地图切换、应用 / 保存前提交；拒绝后重新绑定模型恢复输入。行移除前断开提交回调。信号展开状态仅属于 Inspector，排序跟随该行，不写文件。CellMarkers 的 shape 登记同时服务绘制和放置预览，避免按标签文字分支。
+
 ## 文件、恢复与布局
 
 ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
@@ -99,6 +103,8 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | project / project_manager / workspace_preview | 资源加载 / 编译、打包、目录、项目导航与开发入口 |
 | grid_calibration / grid_window_layout / display / map_tabs | 校准、窗口布局 / 模式、地图与视图保持 |
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
+| object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值和信号真实列表输入 / 撤销 / 展开、切换与保存提交、timer 输入、数量上限与删除提示 |
+| camera_placement / event_layer | camera 检测帧 / 像素、门与事件列表、具名删除拒绝 |
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |

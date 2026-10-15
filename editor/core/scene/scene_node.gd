@@ -18,9 +18,10 @@ func clone() -> SceneNode:
 func freeze() -> void:
 	for spec in NodeTypes.props(type):
 		if spec.kind in [&"cells", &"node_refs"]: props[spec.name].make_read_only()
-		elif spec.kind == &"cell_frames":
+		elif spec.kind in [&"cell_frames", &"key_values", &"signal_list"]:
 			for frame in props[spec.name]:
-				frame.cells.make_read_only()
+				if spec.kind == &"cell_frames": frame.cells.make_read_only()
+				elif spec.kind == &"signal_list": frame.payload.make_read_only()
 				frame.make_read_only()
 			props[spec.name].make_read_only()
 	props.make_read_only()

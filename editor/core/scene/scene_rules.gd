@@ -26,9 +26,13 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		if not doc.has(entry.id): result.append(Diagnostic.create("MISSING_NODE", "缺少固定节点：" + entry.id, entry.id, "id"))
 	var identities := {}
 	var names := {}
+	var counts := {}
 	var grid := doc.node("grid")
 	for id in doc.ids():
 		var node := doc.node(id)
+		if NodeTypes.max_count(node.type) > 0:
+			if not counts.has(node.type): counts[node.type] = []
+			counts[node.type].append(id)
 		if not NodeTypes.is_valid_id(id):
 			result.append(Diagnostic.create("NODE_IDENTITY", "节点 id 格式无效", id, "id"))
 		var folded := id.to_lower()
@@ -57,6 +61,12 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 				var targets: Array = node.props[property.name]
 				for index in targets.size():
 					_reference(doc, node, property, targets[index], "properties.%s[%d]" % [property.name, index], result)
+			elif property.kind == &"signal_list":
+				for index in node.props[property.name].size():
+					var row: Dictionary = node.props[property.name][index]
+					var path := "properties.%s[%d]" % [property.name, index]
+					if _reference(doc, node, property, row.target, path + ".target", result):
+						_check_payload(doc.node(row.target).type, row.payload, id, path + ".payload", result)
 		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
 			for target in CellTarget.all_for_node(node):
@@ -70,6 +80,9 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 					index += 1
 				if outside > 0:
 					result.append(Diagnostic.create("CELL_RANGE" if target.kind == &"cell" else "CELLS_RANGE", "%d 个格子超出当前网格范围。" % outside, id, target.field() + ("[%d]" % first if target.frame_index >= 0 else "")))
+	for type in counts:
+		if counts[type].size() <= NodeTypes.max_count(type): continue
+		for id in counts[type]: result.append(Diagnostic.create("NODE_COUNT", _limit_message(type), id, "type"))
 	for name in names:
 		if names[name].size() < 2: continue
 		for id in names[name]: result.append(Diagnostic.create("DUPLICATE_NAME", "对象名称重复：" + name, id, "properties.name"))
@@ -77,10 +90,12 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 		result.append(_overlap(doc.node(overlap.target.node_id), overlap.target.property, overlap.conflict))
 	return _with_uid(result, doc.uid)
 
-static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, target: String, path: String, result: Array[Diagnostic]) -> void:
-	if target.is_empty(): return
+static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, target: String, path: String, result: Array[Diagnostic]) -> bool:
+	if target.is_empty(): return true
 	if not doc.has(target) or not String(doc.node(target).type) in spec.targets:
 		result.append(Diagnostic.create("NODE_REFERENCE", "引用必须指向已存在的目标节点，允许的类型为：" + ", ".join(spec.targets), node.id, path))
+		return false
+	return true
 
 static func _overlap(node: SceneNode, property: String, conflict: Dictionary) -> Diagnostic:
 	return Diagnostic.create("OCCUPANCY_OVERLAP", "对象「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。" % [node.props.name, conflict.other_name, conflict.cell.x, conflict.cell.y, conflict.layer], node.id, "properties." + property)
@@ -88,3 +103,27 @@ static func _overlap(node: SceneNode, property: String, conflict: Dictionary) ->
 static func _with_uid(items: Array[Diagnostic], uid: String) -> Array[Diagnostic]:
 	for item in items: item.scene_uid = uid
 	return items
+
+static func _check_payload(type: StringName, payload: Dictionary, id: String, path: String, result: Array[Diagnostic]) -> void:
+	var fields := NodeTypes.signal_payload(type)
+	var names := PackedStringArray()
+	for field in fields: names.append(field.name)
+	for name in payload:
+		if name not in names: result.append(Diagnostic.create("UNKNOWN_PROPERTY", "信号内容含未登记字段：" + str(name), id, path))
+	for field in fields:
+		if not payload.has(field.name):
+			result.append(Diagnostic.create("MISSING_PROPERTY", "信号内容缺少字段：" + field.name, id, path + "." + field.name))
+			continue
+		var error := field.check_error(payload[field.name])
+		if error != null: result.append(Diagnostic.create(error.code, error.message, id, path + "." + field.name + error.path))
+
+static func creation_error(doc: SceneDocument, type: StringName) -> String:
+	var limit := NodeTypes.max_count(type)
+	if limit == 0: return ""
+	var count := 0
+	for id in doc.ids():
+		if doc.node(id).type == type: count += 1
+	return _limit_message(type) if count >= limit else ""
+
+static func _limit_message(type: StringName) -> String:
+	return "每个场景最多只能有 %d 个 %s。" % [NodeTypes.max_count(type), type]

@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/collision_mask_editor.tscn" id="mask"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/cell_frames_editor.tscn" id="frames"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/node_refs_editor.tscn" id="references"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/key_values_editor.tscn" id="key_values"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/signal_list_editor.tscn" id="signals"]
 [node name="PropertyRow" type="VBoxContainer"]
 size_flags_horizontal = 3
 script = ExtResource("script")
@@ -76,3 +78,13 @@ visible = false
 
 [node name="References" parent="." instance=ExtResource("references")]
 visible = false
+
+[node name="KeyValues" parent="." instance=ExtResource("key_values")]
+visible = false
+[node name="Signals" parent="." instance=ExtResource("signals")]
+visible = false
+[node name="Integer" type="HBoxContainer" parent="."]
+visible = false
+[node name="Edit" type="LineEdit" parent="Integer"]
+size_flags_horizontal = 3
+[node name="Unit" type="Label" parent="Integer"]

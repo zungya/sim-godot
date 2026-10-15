@@ -74,6 +74,7 @@ func _validate_pending() -> void:
 	if session in _context.documents: _context.validate_drafts(session)
 
 func apply() -> void:
+	_context.commit_pending_requested.emit()
 	_validate_pending()
 	var errors := _context.apply_drafts(_context.active)
 	if not errors.is_empty():
