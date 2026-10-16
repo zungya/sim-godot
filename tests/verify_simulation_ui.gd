@@ -17,6 +17,35 @@ func _baseline(f: UIFixture) -> Array:
 	var session := f.context.active
 	return [f.snapshot(session.document), session.history.state_id(), session.saved_state, session.files.duplicate(), session.disk_texts.duplicate(), ProjectStorage.fingerprint(f.folder)]
 
+func _other_map_state(f: UIFixture, session: DocumentSession) -> Array:
+	var drafts: Array = []
+	for id in session.drafts.ids(): drafts.append([id, session.drafts.text(id), session.drafts.base(id)])
+	return [f.snapshot(session.document), session.history.state_id(), session.saved_state, session.is_dirty(), drafts, f.context.diagnostics.for_scene(session.uid), session.files.duplicate(), session.disk_texts.duplicate(), ProjectStorage.fingerprint(f.folder)]
+
+func _draft_scope(f: UIFixture, first: DocumentSession, second: DocumentSession, actor: String) -> void:
+	var c := f.context
+	var base := NodeCodec.text(second.document.node("map"))
+	var source := NodeCodec.encode(second.document.node("map"))
+	source.properties.name = "另一张地图的冲突草稿"
+	second.drafts.set_text("map", NodeCodec.write(source), base)
+	c.edit_in(second, "Concurrent map edit", SceneOps.rename.bind("map", "另一张地图的模型"))
+	second.drafts.set_text("grid", "{bad", NodeCodec.text(second.document.node("grid")))
+	source = NodeCodec.encode(second.document.node("dynamicEntity"))
+	source.properties.name = "另一张地图的合法草稿"
+	second.drafts.set_text("dynamicEntity", NodeCodec.write(source), NodeCodec.text(second.document.node("dynamicEntity")))
+	c.validate_drafts(second)
+	check(c.diagnostics.for_scene(second.uid).any(func(issue: Diagnostic) -> bool: return issue.code == "SOURCE_CONFLICT"), "Other map fixture includes a real source conflict as well as malformed and valid drafts")
+	var before := _other_map_state(f, second)
+	source = NodeCodec.encode(first.document.node(actor))
+	source.properties.name = "当前地图的合法草稿"
+	first.drafts.set_text(actor, NodeCodec.write(source), NodeCodec.text(first.document.node(actor)))
+	await f.click(f.workspace.menu_bar.run_button)
+	check(c.simulation != null and first.drafts.is_empty() and c.simulation.kernel.properties(actor).name == source.properties.name and _other_map_state(f, second) == before, "Run applies only the current map draft; another map's malformed, conflicting and valid drafts remain untouched")
+	await f.click(f.workspace.menu_bar.stop_button)
+	check(c.simulation == null and _other_map_state(f, second) == before, "End preserves the other map's draft text, conflict diagnostics, dirty marker, model, history and disk")
+	second.drafts.clear()
+	c.validate_drafts(second)
+
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start(false)
@@ -38,6 +67,7 @@ func _run() -> void:
 		tx.set_value(b, "position", Vector2i(14, 10))
 		tx.set_value(b, "actions", [{"name": "wait", "quota": 4}]))
 	check(w.project_controller.save(), "Save a real baseline before simulation")
+	await _draft_scope(f, first, second, a)
 	var issue := Diagnostic.create("SIMULATION_FIXTURE", "场景错误示例")
 	issue.scene_uid = first.uid
 	c.diagnostics.set_channel("simulation_fixture", [issue])

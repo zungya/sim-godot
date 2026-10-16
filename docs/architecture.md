@@ -138,6 +138,8 @@ CellRenderers 按节点类型登记格子集合绘制和提示，当前登记 te
 
 [CellMarkerLayout](../editor/ui/canvas/cell_marker_layout.gd) 按格分组，再按 character、camera、object、jump 与同类型文档顺序排列。单个居中且尺寸不变，多个缩小并依次占左上、右下、右上、左下；超过四个保留前三个，第四角显示余数。MapScene.marker_entries 合并已提交标记与放置 / 移动预览，生成中心、尺寸、命中矩形与高亮；绘制逆序使角色在最上层，SelectTool 与多端点 CellMoveTool 共用 marker_at_point。数量标记不命中对象，隐藏在数量内的对象仍可从树选择。布局仅是派生视图，运行位置 / 移除变化也使用同一入口。
 
+人形保持自身颜色、透明度与轮廓；朝向三角沿 facing 绘制，长度为图标半径的 0.7、宽度为 0.9，带深色描边，在选中圆环之后绘制。17 像素格宽时约 4.2 × 5.4 像素；与同格图标等比缩放，极小缩放下额外受格宽约束，不超出本格或所在角落。编辑、放置预览和运行共用绘制入口。
+
 CellFramesEditor 用静态行模板显示 detectionAction，只持有状态引用和交互中的行索引，不复制帧数据。添加、删除、排序与 tick 经 context / SceneOps 事务修改，帧选择独立于模型。tick 文本先经 StrictJson，再由事务验证范围与整数类型；按住加减按钮通过定时器连续提交，松开封口历史。移除行前断开输入连接并停止定时器，避免焦点退出提交旧索引。
 
 GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 MapView 实例。MeasureTool / OffsetTool 只回调端点和偏移，由窗口通过事务写草稿。显示开关控制占位测量 / 网格是否绘制；取消测量回到尚未测量状态，确认把有效草稿与源图片交给 ProjectController。GridCalibration 计算米与原图坐标的关系及行列，BasemapLoader 按内容解码，原图只读。

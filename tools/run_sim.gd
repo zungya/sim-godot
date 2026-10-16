@@ -53,7 +53,7 @@ func _init() -> void:
 
 func _process(_delta: float) -> bool:
 	if _server == null: return false
-	_server.poll()
+	var received := _server.poll()
 	if _server.disconnected:
 		_server.stop()
 		quit()
@@ -63,8 +63,8 @@ func _process(_delta: float) -> bool:
 			quit()
 	elif _server.connected():
 		_server.send(_server.protocol.advance())
-	# Time advances to decisions at full speed; only waiting on network traffic sleeps.
-	OS.delay_msec(5)
+	# send() flushes this turn's request; sleep only without input or queued output.
+	if not received and _server.drained(): OS.delay_msec(1)
 	return false
 
 func _finalize() -> void:

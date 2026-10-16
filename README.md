@@ -57,6 +57,8 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 角色默认红方，camera 和 detection 默认蓝方，Inspector 可选红方 / 蓝方；阵营用于区分敌我，独立于显示颜色。角色的 vision 组可设置初始朝向、视野范围（1–30 格）、角度（1–360°）和贴身感知（0–5 圈）；选中且可见时，画布用角色颜色的半透明填充与轮廓显示视野，不受角色不透明度影响。只有同 Layer、已加载且占位的地形遮挡；墙格本身可见，后面的格子不可见，两面墙斜角相接时不能从缝隙看穿。贴身感知也遵守遮挡规则。高亮不可编辑、不参与点选，移动、参数、地形或网格变化以及撤销 / 重做会更新显示。[完整视野规则](docs/scene_format.md#视野计算)。
 
+朝向三角带深色描边，画在选中高亮之上；默认预览缩放下约 4 像素长、5 像素宽，同格时随人形等比缩小，编辑、放置预览与运行中都可辨认。
+
 controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
 
 Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm；directInput 由界面输入，formatInput 由外部程序输入，patrolNpc 与 Algorithm 暂时原地等待并在 Output 提示。
@@ -65,7 +67,7 @@ terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 
 
 ## 运行仿真
 
-点击窗口右上角「运行」或 Run 菜单开始，先提交输入和应用草稿；地图损坏、草稿错误或场景错误会在状态栏和 Output 说明原因。运行使用当前内存数据，允许未保存修改。
+点击窗口右上角「运行」或 Run 菜单开始，先提交输入并只应用当前地图的草稿；当前地图损坏、草稿错误或场景错误会在状态栏和 Output 说明原因。其他地图的草稿不应用、不丢弃，即使有错误或冲突也不阻止当前地图运行。运行使用当前内存数据，允许未保存修改。
 
 右侧新增「运行」页签，轮到 directInput 角色时自动选中该角色并显示动作按钮、耗时、阵营、Quota、携带物品名称和上个动作结果；点击一个动作提交。移动在耗时结束时生效，被挡住或越界仍会转向并消耗时间；同时到期的动作按 Priority 结算。等待输入时冻结时间，其余时间每秒推进 4 tick。
 

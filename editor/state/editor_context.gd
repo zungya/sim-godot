@@ -461,11 +461,10 @@ func start_simulation() -> void:
 	if active == null or active.is_broken():
 		_simulation_failure("请先打开未损坏的地图。")
 		return
-	for session in documents:
-		var errors := apply_drafts(session)
-		if not errors.is_empty():
-			_simulation_failure(errors[0].message)
-			return
+	var errors := apply_drafts(active)
+	if not errors.is_empty():
+		_simulation_failure(errors[0].message)
+		return
 	for issue in diagnostics.for_scene(active.uid):
 		if issue.severity == &"error":
 			_simulation_failure(issue.message)

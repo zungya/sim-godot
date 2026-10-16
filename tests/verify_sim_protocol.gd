@@ -234,7 +234,26 @@ func _large_lines() -> void:
 	client.close()
 	server.stop()
 
+func _same_turn_send() -> void:
+	var server := _server(_scene())
+	var client := SimulationClientFixture.new(self)
+	await client.connect_to(server.port())
+	check(server.poll(), "Accepting a connection reports incoming traffic")
+	await client.read()
+	client.send({"type": "start", "world_state": false})
+	while not server.poll(): await frames(1)
+	await client.read()
+	client.send({"type": "actions", "actions": {"character": "wait", "character_2": "wait"}})
+	while not server.poll(): await frames(1)
+	server.send(server.protocol.advance())
+	var request := await client.read() # No server polling between send and client receipt.
+	check(request.type == "request" and request.time == 60 and server.drained(), "Host send flushes its computed request in the same turn without another server poll")
+	check(not server.poll() and server.drained(), "Waiting for the next action batch reports idle with no queued output")
+	client.close()
+	server.stop()
+
 func _run() -> void:
+	await _same_turn_send()
 	await _before_start()
 	await _errors()
 	await _elapsed()

@@ -39,6 +39,7 @@ func drained() -> bool:
 
 func send(messages: Array[Dictionary]) -> void:
 	_client.queue(messages)
+	_client.flush()
 
 func accept_reconnection() -> void:
 	disconnected = false
@@ -50,8 +51,11 @@ func shutdown(messages: Array[Dictionary]) -> void:
 	if _client != null: _client.queue(messages)
 	poll()
 
-func poll() -> void:
+## Report received traffic so the CLI only sleeps while idle.
+func poll() -> bool:
+	var received := false
 	while _listener.is_connection_available():
+		received = true
 		var peer := Connection.new(_listener.take_connection())
 		if _client != null or protocol.closed or disconnected:
 			peer.queue([SimulationProtocol.error("busy", "已有客户端连接。")])
@@ -65,17 +69,17 @@ func poll() -> void:
 		if peer.outgoing.is_empty() or peer.stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 			peer.stream.disconnect_from_host()
 			_rejected.erase(peer)
-	if _client == null: return
+	if _client == null: return received
 	_client.stream.poll()
 	if _client.stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		disconnected = true
 		_client.stream.disconnect_from_host()
 		_client = null
-		return
+		return true
 	if _closing:
 		_client.flush()
 		if drained(): stop()
-		return
+		return received
 	var available := _client.stream.get_available_bytes()
 	if available > 0:
 		var read := _client.stream.get_partial_data(available)
@@ -83,7 +87,8 @@ func poll() -> void:
 			disconnected = true
 			_client.stream.disconnect_from_host()
 			_client = null
-			return
+			return true
+		received = true
 		_client.incoming.append_array(read[1])
 		var newline := _client.incoming.find(10)
 		while newline >= 0 and not protocol.closed:
@@ -93,6 +98,7 @@ func poll() -> void:
 			else: _client.queue([SimulationProtocol.error("malformed_json", "消息必须使用有效 UTF-8。")])
 			newline = _client.incoming.find(10)
 	_client.flush()
+	return received
 
 func stop() -> void:
 	_listener.stop()

@@ -145,6 +145,8 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 ## 仿真开发与验证
 
+运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
+
 内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 固定为 1–5，不再放宽；每 tick 60 单位精确覆盖最多 10 个间隔不均匀的行动时刻，调度直接跳转。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
 
 运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → timer → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，触发链立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
@@ -153,10 +155,14 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；notice 原文仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，编辑器与命令行都只监听 127.0.0.1。
 
+CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。只有没有收到数据且队列排空时休眠 1 ms，等待连接 / 动作不空转。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
+
 局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件用 GDScript TCP 客户端验证完整回合、所有错误、原子批次、busy、独立 elapsed / 游标和消息逐字节确定性；运行器套件启动真实子进程，覆盖参数 / 项目错误、就绪、loopback、非外部角色等待、关闭 / 断连退出与项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
 
 编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询网络、处理 reset / 断线，再按墙钟推进内核并调用 request_due；断线保留已提交意图与待答请求，重连重发不能推进事件游标。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭服务端。端口由静态对话框与 SimulationPreferences 管理；测试替换 settings 路径，不能改用户配置或项目。
 
 图标的中心、尺寸、命中区域与选择高亮来自 CellMarkerLayout，MapScene.marker_entries 在同一入口合并预览并保留原文档顺序。选择与 jump 端点拖动应点击布局后的图标区域；测试用 UIFixture.marker_point 获取真实输入坐标，不能依赖格中心或旧绘制覆盖次序。布局不写入模型、导出或视图快照。
+
+角色朝向三角在选中圆环之后绘制，沿 facing 带深色描边；人形轮廓、颜色与透明度不变。尺寸随图标半径缩放，并受格宽限制。`./tools/verify.sh --native character_indicator character marker_layout` 检查默认 17 像素格宽的四向尺寸、选中高亮、格内 / 同格角落边界、放置预览和运行朝向；自动测试只读像素，人工截图放 .godot/。
 
 局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 表单 / 动作按钮与 TCP 客户端验证端口保存 / 非法拒绝、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。

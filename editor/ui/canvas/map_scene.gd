@@ -268,12 +268,14 @@ func _draw_markers() -> void:
 			var silhouette := PackedVector2Array([Vector2(-0.2, -0.2), Vector2(-0.6, 0.13), Vector2(-0.5, 0.3), Vector2(-0.2, 0.1), Vector2(-0.18, 0.35), Vector2(-0.4, 0.8), Vector2(-0.2, 0.88), Vector2(0, 0.5), Vector2(0.2, 0.88), Vector2(0.4, 0.8), Vector2(0.18, 0.35), Vector2(0.2, 0.1), Vector2(0.5, 0.3), Vector2(0.6, 0.13), Vector2(0.2, -0.2)])
 			for index in silhouette.size(): silhouette[index] = center + silhouette[index] * radius
 			draw_colored_polygon(silhouette, color)
-			var direction: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[entry.facing]
-			var tip := center + direction * radius * 1.35
-			var base := center + direction * radius * 1.05
-			var wing := direction.orthogonal() * radius * 0.22
-			draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), color)
 			if entry.selected: draw_arc(center, radius, 0, TAU, 32, CELL_EDGE, 2, true)
+			var direction: Vector2 = {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}[entry.facing]
+			var indicator_radius := minf(radius, document.cell_px() * view.zoom * 0.35)
+			var tip := center + direction * indicator_radius * 1.3
+			var base := center + direction * indicator_radius * 0.6
+			var wing := direction.orthogonal() * indicator_radius * 0.45
+			draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), color)
+			draw_polyline(PackedVector2Array([tip, base + wing, base - wing, tip]), Color(0.06, 0.08, 0.12, color.a), indicator_radius * 0.14, true)
 			continue
 		if entry.shape == &"item":
 			var color: Color = entry.color
