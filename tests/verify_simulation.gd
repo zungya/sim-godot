@@ -144,6 +144,7 @@ func _controllers() -> void:
 	var sim := Simulation.new(SceneExport.encode(doc))
 	sim.advance_to(180)
 	check(sim.waiting.is_empty() and sim.events("character").size() == 3 and sim.events("character_2").size() == 9 and sim.events("character_3").size() == 15 and sim.properties("character").position == Vector2i.ONE, "All deferred controllers wait at their own opportunities without UI requests")
+	_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("character_2", "controller", "algorithm"))
 	var session := SimulationSession.new(SceneExport.encode(doc))
 	session.advance(0.25)
 	check(session.kernel.time == 60, "Wall-clock pacing advances four ticks per second")

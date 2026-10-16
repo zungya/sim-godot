@@ -59,7 +59,7 @@ func _place(f: UIFixture) -> String:
 	await _begin(f)
 	f.context.select("grid")
 	check(f.context.placement == null, "Selection switching cancels pending character")
-	await f.pointer(f.cell_point(view, Vector2i(4, 2)))
+	await f.pointer(f.marker_point(view, id))
 	check(f.context.selected_id() == id, "Select picks the person marker above camera and item")
 	return id
 

@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
 
-协议名称 `sim-protocol`，版本 `1`。阶段 3a 提供命令行运行器；编辑器接入属于阶段 3b。项目与场景仍使用 sim-project / 6、sim-node / 6、sim-scene / 5，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+协议名称 `sim-protocol`，版本 `1`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 6、sim-node / 6、sim-scene / 5，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
 
 ## 启动与连接
 
@@ -23,6 +23,18 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，noticeCli 原文不会被拆成额外消息。
 
+### 编辑器宿主
+
+在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；Run →「外部端口设置…」设置 1–65535 的整数，默认 5577，保存到本机 `user://simulation.cfg`，不进入项目。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
+
+hello / start / request / actions / observe 使用下方相同字段与错误代码。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。patrolNpc、algorithm 仍自动 wait。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建世界并恢复运行，episode 加 1，time / elapsed 和游标归零。
+
+编辑器收到 end 或 close 后发 reason=client 的 ended，结束运行并断开，编辑器本身保持打开；要再次运行需在编辑器点「运行」并建立新连接。编辑器点「结束」、切地图或关闭项目时，先发 reason=editor 的 ended 再断开。客户端已连接但尚未 start 时也可收到编辑器结束通知，此时 episode=0、time=0。
+
+意外断开时编辑器保留内核、已提交意图、当前待回复批次与事件游标，并暂停、提示。新连接先收到相同初始场景的 hello，再发送 start（带 world_state 选择）：若有待回复批次，重发该 request 的 episode、time、agents、elapsed 与 events；只按新选择增减 world.state，不消耗游标。若断开前外部动作已接受，则无需重发，等待仍未提交的 directInput，或继续尚未完成的动作，到下一决策时刻再发 request。重连不增加 episode，也不重置世界。因断线自动暂停的运行在 start 后继续；断线前已手动暂停则保留暂停。
+
+以下回合表和完整交换示例以命令行宿主为准；编辑器结束与断线行为按本节执行。Python 示例默认演示同一连接内 end / reset，适用于命令行；`python3 tools/sim_client_example.py --editor --port 5577 --steps 10` 只执行一回合，end 后等待编辑器断开。有 directInput 时需同时在界面提交本地动作。
+
 ## 时间、顺序与事件游标
 
 所有 time、elapsed 都是整数单位，每 tick **60** 份。time 从本回合开始计，顶层 request.time 与每个 observation.time 相同。Quota 固定 1–5；角色在自己的决策时刻经过的机会数为 `time × quota ÷ 60`，总是整数。elapsed 是该角色距上一条请求经过的时间，首次为 0。
@@ -40,7 +52,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 | hello | type、protocol、version、units_per_tick、scene、controlled | scene 为完整初始 SceneExport.encode 结果；controlled 为 formatInput 角色 id |
 | request | type、episode、time、world、agents | episode 从 1 开始；world 先 events，协商要求时再 state；每项 agent 为 character、elapsed、observation |
 | observation | type、agents | observe 的回复；每项为 character、observation，按查询列表顺序 |
-| ended | type、episode、time、reason | client 表示客户端结束；editor 预留给编辑器结束运行 |
+| ended | type、episode、time、reason | client 表示客户端结束；editor 表示编辑器结束运行 |
 | error | type、code、message、相关字段 | message 供人阅读；程序判断 code 和附加稳定代码，不解析中文说明 |
 
 ## 客户端消息与回合

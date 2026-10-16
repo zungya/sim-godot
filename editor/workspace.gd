@@ -24,6 +24,7 @@ signal discard_project_requested
 @onready var grid_init_window: GridInitWindow = $GridInitWindow
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
+@onready var simulation_port_dialog: SimulationPortDialog = $SimulationPortDialog
 @onready var export_dialog: FileDialog = $ExportDialog
 var _simulation_return_index := 0
 var _simulation_ui_active := false
@@ -53,6 +54,7 @@ func _ready() -> void:
 	script_controller.setup(context, viewport_workspace.script_panel)
 	menu_bar.bind(actions)
 	_wire()
+	context.load_simulation_settings()
 	clear_workspace()
 
 func _wire() -> void:
@@ -170,6 +172,7 @@ func _register_actions() -> void:
 	var normal := func() -> bool: return context.active != null and not context.active.is_broken()
 	var editable := func() -> bool: return normal.call() and context.can_edit()
 	var editable_project := func() -> bool: return project.call() and context.can_edit()
+	actions.add(&"simulation.port", func() -> void: simulation_port_dialog.begin(context), null, &"global", context.can_edit, Callable(), false, "外部端口设置…")
 	actions.add(&"simulation.run", context.start_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
 	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
 	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")

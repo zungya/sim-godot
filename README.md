@@ -59,7 +59,7 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
 
-Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm，运行时 directInput 逐次输入，其他三种暂时原地等待并在 Output 提示。
+Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm；directInput 由界面输入，formatInput 由外部程序输入，patrolNpc 与 Algorithm 暂时原地等待并在 Output 提示。
 
 terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
 
@@ -68,6 +68,10 @@ terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 
 点击窗口右上角「运行」或 Run 菜单开始，先提交输入和应用草稿；地图损坏、草稿错误或场景错误会在状态栏和 Output 说明原因。运行使用当前内存数据，允许未保存修改。
 
 右侧新增「运行」页签，轮到 directInput 角色时自动选中该角色并显示动作按钮、耗时、阵营、Quota、携带物品名称和上个动作结果；点击一个动作提交。移动在耗时结束时生效，被挡住或越界仍会转向并消耗时间；同时到期的动作按 Priority 结算。等待输入时冻结时间，其余时间每秒推进 4 tick。
+
+场景有 formatInput 角色时，开始运行就监听本机 `127.0.0.1`。Run 菜单的「外部端口设置…」设置端口，默认 `5577`，只保存在本机；端口占用时拒绝运行并提示。「运行」页签显示端口、等待连接 / 已连接 / 等待外部决策的状态。一个外部连接控制所有 formatInput 角色，同刻到期时合成一条请求；它与 directInput 的界面输入同时等待，全部提交后才推进。Python 示例加 `--editor` 可连接编辑器并结束一回合：`python3 tools/sim_client_example.py --editor --port 5577 --steps 10`；有人机混合时，还需在界面提交本地动作。
+
+外部程序发 `reset` 会从初始场景重新运行；`end` 或 `close` 结束运行并断开，编辑器继续使用。编辑器点「结束」、切地图或关闭项目前发送 `ended` 通知客户端。连接断开时暂停并在状态栏与 Output 提示；重新连接、收到 hello 后发送 start，可继续当前请求或尚未完成的动作。手动暂停会同时禁用本地与外部动作输入，点「运行」后可重发外部动作。
 
 pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优先选择面前一格的可摧毁 camera、物品、已加载地形格；地形每次只摧毁一个格子，角色不能被摧毁。站在 jump 的 S 上可选择 jump，到 E 后朝向不变。按钮显示实际耗时，无目标时禁用并说明原因。动作提交时锁定目标，完成时才生效；目标先被移除或 jump 终点被占，仍消耗全部耗时并显示失败原因。
 
@@ -82,7 +86,7 @@ godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -
 python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
 ```
 
-运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。end 结束当前回合，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，演示随机可用动作、结束与重置。命令行中的 directInput、patrolNpc、algorithm 原地等待并向 stderr 提示。编辑器接入属于阶段 3b，目前编辑器中的 formatInput 仍原地等待。
+运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput、patrolNpc、algorithm 原地等待并向 stderr 提示。
 
 ## 物品、区域、camera、detection、jump 与删除对象
 
@@ -102,7 +106,9 @@ camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；�
 
 在 semantic 的右键菜单选择 jump，进入待创建状态，选择与 Inspector 保持不变。依次点击网格单元格确定 S、E，两次点击完成后才创建节点，一个撤销步骤；从 Script 发起会先回到 2D。画布提示当前要放置的端点，S 与 E 可同格。character、object、camera 与 jump 的待创建状态都会在 Esc、点击工具按钮、切换节点或地图、进入 Script、编辑或撤销 / 重做、关闭项目时取消，不留下节点或历史。
 
-选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格时拖动 E，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，QuotaCost 是 1–100 quota，默认 1。
+选中 jump 后工具栏显示选择和移动。移动工具拖动 S 或 E，松开一次提交；同格的 S / E 分别显示，可精确拖动对应端点，Esc 取消。隐藏对象或父层时不画标记且禁止移动。选择工具点击可见的 S / E 标记可选中 jump，地形、area 与 detection 选区不参与点选。Inspector 可输入两个整数坐标；越界拒绝且不夹取，QuotaCost 是 1–100 quota，默认 1。
+
+角色、camera、物品与 jump 的图标同格时缩小，依次放在左上、右下、右上、左下，按上述类型顺序、再按同类型的文档顺序排列；角色在最上层。超过四个时，前三个保留图标，第四角显示剩余数量，如五个显示 `+2`。单个图标仍居中、保持原尺寸。点击小图标选中对应对象，高亮围绕该图标；数量标记不能选中对象，未显示的对象从树中选择。编辑、运行、放置及移动预览共用这些规则。
 
 对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 6，项目版本为 6，导出版本为 5。
 

@@ -44,7 +44,7 @@ func _object(f: UIFixture) -> void:
 	await f.pointer(f.cell_point(view, Vector2i(2, 2)))
 	check(f.context.selected_id() != id and f.context.selected_node().props.position == Vector2i(2, 2), "Another object can share the same occupied cell")
 	f.context.select("grid")
-	await f.pointer(f.cell_point(view, Vector2i(2, 2)))
+	await f.pointer(f.marker_point(view, id))
 	check(f.context.selected_node().type == &"object", "Select tool picks the visible item marker")
 	f.context.select(id)
 	await frames()

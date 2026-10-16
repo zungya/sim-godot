@@ -17,6 +17,7 @@ class Connection extends RefCounted:
 
 var protocol: SimulationProtocol
 var disconnected := false
+var _closing := false
 var _listener := TCPServer.new()
 var _client: Connection
 var _rejected: Array[Connection] = []
@@ -39,6 +40,16 @@ func drained() -> bool:
 func send(messages: Array[Dictionary]) -> void:
 	_client.queue(messages)
 
+func accept_reconnection() -> void:
+	disconnected = false
+	protocol.disconnect_client()
+
+func shutdown(messages: Array[Dictionary]) -> void:
+	_listener.stop()
+	_closing = true
+	if _client != null: _client.queue(messages)
+	poll()
+
 func poll() -> void:
 	while _listener.is_connection_available():
 		var peer := Connection.new(_listener.take_connection())
@@ -60,6 +71,10 @@ func poll() -> void:
 		disconnected = true
 		_client.stream.disconnect_from_host()
 		_client = null
+		return
+	if _closing:
+		_client.flush()
+		if drained(): stop()
 		return
 	var available := _client.stream.get_available_bytes()
 	if available > 0:

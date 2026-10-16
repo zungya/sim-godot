@@ -16,6 +16,11 @@ text = "tick 0"
 max_lines_visible = 2
 text_overrun_behavior = 3
 
+[node name="Connection" type="Label" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
 [node name="Scroll" type="ScrollContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3

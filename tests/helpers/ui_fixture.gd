@@ -168,6 +168,12 @@ func dialog_click(dialog: Window, button: Button) -> void:
 func cell_point(view: MapView, cell: Vector2i) -> Vector2:
 	return view.get_global_transform_with_canvas() * (MapView.ORIGIN + view.cam + (Vector2(cell) + Vector2(0.5, 0.5)) * view.document.cell_px() * view.zoom)
 
+func marker_point(view: MapView, id: String, property := "position") -> Vector2:
+	for entry in view.scene.marker_entries():
+		if entry.node_id == id and entry.property == property: return view.get_global_transform_with_canvas() * (MapView.ORIGIN + entry.center)
+	assert(false, "Marker not found: " + id + "." + property)
+	return Vector2.ZERO
+
 func drag(view: MapView, cells: Array[Vector2i], release_outside := false) -> void:
 	var window := view.get_window()
 	var start := cell_point(view, cells[0])

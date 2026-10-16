@@ -10,15 +10,20 @@ var episode := 0
 var started := false
 var ended := false
 var closed := false
+var input_paused := false
+var connection_started := false
+var _editor := false
+var _last_request := {}
 var _scene: Dictionary
 var _world_state := false
 var _world_cursor := 0
 var _agent_cursors: Dictionary = {}
 var _last_requests: Dictionary = {}
 
-func _init(scene: Dictionary) -> void:
+func _init(scene: Dictionary, editor := false) -> void:
+	_editor = editor
 	_scene = scene.duplicate(true)
-	kernel = Simulation.new(_scene, ["formatInput"])
+	kernel = Simulation.new(_scene, ["directInput", "formatInput"] if _editor else ["formatInput"])
 	for id in kernel.actors:
 		if kernel.properties(id).controller == "formatInput": controlled.append(id)
 
@@ -47,19 +52,31 @@ func receive(line: String) -> Array[Dictionary]:
 		closed = true
 		if started and not ended: return [_end("client")]
 		return []
-	if not started:
+	if not connection_started:
 		if message.type != "start": return [error("not_started", "请先发送 start。")]
 		_world_state = message.world_state
+		connection_started = true
+		if started:
+			if not pending.is_empty():
+				var replay: Dictionary = _last_request.duplicate(true)
+				if _world_state: replay.world.state = SimulationObservation.world_state(kernel)
+				else: replay.world.erase("state")
+				return [replay]
+			return request_due()
 		started = true
-		return [_start_episode()]
+		return [_start_episode(not _editor)]
 	if message.type == "reset": return [_start_episode()]
 	if ended: return [error("episode_ended", "回合已结束，只接受 reset 或 close。")]
 	match message.type:
 		"start": return [error("invalid_message", "已经开始，请使用 reset 开始新回合。")]
-		"end": return [_end("client")]
+		"end":
+			if _editor: closed = true
+			return [_end("client")]
 		"actions", "observe":
 			if pending.is_empty(): return [error("not_waiting", "当前没有待回复的 request。")]
-			if message.type == "actions": return _actions(message.actions)
+			if message.type == "actions":
+				if input_paused: return [error("not_waiting", "编辑器已暂停，请继续后重发动作。")]
+				return _actions(message.actions)
 			var agents: Array = []
 			for id: String in message.characters:
 				if id not in kernel.actors: return [error("unknown_character", "未知角色：" + id, {"character": id})]
@@ -72,12 +89,26 @@ func receive(line: String) -> Array[Dictionary]:
 func advance() -> Array[Dictionary]:
 	if not started or ended or closed or not pending.is_empty(): return []
 	while kernel.waiting.is_empty(): kernel.advance_to(kernel.next_time())
-	return [_request()]
+	return request_due()
 
-func _start_episode() -> Dictionary:
+func request_due() -> Array[Dictionary]:
+	if not connection_started or ended or closed or not pending.is_empty(): return []
+	for id in kernel.waiting:
+		if id in controlled: return [_request()]
+	return []
+
+func disconnect_client() -> void:
+	connection_started = false
+
+func finish() -> Array[Dictionary]:
+	closed = true
+	if ended: return []
+	return [_end("editor")]
+
+func _start_episode(reset_world := true) -> Dictionary:
 	episode += 1
 	ended = false
-	kernel = Simulation.new(_scene, ["formatInput"])
+	if reset_world: kernel = Simulation.new(_scene, ["directInput", "formatInput"] if _editor else ["formatInput"])
 	_world_cursor = 0
 	_agent_cursors.clear()
 	_last_requests.clear()
@@ -87,7 +118,9 @@ func _start_episode() -> Dictionary:
 	return _request()
 
 func _request() -> Dictionary:
-	pending = kernel.waiting.duplicate()
+	pending.clear()
+	for id in kernel.waiting:
+		if id in controlled: pending.append(id)
 	var world := {"events": SimulationObservation.world_events(kernel, _world_cursor)}
 	if _world_state: world.state = SimulationObservation.world_state(kernel)
 	var agents: Array = []
@@ -97,7 +130,8 @@ func _request() -> Dictionary:
 		_agent_cursors[id] = kernel.event_count(id)
 		_last_requests[id] = kernel.time
 	_world_cursor = kernel.world_events.size()
-	return {"type": "request", "episode": episode, "time": kernel.time, "world": world, "agents": agents}
+	_last_request = {"type": "request", "episode": episode, "time": kernel.time, "world": world, "agents": agents}
+	return _last_request.duplicate(true)
 
 func _actions(actions: Dictionary) -> Array[Dictionary]:
 	for id: String in actions:

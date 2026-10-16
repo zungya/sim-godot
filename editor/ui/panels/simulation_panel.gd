@@ -3,6 +3,7 @@ class_name SimulationPanel extends VBoxContainer
 
 var _context: EditorContext
 var _actor := ""
+@onready var connection_label: Label = $Connection
 @onready var status_label: Label = $Status
 @onready var actor_label: Label = $Scroll/Content/Actor
 @onready var result_label: Label = $Scroll/Content/Result
@@ -27,9 +28,11 @@ func _refresh() -> void:
 	if session == null:
 		_actor = ""
 		return
+	connection_label.text = session.network_status()
+	connection_label.visible = not connection_label.text.is_empty()
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
-	if not session.current_actor().is_empty(): _actor = session.current_actor()
+	if not session.focus_actor().is_empty(): _actor = session.focus_actor()
 	actor_label.text = "当前无需输入" if _actor.is_empty() else ""
 	result_label.text = "上一个动作：—"
 	carried_label.text = "携带物品：无"

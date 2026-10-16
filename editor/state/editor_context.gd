@@ -32,6 +32,9 @@ class DraftValidation extends RefCounted:
 	var diagnostics: Array[Diagnostic] = []
 
 var simulation: SimulationSession
+var simulation_port := 5577
+var simulation_settings_path := SimulationPreferences.PATH
+var _retiring_servers: Array[SimulationServer] = []
 var project_root: String
 var documents: Array[DocumentSession] = []
 var active: DocumentSession
@@ -470,10 +473,15 @@ func start_simulation() -> void:
 	cancel_placement()
 	set_tool(&"select")
 	active.selected_frame = -1
-	simulation = SimulationSession.new(SceneExport.encode(active.document))
+	var candidate := SimulationSession.new(SceneExport.encode(active.document), simulation_port)
+	if candidate.listen_error != OK:
+		candidate.stop()
+		_simulation_failure("无法监听 127.0.0.1:%d（%s）。" % [simulation_port, error_string(candidate.listen_error)])
+		return
+	simulation = candidate
 	for id in simulation.kernel.actors:
 		var props := simulation.kernel.properties(id)
-		if props.controller != "directInput": log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
+		if props.controller in ["patrolNpc", "algorithm"]: log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
 	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()
@@ -491,6 +499,8 @@ func pause_simulation() -> void:
 
 func stop_simulation() -> void:
 	if simulation == null: return
+	var retiring := simulation.stop()
+	if retiring != null and retiring.connected(): _retiring_servers.append(retiring)
 	simulation = null
 	simulation_changed.emit()
 
@@ -501,19 +511,44 @@ func submit_simulation_action(action: String) -> bool:
 	return true
 
 func _process(delta: float) -> void:
+	for server in _retiring_servers.duplicate():
+		server.poll()
+		if not server.connected(): _retiring_servers.erase(server)
 	if simulation == null: return
-	var previous := simulation.kernel.time
-	var actor := simulation.current_actor()
+	var previous := [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]
+	var actor := simulation.focus_actor()
 	simulation.advance(delta)
+	if simulation.finished:
+		stop_simulation()
+		return
 	_flush_simulation_logs()
-	if previous != simulation.kernel.time: simulation_updated.emit()
-	if actor != simulation.current_actor(): _request_simulation_input()
+	if previous[2] != simulation.paused: simulation_changed.emit()
+	if previous != [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]: simulation_updated.emit()
+	if actor != simulation.focus_actor() or previous[0] != simulation.kernel: _request_simulation_input()
+	for message in simulation.messages:
+		notice.emit(message)
+		log_message.emit(message, &"warning")
+		output_requested.emit()
+	simulation.messages.clear()
 
 func _request_simulation_input() -> void:
-	var actor := simulation.current_actor()
+	var actor := simulation.focus_actor()
 	if actor.is_empty(): return
 	select(actor)
 	simulation_input_requested.emit()
+
+func load_simulation_settings() -> void:
+	var result := SimulationPreferences.read(simulation_settings_path)
+	if result.ok: simulation_port = result.port
+	else:
+		notice.emit(result.message)
+		log_message.emit(result.message, &"error")
+
+func set_simulation_port(port: int) -> String:
+	if not can_edit(): return "请先结束运行再设置端口。"
+	var message := SimulationPreferences.write(port, simulation_settings_path)
+	if message.is_empty(): simulation_port = port
+	return message
 
 func _flush_simulation_logs() -> void:
 	for entry in simulation.kernel.drain_logs():

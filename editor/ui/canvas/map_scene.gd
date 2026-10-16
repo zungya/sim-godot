@@ -232,21 +232,29 @@ func marker_at(cell: Vector2i, node_id := "") -> Dictionary:
 		if marker.cell == cell and (node_id.is_empty() or marker.node_id == node_id): return marker
 	return {}
 
-func _draw_markers() -> void:
+func marker_entries() -> Array[Dictionary]:
 	var markers := visible_markers()
 	for preview in view.tool.preview_markers():
-		markers = markers.filter(func(marker: Dictionary) -> bool:
-			return marker.node_id != preview.node_id or marker.property != preview.property)
-		markers.append(preview)
-	var grouped := {}
-	for marker in markers:
-		var key := [marker.node_id, marker.cell]
-		if not grouped.has(key): grouped[key] = {"cell": marker.cell, "labels": [], "selected": marker.node_id == selected or marker.node_id.is_empty(), "shape": marker.shape, "color": marker.color, "facing": marker.facing}
-		grouped[key].labels.append(marker.label)
-	var step := document.cell_px() * view.zoom
-	for entry in grouped.values():
-		var center := view.cam + (Vector2(entry.cell) + Vector2(0.5, 0.5)) * step
-		var radius := clampf(step * 0.35, 4, 16)
+		var replaced := false
+		for index in markers.size():
+			if markers[index].node_id == preview.node_id and markers[index].property == preview.property:
+				markers[index] = preview
+				replaced = true
+				break
+		if not replaced: markers.append(preview)
+	return CellMarkerLayout.arrange(markers, view.cam, document.cell_px() * view.zoom, selected)
+
+func marker_at_point(point: Vector2, node_id := "") -> Dictionary:
+	for entry in marker_entries():
+		if entry.shape != &"count" and entry.hit_rect.has_point(point) and (node_id.is_empty() or entry.node_id == node_id): return entry
+	return {}
+
+func _draw_markers() -> void:
+	var entries := marker_entries()
+	entries.reverse() # Higher priority types and earlier document entries draw on top.
+	for entry in entries:
+		var center: Vector2 = entry.center
+		var radius: float = entry.radius
 		if entry.shape == &"camera":
 			var color: Color = entry.color
 			var body := Rect2(center - Vector2(radius * 0.8, radius * 0.5), Vector2(radius * 1.1, radius))
@@ -275,7 +283,8 @@ func _draw_markers() -> void:
 			continue
 		draw_circle(center, radius, entry.color)
 		draw_arc(center, radius, 0, TAU, 32, CELL_EDGE if entry.selected else Color("91c7ff"), 2, true)
-		var label := "/".join(entry.labels)
+		var label: String = entry.label
 		var font := get_theme_default_font()
-		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
-		draw_string(font, center + Vector2(-text_size.x * 0.5, 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		var font_size := clampi(roundi(radius * 1.4), 6, 12)
+		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+		draw_string(font, center + Vector2(-text_size.x * 0.5, font_size * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)

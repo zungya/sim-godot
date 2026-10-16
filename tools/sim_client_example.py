@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standard-library sim-protocol v1 client: play, end, reset, play, close."""
+"""Standard-library sim-protocol v1 client; --editor ends after one episode."""
 
 import argparse
 from fractions import Fraction
@@ -47,6 +47,7 @@ def main():
     parser.add_argument("--steps", type=int, default=10, help="Batched decisions per episode")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-world-state", action="store_true")
+    parser.add_argument("--editor", action="store_true", help="End one editor run; CLI defaults to two episodes with reset")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or args.steps < 1:
         parser.error("port must be 1..65535 and steps must be positive")
@@ -57,11 +58,12 @@ def main():
         print(f"connected: {hello['scene']['name']}, controlled={','.join(hello['controlled'])}")
         send(stream, {"type": "start", "world_state": not args.no_world_state})
         play(stream, receive(stream), args.steps, args.seed, hello["units_per_tick"])
-        send(stream, {"type": "reset"})
-        play(stream, receive(stream), args.steps, args.seed, hello["units_per_tick"])
-        send(stream, {"type": "close"})
+        if not args.editor:
+            send(stream, {"type": "reset"})
+            play(stream, receive(stream), args.steps, args.seed, hello["units_per_tick"])
+            send(stream, {"type": "close"})
         if stream.readline():
-            raise ValueError("Expected disconnect after close")
+            raise ValueError("Expected disconnect after ending the session")
         print("closed")
 
 

@@ -12,12 +12,12 @@ func hint() -> String:
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_MOVE
 
-func press(cell: Vector2i, _image_point: Vector2) -> void:
+func press(cell: Vector2i, image_point: Vector2) -> void:
 	var id := context.selected_id()
 	if not view.document.is_visible(id): return
 	if _single_point(): _property = context.cell_target().property
 	else:
-		var marker := view.scene.marker_at(cell, id)
+		var marker := view.scene.marker_at_point(view.image_to_canvas(image_point), id)
 		if marker.is_empty(): return
 		_property = marker.property
 	_cell = cell
