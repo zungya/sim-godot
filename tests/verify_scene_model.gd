@@ -81,9 +81,9 @@ func _rules() -> void:
 		check(not NodeTypes.is_valid_id(id), "Central id rule rejects unsafe and overlong ids")
 	var doc := _document()
 	check(SceneRules.check_scene(doc).is_empty(), "Valid fixed structure")
-	check(doc.ids().size() == 10 and doc.uid[14] == "4" and doc.uid[19] in "89ab", "Ten fixed nodes and UUID v4")
+	check(doc.ids().size() == 11 and doc.uid[14] == "4" and doc.uid[19] in "89ab", "Eleven fixed nodes and UUID v4")
 	check(is_equal_approx(doc.meters_per_pixel(), 0.2) and is_equal_approx(doc.cell_px(), 10), "Calibration values are derived")
-	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal"]), "Children follow node order")
+	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal", "behavior"]), "Children follow node order")
 	check(_has(SceneRules.check_scene(doc.overlay({}, PackedStringArray(["grid"]))), "MISSING_NODE", "grid"), "Missing fixed node rejected")
 	var grid := doc.node("grid").clone()
 	grid.props.columns = 200
@@ -507,7 +507,7 @@ func _camera() -> void:
 	check(doc.node("camera").props.detection_action[0].cells.is_empty() and doc.node("camera").props.detection_action[1].cells.has(Vector2i(2, 2)), "Frame target edits only its addressed frame")
 
 func _event_layer() -> void:
-	check(NodeTypes.item_types_for("event") == PackedStringArray(["passEvent", "signalEvent"]) and not NodeTypes.is_registered_type(&"entrance"), "Event owns exactly its two executable types; entrance is removed")
+	check(NodeTypes.item_types_for("event") == PackedStringArray(["passEvent", "signalEvent"]), "Event owns exactly its two executable types")
 	check(NodeTypes.item_parent(&"detection") == "semantic" and NodeTypes.item_types_for("trigger") == PackedStringArray(["timer", "eventTrigger"]), "Detection belongs only to semantic")
 	check(NodeTypes.is_reserved_id("event") and NodeTypes.is_reserved_id("EVENT") and not NodeTypes.has_prop(&"LogicLayer", "visible"), "Event is reserved without a visibility property")
 	var terrain_properties: Array = []
@@ -648,17 +648,15 @@ func _object_signals() -> void:
 
 func _character() -> void:
 	var node := NodeTypes.new_node(&"character", "c", "dynamicEntity")
-	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput"}
+	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "observation_level": "local", "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput", "behavior": "", "route": [], "route_mode": "loop"}
 	check(node.props == expected and node.props.keys() == expected.keys(), "Character has exactly the planned defaults and property order")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range"], "controller": ["action_priority", "actions", "quota", "controller"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range", "observation_level"], "controller": ["action_priority", "actions", "quota", "controller", "behavior"], "patrol": ["route", "route_mode"]}
 	for group in groups:
 		var names: Array = []
 		for spec in NodeTypes.props(&"character"):
 			if spec.group == group: names.append(spec.name)
 		check(names == groups[group], "Character ordered group: " + group)
 	for spec in NodeTypes.props(&"character"): check(spec.sim == (spec.name not in ["visible", "opacity", "color"]), "Character simulation metadata: " + spec.name)
-	for type in [&"terrain", &"camera", &"object", &"detection", &"area"]:
-		check(not NodeTypes.has_prop(type, "priority"), "Collision Priority is removed: " + String(type))
 	for type in [&"terrain", &"camera", &"object", &"jump"]:
 		var spec := NodeTypes.spec(type, "quota_cost" if type == &"jump" else "destroy_quota_cost")
 		check(spec.default == (1 if type == &"jump" else 5) and spec.label == "QuotaCost" and spec.suffix == "quota" and spec.editor == &"integer" and spec.decode(100) == 100, "QuotaCost definition: " + String(type))

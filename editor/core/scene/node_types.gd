@@ -10,8 +10,10 @@ const FIXED_NODES := [
 	{"id": "semantic", "type": &"Layer", "parent": "map"},
 	{"id": "trigger", "type": &"LogicLayer", "parent": "map"},
 	{"id": "event", "type": &"LogicLayer", "parent": "map"},
-	{"id": "signal", "type": &"LogicLayer", "parent": "map"}]
+	{"id": "signal", "type": &"LogicLayer", "parent": "map"},
+	{"id": "behavior", "type": &"LogicLayer", "parent": "map"}]
 static var ITEM_TYPES := {
+	&"behaviorTree": {"parent": "behavior", "properties": _behavior_props()},
 	&"terrain": {"parent": "staticEntity", "properties": _terrain_props()},
 	&"object": {"parent": "staticEntity", "properties": _object_props()},
 	&"character": {"parent": "dynamicEntity", "properties": _character_props(), "max_count": 10},
@@ -315,6 +317,13 @@ static func _object_props() -> Array[PropertySpec]:
 	properties.append_array([picked, trigger, custom])
 	return properties
 
+static func _behavior_props() -> Array[PropertySpec]:
+	var properties := _named(&"behaviorTree", false)
+	var root := PropertySpec.new("root", &"behavior_tree", BehaviorTemplates.patrol_guard())
+	root.label = "行为树"
+	properties.append(root)
+	return properties
+
 static func _character_props() -> Array[PropertySpec]:
 	var properties := _named(&"character", false)
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
@@ -335,11 +344,28 @@ static func _character_props() -> Array[PropertySpec]:
 	actions.label = "Action"
 	actions.group = "controller"
 	var controller := PropertySpec.new("controller", &"enum", "directInput")
-	controller.options = PackedStringArray(["directInput", "patrolNpc", "formatInput", "algorithm"])
-	controller.option_labels = {"formatInput": "FormatInput(resp)", "algorithm": "Algorithm"}
+	controller.options = PackedStringArray(["directInput", "formatInput", "behaviorTree"])
+	controller.option_labels = {"formatInput": "FormatInput(resp)", "behaviorTree": "行为树"}
 	controller.label = "Controller"
 	controller.group = "controller"
+	var observation := PropertySpec.new("observation_level", &"enum", "local")
+	observation.options = PackedStringArray(["local", "map", "global"])
+	observation.option_labels = {"local": "仅自身观测", "map": "开局地图 + 自身观测", "global": "全局（上帝视角）"}
+	observation.label = "观测"
+	observation.group = "vision"
+	var behavior := PropertySpec.new("behavior", &"node_ref", "")
+	behavior.targets = PackedStringArray(["behaviorTree"])
+	behavior.label = "行为树"
+	behavior.group = "controller"
+	var route := PropertySpec.new("route", &"route", [])
+	route.label = "路线"
+	route.group = "patrol"
+	var mode := PropertySpec.new("route_mode", &"enum", "loop")
+	mode.options = PackedStringArray(["loop", "pingpong"])
+	mode.option_labels = {"loop": "循环", "pingpong": "往返"}
+	mode.label = "路线模式"
+	mode.group = "patrol"
 	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "视野范围", "格", "vision"),
 		_integer("vision_angle", 90, 1, 360, "视野角度", "°", "vision"), _integer("awareness_range", 1, 0, 5, "贴身感知", "圈", "vision"),
-		priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller])
+		observation, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode])
 	return properties

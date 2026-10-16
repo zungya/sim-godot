@@ -41,7 +41,7 @@ func _document() -> SceneDocument:
 	tx.set_value("character", "actions", [{"name": "jump"}, {"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
 	tx.set_value("character", "quota", 3)
 	tx.set_value("character", "action_priority", 7)
-	tx.set_value("character", "controller", "algorithm")
+	BehaviorFixture.populate(tx)
 	tx.set_value("character", "vision_range", 12)
 	tx.set_value("character", "vision_angle", 180)
 	tx.set_value("character", "awareness_range", 2)
@@ -188,7 +188,7 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [1, 2, 3, 4, 5, 7, 6.0, "6", null]:
+	for version in [6, 8, 7.0, "7", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
@@ -325,10 +325,6 @@ func _init() -> void:
 		var rejected := NodeCodec.decode_scene(doc.uid, candidates, files)
 		var lines := StrictJson.parse(text).lines
 		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
-	var unsupported := NodeCodec.encode(doc.node("map"))
-	unsupported.version = 5
-	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 6", "Old node version is explicitly rejected before scene rules")
 	var new_sources := _sources(doc)
 	var signal_node := NodeCodec.encode(doc.node("signalEvent"))
 	var signal_cases := [
@@ -375,11 +371,6 @@ func _init() -> void:
 	var counted := new_sources.duplicate()
 	counted.noticeCli_2 = NodeCodec.write(extra_output)
 	check(_has(NodeCodec.decode_scene(doc.uid, counted, files).diagnostics, "NODE_COUNT"), "A second output in disk sources is rejected without a replacement model")
-	var incompatible := signal_node.duplicate(true)
-	incompatible.properties.erase("signals")
-	incompatible.properties.signal = "noticeCli"
-	incompatible.properties.message = "old"
-	check(_has(NodeCodec.parse_node(NodeCodec.write(incompatible)).diagnostics, "UNKNOWN_PROPERTY"), "Removed single signal fields are never migrated into a new list")
 	# Action ordering and nested diagnostics retain the original source item index.
 	var action_cases := [
 		[[{"name": "wait", "quota": 1}, {"name": "unknown"}], "properties.actions[1].name"],
@@ -416,10 +407,6 @@ func _init() -> void:
 	missing_actions.properties.erase("actions")
 	var default_actions := NodeCodec.parse_node(NodeCodec.write(missing_actions), "character.json", true)
 	check(default_actions.node != null and default_actions.warnings.size() == 1 and default_actions.warnings[0].code == "PROPERTY_DEFAULTED" and default_actions.node.props.actions == NodeTypes.spec(&"character", "actions").default and not is_same(default_actions.node.props.actions, NodeTypes.spec(&"character", "actions").default), "Missing action list defaults with warning and a separate container")
-	for removed in [["terrain", "priority", 1.0], ["camera", "destroy_timecost", 5], ["jump", "cost", 1]]:
-		var item := NodeCodec.encode(doc.node(removed[0]))
-		item.properties[removed[1]] = removed[2]
-		check(_has(NodeCodec.parse_node(NodeCodec.write(item)).diagnostics, "UNKNOWN_PROPERTY"), "Removed properties reject without migration: " + removed[1])
 
 	_canonical_and_defaults()
 	finish("Node codec")

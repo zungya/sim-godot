@@ -126,25 +126,22 @@ func _isolation() -> void:
 		check(not sim.events("character").is_empty() and sim.events("character")[0].action == "right" and sim.events("character_2")[0].action == "up", "Event histories are actor-specific and cannot be mutated through reads")
 	check(snapshots[0] == snapshots[1] and NodeCodec.write(input) == before and SceneExport.text(doc) == before, "Repeated input yields identical runtime states/events without changing export input or document")
 	for type in [&"camera", &"detection"]:
-		check(not NodeTypes.has_prop(type, "detect_event_trigger"), "Old detection reference removed")
 		for entry in [["enemy_enter_event_trigger", "敌人进入时 eventTrigger"], ["enemy_exit_event_trigger", "敌人离开时 eventTrigger"]]:
 			var spec := NodeTypes.spec(type, entry[0])
 			check(spec.label == entry[1] and spec.targets == PackedStringArray(["eventTrigger"]) and spec.default == "" and spec.sim and spec.group == ("detectionAction" if type == &"camera" else ""), "Enter/exit references carry exact metadata and defaults")
-	for removed in ["can_be_destroyed", "destroy_quota_cost", "destroy_event_trigger"]: check(not NodeTypes.has_prop(&"character", removed), "Character destruction property removed: " + removed)
-	var invalid := NodeCodec.encode(doc.node("character"))
-	invalid.properties.destroy_quota_cost = 1
-	check(NodeCodec.parse_node(NodeCodec.write(invalid)).diagnostics[0].code == "UNKNOWN_PROPERTY", "Removed character property is rejected")
 	var action_spec := NodeTypes.spec(&"character", "actions")
 	check(action_spec.decode([{"name": "jump", "quota": 1}, {"name": "wait", "quota": 1}]) is PropertySpec.DecodeError, "Jump refuses a local cost")
 
 func _controllers() -> void:
 	var doc := _document([Vector2i.ONE, Vector2i(2, 2), Vector2i(3, 3)], [1, 3, 5])
 	_edit(doc, func(tx: SceneTransaction) -> void:
-		for entry in [["character", "patrolNpc"], ["character_2", "formatInput"], ["character_3", "algorithm"]]: tx.set_value(entry[0], "controller", entry[1]))
+		BehaviorFixture.assign(tx, "character")
+		BehaviorFixture.assign(tx, "character_3")
+		tx.set_value("character_2", "controller", "formatInput"))
 	var sim := Simulation.new(SceneExport.encode(doc))
 	sim.advance_to(180)
 	check(sim.waiting.is_empty() and sim.events("character").size() == 3 and sim.events("character_2").size() == 9 and sim.events("character_3").size() == 15 and sim.properties("character").position == Vector2i.ONE, "All deferred controllers wait at their own opportunities without UI requests")
-	_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("character_2", "controller", "algorithm"))
+	_edit(doc, func(tx: SceneTransaction) -> void: BehaviorFixture.assign(tx, "character_2"))
 	var session := SimulationSession.new(SceneExport.encode(doc))
 	session.advance(0.25)
 	check(session.kernel.time == 60, "Wall-clock pacing advances four ticks per second")

@@ -9,7 +9,7 @@ func _run() -> void:
 	var first := f.context.active
 	var children := PackedStringArray()
 	for child in f.row("map").get_children(): children.append(child.get_metadata(0))
-	check(children == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal"])
+	check(children == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal", "behavior"])
 		and f.row("image").get_text(0) == "底图" and f.row("grid").get_text(0) == "Grid (32 × 24)", "Fixed hierarchy, titles and calibrated Grid dimensions preserve the authored UI")
 	var policy := true
 	for id in document.ids(): policy = policy and ((f.row(id).get_button_by_id(0, 0) >= 0) == document.supports_visibility(id))

@@ -1,8 +1,8 @@
-# 仿真外部协议 v1
+# 仿真外部协议 v2
 
 [文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
 
-协议名称 `sim-protocol`，版本 `1`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 6、sim-node / 6、sim-scene / 5，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+协议名称 `sim-protocol`，版本 `2`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 7、sim-node / 7、sim-scene / 6，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
 
 ## 启动与连接
 
@@ -19,7 +19,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 {"type":"ready","host":"127.0.0.1","port":5577,"scene":"场景 uid"}
 ```
 
-外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput、patrolNpc、algorithm 角色在命令行中原地 wait，启动时各向 stderr 提示一次。
+外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput、behaviorTree 角色在命令行中原地 wait，启动时各向 stderr 提示一次。
 
 消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，noticeCli 原文不会被拆成额外消息。
 
@@ -27,7 +27,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；Run →「外部端口设置…」设置 1–65535 的整数，默认 5577，保存到本机 `user://simulation.cfg`，不进入项目。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
 
-hello / start / request / actions / observe 使用下方相同字段与错误代码。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。patrolNpc、algorithm 仍自动 wait。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建世界并恢复运行，episode 加 1，time / elapsed 和游标归零。
+hello / start / request / actions / observe 使用下方相同字段与错误代码。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。阶段 1 的 behaviorTree 仍自动 wait 并提示。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建世界并恢复运行，episode 加 1，time / elapsed 和游标归零。
 
 编辑器收到 end 或 close 后发 reason=client 的 ended，结束运行并断开，编辑器本身保持打开；要再次运行需在编辑器点「运行」并建立新连接。编辑器点「结束」、切地图或关闭项目时，先发 reason=editor 的 ended 再断开。客户端已连接但尚未 start 时也可收到编辑器结束通知，此时 episode=0、time=0。
 
@@ -72,21 +72,26 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 
 ## 角色观测
 
-顶层按 `time`、`self`、`visible_cells`、`seen`、`actions`、`events` 排列。
+顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`actions`、`events` 排列。
+
+角色 observation_level 默认为 local。local 策略只使用网格大小、自身静态属性与每次自身观测；map 策略再可读取 hello.scene 中的开局地图，但排除其他全部角色（敌我都不包含）；global 策略再使用每次的 global 字段。hello.scene 仍为完整初始场景，供奖励或集中式 critic，客户端负责按每个角色等级限制策略输入。formatInput 与行为树角色采用同一观测函数。
 
 | 字段 | 内容与顺序 |
 | --- | --- |
 | time | 当前场景时间，整数单位 |
 | self | id、faction、position、facing、quota、carried、last_action；carried 是按拾取顺序的稳定物品 id；尚无完成动作时 last_action 为 `{}` |
 | visible_cells | 当前角色视野内格子 `[x,y]`，按 y、x 排序 |
-| seen.characters | 视野内其他角色：id、faction、position、facing；不包括自己，同阵营也报告 |
+| seen.characters | 视野内其他角色：id、faction、position、facing、blocked；不包括自己，同阵营也报告 |
 | seen.objects | 视野内仍存在物品：id、position |
-| seen.cameras | 视野内仍存在 camera：id、faction、position、frame（从 0 开始） |
-| seen.terrain | destroyed、open 两个数组，每项为 terrain（地形 id）、cell；只含当前可见且与初始场景不同的格子 |
+| seen.cameras | 视野内仍存在 camera：id、faction、position、frame（从 0 开始）、blocked |
+| seen.terrain | 当前视野内现有的已加载地形格数组，每项 terrain、kind、cell、blocked；按 y、x，再按地形文档顺序 |
+| global | 仅 global 等级含此字段；按 characters、objects、cameras、terrain 排列，具体见下文 |
 | actions | 每个已登记动作：name、cost（quota）、enabled；不可用才附 reason：no_target 或 not_on_jump |
 | events | 上次向该角色请求之后的 action、enter、exit，按发生顺序；每项先 time、kind，再下述字段 |
 
-seen 的四类字段按 characters、objects、cameras、terrain 排列。被移除的对象不再出现；销毁格子从 destroyed 报告；打开又被摧毁的格子只在 destroyed 中。初始已经打开的门、未加载的地形和没有变化的地形不报告。编辑器显隐不限制观测，视野 / 占位规则与界面运行共用。
+seen 的四类字段按 characters、objects、cameras、terrain 排列。已摧毁地形格不再出现，未加载地形省略；未变化的已加载地形也报告，已打开的门 blocked=false。blocked 表示是否挡住当前观察者：双方 independent_occupy=true 且 collision_layer 位交集非零才为 true。显隐、Mask、阵营不改变阻挡判断；打开的门不挡。
+
+global.characters 是全部其他角色，按 id、faction、position、facing、carried、blocked 输出；carried 为携带物品 id。global.objects 是现存物品（id、position）；global.cameras 是现存 camera（id、faction、position、frame、blocked），各数组按文档顺序。global.terrain 是全图相对初始场景的 destroyed / open 变化，与 world.state.terrain 相同；区别于 seen.terrain 的当前格列表。global 不受视野与编辑器显隐限制，不包括角色自己或已移除的物品 / camera。world.state 保持原来的身份 / exists 与变化格式，不因等级而变。
 
 last_action 按 action、success 排列；失败时依次附 reason、by 或 target。角色 events 的 action 字段同 last_action；enter / exit 附 source（检测源 id）。角色观测不包含 eventTrigger、timer 或 noticeCli 文字；这些只进入世界事件。
 
@@ -148,15 +153,15 @@ world.state 按 characters、objects、cameras、terrain 排列：
 <!-- protocol-example -->
 
 ```json
-{"type":"hello","protocol":"sim-protocol","version":1,"units_per_tick":60,"scene":{"format":"sim-scene","version":5,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput"}}]},"controlled":["character"]}
+{"type":"hello","protocol":"sim-protocol","version":2,"units_per_tick":60,"scene":{"format":"sim-scene","version":6,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"observation_level":"local","action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput","behavior":"","route":[],"route_mode":"loop"}}]},"controlled":["character"]}
 {"type":"start","world_state":false}
-{"type":"request","episode":1,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
+{"type":"request","episode":1,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":[]},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
 {"type":"actions","actions":{"character":"wait"}}
-{"type":"request","episode":1,"time":60,"world":{"events":[{"time":60,"kind":"action","actor":"character","action":"wait","success":true}]},"agents":[{"character":"character","elapsed":60,"observation":{"time":60,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{"action":"wait","success":true}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[{"time":60,"kind":"action","action":"wait","success":true}]}}]}
+{"type":"request","episode":1,"time":60,"world":{"events":[{"time":60,"kind":"action","actor":"character","action":"wait","success":true}]},"agents":[{"character":"character","elapsed":60,"observation":{"time":60,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{"action":"wait","success":true}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":[]},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[{"time":60,"kind":"action","action":"wait","success":true}]}}]}
 {"type":"end"}
 {"type":"ended","episode":1,"time":60,"reason":"client"}
 {"type":"reset"}
-{"type":"request","episode":2,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
+{"type":"request","episode":2,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":[]},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
 {"type":"close"}
 {"type":"ended","episode":2,"time":0,"reason":"client"}
 ```

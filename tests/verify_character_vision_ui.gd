@@ -23,7 +23,7 @@ func _cache(f: UIFixture) -> void:
 		tx.set_value("character", "faction", "blue")
 		tx.set_value("character", "collision_mask", 4294967295)
 		tx.set_value("character", "quota", 3)
-		tx.set_value("character", "controller", "algorithm"))
+		BehaviorFixture.assign(tx, "character"))
 	check(is_same(cached, scene.vision_cells()), "Appearance, faction, Mask and controller parameters do not recompute vision")
 	f.context.edit("Irrelevant terrain input", func(tx: SceneTransaction) -> void:
 		tx.set_value("terrain", "visible", false)

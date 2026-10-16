@@ -4,17 +4,34 @@ class_name SimulationObservation extends RefCounted
 static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 	var props := kernel.properties(id)
 	var visible := kernel.vision_cells(id)
-	var seen := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel, visible, true)}
+	var seen := {"characters": [], "objects": [], "cameras": [], "terrain": []}
+	var global := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel)}
 	for node: Dictionary in kernel.nodes.values():
 		if not kernel.exists(node.id): continue
 		var item: Dictionary = node.properties
 		match node.type:
 			"character":
-				if node.id != id and visible.has(item.position): seen.characters.append({"id": node.id, "faction": item.faction, "position": cell(item.position), "facing": item.facing})
+				if node.id == id: continue
+				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "facing": item.facing}
+				if visible.has(item.position):
+					var local := entry.duplicate()
+					local["blocked"] = _blocked(props, item)
+					seen.characters.append(local)
+				entry["carried"] = kernel.carried(node.id)
+				entry["blocked"] = _blocked(props, item)
+				global.characters.append(entry)
 			"object":
-				if visible.has(item.position): seen.objects.append({"id": node.id, "position": cell(item.position)})
+				var entry := {"id": node.id, "position": cell(item.position)}
+				global.objects.append(entry)
+				if visible.has(item.position): seen.objects.append(entry)
 			"camera":
-				if visible.has(item.position): seen.cameras.append({"id": node.id, "faction": item.faction, "position": cell(item.position), "frame": kernel.camera_frame(node.id)})
+				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "frame": kernel.camera_frame(node.id), "blocked": _blocked(props, item)}
+				global.cameras.append(entry)
+				if visible.has(item.position): seen.cameras.append(entry)
+	for position: Vector2i in sorted_cells(visible):
+		for node: Dictionary in kernel.nodes.values():
+			if node.type == "terrain" and not node.properties.kind.is_empty() and node.properties.cells.has(position):
+				seen.terrain.append({"terrain": node.id, "kind": node.properties.kind, "cell": cell(position), "blocked": _blocked(props, node.properties)})
 	var actions: Array = []
 	for action in kernel.available_actions(id):
 		var row := {"name": action.name, "cost": action.cost, "enabled": action.enabled}
@@ -27,10 +44,17 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 		if event.kind == "action": row.merge(action_result(event))
 		else: row.source = event.source_id
 		events.append(row)
-	return {"time": kernel.time,
+	var result := {"time": kernel.time,
 		"self": {"id": id, "faction": props.faction, "position": cell(props.position), "facing": props.facing,
 			"quota": props.quota, "carried": kernel.carried(id), "last_action": action_result(kernel.last_action(id))},
-		"visible_cells": sorted_cells(visible).map(cell), "seen": seen, "actions": actions, "events": events}
+		"visible_cells": sorted_cells(visible).map(cell), "seen": seen}
+	if props.observation_level == "global": result["global"] = global
+	result["actions"] = actions
+	result["events"] = events
+	return result
+
+static func _blocked(actor: Dictionary, target: Dictionary) -> bool:
+	return CellOccupancy.shared_bits(CellOccupancy.occupancy_bits(actor.independent_occupy, actor.collision_layer), CellOccupancy.occupancy_bits(target.independent_occupy, target.collision_layer)) != 0
 
 static func action_result(record: Dictionary) -> Dictionary:
 	if record.is_empty(): return {}
@@ -60,7 +84,7 @@ static func world_events(kernel: Simulation, since: int) -> Array:
 	return events
 
 static func world_state(kernel: Simulation) -> Dictionary:
-	var state := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel, {}, false)}
+	var state := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel)}
 	for node: Dictionary in kernel.nodes.values():
 		var props: Dictionary = node.properties
 		match node.type:
@@ -69,12 +93,11 @@ static func world_state(kernel: Simulation) -> Dictionary:
 			"camera": state.cameras.append({"id": node.id, "exists": kernel.exists(node.id), "frame": kernel.camera_frame(node.id)})
 	return state
 
-static func _terrain_changes(kernel: Simulation, visible: Dictionary, only_visible: bool) -> Dictionary:
+static func _terrain_changes(kernel: Simulation) -> Dictionary:
 	var result := {"destroyed": [], "open": []}
 	for node: Dictionary in kernel.nodes.values():
 		if node.type != "terrain" or node.properties.kind.is_empty(): continue
 		for position: Vector2i in sorted_cells(kernel.initial_cells(node.id)):
-			if only_visible and not visible.has(position): continue
 			var entry := {"terrain": node.id, "cell": cell(position)}
 			if not node.properties.cells.has(position): result.destroyed.append(entry)
 			elif kernel.terrain_was_opened(node.id): result.open.append(entry)

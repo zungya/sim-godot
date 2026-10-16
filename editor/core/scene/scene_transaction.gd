@@ -25,10 +25,7 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 	if error != null:
 		_errors.append(Diagnostic.create(error.code, error.message, id, "properties." + name + error.path))
 		return false
-	if spec.kind == &"action_list":
-		item.props[name] = spec.encode(value)
-		return true
-	item.props[name] = value.duplicate(true) if spec.kind in [&"cells", &"cell_frames", &"node_refs", &"key_values", &"signal_list", &"action_list"] else value
+	item.props[name] = spec.canonical(value)
 	return true
 
 func add_node(parent: String, type: StringName) -> SceneNode:

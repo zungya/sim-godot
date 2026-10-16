@@ -74,7 +74,8 @@ func configure(property: PropertySpec) -> void:
 	var kind: StringName = &"unique" if property.unique else property.editor if property.editor in [&"readonly", &"integer"] else property.kind
 	var controls := {&"unique": $Enum, &"action_list": $Actions, &"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
-		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly}
+		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly,
+		&"behavior_tree": $Readonly, &"route": $Readonly}
 	controls[kind].show()
 	$Integer/Unit.text = property.suffix
 	if kind in [&"int", &"float"]:
@@ -107,6 +108,8 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 	for control in [x_edit, y_edit, cell_x, cell_y]: control.editable = enabled
 	reference_button.disabled = not enabled
 	match spec.kind:
+		&"behavior_tree": $Readonly.text = "根节点：%s · 在 Script 中编辑" % value.type
+		&"route": $Readonly.text = "%d 个路线点 · 在 Script 中编辑" % value.size()
 		&"string": text_edit.text = value
 		&"bool": check_box.set_pressed_no_signal(value)
 		&"int", &"float":

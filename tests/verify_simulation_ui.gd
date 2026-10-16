@@ -210,14 +210,14 @@ func _controllers(f: UIFixture) -> void:
 	var c := f.context
 	var w := f.workspace
 	c.edit("Deferred controllers", func(tx: SceneTransaction) -> void:
-		tx.set_value("character", "controller", "patrolNpc")
-		tx.set_value("character_2", "controller", "algorithm")
+		BehaviorFixture.assign(tx, "character")
+		BehaviorFixture.assign(tx, "character_2")
 		var third := tx.add_node("dynamicEntity", &"character")
 		tx.set_value(third.id, "position", Vector2i(20, 10))
-		tx.set_value(third.id, "controller", "algorithm"))
+		BehaviorFixture.assign(tx, third.id))
 	_logs.clear()
 	await f.click(w.menu_bar.run_button)
-	check(c.simulation.current_actor().is_empty() and _logs.size() == 3 and _logs[0].contains("patrolNpc") and _logs[1].contains("algorithm") and _logs[2].contains("algorithm"), "Deferred controllers log one explanation each and request no UI input")
+	check(c.simulation.current_actor().is_empty() and _logs.size() == 3 and _logs[0].contains("behaviorTree") and _logs[1].contains("behaviorTree") and _logs[2].contains("behaviorTree"), "Deferred controllers log one explanation each and request no UI input")
 	var start := Time.get_ticks_usec()
 	var initial := c.simulation.kernel.time
 	while Time.get_ticks_usec() - start < 600000: await frames(1)

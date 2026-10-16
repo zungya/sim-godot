@@ -152,7 +152,7 @@ func _run() -> void:
 	await f.click(w.menu_bar.stop_button)
 	check((await client.read()).reason == "editor" and c.simulation == null, "The real End button notifies the external client before disconnecting")
 	client.close()
-	c.edit("External-only fixture", func(tx: SceneTransaction) -> void: tx.set_value("character", "controller", "algorithm"))
+	c.edit("External-only fixture", func(tx: SceneTransaction) -> void: BehaviorFixture.assign(tx, "character"))
 	await f.click(w.menu_bar.run_button)
 	client = await _connect(f)
 	request = await client.read()

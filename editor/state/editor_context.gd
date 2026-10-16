@@ -480,7 +480,7 @@ func start_simulation() -> void:
 	simulation = candidate
 	for id in simulation.kernel.actors:
 		var props := simulation.kernel.properties(id)
-		if props.controller in ["patrolNpc", "algorithm"]: log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
+		if props.controller == "behaviorTree": log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
 	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()

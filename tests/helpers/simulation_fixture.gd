@@ -15,7 +15,9 @@ static func create(positions: Array, build: Callable, quotas: Array = [], contro
 		tx.set_value(id, "position", positions[index])
 		tx.set_value(id, "actions", ACTIONS)
 		if not quotas.is_empty(): tx.set_value(id, "quota", quotas[index])
-		if not controllers.is_empty(): tx.set_value(id, "controller", controllers[index])
+		if not controllers.is_empty():
+			if controllers[index] == "behaviorTree": BehaviorFixture.assign(tx, id)
+			else: tx.set_value(id, "controller", controllers[index])
 	build.call(tx)
 	var errors := tx.validate()
 	assert(errors.is_empty(), str(errors.map(func(issue: Diagnostic) -> String: return issue.message)))

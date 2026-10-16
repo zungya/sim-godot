@@ -162,11 +162,15 @@ MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网�
 
 EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 只在 2D、script 只在 Script，global 通用；文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
-ProjectStorage 管理 sim-project / 6 私有项目目录，节点为 sim-node / 6。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
+ProjectStorage 管理 sim-project / 7 私有项目目录，节点为 sim-node / 7。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 
-SceneExport 以 sim-scene / 5 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
+SceneExport 以 sim-scene / 6 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
 
 ## 编辑器内仿真
+
+behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，执行留待阶段 2。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 在阶段 1 显示 root / route 的只读摘要，Script 可按事务编辑，专用编辑器留待阶段 3。
+
+角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 保持原格式。协议为 v2，场景导出为 v6，节点 / 项目为 v7。
 
 [Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，其余控制方式 wait。
 

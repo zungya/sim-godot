@@ -3,6 +3,9 @@ class_name SceneRules extends RefCounted
 static func check_node(node: SceneNode) -> Array[Diagnostic]:
 	var result: Array[Diagnostic] = []
 	match node.type:
+		&"character":
+			if node.props.controller == "behaviorTree" and node.props.behavior.is_empty():
+				result.append(Diagnostic.create("REQUIRED_REFERENCE", "请先为行为树角色选择行为树。", node.id, "properties.behavior"))
 		&"Grid":
 			if node.props.columns * node.props.rows > 10000:
 				result.append(Diagnostic.create("GRID_LIMIT", "网格总单元格数不能超过 10000", node.id, "properties.columns"))
@@ -74,6 +77,14 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 						_check_payload(doc.node(row.target).type, row.payload, id, path + ".payload", result)
 		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
+			for property in NodeTypes.props(node.type):
+				if property.kind == &"route":
+					for index in node.props[property.name].size():
+						if not CellShapes.contains(size, node.props[property.name][index].cell):
+							result.append(Diagnostic.create("CELL_RANGE", "路线点超出当前网格范围。", id, "properties.%s[%d].cell" % [property.name, index]))
+				elif property.kind == &"behavior_tree":
+					for entry in BehaviorTreeData.cells(node.props[property.name]):
+						if not CellShapes.contains(size, entry.cell): result.append(Diagnostic.create("CELL_RANGE", "行为树目标格超出当前网格范围。", id, "properties." + property.name + entry.path))
 			for target in CellTarget.all_for_node(node):
 				var outside := 0
 				var first := -1

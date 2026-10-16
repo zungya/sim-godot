@@ -59,7 +59,7 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 		tx.set_value("character", "actions", [{"name": "jump"}, {"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
 		tx.set_value("character", "quota", 3)
 		tx.set_value("character", "action_priority", 7)
-		tx.set_value("character", "controller", "algorithm")
+		BehaviorFixture.populate(tx)
 		tx.set_value("character", "vision_range", 12)
 		tx.set_value("character", "vision_angle", 180)
 		tx.set_value("character", "awareness_range", 2)
@@ -180,7 +180,7 @@ func _schema(project: String, original: String) -> void:
 	var value := valid.duplicate(true)
 	value["unknown"] = true
 	_manifest_reject(project, value)
-	for version in [1, 2, 3, 4, 5, 7, 6.0, "6", null]:
+	for version in [6, 8, 7.0, "7", null]:
 		value = valid.duplicate(true)
 		value.version = version
 		_manifest_reject(project, value, "PROJECT_VERSION")

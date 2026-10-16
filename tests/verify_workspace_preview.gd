@@ -7,7 +7,7 @@ func _run() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
 	check(path == "res://tests/scenes/workspace_preview.tscn", "F5 starts the authored development scene")
 	var default_preview: WorkspacePreview = load(path).instantiate()
-	check(default_preview.project_root == "user://workspace_preview_v6", "F5 default project directory belongs to format version 6")
+	check(default_preview.project_root == "user://workspace_preview_v7", "F5 default project directory belongs to format version 7")
 	default_preview.free()
 	var original := FileAccess.get_file_as_bytes("res://tests/fixtures/workspace/example.png")
 	var preview := WorkspaceFixture.create_preview(self)

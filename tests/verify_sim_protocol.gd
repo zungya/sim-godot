@@ -5,6 +5,8 @@ func _init() -> void: call_deferred("_run")
 func _scene(quotas: Array = []) -> Dictionary:
 	return SceneExport.encode(SimulationFixture.create([Vector2i.ONE, Vector2i(3, 1), Vector2i(8, 8)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "facing", "right")
+		tx.set_value("character", "observation_level", "global")
+		tx.set_value("character_2", "observation_level", "map")
 		tx.set_value("character_2", "facing", "left")
 		var signal_event := SimulationFixture.signal_event(tx, "原文 Ω\\n保留")
 		var enter := SimulationFixture.trigger(tx, [signal_event])
@@ -37,7 +39,7 @@ func _errors() -> void:
 	var client := SimulationClientFixture.new(self, server)
 	await client.connect_to(server.port())
 	var hello := await client.read()
-	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 1 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
+	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 2 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
 	# TCP fragments are held until newline, then parsed as exactly one message.
 	client.send_text("{\"type\":\"sta")
 	await client.pump()
@@ -45,6 +47,7 @@ func _errors() -> void:
 	client.send_text("rt\",\"world_state\":true}\n")
 	var request := await client.read()
 	check(request.type == "request" and request.episode == 1 and request.time == 0 and request.world.has("state") and request.agents.size() == 2 and request.agents.all(func(agent: Dictionary) -> bool: return agent.elapsed == 0 and agent.observation.time == 0), "Start returns one batched initial request with world state and zero elapsed")
+	check(request.agents[0].observation.has("global") and not request.agents[1].observation.has("global"), "TCP protocol applies each controlled role's independent observation level")
 	var initial_events: Array = request.world.events
 	var baseline := SimulationObservation.world_state(server.protocol.kernel)
 	var cases := [

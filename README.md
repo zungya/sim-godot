@@ -10,7 +10,7 @@ Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多�
 godot --path .
 ```
 
-默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v6`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
+默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v7`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
 
 正常项目管理入口：
 
@@ -61,9 +61,15 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
 
-Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、patrolNpc、FormatInput(resp)、Algorithm；directInput 由界面输入，formatInput 由外部程序输入，patrolNpc 与 Algorithm 暂时原地等待并在 Output 提示。
+Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、FormatInput(resp)、行为树；directInput 由界面输入，formatInput 由外部程序输入，阶段 1 的行为树角色暂时原地等待并在 Output 提示。
 
 terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
+
+## 行为树与观测等级（阶段 1）
+
+右键 Behavior 分类创建 behaviorTree，默认是巡逻守卫；root 在 Inspector 显示只读摘要，当前通过 Script 编辑。先在角色的「行为树」选择树，再将 Controller 切到行为树；树可共用，被引用时不能删除。路线 route 同样在 Script 编辑，Inspector 显示点数摘要；route_mode 选择循环 / 往返。阶段 1 只提供数据和校验，行为树角色运行时原地等待并提示，执行与专用编辑界面由后续阶段接入。格式、限制与四个模板见[行为树](docs/behavior_tree.md)。
+
+角色 vision 组的「观测」选择仅自身观测（默认）、开局地图 + 自身观测、全局（上帝视角）。formatInput 与行为树使用同一规则：前两者每次只收到自身视野，map 等级还可使用初始地图但排除其他所有角色；global 额外收到全图其他角色、现存物品 / camera 和地形变化。协议为 v2，详细边界见[协议文档](docs/sim_protocol.md)。
 
 ## 运行仿真
 
@@ -81,14 +87,14 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 「暂停」冻结时间并禁用输入，「运行」继续，「结束」返回编辑场景与原来的右侧页签。运行期间可选择、平移和缩放，可切回 Inspector / Script 查看初始只读数据；编辑、撤销 / 重做、增删对象、调整网格和增删地图被锁定。保存和导出仍写入编辑时的场景。切地图或关闭项目先停止；动作不会写回文档、历史或文件。运行没有快捷键、单步或调速。
 
-命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v1](docs/sim_protocol.md)。
+命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v2](docs/sim_protocol.md)。
 
 ```sh
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --port 5577
 python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
 ```
 
-运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput、patrolNpc、algorithm 原地等待并向 stderr 提示。
+运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput、behaviorTree 原地等待并向 stderr 提示。
 
 ## 物品、区域、camera、detection、jump 与删除对象
 
@@ -112,7 +118,7 @@ camera 用自身颜色和不透明度显示摄像头图标，选中时高亮；�
 
 角色、camera、物品与 jump 的图标同格时缩小，依次放在左上、右下、右上、左下，按上述类型顺序、再按同类型的文档顺序排列；角色在最上层。超过四个时，前三个保留图标，第四角显示剩余数量，如五个显示 `+2`。单个图标仍居中、保持原尺寸。点击小图标选中对应对象，高亮围绕该图标；数量标记不能选中对象，未显示的对象从树中选择。编辑、运行、放置及移动预览共用这些规则。
 
-对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 6，项目版本为 6，导出版本为 5。
+对象节点右键「删除」，或在非文本焦点下按 Delete / Backspace，以一个撤销步骤删除；固定节点不能删除，有未应用草稿或仍被引用时拒绝并说明原因。旧版本项目无法打开，需要重建；当前节点版本为 7，项目版本为 7，导出版本为 6。
 
 ## 门与事件链
 
@@ -141,13 +147,13 @@ BottomDock 独立保留 Output、Validation、Map overview 及条件 Terrain 页
 | 保存项目 / Mod+S | 提交正在编辑的字段，应用全部场景草稿，再保存项目 |
 | Revert Project to Saved | 确认放弃未保存内容后重新读取整个磁盘项目 |
 
-节点格式为 sim-node / 5。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
+节点格式为 sim-node / 7。身份与父节点不可由文本修改；Basemap 的 path、size 为只读。未知属性、缺失草稿属性、语法、类型、范围、引用和占位错误会拒绝应用。同节点草稿与之后的 Inspector 修改冲突时保留 SOURCE_CONFLICT；先放弃旧草稿或回退模型修改，再决定保留哪份内容。带草稿节点不能被移除。
 
 Output / Validation 保存结构化诊断，可定位到场景、节点、文件和行；错误节点标红，warning 不标红也不阻止保存。清空活动日志保留当前诊断。损坏场景以纯文本打开，保留整场景原文，用草稿叠加原文联合修复；不构造替代模型。
 
 ## 保存与导出
 
-项目使用 sim-project / 5 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
+项目使用 sim-project / 7 清单、`scenes/<uid>/<revision>/<id>.simnode.json` 和按内容 SHA-256 命名的 `assets/`。底图在创建地图时复制，源文件不变。保存复用未变节点，为变化节点写新版本，最后原子替换清单；失败保留旧磁盘版本与未保存内容。
 
 返回 Projects、关闭或退出时，有修改会询问保存、放弃或取消；保存失败不会继续关闭。外部文件变化时，干净项目自动重新读取，有修改则保留内容并报告 EXTERNAL_CHANGE。旧修订文件和未使用资产目前不自动清理。当前开发阶段不兼容旧格式，不迁移旧数据，旧项目需要重建。
 

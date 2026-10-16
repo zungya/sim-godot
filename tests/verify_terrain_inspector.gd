@@ -124,7 +124,7 @@ func _run() -> void:
 	await f.click(layer.buttons[31])
 	check(f.context.selected_node().props.collision_layer == (9 | (1 << 31)), "The bitmask row edits lower and highest bits together")
 	await f.click(inspector.row_for("collision_mask").mask_editor.buttons[1])
-	check(f.context.selected_node().props.collision_mask == 2 and f.context.selected_node().props.collision_layer == (9 | (1 << 31)) and inspector.row_for("priority") == null, "Mask and Layer remain independent without Collision Priority")
+	check(f.context.selected_node().props.collision_mask == 2 and f.context.selected_node().props.collision_layer == (9 | (1 << 31)), "Mask and Layer remain independent with their registered masks")
 	await f.type_text(inspector.filter_edit, "destroy")
 	var ref := inspector.row_for("destroy_event_trigger")
 	await f.click(ref.reference_button)

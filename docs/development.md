@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v6，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v7，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -144,6 +144,10 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 可选 --app、--project=绝对路径、--new-map-dialog、--create-dialog、--image=绝对路径、--measure=x1,y1,x2,y2、--real-length=米、--cell-length=米、--image-offset=x,y、--commit-grid、--size=宽x高、--focus。这些是人工工具参数，图像路径和测量坐标属于调用者输入；不要对仓库示例项目保存测试数据。
 
 ## 仿真开发与验证
+
+阶段 1 的行为树数据与观测等级见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 暂只读摘要并允许 Script 编辑。行为树角色在全部宿主暂时 wait，每个角色提示一次，不提前执行后续阶段。
+
+节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 2；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 

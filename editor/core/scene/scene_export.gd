@@ -1,7 +1,7 @@
 class_name SceneExport extends RefCounted
 
 const FORMAT := "sim-scene"
-const VERSION := 5
+const VERSION := 6
 
 static func encode(doc: SceneDocument) -> Dictionary:
 	var nodes: Array = []

@@ -4,7 +4,8 @@ const ACTION_NAMES := ["up", "down", "left", "right", "wait", "pick", "destroy",
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY, &"action_list": TYPE_ARRAY}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY, &"action_list": TYPE_ARRAY,
+	&"route": TYPE_ARRAY, &"behavior_tree": TYPE_DICTIONARY}
 static var _edge_space := RegEx.create_from_string("(*UCP)(^\\s|\\s$)")
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
@@ -39,6 +40,16 @@ func _init(p_name := "", p_kind: StringName = &"", p_default: Variant = null) ->
 func decode(json_value: Variant) -> Variant:
 	var value: Variant = json_value
 	match kind:
+		&"behavior_tree":
+			var issue := BehaviorTreeData.check(value, true)
+			if not issue.is_empty(): return _error(issue.code, issue.message, issue.path)
+			return BehaviorTreeData.ordered(value, false, true)
+		&"route":
+			var issue := _route_error(value, true)
+			if issue != null: return issue
+			var result: Array = []
+			for row in value: result.append({"cell": Vector2i(row.cell[0], row.cell[1]), "wait": row.wait})
+			return result
 		&"float":
 			if typeof(value) not in [TYPE_INT, TYPE_FLOAT]: return _error("PROPERTY_TYPE", "属性值必须为数值")
 			value = float(value)
@@ -91,6 +102,11 @@ func decode(json_value: Variant) -> Variant:
 
 func encode(value: Variant) -> Variant:
 	match kind:
+		&"behavior_tree": return BehaviorTreeData.ordered(value, true)
+		&"route":
+			var result: Array = []
+			for row in value: result.append({"cell": [row.cell.x, row.cell.y], "wait": row.wait})
+			return result
 		&"action_list":
 			var result: Array = []
 			for row in value: result.append({"name": row.name} if row.name in ["destroy", "jump"] else {"name": row.name, "quota": row.quota})
@@ -147,6 +163,10 @@ func check_error(value: Variant) -> DecodeError:
 func _runtime_error(value: Variant) -> DecodeError:
 	if typeof(value) != RUNTIME_TYPES[kind]: return _error("PROPERTY_TYPE", "属性类型应为：" + String(kind))
 	match kind:
+		&"behavior_tree":
+			var issue := BehaviorTreeData.check(value)
+			if not issue.is_empty(): return _error(issue.code, issue.message, issue.path)
+		&"route": return _route_error(value, false)
 		&"int", &"float", &"bitmask32":
 			var message := _range(value, 0 if kind == &"bitmask32" else min_value, 4294967295 if kind == &"bitmask32" else max_value)
 			if not message.is_empty(): return _error("PROPERTY_RANGE", message)
@@ -242,6 +262,33 @@ func _runtime_error(value: Variant) -> DecodeError:
 		&"asset_path":
 			if _asset_pattern.search(value) == null:
 				return _error("PROPERTY_RANGE", "资产路径必须为项目内按内容哈希命名的相对路径")
+	return null
+
+func canonical(value: Variant) -> Variant:
+	if kind == &"behavior_tree": return BehaviorTreeData.ordered(value, false)
+	if kind == &"action_list": return encode(value)
+	return value.duplicate(true) if value is Array or value is Dictionary else value
+
+func _route_error(value: Variant, json: bool) -> DecodeError:
+	if not value is Array: return _error("PROPERTY_TYPE", "路线必须为数组")
+	if value.size() > 100: return _error("PROPERTY_RANGE", "路线最多 100 个点", "[100]")
+	var cell_spec := PropertySpec.new("cell", &"cell")
+	for index in value.size():
+		var row: Variant = value[index]
+		var path := "[%d]" % index
+		if not row is Dictionary: return _error("PROPERTY_TYPE", "路线点必须为对象", path)
+		for field in ["cell", "wait"]:
+			if not row.has(field): return _error("MISSING_PROPERTY", "路线点缺少 " + field, path + "." + field)
+		for field in row:
+			if field not in ["cell", "wait"]: return _error("UNKNOWN_PROPERTY", "路线点含未知字段", path + "." + str(field))
+		var issue: DecodeError
+		if json:
+			var decoded: Variant = cell_spec.decode(row.cell)
+			if decoded is DecodeError: issue = decoded
+		else: issue = cell_spec.check_error(row.cell)
+		if issue != null: return _error(issue.code, issue.message, path + ".cell" + issue.path)
+		if typeof(row.wait) != TYPE_INT: return _error("PROPERTY_TYPE", "停留 tick 必须为整数", path + ".wait")
+		if row.wait < 0 or row.wait > 10000: return _error("PROPERTY_RANGE", "停留 tick 必须在 0～10000 范围内", path + ".wait")
 	return null
 
 func _range(value: Variant, lower: float, upper: float) -> String:
