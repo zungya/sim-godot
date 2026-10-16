@@ -75,6 +75,15 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 「暂停」冻结时间并禁用输入，「运行」继续，「结束」返回编辑场景与原来的右侧页签。运行期间可选择、平移和缩放，可切回 Inspector / Script 查看初始只读数据；编辑、撤销 / 重做、增删对象、调整网格和增删地图被锁定。保存和导出仍写入编辑时的场景。切地图或关闭项目先停止；动作不会写回文档、历史或文件。运行没有快捷键、单步或调速。
 
+命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v1](docs/sim_protocol.md)。
+
+```sh
+godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --port 5577
+python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
+```
+
+运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。end 结束当前回合，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，演示随机可用动作、结束与重置。命令行中的 directInput、patrolNpc、algorithm 原地等待并向 stderr 提示。编辑器接入属于阶段 3b，目前编辑器中的 formatInput 仍原地等待。
+
 ## 物品、区域、camera、detection、jump 与删除对象
 
 在 staticEntity 的右键菜单选择 object，点击单元格后建立物品，一个撤销步骤。选中后工具栏提供选择和移动，操作方式与 camera 相同。物品显示金色图标，使用自己的颜色和不透明度；没有 IndependentOccupy，可以与墙、camera 或其他物品同格。Inspector 含 Visibility、Collision、destory、pickup、property；canBePicked 默认勾选，「被捡起 eventTrigger」独立填写。

@@ -154,7 +154,7 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | enemy_enter_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 敌人进入时 eventTrigger |
 | enemy_exit_event_trigger | node_ref → eventTrigger | 空字符串 | true | detectionAction / 敌人离开时 eventTrigger |
 
-camera 无 requires 属性。camera、character 的 position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；画布只显示选中 camera 的选中帧，没有播放预览。
+camera 无 requires 属性。camera、character 的 position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；编辑时只显示选中 camera 的选中帧，仿真时循环显示所有未被摧毁 camera 的当前帧。
 
 ### 角色与行动模型
 
@@ -199,13 +199,13 @@ Controller 的显示文本依次为 directInput、patrolNpc、FormatInput(resp)�
 
 编辑器内仿真和外部读取方共用以下确定性规则。character 不能被摧毁，旧 destory 组三个属性全部拒绝。动作只可从该角色登记的 actions 中选择；方向与 wait 不因目标被挡住而禁用。pick、destroy、jump 只在存在下述目标时可选，没有目标时按钮禁用并说明原因。
 
-- 时间以 tick 计，从 0 开始。Quota 为 q 的角色在第 k tick 的 k、k+1/q…k+(q−1)/q 各有一次行动机会。时间精确表示，不能按浮点近似比较；内核采用每 tick 60 个整数单位，覆盖 q=1–5 的全部机会。
+- 时间以 tick 计，从 0 开始。Quota **固定为 1–5**，不再放宽；Quota 为 q 的角色在第 k tick 的 k、k+1/q…k+(q−1)/q 各有一次行动机会。每 tick 最多 10 个行动时刻：0、1/5、1/4、1/3、2/5、1/2、3/5、2/3、3/4、4/5；间隔不均匀。时间精确表示，不能按浮点近似比较；每 tick 60 个整数单位是完整表示这些时刻的最小单位，内核直接跳至下一个时刻，不逐单位推进。
 - 决策时只记录动作意图，不改变位置或朝向。动作耗时 c 在决策后的第 c 次机会完成，即 t+c/q；执行期间不请求新动作，不能取消、替换或排队。完成时先结算，再请求下一动作。
 - up、down、left、right 在完成时转向该方向并尝试移动一格。目标越出网格，或与同 Layer 且双方 IndependentOccupy=true 的已加载地形、camera、character 冲突，则原地转向，失败原因进入该角色自己的事件记录。失败照样消耗全部耗时。object 不占位；ground、camera 默认与角色无共同 Layer，可同格。打开的门不占位。wait 完成时不改变位置与朝向。
 - 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
 - 同一时刻的完整顺序是：整数时刻先切换全部 camera 帧并更新检测，再执行到期 timer，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。分数时刻同样在每次动作结算后更新检测，不能等到整数 tick 才判断。动作触发的事件当下执行，随后才更新检测。
 - 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
-- directInput 按 Priority 逐个请求一个动作；所有同时到期的 directInput 都提交后才恢复时间。patrolNpc、formatInput、algorithm 在阶段 1、2 中使用 wait 原地等待，开始时 Output 提示；外部控制与按角色的信息协议属于阶段 3。
+- directInput 在编辑器中按 Priority 逐个请求一个动作，全部提交后才恢复时间。命令行运行器托管 formatInput，同一时刻合成一条外部请求，按 Priority 排列；directInput、patrolNpc、algorithm 在命令行中使用 wait 原地等待。编辑器接入外部协议属于阶段 3b，此前编辑器的 patrolNpc、formatInput、algorithm 继续 wait 并在开始时提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v1](sim_protocol.md)。
 - 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器显隐只控制显示，隐藏角色、地形照常参与调度、占位与视线判断。Mask 和 area 暂无运行语义。
 
 运行前提交当前表单、应用全部场景草稿，要求当前地图未损坏且无 error 诊断。运行输入是当前内存文档经 SceneExport.encode 得到的独立数据，包含未保存修改。运行期间 Inspector / 树显示只读初始值，Script 只读，拒绝编辑、历史、增删节点、网格与地图变更；保存 / 导出仍写编辑文档，不保存运行状态。切地图、关闭项目先停止；结束丢弃运行数据并恢复编辑画布，模型、历史和磁盘不会因动作改变。

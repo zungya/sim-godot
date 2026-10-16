@@ -12,7 +12,7 @@ editor/
 │   ├── scene/                    类型、不可变节点、文档、事务、规则、文本、导出
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
 │   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
-│   ├── sim/                      独立运行世界、精确调度、动作与角色事件
+│   ├── sim/                      独立运行世界、观测投影、协议状态机与 TCP 收发
 │   ├── terrain/                  地形预设
 │   └── map/                      底图解码与校准计算
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
@@ -164,9 +164,13 @@ SceneExport 以 sim-scene / 5 输出，只接收正常 SceneDocument，经 sim /
 
 ## 编辑器内仿真
 
-[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。
+[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，其余控制方式 wait。
 
 内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。事件沿 eventTrigger / events / signals 的登记顺序立即执行；passEvent 改运行地形占位，noticeCli 生成纯数据日志。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
+
+[SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和稳定代码的世界事件；初始 terrain 格子与打开标记用于计算变化，不从 UI 或日志文字推断状态。角色观测过滤 notice，仅保留自己的 action / enter / exit。中文 message 继续供编辑器使用，协议不解析中文。
+
+[SimulationProtocol](../editor/core/sim/simulation_protocol.gd) 负责严格文本消息校验、批量动作、回合与事件游标、固定键顺序序列化；observe 不移动游标。receive 只接收消息，advance 由宿主驱动直到下次决策。[SimulationServer](../editor/core/sim/simulation_server.gd) 只处理 loopback TCP、逐行 UTF-8、单客户端 / busy 和非阻塞收发队列，宿主处理断连与退出。[run_sim.gd](../tools/run_sim.gd) 复用 ProjectStorage 读取所选地图并校验，推进协议、不限速运行、等待时让出 CPU；不写项目，不依赖 state / UI。完整外部契约见[协议文档](sim_protocol.md)。编辑器接入与混合输入留待阶段 3b。
 
 [SimulationSession](../editor/state/simulation_session.gd) 只负责暂停、当前输入角色和每秒 4 tick 的墙钟节奏。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间或输入推进，simulation_input_requested 表示新的角色请求。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
 

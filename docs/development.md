@@ -145,8 +145,12 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 ## 仿真开发与验证
 
-内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 范围固定为 1–5，每 tick 60 单位的整数时间覆盖全部机会；新增 Quota 范围时必须同时审视精确时间表示。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
+内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 固定为 1–5，不再放宽；每 tick 60 单位精确覆盖最多 10 个间隔不均匀的行动时刻，调度直接跳转。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
 
 运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → timer → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，触发链立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
 
-局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、事件和 timer 顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`，外部接口与信息协议留待阶段 3。
+局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、事件和 timer 顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`，编辑器外部接入留待阶段 3b。
+
+阶段 3a 的外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；notice 原文仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，运行器只监听 127.0.0.1。
+
+局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件用 GDScript TCP 客户端验证完整回合、所有错误、原子批次、busy、独立 elapsed / 游标和消息逐字节确定性；运行器套件启动真实子进程，覆盖参数 / 项目错误、就绪、loopback、非外部角色等待、关闭 / 断连退出与项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，交付时手工运行并在汇报记录。阶段 3a 不接编辑器端口 / 混合输入或图标摆放，完成后仍运行全套 `./tools/verify.sh --native`。

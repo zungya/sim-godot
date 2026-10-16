@@ -1,0 +1,152 @@
+# 仿真外部协议 v1
+
+[文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
+
+协议名称 `sim-protocol`，版本 `1`。阶段 3a 提供命令行运行器；编辑器接入属于阶段 3b。项目与场景仍使用 sim-project / 6、sim-node / 6、sim-scene / 5，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+
+## 启动与连接
+
+```sh
+godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> [--port 5577]
+python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
+```
+
+运行器从绝对项目目录经 ProjectStorage 读取磁盘清单和节点，按 uid 优先匹配，否则要求地图名称唯一。所选地图必须有效且至少有一个 formatInput 角色。错误参数、损坏 / 不存在的地图、无受控角色、无法监听端口均向 stderr 说明原因并以非零码退出。当前版本不直接读取导出文件，不应用编辑器内存草稿，也不写项目。warning 不阻止有效地图运行。
+
+只监听 `127.0.0.1`，默认端口 `5577`，`--port` 为 1–65535 的整数。监听成功后 stdout 仅打印一行就绪信息；Godot 启动参数 `--no-header` 消除引擎横幅：
+
+```json
+{"type":"ready","host":"127.0.0.1","port":5577,"scene":"场景 uid"}
+```
+
+外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput、patrolNpc、algorithm 角色在命令行中原地 wait，启动时各向 stderr 提示一次。
+
+消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，noticeCli 原文不会被拆成额外消息。
+
+## 时间、顺序与事件游标
+
+所有 time、elapsed 都是整数单位，每 tick **60** 份。time 从本回合开始计，顶层 request.time 与每个 observation.time 相同。Quota 固定 1–5；角色在自己的决策时刻经过的机会数为 `time × quota ÷ 60`，总是整数。elapsed 是该角色距上一条请求经过的时间，首次为 0。
+
+内核按[行动约定](scene_format.md#行动约定)推进：整数时刻切全部 camera 帧并检测 → timer → 按 Priority 逐个完成动作并检测 → 请求全部到期角色。同一时刻的 formatInput 角色合成一条 request，按 Priority 升序；全部动作合法才统一提交，提交意图不会改变世界。执行中的动作不能替换或排队。
+
+每个角色有独立事件游标，只在向它发出 request 时前移；world.events 的游标只在发出 request 时前移。observe 不改变运行状态或任一游标。第一次请求包含 tick 0 初始化产生的事件；后续请求覆盖两次请求之间的全部对应事件，无重复、无遗漏。非 formatInput 角色没有请求游标推进，observe 可查看它本回合以来的相关事件。
+
+## 服务端消息
+
+以下字段按表中顺序输出，省略标明为可选的字段。同样的初始场景和动作序列产生逐字节相同的服务端消息记录。JSON 使用紧凑格式，字典保留固定插入顺序，不按字母重排；节点数组按文档顺序，controlled / request.agents 按 Priority，动作按 Action 栏顺序，格子按 y、x。客户端 actions 字典的键顺序不影响执行。
+
+| type | 字段（含 type，按顺序） | 含义 |
+| --- | --- | --- |
+| hello | type、protocol、version、units_per_tick、scene、controlled | scene 为完整初始 SceneExport.encode 结果；controlled 为 formatInput 角色 id |
+| request | type、episode、time、world、agents | episode 从 1 开始；world 先 events，协商要求时再 state；每项 agent 为 character、elapsed、observation |
+| observation | type、agents | observe 的回复；每项为 character、observation，按查询列表顺序 |
+| ended | type、episode、time、reason | client 表示客户端结束；editor 预留给编辑器结束运行 |
+| error | type、code、message、相关字段 | message 供人阅读；程序判断 code 和附加稳定代码，不解析中文说明 |
+
+## 客户端消息与回合
+
+| type | 额外必需字段 | 效果 |
+| --- | --- | --- |
+| start | world_state：bool | 收到 hello 后开始第 1 回合，立即发第一条 request；true 才在每条 request 中附带 world.state |
+| actions | actions：对象，角色 id → 动作名字符串 | 必须恰好覆盖当前 request 全部角色；全部校验通过才调度任何动作 |
+| observe | characters：角色 id 字符串数组 | 仅有待回复 request 时可查询任意角色，包括非 formatInput；回复 observation，不消耗事件 |
+| end | 无 | 活跃回合结束，回复 ended，连接保留；之后只接受 reset 或 close |
+| reset | 无 | start 后任何时候丢弃当前回合，episode 加 1，从完整初始场景重新开始并发第一条 request；保留 world_state 选择 |
+| close | 无 | 任意时刻关闭运行器；活跃回合先回复 reason=client 的 ended，随后断开并以 0 退出；尚未 start 或已 ended 时不重复发 ended |
+
+end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。连接断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，检测与 timer 状态、携带物品、目标移除和所有事件游标都重置。
+
+有效 actions 不另发确认；宿主推进后发下一条 request。批量消息在一轮收取中依次处理，因此在已接受 actions、下一条 request 尚未生成时再次发送 actions 或 observe，会收到 not_waiting。客户端应收到下一条 request 后再回复。
+
+## 角色观测
+
+顶层按 `time`、`self`、`visible_cells`、`seen`、`actions`、`events` 排列。
+
+| 字段 | 内容与顺序 |
+| --- | --- |
+| time | 当前场景时间，整数单位 |
+| self | id、faction、position、facing、quota、carried、last_action；carried 是按拾取顺序的稳定物品 id；尚无完成动作时 last_action 为 `{}` |
+| visible_cells | 当前角色视野内格子 `[x,y]`，按 y、x 排序 |
+| seen.characters | 视野内其他角色：id、faction、position、facing；不包括自己，同阵营也报告 |
+| seen.objects | 视野内仍存在物品：id、position |
+| seen.cameras | 视野内仍存在 camera：id、faction、position、frame（从 0 开始） |
+| seen.terrain | destroyed、open 两个数组，每项为 terrain（地形 id）、cell；只含当前可见且与初始场景不同的格子 |
+| actions | 每个已登记动作：name、cost（quota）、enabled；不可用才附 reason：no_target 或 not_on_jump |
+| events | 上次向该角色请求之后的 action、enter、exit，按发生顺序；每项先 time、kind，再下述字段 |
+
+seen 的四类字段按 characters、objects、cameras、terrain 排列。被移除的对象不再出现；销毁格子从 destroyed 报告；打开又被摧毁的格子只在 destroyed 中。初始已经打开的门、未加载的地形和没有变化的地形不报告。编辑器显隐不限制观测，视野 / 占位规则与界面运行共用。
+
+last_action 按 action、success 排列；失败时依次附 reason、by 或 target。角色 events 的 action 字段同 last_action；enter / exit 附 source（检测源 id）。角色观测不包含 eventTrigger、timer 或 noticeCli 文字；这些只进入世界事件。
+
+| 失败 reason | 附加字段 |
+| --- | --- |
+| out_of_grid | 无 |
+| blocked | by：挡住移动的对象 id；移动照样转向并消耗全部耗时 |
+| target_missing | target：已被其他动作移除的锁定目标 id |
+| destination_blocked | by：占据 jump 终点的对象 id |
+
+方向和 wait 在 Action 栏内就可用；被挡住的移动和当时 E 被占的 jump 仍可提交，之后按完成时状态决定成败。无目标的 pick / destroy 用 no_target，不位于 jump 起点用 not_on_jump；destroy / jump 缺少目标时 cost=0（没有可确定的目标耗时），不能提交。目标存在时耗时来自其 destroy_quota_cost / quota_cost，pick 用动作行 quota。
+
+## 世界事件与完整状态
+
+world 先 events，start 指定 world_state=true 时再 state。世界事件每项先 time、kind，随后按下表排列字段；包括所有角色的动作、初始化检测及无角色触发的 timer 事件。
+
+| kind | 字段 |
+| --- | --- |
+| action | actor、action、success；失败附 reason、by（如有）；交互附 target，地形 destroy 另附 cell |
+| enter、exit | actor、source（camera / detection） |
+| event_trigger | actor、source（eventTrigger） |
+| event | actor、source（passEvent / signalEvent） |
+| open | actor、source（被打开的地形群） |
+| notice | actor、source（noticeCli）、event（signalEvent）、message（payload.message 原文） |
+| timer | source（timer） |
+
+无角色的触发链使用空字符串 actor。世界 action 的 target 仍保留成功交互的稳定目标 id；目标消失失败时只出现一次 target。角色 action 不含全局目标详情，失败所需 target / by 除外。执行事件先于该动作结算后的检测，日志顺序就是实际执行顺序。
+
+world.state 按 characters、objects、cameras、terrain 排列：
+
+- characters：每项 id、position、facing、carried。
+- objects：每项 id、exists、position，保留已移除身份。
+- cameras：每项 id、exists、frame，被移除后的帧冻结在最后状态。
+- terrain：destroyed、open，每项 terrain、cell，包含视野外变化。
+
+完整初始场景只在 hello 给出。各角色自己的观测供策略使用；world 中的全局信息供外部计算奖励或集中式 critic 使用，本程序不计算奖励或胜负。
+
+## 错误与重发
+
+| code | 触发条件 |
+| --- | --- |
+| malformed_json | 非法 JSON、重复键或无效 UTF-8 |
+| unknown_type | 字符串 type 不受支持 |
+| invalid_message | 消息不是对象、type 缺失 / 类型错、字段或字段类型错误、未知字段、查询角色重复，或已 start 后再次 start |
+| not_started | start 前发送 actions、observe、end 或 reset |
+| not_waiting | 活跃回合当前没有待回复 request，却发 actions 或 observe |
+| missing_actions | actions 的键集合不是当前 request 角色的完整集合，包括漏项、已知但非当前待决策角色的额外项 |
+| unknown_character | actions / observe 引用不存在的角色，附 character |
+| invalid_action | 动作不在 Action 栏：reason=not_listed；已标不可用：reason=unavailable。附 character、action、reason |
+| episode_ended | 回合结束后发 reset / close 之外的已知有效消息 |
+| busy | 已有客户端连接，新连接被拒绝后关闭 |
+
+先做 JSON / 消息结构校验，再处理回合状态与动作语义。消息错误不会消耗时间、事件游标或部分调度动作；request 保持等待，客户端必须重发完整合法批次。同时到期角色抢占同一格、目标在完成前消失等属于动作结果，不产生协议 error。
+
+## 完整交互示例
+
+下例是一张 2×1 地图：一名 Quota=1、朝右、Action 栏只有 wait 的 formatInput 角色，无检测源。消息按 hello → start → request → actions → request → end → reset → close 完整列出，客户端与服务端消息交错显示。
+
+<!-- protocol-example -->
+
+```json
+{"type":"hello","protocol":"sim-protocol","version":1,"units_per_tick":60,"scene":{"format":"sim-scene","version":5,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput"}}]},"controlled":["character"]}
+{"type":"start","world_state":false}
+{"type":"request","episode":1,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
+{"type":"actions","actions":{"character":"wait"}}
+{"type":"request","episode":1,"time":60,"world":{"events":[{"time":60,"kind":"action","actor":"character","action":"wait","success":true}]},"agents":[{"character":"character","elapsed":60,"observation":{"time":60,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{"action":"wait","success":true}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[{"time":60,"kind":"action","action":"wait","success":true}]}}]}
+{"type":"end"}
+{"type":"ended","episode":1,"time":60,"reason":"client"}
+{"type":"reset"}
+{"type":"request","episode":2,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":{"destroyed":[],"open":[]}},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
+{"type":"close"}
+{"type":"ended","episode":2,"time":0,"reason":"client"}
+```
+
+随后服务端断开并退出。world_state=true、observe 和错误重发见上方字段表；[Python 示例客户端](../tools/sim_client_example.py)仅使用标准库，随机选择可用动作，运行一回合后 end / reset，再运行一回合后 close。每回合重新使用相同 seed，便于对照重置后的结果。
