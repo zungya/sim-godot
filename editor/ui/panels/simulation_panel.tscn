@@ -35,6 +35,21 @@ layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
 
+[node name="Behavior" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Path" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="Memory" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
 [node name="Carried" type="Label" parent="Scroll/Content"]
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)

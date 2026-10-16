@@ -80,6 +80,12 @@ func choose(observation: Dictionary) -> String:
 	running_path = _next_path
 	return "wait" if _action.is_empty() else _action
 
+## Presentation snapshot; callers cannot mutate execution state through it.
+func snapshot() -> Dictionary:
+	var types: Array[String] = []
+	for index in running_path: types.append(_tree[index].type)
+	return {"path": types, "memory": memory.duplicate(true)}
+
 func _update_map(observation: Dictionary) -> void:
 	if _props.observation_level == "global":
 		_map.clear()

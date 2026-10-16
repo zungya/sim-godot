@@ -168,11 +168,11 @@ SceneExport 以 sim-scene / 6 输出，只接收正常 SceneDocument，经 sim /
 
 ## 编辑器内仿真
 
-behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 显示 root / route 的只读摘要，Script 可按事务编辑，专用编辑器留待阶段 3。
+behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 的 BehaviorTreeEditor / RouteEditor 直接绑定冻结节点，只有提交表单时复制候选并通过 PropertySpec 与事务校验；每次操作提交完整 root / route，一个撤销步骤。BehaviorTreePresentation 共享中文名称与参数摘要，默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
 
 角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 保持原格式。协议为 v2，场景导出为 v6，节点 / 项目为 v7。
 
-[BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
+[BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照，SimulationPanel 只负责中文呈现，不访问内核私有状态，也不改变协议。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
 
 [Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，directInput 在命令行 wait，behaviorTree 始终由内核自动决策。
 
@@ -187,3 +187,5 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 [SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与编辑器连接生命周期。有 formatInput 时持有协议与服务端，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。directInput 与外部批次都提交后才推进；断线保留内核和意图并暂停，重连 start 重发未答请求或继续已接受的动作。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的服务端由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或连接变化，simulation_input_requested 表示新的角色请求。断线提示在状态刷新后发出，避免被同帧状态覆盖。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
 
 InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action，仅 directInput 可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。Workspace 静态组装 SimulationPortDialog，由 simulation.port 动作打开；端口经表单校验，由 SimulationPreferences 读取 / 写入本机配置，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
+
+RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；CellTarget.node_type 是从节点派生的类型信息，不保存到场景。点击追加或拖动已有路线点时只持有临时预览，松开通过 EditorContext.edit 提交，Esc / Script 切换取消。MapScene.route_entries 统一提供编号、绘制中心与命中位置；编辑和运行都从选中角色的静态路线绘制，显隐沿用文档的父层规则。运行期间工具与表单由 can_edit 锁定。

@@ -24,12 +24,18 @@ signal input_rejected(code: String, message: String, path: String)
 @onready var frames_editor: CellFramesEditor = $Frames
 @onready var reference_button: Button = $Reference
 @onready var reference_menu: PopupMenu = $Reference/Menu
+@onready var behavior_editor: BehaviorTreeEditor = $BehaviorTree
+@onready var route_editor: RouteEditor = $Route
 var spec: PropertySpec
 var _node: SceneNode
 var _document: SceneDocument
 var _binding := false
 
 func _ready() -> void:
+	behavior_editor.value_changed.connect(func(value: Dictionary) -> void: _emit(value))
+	behavior_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
+	route_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
+	route_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	for editor in [key_values_editor, signals_editor, actions_editor]:
 		editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 		editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
@@ -70,12 +76,12 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Actions, $Integer, $Readonly]: control.hide()
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Actions, $Integer, $Readonly, $BehaviorTree, $Route]: control.hide()
 	var kind: StringName = &"unique" if property.unique else property.editor if property.editor in [&"readonly", &"integer"] else property.kind
 	var controls := {&"unique": $Enum, &"action_list": $Actions, &"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
 		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly,
-		&"behavior_tree": $Readonly, &"route": $Readonly}
+		&"behavior_tree": $BehaviorTree, &"route": $Route}
 	controls[kind].show()
 	$Integer/Unit.text = property.suffix
 	if kind in [&"int", &"float"]:
@@ -108,8 +114,8 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 	for control in [x_edit, y_edit, cell_x, cell_y]: control.editable = enabled
 	reference_button.disabled = not enabled
 	match spec.kind:
-		&"behavior_tree": $Readonly.text = "根节点：%s · 在 Script 中编辑" % value.type
-		&"route": $Readonly.text = "%d 个路线点 · 在 Script 中编辑" % value.size()
+		&"behavior_tree": behavior_editor.bind_value(node, spec, enabled)
+		&"route": route_editor.bind_value(node, spec, enabled)
 		&"string": text_edit.text = value
 		&"bool": check_box.set_pressed_no_signal(value)
 		&"int", &"float":
@@ -140,7 +146,9 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 	_binding = false
 
 func commit() -> void:
-	if spec.kind == &"action_list": actions_editor.commit()
+	if spec.kind == &"behavior_tree": behavior_editor.commit()
+	elif spec.kind == &"route": route_editor.commit()
+	elif spec.kind == &"action_list": actions_editor.commit()
 	elif spec.kind == &"key_values": key_values_editor.commit()
 	elif spec.kind == &"signal_list": signals_editor.commit()
 	elif spec.editor == &"integer":
@@ -157,6 +165,8 @@ func commit() -> void:
 			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
+	behavior_editor.clear_binding()
+	route_editor.clear_binding()
 	actions_editor.clear_binding()
 	key_values_editor.clear_binding()
 	signals_editor.clear_binding()
@@ -203,6 +213,7 @@ func _show_references() -> void:
 	reference_menu.popup()
 
 func close_popups() -> void:
+	behavior_editor.close_popups()
 	actions_editor.menu.hide()
 	options.get_popup().hide()
 	signals_editor.menu.hide()

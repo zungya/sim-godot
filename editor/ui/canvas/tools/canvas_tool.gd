@@ -29,6 +29,9 @@ func preview_cells() -> Dictionary:
 func preview_markers() -> Array[Dictionary]:
 	return []
 
+func preview_route() -> Array:
+	return []
+
 func selection_count() -> int:
 	var target := null if context == null else context.cell_target()
 	return target.cells(view.document).size() if target != null and target.kind == &"cells" else -1

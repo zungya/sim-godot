@@ -8,6 +8,9 @@ var _actor := ""
 @onready var actor_label: Label = $Scroll/Content/Actor
 @onready var result_label: Label = $Scroll/Content/Result
 @onready var carried_label: Label = $Scroll/Content/Carried
+@onready var behavior_label: Label = $Scroll/Content/Behavior
+@onready var path_label: Label = $Scroll/Content/Path
+@onready var memory_label: Label = $Scroll/Content/Memory
 
 func _ready() -> void:
 	for button: Button in $Scroll/Content/Actions.get_children():
@@ -18,6 +21,7 @@ func bind(context: EditorContext) -> void:
 	context.simulation_changed.connect(_refresh)
 	context.simulation_updated.connect(_refresh)
 	context.simulation_input_requested.connect(_refresh)
+	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	_refresh()
 
 func action_button(action: String) -> Button:
@@ -32,6 +36,7 @@ func _refresh() -> void:
 	connection_label.visible = not connection_label.text.is_empty()
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
+	_refresh_behavior()
 	if not session.focus_actor().is_empty(): _actor = session.focus_actor()
 	actor_label.text = "当前无需输入" if _actor.is_empty() else ""
 	result_label.text = "上一个动作：—"
@@ -52,3 +57,18 @@ func _refresh() -> void:
 		button.text = "%s · %d quota（%s tick）" % [action.name, action.cost, Simulation.format_time(action.cost * (Simulation.UNITS_PER_TICK / props.quota))] if action.cost > 0 else action.name
 		button.disabled = session.paused or session.current_actor() != _actor or not action.enabled
 		button.tooltip_text = action.reason
+
+func _refresh_behavior() -> void:
+	var node := _context.selected_node()
+	var show_behavior: bool = node != null and node.type == &"character" and node.props.controller == "behaviorTree"
+	for control in [behavior_label, path_label, memory_label]: control.visible = show_behavior
+	if not show_behavior: return
+	var kernel := _context.simulation.kernel
+	var state := kernel.behavior_state(node.id)
+	behavior_label.text = "行为树：" + kernel.properties(node.props.behavior).name
+	path_label.text = "进行中：" + (" › ".join(state.path.map(func(type: String) -> String: return BehaviorTreePresentation.NAMES[type])) if not state.path.is_empty() else "无")
+	var memories := PackedStringArray()
+	for key: String in state.memory:
+		var cell: Vector2i = state.memory[key]
+		memories.append("%s = (%d, %d)" % [key, cell.x, cell.y])
+	memory_label.text = "记忆：" + ("；".join(memories) if not memories.is_empty() else "无")

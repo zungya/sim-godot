@@ -199,10 +199,30 @@ func _patrols() -> void:
 	f = _fixture({"type": "patrol"}, {"actions": one_way, "route": [{"cell": [2, 2], "wait": 0}, {"cell": [1, 2], "wait": 0}]})
 	check(_choose(f) == "wait", "A patrol that reached a point but cannot move after its bounded scan stays in place")
 
+func _contract_regressions() -> void:
+	var no_right := SimulationFixture.ACTIONS.filter(func(action: Dictionary) -> bool: return action.name != "right")
+	var patrol := _fixture({"type": "selector", "children": [{"type": "patrol"}, {"type": "act", "action": "down"}]},
+		{"actions": no_right, "route_mode": "pingpong", "route": [{"cell": [2, 2], "wait": 0}, {"cell": [3, 2], "wait": 0}, {"cell": [4, 2], "wait": 0}]})
+	var decisions: Array[String] = []
+	for time in [0, 60, 120, 180]: decisions.append(_choose(patrol, time))
+	decisions.append(_choose(patrol, 240, Vector2i(2, 3)))
+	check(decisions == ["wait", "wait", "wait", "down", "up"], "AC3.6 / R4: pingpong scans three entries (1,2,1) on decision four, fails, then keeps its index and returns toward point zero")
+	var memory := _fixture({"type": "selector", "children": [
+		{"type": "sequence", "children": [{"type": "cooldown", "ticks": 5, "children": [{"type": "forget", "key": "last_enemy"}]}, {"type": "act", "action": "pick"}]},
+		{"type": "sequence", "children": [{"type": "has_memory", "key": "last_enemy"}, {"type": "act", "action": "up"}]}]})
+	_enemies(memory, [[3, 2]])
+	for action: Dictionary in memory.observation.actions:
+		if action.name == "pick": action.enabled = false
+	var first := _choose(memory)
+	var first_memory: Dictionary = memory.runtime.memory.duplicate()
+	var second := _choose(memory, 60)
+	check(first == "wait" and first_memory.is_empty() and second == "up" and memory.runtime.memory.last_enemy == Vector2i(3, 2), "AC3.6 / R5: a root retry preserves forget; only the next action opportunity records the enemy again during cooldown")
+
 func _run() -> void:
 	_composites()
 	_leaves()
 	_paths()
 	_maps()
 	_patrols()
+	_contract_regressions()
 	finish("Behavior runtime")

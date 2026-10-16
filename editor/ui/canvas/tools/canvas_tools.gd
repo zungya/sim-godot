@@ -18,6 +18,8 @@ static var _registry := {
 		"title": "矩形擦除", "icon": "terrain_erase_rect", "tooltip": "矩形擦除 · 左键框选，松开确认；Esc 取消"},
 	&"move": {"factory": func() -> CanvasTool: return CellMoveTool.new(), "targets": [&"cell"], "default": false, "toolbar": true, "requires_visible": true,
 		"title": "移动", "icon": "move", "tooltip": "移动 · 设置对象位置或拖动端点，松开确认；Esc 取消"},
+	&"route": {"factory": func() -> CanvasTool: return RouteTool.new(), "targets": [&"cell"], "types": [&"character"], "default": false, "toolbar": true, "requires_visible": true,
+		"title": "路线", "icon": "terrain_line", "tooltip": "路线 · 点击添加路线点，拖动已有点移动；Esc 取消"},
 	&"place": {"factory": func() -> CanvasTool: return PlacementTool.new(), "targets": [], "default": false, "toolbar": false, "requires_visible": false,
 		"title": "放置", "icon": "", "tooltip": ""},
 	&"measure": {"factory": func() -> CanvasTool: return MeasureTool.new(), "targets": [], "default": false, "toolbar": false, "requires_visible": false,
@@ -35,6 +37,7 @@ static func toolbar_ids() -> Array[StringName]:
 static func available_for(target: CellTarget) -> Array[StringName]:
 	var result: Array[StringName] = []
 	for id in toolbar_ids():
+		if _registry[id].has("types") and (target == null or target.node_type not in _registry[id].types): continue
 		if _registry[id].targets.is_empty() or (target != null and target.kind in _registry[id].targets): result.append(id)
 	return result
 

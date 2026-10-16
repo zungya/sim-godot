@@ -40,7 +40,7 @@ func _place(f: UIFixture) -> String:
 		check(f.context.placement != null and session.history.state_id() == state and view.navigation_hint.text.contains(session.document.node(wall if cell.x == 2 else door).props.name), "Wall and closed door block character placement with occupant name")
 	await f.pointer(f.cell_point(view, Vector2i(4, 2)))
 	var id := f.context.selected_id()
-	check(f.context.selected_node().type == &"character" and f.context.selected_node().props.position == Vector2i(4, 2) and f.context.placement == null and CanvasTools.available_for(f.context.cell_target()) == [&"select", &"move"], "Character can share ground, camera and object; exposes select plus move")
+	check(f.context.selected_node().type == &"character" and f.context.selected_node().props.position == Vector2i(4, 2) and f.context.placement == null and CanvasTools.available_for(f.context.cell_target()) == [&"select", &"move", &"route"], "Character can share ground, camera and object; exposes select, move and route")
 	f.context.undo()
 	check(not session.document.has(id) and session.history.state_id() == state, "Character creation is one undo step")
 	f.context.redo()

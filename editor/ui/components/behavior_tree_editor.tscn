@@ -1,0 +1,89 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/behavior_tree_editor.gd" id="script"]
+[node name="BehaviorTree" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Template" type="Button" parent="."]
+text = "替换为模板…"
+[node name="Tree" type="Tree" parent="."]
+custom_minimum_size = Vector2(0, 220)
+size_flags_horizontal = 3
+hide_folding = false
+[node name="Operations" type="HBoxContainer" parent="."]
+[node name="Add" type="Button" parent="Operations"]
+size_flags_horizontal = 3
+text = "添加子节点"
+[node name="Wrap" type="Button" parent="Operations"]
+size_flags_horizontal = 3
+text = "套父节点"
+[node name="Remove" type="Button" parent="Operations"]
+text = "删除"
+[node name="Order" type="HBoxContainer" parent="."]
+[node name="Up" type="Button" parent="Order"]
+size_flags_horizontal = 3
+text = "上移"
+[node name="Down" type="Button" parent="Order"]
+size_flags_horizontal = 3
+text = "下移"
+[node name="Type" type="Button" parent="."]
+text = "更换类型"
+[node name="Parameters" type="VBoxContainer" parent="."]
+[node name="TicksTitle" type="Label" parent="Parameters"]
+text = "持续 tick"
+[node name="Ticks" type="LineEdit" parent="Parameters"]
+placeholder_text = "持续 tick（1–10000）"
+tooltip_text = "持续 tick（1–10000）"
+[node name="DistanceTitle" type="Label" parent="Parameters"]
+text = "最大距离（0 表示不限）"
+[node name="Distance" type="LineEdit" parent="Parameters"]
+placeholder_text = "最大距离（0 表示不限）"
+tooltip_text = "最大距离（0 表示不限，最多 10000）"
+[node name="KeyTitle" type="Label" parent="Parameters"]
+text = "记忆项"
+[node name="Key" type="OptionButton" parent="Parameters"]
+[node name="TargetTitle" type="Label" parent="Parameters"]
+text = "目标"
+[node name="Target" type="OptionButton" parent="Parameters"]
+[node name="ActionTitle" type="Label" parent="Parameters"]
+text = "动作"
+[node name="Action" type="OptionButton" parent="Parameters"]
+[node name="Cell" type="HBoxContainer" parent="Parameters"]
+[node name="XLabel" type="Label" parent="Parameters/Cell"]
+text = "x"
+[node name="X" type="LineEdit" parent="Parameters/Cell"]
+size_flags_horizontal = 3
+[node name="YLabel" type="Label" parent="Parameters/Cell"]
+text = "y"
+[node name="Y" type="LineEdit" parent="Parameters/Cell"]
+size_flags_horizontal = 3
+
+[node name="Menu" type="PopupMenu" parent="Operations/Add"]
+
+[node name="组合" type="PopupMenu" parent="Operations/Add/Menu"]
+
+[node name="装饰" type="PopupMenu" parent="Operations/Add/Menu"]
+
+[node name="条件" type="PopupMenu" parent="Operations/Add/Menu"]
+
+[node name="动作" type="PopupMenu" parent="Operations/Add/Menu"]
+
+[node name="Menu" type="PopupMenu" parent="Operations/Wrap"]
+
+[node name="组合" type="PopupMenu" parent="Operations/Wrap/Menu"]
+
+[node name="装饰" type="PopupMenu" parent="Operations/Wrap/Menu"]
+
+[node name="条件" type="PopupMenu" parent="Operations/Wrap/Menu"]
+
+[node name="动作" type="PopupMenu" parent="Operations/Wrap/Menu"]
+
+[node name="Menu" type="PopupMenu" parent="Type"]
+
+[node name="组合" type="PopupMenu" parent="Type/Menu"]
+
+[node name="装饰" type="PopupMenu" parent="Type/Menu"]
+
+[node name="条件" type="PopupMenu" parent="Type/Menu"]
+
+[node name="动作" type="PopupMenu" parent="Type/Menu"]
+
+[node name="Menu" type="PopupMenu" parent="Template"]

@@ -22,7 +22,7 @@ character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上�
 - 仿真规则放在不依赖 UI 的 core 模块，便于 headless 批量运行。
 - 场景时间按整数 tick 计，角色耗时按 Quota 计。占位、单格地形摧毁、事件触发和现有对象行为由内核统一处理。
 
-行为树阶段 1–2 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v2，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；root / route 暂由 Script 编辑，Inspector 显示只读摘要。阶段 3 实现树形编辑、路线工具和运行状态查看，详见[行为树格式](behavior_tree.md)。角色间的交互规则（捕获、攻击等）另立任务。
+行为树阶段 1–3 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v2，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；Inspector 支持中文树形编辑、四种模板与路线点列表，画布支持路线添加 / 拖动和编号连线，运行页签查看节点路径与记忆；Script 可编辑完整数据，详见[行为树格式](behavior_tree.md)。角色间的交互规则（捕获、攻击等）另立任务。
 
 ## 文件工作流
 

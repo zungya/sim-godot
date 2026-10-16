@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/key_values_editor.tscn" id="key_values"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/signal_list_editor.tscn" id="signals"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/action_list_editor.tscn" id="actions"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/behavior_tree_editor.tscn" id="behavior"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/route_editor.tscn" id="route"]
 [node name="PropertyRow" type="VBoxContainer"]
 size_flags_horizontal = 3
 script = ExtResource("script")
@@ -94,4 +96,10 @@ size_flags_horizontal = 3
 [node name="Unit" type="Label" parent="Integer"]
 
 [node name="Actions" parent="." instance=ExtResource("actions")]
+visible = false
+
+[node name="BehaviorTree" parent="." instance=ExtResource("behavior")]
+visible = false
+
+[node name="Route" parent="." instance=ExtResource("route")]
 visible = false

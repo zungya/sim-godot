@@ -156,7 +156,7 @@ func selected_node() -> SceneNode:
 func cell_target() -> CellTarget:
 	var node := selected_node()
 	if node != null and active.selected_frame >= 0:
-		return CellTarget.new(node.id, "detection_action", &"cells", active.selected_frame)
+		return CellTarget.new(node.id, "detection_action", &"cells", active.selected_frame, node.type)
 	return CellTarget.for_node(node)
 
 func set_tool(value: StringName) -> void:

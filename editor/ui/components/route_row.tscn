@@ -1,0 +1,30 @@
+[gd_scene format=3]
+[node name="Point" type="VBoxContainer"]
+[node name="Header" type="HBoxContainer" parent="."]
+[node name="Number" type="Label" parent="Header"]
+size_flags_horizontal = 3
+[node name="Up" type="Button" parent="Header"]
+text = "↑"
+tooltip_text = "上移"
+[node name="Down" type="Button" parent="Header"]
+text = "↓"
+tooltip_text = "下移"
+[node name="Remove" type="Button" parent="Header"]
+text = "×"
+tooltip_text = "删除路线点"
+[node name="Cell" type="HBoxContainer" parent="."]
+[node name="XLabel" type="Label" parent="Cell"]
+text = "x"
+[node name="X" type="LineEdit" parent="Cell"]
+size_flags_horizontal = 3
+[node name="YLabel" type="Label" parent="Cell"]
+text = "y"
+[node name="Y" type="LineEdit" parent="Cell"]
+size_flags_horizontal = 3
+[node name="Wait" type="HBoxContainer" parent="."]
+[node name="Label" type="Label" parent="Wait"]
+text = "停留"
+[node name="Edit" type="LineEdit" parent="Wait"]
+size_flags_horizontal = 3
+[node name="Unit" type="Label" parent="Wait"]
+text = "tick"

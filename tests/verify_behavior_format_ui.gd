@@ -19,7 +19,7 @@ func _run() -> void:
 	await f.menu_pick(w.tree_panel.context_menu, 0)
 	var tree := c.selected_id()
 	check(c.selected_node().type == &"behaviorTree" and c.selected_node().props.root == BehaviorTemplates.patrol_guard() and not c.active.document.supports_visibility(tree) and w.map_view.scene.visible_markers().is_empty(), "Behavior menu creates the default patrol guard without canvas or visibility state")
-	check(w.inspector.row_for("root").get_node("Readonly").visible and w.inspector.row_for("root").get_node("Readonly").text.contains("Script"), "Tree Inspector exposes a read-only summary")
+	check(w.inspector.row_for("root").behavior_editor.visible and w.inspector.row_for("root").behavior_editor.tree.get_root().get_text(0) == "选择", "Tree Inspector exposes the registered editor")
 	var actor := f.add_node(&"character")
 	var original := c.selected_node()
 	var history := c.active.history.state_id()
@@ -34,7 +34,7 @@ func _run() -> void:
 	await _choose(f, "route_mode", 1)
 	check(c.selected_node().props.controller == "behaviorTree" and c.selected_node().props.behavior == tree and c.selected_node().props.observation_level == "global" and c.selected_node().props.route_mode == "pingpong", "Reference selector and three registered dropdowns commit the new character fields")
 	await f.type_text(w.inspector.filter_edit, "route")
-	check(w.inspector.row_for("route").get_node("Readonly").text.contains("0 个路线点"), "Route stays a read-only Inspector summary in phase one")
+	check(w.inspector.row_for("route").route_editor.get_node("Empty").visible, "Route editor presents its empty state")
 	var panel := w.viewport_workspace.script_panel
 	w.viewport_workspace.show_script()
 	await frames()

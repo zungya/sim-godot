@@ -16,6 +16,7 @@ const OPEN_DOOR_ALPHA := 0.2
 const OPEN_DOOR_EDGE := Color(0.3, 0.9, 0.65)
 const CELL_FILL := Color(1.0, 0.9, 0.95, 0.22)
 const CELL_EDGE := Color(1.0, 0.48, 0.73, 0.95)
+const ROUTE_COLOR := Color("ffd166")
 var _vision_inputs: Array = []
 var _vision_cells: Dictionary[Vector2i, bool] = {}
 var _vision_geometry := {}
@@ -95,6 +96,7 @@ func _draw() -> void:
 		_draw_vision()
 		_draw_cell_selection()
 		_draw_markers()
+		_draw_route()
 	if view.has_grid():
 		var zero := Vector2(view.grid_axis_position(0, true), view.grid_axis_position(0, false)) - MapView.ORIGIN
 		draw_line(Vector2(0, zero.y), Vector2(size.x, zero.y), Color(0.65, 0.40, 0.44, 0.55))
@@ -210,6 +212,36 @@ func _draw_grid() -> void:
 func prune_geometry() -> void:
 	for key in _cell_geometry.keys():
 		if not document.has(key[0]): _cell_geometry.erase(key)
+
+func route_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if document == null or selected.is_empty() or not document.is_visible(selected): return entries
+	var node := document.node(selected)
+	if node.type != &"character": return entries
+	var route: Array = view.tool.preview_route() if view.tool.id == &"route" and view.tool.active else node.props.route
+	var step := document.cell_px() * view.zoom
+	for index in route.size():
+		entries.append({"cell": route[index].cell, "number": index + 1, "center": view.cam + (Vector2(route[index].cell) + Vector2(0.5, 0.5)) * step})
+	return entries
+
+func route_point_at(point: Vector2) -> int:
+	var entries := route_entries()
+	for index in range(entries.size() - 1, -1, -1):
+		if point.distance_to(entries[index].center) <= 11: return index
+	return -1
+
+func _draw_route() -> void:
+	var entries := route_entries()
+	if entries.is_empty(): return
+	for index in range(1, entries.size()): draw_line(entries[index - 1].center, entries[index].center, ROUTE_COLOR, 2, true)
+	if entries.size() > 1 and document.node(selected).props.route_mode == "loop": draw_line(entries.back().center, entries[0].center, ROUTE_COLOR, 2, true)
+	var font := get_theme_default_font()
+	for entry in entries:
+		draw_circle(entry.center, 10, Color("192638"))
+		draw_arc(entry.center, 10, 0, TAU, 32, ROUTE_COLOR, 2, true)
+		var text := str(entry.number)
+		var extent := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
+		draw_string(font, entry.center + Vector2(-extent.x * 0.5, 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 func visible_markers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

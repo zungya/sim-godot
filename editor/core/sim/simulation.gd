@@ -63,6 +63,9 @@ static func _decode_cells(source: Array) -> Dictionary[Vector2i, bool]:
 func properties(id: String) -> Dictionary:
 	return nodes[id].properties
 
+func behavior_state(id: String) -> Dictionary:
+	return _behaviors[id].snapshot()
+
 func initial_cells(id: String) -> Dictionary:
 	return _initial_terrain[id]
 

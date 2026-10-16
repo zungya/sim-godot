@@ -145,9 +145,9 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 ## 仿真开发与验证
 
-行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 暂只读摘要并允许 Script 编辑。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。专用编辑界面留待阶段 3。
+行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 2；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。
+节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 2；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
@@ -170,3 +170,5 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 角色朝向三角在选中圆环之后绘制，沿 facing 带深色描边；人形轮廓、颜色与透明度不变。尺寸随图标半径缩放，并受格宽限制。`./tools/verify.sh --native character_indicator character marker_layout` 检查默认 17 像素格宽的四向尺寸、选中高亮、格内 / 同格角落边界、放置预览和运行朝向；自动测试只读像素，人工截图放 .godot/。
 
 局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 表单 / 动作按钮与 TCP 客户端验证端口保存 / 非法拒绝、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
+
+行为树编辑局部验证：`./tools/verify.sh --native behavior_tree_ui route_ui behavior_format_ui behavior_runtime`。新增菜单与表单布局放相邻 .tscn，菜单类型分组与中文名称在 UI 的 BehaviorTreePresentation；核心 PARAMETERS 仍是格式的唯一节点字段登记。路线工具在 CanvasTools 注册，复用共享动作分派，拖动只在 release 提交一次；MapScene.route_entries 同时服务绘制与命中，不向模型写入预览。每次交付运行全套 native 验证。
