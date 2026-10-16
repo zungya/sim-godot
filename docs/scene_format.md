@@ -408,9 +408,11 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、pass_event、can_be_destroyed、destroy_quota_cost、destroy_event_trigger；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask、enemy_enter_event_trigger、enemy_exit_event_trigger；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、detection_action、enemy_enter_event_trigger、enemy_exit_event_trigger。eventTrigger 导出 name、events；passEvent 导出 name；signalEvent 导出 name、signals；timer 导出 name、interval、events；noticeCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、destroy_event_trigger、can_be_picked、pickup_event_trigger、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
-坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。
+behaviorTree 导出 name、root；root 必须按[行为树格式](behavior_tree.md#树节点)校验节点结构、参数、节点数与深度限制。
 
-先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串合法，node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 和 area 尚无运行语义。
+坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。character.route 的每个点与 behaviorTree.root 中 target=cell 的每个 cell 参数也必须在当前网格内，越界时拒绝，不裁剪或替换。
+
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串通常合法，但 character.controller 为 behaviorTree 时 behavior 必须非空，否则报 REQUIRED_REFERENCE（properties.behavior）；behavior 的非空引用必须指向 behaviorTree。node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 和 area 尚无运行语义。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 

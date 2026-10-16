@@ -9,6 +9,34 @@ func _reject(tree: Variant, field: String) -> void:
 	var parsed := NodeCodec.parse_node(text, "tree.json")
 	check(parsed.node == null and parsed.diagnostics[0].field == "properties.root" + field and parsed.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, "properties.root" + field), "Tree rejection retains exact nested path and line: " + field)
 
+func _reject_targets(doc: SceneDocument) -> void:
+	var session := DocumentSession.new()
+	session.uid = doc.uid
+	session.document = doc
+	var context := EditorContext.new()
+	root.add_child(context)
+	context.open_project("", [session], session.uid)
+	context.edit("Seed redo history", func(tx: SceneTransaction) -> void: tx.set_value("behaviorTree", "name", "Temporary name"))
+	context.undo()
+	var original := doc.node("behaviorTree")
+	var source := NodeCodec.text(original)
+	var exported := SceneExport.text(doc)
+	var state := session.history.state_id()
+	var redo := session.history.next_redo()
+	var invalid := {"integer": 5, "array": ["cell"], "object": {"x": 1}, "boolean": true, "float": 1.5, "null": null}
+	var field := "properties.root.children[0].target"
+	for type in ["at", "move_to"]:
+		for label in invalid:
+			var tree := {"type": "selector", "children": [{"type": type, "target": invalid[label]}]}
+			var node := NodeCodec.encode(original)
+			node.properties.root = tree
+			var text := NodeCodec.write(node)
+			var parsed := NodeCodec.parse_node(text, "tree.json")
+			check(parsed.node == null and parsed.diagnostics.size() == 1 and parsed.diagnostics[0].code == "PROPERTY_RANGE" and parsed.diagnostics[0].field == field and parsed.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, field), "Non-string target text is rejected with the exact code, path and line: " + type + "/" + label)
+			var errors := context.edit("Reject non-string target", func(tx: SceneTransaction) -> void: tx.set_value("behaviorTree", "root", tree))
+			check(errors.size() == 1 and errors[0].code == "PROPERTY_RANGE" and errors[0].field == field and is_same(session.document, doc) and is_same(doc.node("behaviorTree"), original) and NodeCodec.text(original) == source and SceneExport.text(doc) == exported and session.history.state_id() == state and not session.history.can_undo() and is_same(session.history.next_redo(), redo), "Non-string target transaction preserves model, serialization and redo history: " + type + "/" + label)
+	context.free()
+
 func _run() -> void:
 	var tree_spec := NodeTypes.spec(&"behaviorTree", "root")
 	for template in BehaviorTemplates.all().values():
@@ -31,6 +59,7 @@ func _run() -> void:
 	wide.children.append({"type": "patrol"})
 	check(tree_spec.check_error(wide).path == ".children[199]", "Two hundred and first node is rejected")
 	var doc := SimulationFixture.create([Vector2i.ONE], BehaviorFixture.populate)
+	_reject_targets(doc)
 	var root: Dictionary = doc.node("behaviorTree").props.root
 	var route: Array = doc.node("character").props.route
 	check(root.is_read_only() and root.children.is_read_only() and root.children[0].children[2].is_read_only() and route.is_read_only() and route[0].is_read_only(), "Committed tree and route containers are recursively frozen")

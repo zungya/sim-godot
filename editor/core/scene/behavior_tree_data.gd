@@ -19,7 +19,9 @@ static func _check(value: Variant, json: bool, path: String, depth: int, count: 
 	if not value.has("type"): return _issue("MISSING_PROPERTY", "行为树节点缺少 type", path + ".type")
 	if typeof(value.type) != TYPE_STRING or not PARAMETERS.has(value.type): return _issue("PROPERTY_RANGE", "未知行为树节点类型", path + ".type")
 	var fields: Array = ["type"] + PARAMETERS[value.type]
-	if value.type in ["at", "move_to"] and value.has("target") and value.target == "cell": fields.append("cell")
+	if value.type in ["at", "move_to"] and value.has("target"):
+		if typeof(value.target) != TYPE_STRING or value.target not in TARGETS: return _issue("PROPERTY_RANGE", "目标必须为 cell、home 或 last_enemy", path + ".target")
+		if value.target == "cell": fields.append("cell")
 	if value.type in BRANCHES: fields.append("children")
 	for field in fields:
 		if not value.has(field): return _issue("MISSING_PROPERTY", "行为树节点缺少 " + field, path + "." + field)
@@ -32,8 +34,6 @@ static func _check(value: Variant, json: bool, path: String, depth: int, count: 
 			"ticks", "max_distance":
 				if typeof(param) != TYPE_INT: return _issue("PROPERTY_TYPE", "参数必须为整数", here)
 				if param < (1 if field == "ticks" else 0) or param > 10000: return _issue("PROPERTY_RANGE", "参数超出允许范围", here)
-			"target":
-				if typeof(param) != TYPE_STRING or param not in TARGETS: return _issue("PROPERTY_RANGE", "目标必须为 cell、home 或 last_enemy", here)
 			"key":
 				if typeof(param) != TYPE_STRING or param != "last_enemy": return _issue("PROPERTY_RANGE", "记忆项必须为 last_enemy", here)
 			"action":
