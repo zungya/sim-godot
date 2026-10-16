@@ -209,7 +209,7 @@ func _transitions(f: UIFixture, first: DocumentSession, second: DocumentSession)
 func _controllers(f: UIFixture) -> void:
 	var c := f.context
 	var w := f.workspace
-	c.edit("Deferred controllers", func(tx: SceneTransaction) -> void:
+	c.edit("Automatic controllers", func(tx: SceneTransaction) -> void:
 		BehaviorFixture.assign(tx, "character")
 		BehaviorFixture.assign(tx, "character_2")
 		var third := tx.add_node("dynamicEntity", &"character")
@@ -217,7 +217,7 @@ func _controllers(f: UIFixture) -> void:
 		BehaviorFixture.assign(tx, third.id))
 	_logs.clear()
 	await f.click(w.menu_bar.run_button)
-	check(c.simulation.current_actor().is_empty() and _logs.size() == 3 and _logs[0].contains("behaviorTree") and _logs[1].contains("behaviorTree") and _logs[2].contains("behaviorTree"), "Deferred controllers log one explanation each and request no UI input")
+	check(c.simulation.current_actor().is_empty() and not _logs.any(func(message: String) -> bool: return message.contains("本阶段原地等待")), "Behavior controllers request no UI input and emit no deferred-controller explanations")
 	var start := Time.get_ticks_usec()
 	var initial := c.simulation.kernel.time
 	while Time.get_ticks_usec() - start < 600000: await frames(1)

@@ -59,7 +59,9 @@ func _loopback_only(child: Dictionary, port: int) -> void:
 	check(status == 0 and "\n".join(output).contains("127.0.0.1:" + str(port)) and not "\n".join(output).contains("*:" + str(port)), "OS socket table confirms the runner listens only on loopback")
 
 func _run() -> void:
-	var doc := SimulationFixture.create([Vector2i.ONE, Vector2i(8, 8), Vector2i(9, 9), Vector2i(10, 10)], func(tx: SceneTransaction) -> void: tx.set_value("character", "actions", [{"name": "wait", "quota": 100}]), [5, 5, 1, 1], ["formatInput", "directInput", "behaviorTree", "behaviorTree"])
+	var doc := SimulationFixture.create([Vector2i.ONE, Vector2i(8, 8), Vector2i(9, 9), Vector2i(10, 10)], func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "actions", [{"name": "wait", "quota": 100}])
+		tx.set_value("character_3", "route", [{"cell": Vector2i(9, 9), "wait": 0}, {"cell": Vector2i(11, 9), "wait": 0}]), [5, 5, 1, 1], ["formatInput", "directInput", "behaviorTree", "behaviorTree"])
 	var folder := SimulationFixture.project(self, [doc])
 	_failure([], "用法")
 	_failure(["relative", doc.uid], "绝对路径")
@@ -99,10 +101,11 @@ func _run() -> void:
 	for index in 10:
 		client.send({"type": "actions", "actions": {"character": "wait"}})
 		request = await client.read()
-	check(request.time == 12000 and request.agents[0].elapsed == 1200 and Time.get_ticks_msec() - run_start < 5000 and request.world.state.characters.all(func(actor: Dictionary) -> bool: return actor.position == ([1, 1] if actor.id == "character" else ([8, 8] if actor.id == "character_2" else ([9, 9] if actor.id == "character_3" else [10, 10])))), "CLI runs exact Quota timing without realtime pacing; other controller kinds wait in place")
+	check(request.time == 12000 and request.agents[0].elapsed == 1200 and Time.get_ticks_msec() - run_start < 5000 and request.world.state.characters.all(func(actor: Dictionary) -> bool: return actor.position == ([1, 1] if actor.id == "character" else ([8, 8] if actor.id == "character_2" else ([9, 9] if actor.id == "character_3" else [10, 10])))), "CLI runs exact Quota timing without realtime pacing; patrol returns to its starting point after whole loops")
+	check(request.world.events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_3" and event.action == "right") and request.world.events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_3" and event.action == "left"), "Real CLI world events include autonomous patrol movement in both directions")
 	_drain(child)
 	var warnings: String = child.err.get_string_from_utf8()
-	check(warnings.count("directInput") == 1 and warnings.count("behaviorTree") == 2, "Each deferred controller is explained exactly once on stderr")
+	check(warnings.count("directInput") == 1 and warnings.count("behaviorTree") == 0, "Only directInput is deferred on CLI; behaviorTree has no waiting explanation")
 	client.send({"type": "end"})
 	check((await client.read()).reason == "client" and OS.is_process_running(child.pid), "End closes the episode while keeping the runner available for reset")
 	client.send({"type": "reset"})

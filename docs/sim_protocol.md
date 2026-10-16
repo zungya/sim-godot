@@ -19,7 +19,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 {"type":"ready","host":"127.0.0.1","port":5577,"scene":"场景 uid"}
 ```
 
-外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput、behaviorTree 角色在命令行中原地 wait，启动时各向 stderr 提示一次。
+外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput 角色在命令行中原地 wait，启动时向 stderr 提示一次；behaviorTree 角色由内核在请求阶段自动评估并行动，无占位提示，动作照常进入 world.events。
 
 消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，noticeCli 原文不会被拆成额外消息。
 
@@ -27,7 +27,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；Run →「外部端口设置…」设置 1–65535 的整数，默认 5577，保存到本机 `user://simulation.cfg`，不进入项目。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
 
-hello / start / request / actions / observe 使用下方相同字段与错误代码。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。阶段 1 的 behaviorTree 仍自动 wait 并提示。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建世界并恢复运行，episode 加 1，time / elapsed 和游标归零。
+hello / start / request / actions / observe 使用下方相同字段与错误代码。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。behaviorTree 在同一内核中自动执行，使用角色自己的观测等级、静态属性与独立运行状态，规则见[行为树](behavior_tree.md#执行与复位)。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建世界和所有行为树状态（记忆、地图知识、节点进度 / 计时、巡逻索引 / 方向）并恢复运行，episode 加 1，time / elapsed 和游标归零。
 
 编辑器收到 end 或 close 后发 reason=client 的 ended，结束运行并断开，编辑器本身保持打开；要再次运行需在编辑器点「运行」并建立新连接。编辑器点「结束」、切地图或关闭项目时，先发 reason=editor 的 ended 再断开。客户端已连接但尚未 start 时也可收到编辑器结束通知，此时 episode=0、time=0。
 

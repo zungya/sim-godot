@@ -61,13 +61,13 @@ ground_preset、floor_preset、wall_preset、entrance_preset 提供预设属性�
 
 controller 组的 Priority 为 1–10，同场景唯一，1 最先行动；新角色取最小空闲值，每场景最多 10 个。下拉列表显示各数字的使用者；选择已用数字会交换两个角色的 Priority，一个撤销步骤同时恢复两者。文本编辑造成重复时拒绝，不自动交换。
 
-Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、FormatInput(resp)、行为树；directInput 由界面输入，formatInput 由外部程序输入，阶段 1 的行为树角色暂时原地等待并在 Output 提示。
+Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序显示。默认前五项，每项 1 quota；可以删除方向或加 pick / destroy / jump，wait 不能删除。耗时严格接受 1–100 的整数；destroy 显示「由目标决定」，jump 显示「由 jump 决定」。Quota 为每 tick 的行动机会数（1–5），Controller 可选 directInput、FormatInput(resp)、行为树；directInput 由界面输入，formatInput 由外部程序输入，行为树角色由内核自动评估和行动。
 
 terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
 
-## 行为树与观测等级（阶段 1）
+## 行为树与观测等级
 
-右键 Behavior 分类创建 behaviorTree，默认是巡逻守卫；root 在 Inspector 显示只读摘要，当前通过 Script 编辑。先在角色的「行为树」选择树，再将 Controller 切到行为树；树可共用，被引用时不能删除。路线 route 同样在 Script 编辑，Inspector 显示点数摘要；route_mode 选择循环 / 往返。阶段 1 只提供数据和校验，行为树角色运行时原地等待并提示，执行与专用编辑界面由后续阶段接入。格式、限制与四个模板见[行为树](docs/behavior_tree.md)。
+右键 Behavior 分类创建 behaviorTree，默认是巡逻守卫；root 在 Inspector 显示只读摘要，当前通过 Script 编辑。先在角色的「行为树」选择树，再将 Controller 切到行为树；树可共用，被引用时不能删除。路线 route 同样在 Script 编辑，Inspector 显示点数摘要；route_mode 选择循环 / 往返。行为树角色运行时自动巡逻、追击、记忆最后敌人位置并按树选择动作；空路线且没有可执行分支时 wait。专用树形 / 路线编辑器留待阶段 3。格式、确定性执行规则与四个模板见[行为树](docs/behavior_tree.md)。
 
 角色 vision 组的「观测」选择仅自身观测（默认）、开局地图 + 自身观测、全局（上帝视角）。formatInput 与行为树使用同一规则：前两者每次只收到自身视野，map 等级还可使用初始地图但排除其他所有角色；global 额外收到全图其他角色、现存物品 / camera 和地形变化。协议为 v2，详细边界见[协议文档](docs/sim_protocol.md)。
 
@@ -94,7 +94,7 @@ godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -
 python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
 ```
 
-运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput、behaviorTree 原地等待并向 stderr 提示。
+运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput 原地等待并向 stderr 提示；behaviorTree 由内核自动执行，动作进入世界事件。
 
 ## 物品、区域、camera、detection、jump 与删除对象
 

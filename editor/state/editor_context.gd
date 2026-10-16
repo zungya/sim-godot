@@ -478,9 +478,6 @@ func start_simulation() -> void:
 		_simulation_failure("无法监听 127.0.0.1:%d（%s）。" % [simulation_port, error_string(candidate.listen_error)])
 		return
 	simulation = candidate
-	for id in simulation.kernel.actors:
-		var props := simulation.kernel.properties(id)
-		if props.controller == "behaviorTree": log_message.emit("「%s」的 %s 在本阶段原地等待。" % [props.name, props.controller], &"info")
 	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()

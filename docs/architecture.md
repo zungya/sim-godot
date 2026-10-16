@@ -168,15 +168,19 @@ SceneExport 以 sim-scene / 6 输出，只接收正常 SceneDocument，经 sim /
 
 ## 编辑器内仿真
 
-behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，执行留待阶段 2。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 在阶段 1 显示 root / route 的只读摘要，Script 可按事务编辑，专用编辑器留待阶段 3。
+behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 显示 root / route 的只读摘要，Script 可按事务编辑，专用编辑器留待阶段 3。
 
 角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 保持原格式。协议为 v2，场景导出为 v6，节点 / 项目为 v7。
 
-[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，其余控制方式 wait。
+[BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
+
+[Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，directInput 在命令行 wait，behaviorTree 始终由内核自动决策。
 
 内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。事件沿 eventTrigger / events / signals 的登记顺序立即执行；passEvent 改运行地形占位，noticeCli 生成纯数据日志。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
 
 [SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和稳定代码的世界事件；初始 terrain 格子与打开标记用于计算变化，不从 UI 或日志文字推断状态。角色观测过滤 notice，仅保留自己的 action / enter / exit。中文 message 继续供编辑器使用，协议不解析中文。
+
+观测仅为 global 等级计算全图投影与地形变化；当前视野地形按较小的视野 / 地形集合求交，再按 y、x、文档顺序输出。该计算对行为树和 formatInput 共用，保持相同权限与字段顺序。内核请求阶段先生成同刻行为树的观测并决策，全部完成后才通过 submit 安排意图。
 
 [SimulationProtocol](../editor/core/sim/simulation_protocol.gd) 负责严格文本消息校验、批量动作、回合与事件游标、固定键顺序序列化；observe 不移动游标。receive 只接收消息，命令行宿主调用 advance 推进到下次决策，编辑器宿主按墙钟推进内核后调用 request_due。编辑器模式同时托管 directInput / formatInput 的内核等待，仅把 formatInput 编入外部请求；保留上次请求供重连重发，不再次消耗游标。[SimulationServer](../editor/core/sim/simulation_server.gd) 只处理 loopback TCP、逐行 UTF-8、单客户端 / busy 和非阻塞收发队列，宿主处理断连与退出；shutdown 先关闭监听，再排空 ended 队列后断开。[run_sim.gd](../tools/run_sim.gd) 复用 ProjectStorage 读取所选地图并校验，推进协议、不限速运行、等待时让出 CPU；不写项目，不依赖 state / UI。完整外部契约见[协议文档](sim_protocol.md)。
 

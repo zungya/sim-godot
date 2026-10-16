@@ -217,7 +217,7 @@ Controller 的显示文本依次为 directInput、FormatInput(resp)、行为树�
 - 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
 - 同一时刻的完整顺序是：整数时刻先切换全部 camera 帧并更新检测，再执行到期 timer，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。分数时刻同样在每次动作结算后更新检测，不能等到整数 tick 才判断。动作触发的事件当下执行，随后才更新检测。
 - 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
-- directInput 在编辑器中按 Priority 逐个请求一个动作；formatInput 在编辑器与命令行中均由外部协议托管，同一时刻合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后才恢复时间。阶段 1 的 behaviorTree 暂时原地 wait 并在开始时提示；命令行中的 directInput 同样 wait 并提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v2](sim_protocol.md)。
+- directInput 在编辑器中按 Priority 逐个请求一个动作；formatInput 在编辑器与命令行中均由外部协议托管，同一时刻合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后才恢复时间。behaviorTree 在所有宿主的请求阶段自动评估并提交动作，各角色基于同一份已结算世界；评估、复位、记忆与寻路规则见[行为树](behavior_tree.md#执行与复位)。命令行中的 directInput 原地 wait 并提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v2](sim_protocol.md)。
 - 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器显隐只控制显示，隐藏角色、地形照常参与调度、占位与视线判断。Mask 和 area 暂无运行语义。
 
 运行前提交当前表单、只应用当前地图的草稿，要求当前地图未损坏且无 error 诊断。其他地图的草稿、冲突诊断与修改标记保持原样，其错误不阻止当前地图运行。运行输入是当前内存文档经 SceneExport.encode 得到的独立数据，包含未保存修改。运行期间 Inspector / 树显示只读初始值，Script 只读，拒绝编辑、历史、增删节点、网格与地图变更；保存 / 导出仍写编辑文档，不保存运行状态。切地图、关闭项目先停止；结束丢弃运行数据并恢复编辑画布，模型、历史和磁盘不会因动作改变。

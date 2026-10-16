@@ -43,7 +43,7 @@ func _init() -> void:
 		return
 	for id in protocol.kernel.actors:
 		var props := protocol.kernel.properties(id)
-		if props.controller != "formatInput": printerr("「%s」的 %s 在命令行运行器中原地等待。" % [props.name, props.controller])
+		if props.controller == "directInput": printerr("「%s」的 %s 在命令行运行器中原地等待。" % [props.name, props.controller])
 	_server = SimulationServer.new(protocol)
 	var result := _server.listen(port)
 	if result != OK:

@@ -3,7 +3,7 @@
 class_name Simulation extends RefCounted
 
 const UNITS_PER_TICK := 60
-const MOVES := {"up": Vector2i.UP, "down": Vector2i.DOWN, "left": Vector2i.LEFT, "right": Vector2i.RIGHT}
+const MOVES := BehaviorNavigation.MOVES
 var time := 0
 var size: Vector2i
 var nodes: Dictionary = {}
@@ -19,16 +19,22 @@ var _opened: Dictionary = {}
 var _camera_frames: Dictionary = {}
 var _detected: Dictionary = {}
 var _pending_logs: Array[Dictionary] = []
+var _behaviors: Dictionary = {}
+var _behavior_cursors: Dictionary = {}
 
 func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInput"]) -> void:
 	_input_controllers = input_controllers
 	size = Vector2i(scene.grid.columns, scene.grid.rows)
+	var terrain: Array[Dictionary] = []
+	var actor_props := {}
 	for source: Dictionary in scene.nodes:
 		var node: Dictionary = source.duplicate(true)
 		var props: Dictionary = node.properties
 		if node.type in ["character", "camera", "object"]: props.position = Vector2i(props.position[0], props.position[1])
 		if node.type in ["terrain", "detection", "area"]: props.cells = _decode_cells(props.cells)
-		if node.type == "terrain": _initial_terrain[node.id] = props.cells.duplicate()
+		if node.type == "terrain":
+			_initial_terrain[node.id] = props.cells.duplicate()
+			if not props.kind.is_empty(): terrain.append(source)
 		if node.type == "camera":
 			for frame: Dictionary in props.detection_action: frame.cells = _decode_cells(frame.cells)
 			_camera_frames[node.id] = 0
@@ -38,9 +44,14 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 			props.end = Vector2i(props.end[0], props.end[1])
 		nodes[node.id] = node
 		if node.type == "character":
+			actor_props[node.id] = source.properties
 			actors.append(node.id)
 			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}}
 	actors.sort_custom(func(a: String, b: String) -> bool: return properties(a).action_priority < properties(b).action_priority)
+	for id in actors:
+		if properties(id).controller == "behaviorTree":
+			_behaviors[id] = BehaviorRuntime.new(size, actor_props[id], properties(properties(id).behavior).root, terrain)
+			_behavior_cursors[id] = 0
 	_update_detection()
 	_request_actions()
 
@@ -174,12 +185,18 @@ func advance_to(deadline: int) -> void:
 	time = deadline
 
 func _request_actions() -> void:
+	var automatic := {}
 	for id in actors:
 		if _turns[id].due != time: continue
-		if properties(id).controller in _input_controllers: waiting.append(id)
-		else:
-			for action: Dictionary in properties(id).actions:
-				if action.name == "wait": _schedule(id, "wait", action.quota)
+		waiting.append(id)
+		if properties(id).controller == "behaviorTree":
+			automatic[id] = _behaviors[id].choose(SimulationObservation.encode(self, id, _behavior_cursors[id]))
+			_behavior_cursors[id] = event_count(id)
+		elif properties(id).controller not in _input_controllers: automatic[id] = "wait"
+	# Every automatic decision reads the same completed world before any intention is submitted.
+	for id: String in automatic:
+		var accepted := submit(id, automatic[id])
+		assert(accepted, "Automatic controller selected an unavailable action")
 
 func _schedule(id: String, action_name: String, cost: int, target: Dictionary = {}) -> void:
 	_turns[id].target = target.duplicate()

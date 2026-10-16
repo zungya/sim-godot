@@ -4,34 +4,46 @@ class_name SimulationObservation extends RefCounted
 static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 	var props := kernel.properties(id)
 	var visible := kernel.vision_cells(id)
+	var positions := sorted_cells(visible)
+	var terrain_cells := {}
+	var is_global: bool = props.observation_level == "global"
 	var seen := {"characters": [], "objects": [], "cameras": [], "terrain": []}
-	var global := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel)}
+	var global := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel) if is_global else {}}
 	for node: Dictionary in kernel.nodes.values():
 		if not kernel.exists(node.id): continue
 		var item: Dictionary = node.properties
 		match node.type:
+			"terrain":
+				if item.kind.is_empty(): continue
+				var blocked := _blocked(props, item)
+				var candidates: Array = positions if positions.size() < item.cells.size() else item.cells.keys()
+				for position: Vector2i in candidates:
+					if not visible.has(position) or not item.cells.has(position): continue
+					if not terrain_cells.has(position): terrain_cells[position] = []
+					terrain_cells[position].append({"terrain": node.id, "kind": item.kind, "cell": cell(position), "blocked": blocked})
 			"character":
 				if node.id == id: continue
+				if not is_global and not visible.has(item.position): continue
 				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "facing": item.facing}
 				if visible.has(item.position):
 					var local := entry.duplicate()
 					local["blocked"] = _blocked(props, item)
 					seen.characters.append(local)
-				entry["carried"] = kernel.carried(node.id)
-				entry["blocked"] = _blocked(props, item)
-				global.characters.append(entry)
+				if is_global:
+					entry["carried"] = kernel.carried(node.id)
+					entry["blocked"] = _blocked(props, item)
+					global.characters.append(entry)
 			"object":
 				var entry := {"id": node.id, "position": cell(item.position)}
-				global.objects.append(entry)
+				if is_global: global.objects.append(entry)
 				if visible.has(item.position): seen.objects.append(entry)
 			"camera":
+				if not is_global and not visible.has(item.position): continue
 				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "frame": kernel.camera_frame(node.id), "blocked": _blocked(props, item)}
-				global.cameras.append(entry)
+				if is_global: global.cameras.append(entry)
 				if visible.has(item.position): seen.cameras.append(entry)
-	for position: Vector2i in sorted_cells(visible):
-		for node: Dictionary in kernel.nodes.values():
-			if node.type == "terrain" and not node.properties.kind.is_empty() and node.properties.cells.has(position):
-				seen.terrain.append({"terrain": node.id, "kind": node.properties.kind, "cell": cell(position), "blocked": _blocked(props, node.properties)})
+	for position: Vector2i in positions:
+		if terrain_cells.has(position): seen.terrain.append_array(terrain_cells[position])
 	var actions: Array = []
 	for action in kernel.available_actions(id):
 		var row := {"name": action.name, "cost": action.cost, "enabled": action.enabled}
@@ -47,8 +59,8 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 	var result := {"time": kernel.time,
 		"self": {"id": id, "faction": props.faction, "position": cell(props.position), "facing": props.facing,
 			"quota": props.quota, "carried": kernel.carried(id), "last_action": action_result(kernel.last_action(id))},
-		"visible_cells": sorted_cells(visible).map(cell), "seen": seen}
-	if props.observation_level == "global": result["global"] = global
+		"visible_cells": positions.map(cell), "seen": seen}
+	if is_global: result["global"] = global
 	result["actions"] = actions
 	result["events"] = events
 	return result
