@@ -47,7 +47,7 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 		if node.type == "character":
 			actor_props[node.id] = source.properties
 			actors.append(node.id)
-			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}}
+			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}, "elimination": {}}
 	actors.sort_custom(func(a: String, b: String) -> bool: return properties(a).action_priority < properties(b).action_priority)
 	for id in actors:
 		if properties(id).controller == "behaviorTree":
@@ -81,6 +81,10 @@ func event_count(id: String) -> int:
 func last_action(id: String) -> Dictionary:
 	return _turns[id].last_action.duplicate()
 
+## Empty while present; retained after elimination without searching the event history.
+func elimination(id: String) -> Dictionary:
+	return _turns[id].elimination.duplicate()
+
 func carried(id: String) -> Array:
 	return _turns[id].carried.duplicate()
 
@@ -105,6 +109,7 @@ func record_rule_event(kind: String, actor: String, fields: Dictionary, message:
 
 func eliminate(actor: String, by: String, cause: String, message: String, detect := true) -> void:
 	_removed[actor] = true
+	_turns[actor].elimination = {"time": time, "by": by, "cause": cause, "message": message}
 	waiting.erase(actor)
 	_turns[actor].action = ""
 	if _behaviors.has(actor): _behaviors[actor].running_path.clear()

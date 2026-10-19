@@ -6,6 +6,8 @@ signal input_rejected(code: String, message: String, path: String)
 const ROW := preload("res://editor/ui/components/action_list_row.tscn")
 @onready var add_button: Button = $Add
 @onready var menu: PopupMenu = $Add/Menu
+@onready var attack_row: VBoxContainer = $Attack
+@onready var attack_values: Label = $Attack/Row/Values
 var _node: SceneNode
 var _spec: PropertySpec
 
@@ -25,9 +27,10 @@ func _ready() -> void:
 		candidate.append({"name": name} if name in ["destroy", "jump"] else {"name": name, "quota": 1})
 		_emit(candidate))
 
-func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
+func bind_value(node: SceneNode, document: SceneDocument, spec: PropertySpec, enabled: bool) -> void:
 	_node = node
 	_spec = spec
+	bind_rule(document.node("map"))
 	var values: Array = node.props[spec.name]
 	var shown: Array = []
 	for row in $Rows.get_children(): shown.append(row.get_node("Name").text)
@@ -56,6 +59,10 @@ func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
 		row.get_node("Remove").disabled = not enabled or action.name == "wait"
 	add_button.disabled = not enabled or _available().is_empty()
 
+func bind_rule(map: SceneNode) -> void:
+	attack_row.visible = map.props.interaction_rule == "fps"
+	if attack_row.visible: attack_values.text = "%d quota · %d health" % [map.props.fps_attack_quota, map.props.fps_attack_damage]
+
 func commit() -> void:
 	for index in $Rows.get_child_count():
 		if $Rows.get_child(index).get_node("Quota").has_focus(): _submit(index)
@@ -65,6 +72,7 @@ func clear_binding() -> void:
 	menu.clear()
 	_clear_rows()
 	_node = null
+	attack_row.hide()
 	add_button.disabled = true
 
 func _clear_rows() -> void:

@@ -6,6 +6,8 @@ var _actor := ""
 @onready var connection_label: Label = $Connection
 @onready var status_label: Label = $Status
 @onready var actor_label: Label = $Scroll/Content/Actor
+@onready var health_label: Label = $Scroll/Content/Health
+@onready var presence_label: Label = $Scroll/Content/Presence
 @onready var result_label: Label = $Scroll/Content/Result
 @onready var carried_label: Label = $Scroll/Content/Carried
 @onready var behavior_label: Label = $Scroll/Content/Behavior
@@ -31,14 +33,20 @@ func _refresh() -> void:
 	var session := _context.simulation
 	if session == null:
 		_actor = ""
+		for label in [health_label, presence_label]:
+			label.text = ""
+			label.hide()
 		return
 	connection_label.text = session.network_status()
 	connection_label.visible = not connection_label.text.is_empty()
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
 	_refresh_behavior()
-	if not session.focus_actor().is_empty(): _actor = session.focus_actor()
+	var selected := _context.selected_node()
+	_actor = selected.id if selected != null and selected.type == &"character" else session.focus_actor()
 	actor_label.text = "当前无需输入" if _actor.is_empty() else ""
+	health_label.hide()
+	presence_label.visible = not _actor.is_empty()
 	result_label.text = "上一个动作：—"
 	carried_label.text = "携带物品：无"
 	for button: Button in $Scroll/Content/Actions.get_children(): button.hide()
@@ -46,6 +54,11 @@ func _refresh() -> void:
 	var kernel := session.kernel
 	var props := kernel.properties(_actor)
 	actor_label.text = "%s\n%s · Quota %d 次 / tick" % [props.name, "红方" if props.faction == "red" else "蓝方", props.quota]
+	var fields := kernel.rule.character_fields(_actor, &"self")
+	health_label.visible = fields.has("health")
+	if health_label.visible: health_label.text = "health：%d" % fields.health
+	var eliminated := kernel.elimination(_actor)
+	presence_label.text = "状态：在场" if eliminated.is_empty() else "%s（tick %s）" % [eliminated.message, Simulation.format_time(eliminated.time)]
 	var last := kernel.last_action(_actor)
 	if not last.is_empty():
 		result_label.text = "上一个动作：%s · %s（tick %s）" % [last.action, last.message, Simulation.format_time(last.time)]

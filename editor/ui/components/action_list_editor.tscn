@@ -3,6 +3,17 @@
 [node name="Actions" type="VBoxContainer"]
 script = ExtResource("script")
 [node name="Rows" type="VBoxContainer" parent="."]
+[node name="Attack" type="VBoxContainer" parent="."]
+visible = false
+[node name="Row" type="HBoxContainer" parent="Attack"]
+[node name="Name" type="Label" parent="Attack/Row"]
+size_flags_horizontal = 3
+text = "attack"
+[node name="Values" type="Label" parent="Attack/Row"]
+[node name="Hint" type="Label" parent="Attack"]
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "共享动作 · 在地图的 fps 设置中修改耗时和伤害"
 [node name="Add" type="Button" parent="."]
 text = "+ 添加动作"
 [node name="Menu" type="PopupMenu" parent="Add"]

@@ -30,7 +30,7 @@ rule 是公共信息，所有观测等级的策略都可以使用，与网格和
 
 ## 动作与结算顺序
 
-角色的可用动作先是自身 actions 的八种标准动作（up、down、left、right、wait、pick、destroy、jump，按登记顺序），再追加规则动作。fps 追加 attack；none、capture 不增加动作。角色 actions 数据始终只保存标准动作，共用 attack 不写入每个角色。协议、运行按钮、observation.actions 和行为树 act 使用同一份可用动作列表。
+角色的可用动作先是自身 actions 中的标准动作（up、down、left、right、wait、pick、destroy、jump，按登记顺序），再追加规则动作。fps 追加 attack；none、capture 不增加动作。角色 actions 数据始终只保存标准动作，共用 attack 不写入每个角色。协议、运行按钮、observation.actions 和行为树 act 使用同一份可用动作列表。
 
 动作名仍是字符串，提交只锁定意图、目标和耗时，不立即改变世界。每 tick 60 单位，角色 Quota 为每 tick 1–5 次机会，耗时为 `动作 quota × 60 / 角色 Quota`，可产生分数 tick。每个时刻按如下顺序执行：
 
@@ -96,4 +96,6 @@ world 紧随 reason，events 包含自上一次 request 之后全部世界事件
 
 ## 当前编辑器界面
 
-阶段 1 已提供地图规则设置、运行中的 attack 按钮、Output 攻击 / 抓捕 / 出局日志，以及出局角色隐藏和自动结束。Action 栏末尾的同步只读 attack 行、运行页签的 health 与出局原因显示由阶段 2 完成；当前 health 可从 Output 或 v3 观测查看。运行不会修改文档、撤销历史、草稿或磁盘，停止后恢复编辑初始值。
+fps 场景中，角色 Inspector 的 Action 栏末尾显示只读 attack 行，耗时和伤害直接读取 Map 的 fps 设置；修改设置、切换规则、撤销 / 重做后，已打开的角色 Inspector 立即同步。共享动作不进入角色 actions，也不提供单独添加、删除或编辑入口；提示在地图的 fps 设置中修改，非 fps 场景隐藏该行。
+
+「运行」页签优先显示所选角色；未选中角色时显示当前待输入角色。fps 的 health 随攻击更新，出局后仍显示 0；所有规则的出局者都显示「已出局」、抓捕或击倒原因、造成出局的角色名称及精确 tick。出局者没有动作按钮，其他非当前输入角色的按钮禁用；选回当前 directInput 角色后提交动作。Output 记录攻击 / 抓捕 / 出局，画布隐藏出局角色，外部角色全部出局时自动结束。重新运行或外部 reset 重建初始 health 和在场状态。运行不会修改文档、撤销历史、草稿或磁盘，停止后恢复编辑初始值。

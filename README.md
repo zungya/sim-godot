@@ -69,7 +69,9 @@ terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 
 
 选中地图根节点，在「交互规则」选择无（默认）、追逃碰撞抓捕或 fps。只显示所选规则设置，切换时保留其他规则的值；追逃设置捕方红 / 蓝，移动或 jump 撞到对方时抓捕逃方，包括被挡住的移动。fps 可设置公共 health、attack 耗时和伤害（均为 1–100 的整数），角色运行时自动拥有 attack，视野里有敌人才可用；决策时锁定最近敌人，同刻攻击全部生效后再出局。
 
-运行页签可点击 attack，Output 记录攻击、抓捕与出局；出局角色从画布消失，不再行动或占格，携带物品掉落在最后所在格。所有 formatInput 角色出局后发送带终局世界事件的 ended，再自动结束编辑器运行；没有 formatInput 时由用户结束。运行不会修改模型、撤销历史或磁盘。Action 栏的同步 attack 行及运行页签 health / 出局原因显示留待阶段 2；当前 health 可从 Output 或 v3 观测查看。完整约定见[地图交互规则](docs/interaction_rules.md)。
+fps 场景中，每个角色 Inspector 的 Action 栏末尾显示只读 attack 行，列出耗时（quota）和伤害（health）；在地图的 fps 设置中修改，两处立即同步，切换规则和撤销也同步。attack 是共享动作，不保存在角色 actions 中。
+
+「运行」页签优先显示所选角色，未选中角色时显示当前待输入角色；fps 场景显示实时 health。出局角色显示「已出局」、抓捕或击倒原因、对方名称与出局时间。选择其他角色查看时，它的动作按钮禁用；选回当前输入角色即可点击 attack 等动作。Output 记录攻击、抓捕与出局；出局角色从画布消失，不再行动或占格，携带物品掉落在最后所在格。所有 formatInput 角色出局后发送带终局世界事件的 ended，再自动结束编辑器运行；没有 formatInput 时由用户结束。运行不会修改模型、撤销历史或磁盘。完整约定见[地图交互规则](docs/interaction_rules.md)。
 
 ## 行为树与观测等级
 

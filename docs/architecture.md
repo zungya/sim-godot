@@ -152,7 +152,7 @@ NodeRefsEditor 使用静态行模板显示当前模型的有序引用，添加�
 
 KeyValuesEditor 与 SignalListEditor 使用相邻静态行模板，持有冻结模型引用、表单控件和界面展开状态；只在提交时生成候选数组，不保存用户数据副本。信号格式字段来自目标类型的 signal_payload 登记；PropertySpec 检查列表结构，SceneRules 按目标类型检查 payload。节点 / 地图切换在改变状态之前发出 commit_pending_requested，应用与保存同样先提交表单；清理行先断开焦点回调。展开状态不入模型，重排跟随行，重新选中节点时清空。
 
-ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy / jump 不持有本地耗时。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
+ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy / jump 不持有本地耗时。fps 的共享 attack 使用独立静态只读行，直接从 Map 读取耗时 / 伤害；Map 编辑及撤销 / 重做通知会刷新已打开的角色 Inspector，不写入 action_list。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
 
 角色的 faction、vision 和 controller 参数保存在模型，图标从 facing 读取初始朝向。core/cells/CharacterVision 提供 document 入口、遮挡集合、纯可见格计算与整数穿格射线检查，不依赖 state / UI；只接受有效模型，不重复表单校验。候选为扇形与贴身感知的并集，地形遮挡依照[视野格式契约](scene_format.md#视野计算)。
 
@@ -176,7 +176,7 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 
 [Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 timer，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，directInput 在命令行 wait，behaviorTree 始终由内核自动决策。
 
-内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。事件沿 eventTrigger / events / signals 的登记顺序立即执行；passEvent 改运行地形占位，noticeCli 生成纯数据日志。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
+内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。事件沿 eventTrigger / events / signals 的登记顺序立即执行；passEvent 改运行地形占位，noticeCli 生成纯数据日志。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。elimination 返回独立的出局时间 / by / cause / message 快照，运行页签无需扫描事件历史；reset 随内核重建。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
 
 [SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和稳定代码的世界事件；初始 terrain 格子与打开标记用于计算变化，不从 UI 或日志文字推断状态。角色观测过滤 notice，仅保留自己的 action / enter / exit。中文 message 继续供编辑器使用，协议不解析中文。
 
@@ -186,7 +186,7 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 
 [SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与编辑器连接生命周期。有 formatInput 时持有协议与服务端，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。directInput 与外部批次都提交后才推进；断线保留内核和意图并暂停，重连 start 重发未答请求或继续已接受的动作。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的服务端由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或连接变化，simulation_input_requested 表示新的角色请求。断线提示在状态刷新后发出，避免被同帧状态覆盖。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
 
-InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action，仅 directInput 可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。Workspace 静态组装 SimulationPortDialog，由 simulation.port 动作打开；端口经表单校验，由 SimulationPreferences 读取 / 写入本机配置，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
+InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。Workspace 静态组装 SimulationPortDialog，由 simulation.port 动作打开；端口经表单校验，由 SimulationPreferences 读取 / 写入本机配置，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
 
 RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；CellTarget.node_type 是从节点派生的类型信息，不保存到场景。点击追加或拖动已有路线点时只持有临时预览，松开通过 EditorContext.edit 提交，Esc / Script 切换取消。MapScene.route_entries 统一提供编号、绘制中心与命中位置；编辑和运行都从选中角色的静态路线绘制，显隐沿用文档的父层规则。运行期间工具与表单由 can_edit 锁定。
 

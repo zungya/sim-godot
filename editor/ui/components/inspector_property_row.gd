@@ -136,7 +136,7 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
 			if cells_button.button_pressed: _fill_cells()
-		&"action_list": actions_editor.bind_value(node, spec, enabled)
+		&"action_list": actions_editor.bind_value(node, document, spec, enabled)
 		&"key_values": key_values_editor.bind_value(node, spec, enabled)
 		&"signal_list": signals_editor.bind_value(node, document, spec, enabled)
 		&"node_refs": references_editor.bind_value(node, document, spec, enabled)
