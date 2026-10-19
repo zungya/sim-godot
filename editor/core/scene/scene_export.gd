@@ -10,7 +10,7 @@ static func encode(doc: SceneDocument) -> Dictionary:
 		if NodeTypes.is_item_type(node.type):
 			nodes.append({"id": node.id, "type": String(node.type), "parent": node.parent, "properties": _properties(node)})
 	return {"format": FORMAT, "version": VERSION, "uid": doc.uid, "name": doc.display_name(),
-		"grid": _properties(doc.node("grid")), "nodes": nodes}
+		"grid": _properties(doc.node("grid")), "rule": InteractionRules.export_rule(doc.node("map").props), "nodes": nodes}
 
 static func text(doc: SceneDocument) -> String:
 	return NodeCodec.write(encode(doc))
@@ -62,5 +62,6 @@ static func _schema_properties(specs: Array[PropertySpec]) -> Array:
 		if not spec.options.is_empty(): property["options"] = Array(spec.options)
 		if not spec.targets.is_empty(): property["targets"] = Array(spec.targets)
 		if not spec.requires.is_empty(): property["requires"] = spec.requires
+		if not spec.rule.is_empty(): property["rule"] = spec.rule
 		properties.append(property)
 	return properties

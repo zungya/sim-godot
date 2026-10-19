@@ -123,9 +123,41 @@ func _run() -> void:
 	await client.read()
 	client.close()
 	await _exit(child)
+	await _interaction_cli()
 	finish("Simulation runner")
 
 func _finalize() -> void:
 	for child in _children:
 		if OS.is_process_running(child.pid): OS.kill(child.pid)
 	super._finalize()
+
+func _interaction_cli() -> void:
+	var doc := InteractionFixture.create("fps", [Vector2i.ONE, Vector2i(2, 1)], func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "actions", [{"name": "wait", "quota": 1}])
+		tx.set_value("character_2", "actions", [{"name": "wait", "quota": 1}]), {"fps_health": 1}, ["formatInput", "formatInput"])
+	var folder := SimulationFixture.project(self, [doc])
+	var fingerprint := ProjectStorage.fingerprint(folder)
+	var port := _free_port()
+	var child := await _start(folder, doc.uid, port, doc.uid)
+	var client := SimulationClientFixture.new(self)
+	await client.connect_to(port)
+	check((await client.read()).version == 3, "Actual CLI rule runner advertises v3")
+	client.send({"type": "start", "world_state": true})
+	await client.read()
+	client.send({"type": "actions", "actions": {"character": "attack", "character_2": "attack"}})
+	var ended := await client.read()
+	check(ended.reason == "eliminated" and ended.time == 60 and ended.world.state.characters.all(func(actor: Dictionary) -> bool: return not actor.exists) and OS.is_process_running(child.pid), "CLI automatically ends with its final world and stays available for reset/close")
+	client.send({"type": "reset"})
+	check((await client.read()).agents.size() == 2, "Actual CLI resets eliminated roles")
+	client.send({"type": "close"})
+	await client.read()
+	await _exit(child)
+	client.close()
+	check(ProjectStorage.fingerprint(folder) == fingerprint, "CLI interaction rules never write the project")
+	# Exercise the published Python example through a naturally eliminated episode and reset.
+	port = _free_port()
+	child = await _start(folder, doc.uid, port, doc.uid)
+	var output: Array = []
+	var status := OS.execute("python3", [ProjectSettings.globalize_path("res://tools/sim_client_example.py"), "--port", str(port), "--steps", "20", "--seed", "0"], output, true)
+	check(status == 0 and "\n".join(output).contains("reason=eliminated") and "\n".join(output).contains("episode 2") and "\n".join(output).contains("closed"), "Python v3 example completes automatically ended episodes, resets and closes: " + "\n".join(output))
+	await _exit(child)

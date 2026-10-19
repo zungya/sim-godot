@@ -27,10 +27,12 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "facing": item.facing}
 				if visible.has(item.position):
 					var local := entry.duplicate()
+					local.merge(kernel.rule.character_fields(node.id, &"seen"))
 					local["blocked"] = _blocked(props, item)
 					seen.characters.append(local)
 				if is_global:
 					entry["carried"] = kernel.carried(node.id)
+					entry.merge(kernel.rule.character_fields(node.id, &"global"))
 					entry["blocked"] = _blocked(props, item)
 					global.characters.append(entry)
 			"object":
@@ -56,10 +58,11 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 		if event.kind == "action": row.merge(action_result(event))
 		else: row.source = event.source_id
 		events.append(row)
-	var result := {"time": kernel.time,
-		"self": {"id": id, "faction": props.faction, "position": cell(props.position), "facing": props.facing,
-			"quota": props.quota, "carried": kernel.carried(id), "last_action": action_result(kernel.last_action(id))},
-		"visible_cells": positions.map(cell), "seen": seen}
+	var own := {"id": id, "faction": props.faction, "position": cell(props.position), "facing": props.facing, "quota": props.quota}
+	own.merge(kernel.rule.character_fields(id, &"self"))
+	own["carried"] = kernel.carried(id)
+	own["last_action"] = action_result(kernel.last_action(id))
+	var result := {"time": kernel.time, "self": own, "visible_cells": positions.map(cell), "seen": seen}
 	if is_global: result["global"] = global
 	result["actions"] = actions
 	result["events"] = events
@@ -86,6 +89,8 @@ static func world_events(kernel: Simulation, since: int) -> Array:
 			row.merge(action_result(record))
 			if record.has("target") and not row.has("target"): row.target = record.target
 			if record.has("cell"): row.cell = cell(record.cell)
+		elif record.has("rule_fields"):
+			row.merge(record.rule_fields)
 		else:
 			if record.kind != "timer": row.actor = record.actor_id
 			row.source = record.source_id
@@ -100,7 +105,10 @@ static func world_state(kernel: Simulation) -> Dictionary:
 	for node: Dictionary in kernel.nodes.values():
 		var props: Dictionary = node.properties
 		match node.type:
-			"character": state.characters.append({"id": node.id, "position": cell(props.position), "facing": props.facing, "carried": kernel.carried(node.id)})
+			"character":
+				var entry := {"id": node.id, "exists": kernel.exists(node.id), "position": cell(props.position), "facing": props.facing, "carried": kernel.carried(node.id)}
+				entry.merge(kernel.rule.character_fields(node.id, &"world"))
+				state.characters.append(entry)
 			"object": state.objects.append({"id": node.id, "exists": kernel.exists(node.id), "position": cell(props.position)})
 			"camera": state.cameras.append({"id": node.id, "exists": kernel.exists(node.id), "frame": kernel.camera_frame(node.id)})
 	return state

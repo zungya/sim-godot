@@ -65,6 +65,12 @@ Action 按 up、down、left、right、wait、pick、destroy、jump 固定顺序�
 
 terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 1–100 quota，默认分别为 5 和 1；Collision 组不再有 Priority。camera 帧和 timer 间隔仍按 tick。完整行动时间轴和阵营约定见[场景格式](docs/scene_format.md#角色与行动模型)。新增 / 改名的整数输入拒绝小数、非数字和越界值并恢复原值。
 
+## 地图交互规则
+
+选中地图根节点，在「交互规则」选择无（默认）、追逃碰撞抓捕或 fps。只显示所选规则设置，切换时保留其他规则的值；追逃设置捕方红 / 蓝，移动或 jump 撞到对方时抓捕逃方，包括被挡住的移动。fps 可设置公共 health、attack 耗时和伤害（均为 1–100 的整数），角色运行时自动拥有 attack，视野里有敌人才可用；决策时锁定最近敌人，同刻攻击全部生效后再出局。
+
+运行页签可点击 attack，Output 记录攻击、抓捕与出局；出局角色从画布消失，不再行动或占格，携带物品掉落在最后所在格。所有 formatInput 角色出局后发送带终局世界事件的 ended，再自动结束编辑器运行；没有 formatInput 时由用户结束。运行不会修改模型、撤销历史或磁盘。Action 栏的同步 attack 行及运行页签 health / 出局原因显示留待阶段 2；当前 health 可从 Output 或 v3 观测查看。完整约定见[地图交互规则](docs/interaction_rules.md)。
+
 ## 行为树与观测等级
 
 右键 Behavior 分类创建 behaviorTree，默认采用巡逻守卫。Inspector 用中文树形列表显示节点和参数，可按组合 / 装饰 / 条件 / 动作分组添加子节点、套父节点、删除子树、调整顺序、更换类型及编辑参数；根不能删除，更换类型不能丢弃子节点。顶部模板菜单可整棵替换为巡逻、巡逻守卫、定点守卫或逃跑者。每次操作可单步撤销；整数和目标格非法时拒绝并恢复显示。Script 仍可编辑完整树。
@@ -73,7 +79,7 @@ terrain、camera、object 的 destory / QuotaCost 与 jump 的 QuotaCost 都是 
 
 行为树角色运行时自动巡逻、追击、记忆最后敌人位置并按树选择动作；空路线且没有可执行分支时 wait。运行中选中角色，「运行」页签显示引用的树名、当前进行中的中文节点路径与记忆，画布保留路线；树和路线编辑均只读，结束后恢复。格式、确定性执行规则与四个模板见[行为树](docs/behavior_tree.md)。
 
-角色 vision 组的「观测」选择仅自身观测（默认）、开局地图 + 自身观测、全局（上帝视角）。formatInput 与行为树使用同一规则：前两者每次只收到自身视野，map 等级还可使用初始地图但排除其他所有角色；global 额外收到全图其他角色、现存物品 / camera 和地形变化。协议为 v2，详细边界见[协议文档](docs/sim_protocol.md)。
+角色 vision 组的「观测」选择仅自身观测（默认）、开局地图 + 自身观测、全局（上帝视角）。formatInput 与行为树使用同一规则：前两者每次只收到自身视野，map 等级还可使用初始地图但排除其他所有角色；global 额外收到全图其他角色、现存物品 / camera 和地形变化。协议为 v3，详细边界见[协议文档](docs/sim_protocol.md)。
 
 ## 运行仿真
 
@@ -91,7 +97,7 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 「暂停」冻结时间并禁用输入，「运行」继续，「结束」返回编辑场景与原来的右侧页签。运行期间可选择、平移和缩放，可切回 Inspector / Script 查看初始只读数据；编辑、撤销 / 重做、增删对象、调整网格和增删地图被锁定。保存和导出仍写入编辑时的场景。切地图或关闭项目先停止；动作不会写回文档、历史或文件。运行没有快捷键、单步或调速。
 
-命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v2](docs/sim_protocol.md)。
+命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v3](docs/sim_protocol.md)。
 
 ```sh
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --port 5577

@@ -147,7 +147,7 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 2；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
+节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 3；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
@@ -172,3 +172,11 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 表单 / 动作按钮与 TCP 客户端验证端口保存 / 非法拒绝、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
 
 行为树编辑局部验证：`./tools/verify.sh --native behavior_tree_ui route_ui behavior_format_ui behavior_runtime`。新增菜单与表单布局放相邻 .tscn，菜单类型分组与中文名称在 UI 的 BehaviorTreePresentation；核心 PARAMETERS 仍是格式的唯一节点字段登记。路线工具在 CanvasTools 注册，复用共享动作分派，拖动只在 release 提交一次；MapScene.route_entries 同时服务绘制与命中，不向模型写入预览。每次交付运行全套 native 验证。
+
+## 交互规则开发与验证
+
+规则登记在 core/sim/rules/InteractionRules；新增一个 InteractionRule 子模块并登记，提供 id / 名称 / map_settings / ACTIONS，以及需要的固定钩子。地图设置的 PropertySpec.rule 标明归属，公共选择器与 schema 自动接入，隐藏设置继续保存；导出只取当前规则。规则只接收可信 Simulation 公共接口，禁止读取其他模块私有成员，不从用户路径加载脚本。钩子参数不直接依赖 Simulation 类，避免 NodeTypes 构造登记时形成类初始化环。
+
+内核在动作后与时刻末各提供一个钩子，规则通过 available_actions 统一提供动作，行为树与协议不复制规则动作名单。使用 eliminate 执行共同出局流程，capture 立即检测，fps 批量完成后统一检测；record_rule_event 复制有序字段供 world.events 与日志使用，角色事件仍只含 action / enter / exit。停止和 reset 不把规则状态写回文档。编辑器自动结束前先 flush 日志并发送终局事件，服务端排空后断开。
+
+局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v3 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。

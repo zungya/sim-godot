@@ -111,6 +111,7 @@ static func _named(type: StringName, visible := true) -> Array[PropertySpec]:
 static func _build() -> Dictionary:
 	var registry := {}
 	registry[&"Map"] = _named(&"Map")
+	registry[&"Map"].append_array(InteractionRules.map_properties())
 	var path := PropertySpec.new("path", &"asset_path", "assets/" + "0".repeat(64) + ".png")
 	path.editor = &"readonly"
 	var size := PropertySpec.new("size", &"size", Vector2i.ONE)

@@ -4,6 +4,7 @@ class_name Simulation extends RefCounted
 
 const UNITS_PER_TICK := 60
 const MOVES := BehaviorNavigation.MOVES
+var rule: InteractionRule
 var time := 0
 var size: Vector2i
 var nodes: Dictionary = {}
@@ -52,6 +53,8 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 		if properties(id).controller == "behaviorTree":
 			_behaviors[id] = BehaviorRuntime.new(size, actor_props[id], properties(properties(id).behavior).root, terrain)
 			_behavior_cursors[id] = 0
+	rule = InteractionRules.create(scene.rule)
+	rule.setup(self)
 	_update_detection()
 	_request_actions()
 
@@ -85,6 +88,34 @@ func carried(id: String) -> Array:
 func exists(id: String) -> bool:
 	return nodes.has(id) and not _removed.has(id)
 
+## All originally external roles must be gone; a scene without them never ends here.
+func external_eliminated() -> bool:
+	var external := false
+	for actor in actors:
+		if properties(actor).controller != "formatInput": continue
+		external = true
+		if exists(actor): return false
+	return external
+
+## Rule events are projected verbatim in insertion order; actor observations stay action/enter/exit only.
+func record_rule_event(kind: String, actor: String, fields: Dictionary, message: String) -> void:
+	var record := {"time": time, "kind": kind, "actor_id": actor, "rule_fields": fields.duplicate(true), "message": message}
+	world_events.append(record)
+	_pending_logs.append(record.duplicate(true))
+
+func eliminate(actor: String, by: String, cause: String, message: String, detect := true) -> void:
+	_removed[actor] = true
+	waiting.erase(actor)
+	_turns[actor].action = ""
+	if _behaviors.has(actor): _behaviors[actor].running_path.clear()
+	record_rule_event("eliminated", actor, {"actor": actor, "by": by, "cause": cause}, message)
+	for item: String in _turns[actor].carried:
+		_removed.erase(item)
+		properties(item).position = properties(actor).position
+		record_rule_event("drop", actor, {"actor": actor, "source": item}, "「%s」掉落「%s」" % [properties(actor).name, properties(item).name])
+	_turns[actor].carried.clear()
+	if detect: _update_detection()
+
 func camera_frame(id: String) -> int:
 	return _camera_frames[id]
 
@@ -106,6 +137,7 @@ func drain_logs() -> Array[Dictionary]:
 
 func available_actions(id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	if not exists(id): return result
 	for action: Dictionary in properties(id).actions:
 		var target := {}
 		var reason := ""
@@ -130,6 +162,7 @@ func available_actions(id: String) -> Array[Dictionary]:
 					reason_code = "not_on_jump"
 				else: cost = properties(target.id).quota_cost
 		result.append({"name": action.name, "cost": cost, "enabled": reason.is_empty(), "reason": reason, "reason_code": reason_code, "target": target})
+	result.append_array(rule.actions(self, id))
 	return result
 
 func _pick_target(id: String) -> Dictionary:
@@ -167,12 +200,13 @@ func submit(id: String, action_name: String) -> bool:
 
 func next_time() -> int:
 	var next := (time / UNITS_PER_TICK + 1) * UNITS_PER_TICK
-	for id in actors: next = mini(next, _turns[id].due)
+	for id in actors:
+		if exists(id): next = mini(next, _turns[id].due)
 	return next
 
 ## Stop exactly at the first decision boundary, even if the caller supplied a later deadline.
 func advance_to(deadline: int) -> void:
-	if not waiting.is_empty(): return
+	if not waiting.is_empty() or external_eliminated(): return
 	while next_time() <= deadline:
 		time = next_time()
 		if time % UNITS_PER_TICK == 0:
@@ -180,9 +214,12 @@ func advance_to(deadline: int) -> void:
 			_update_detection()
 			_run_timers()
 		for id in actors:
-			if _turns[id].due == time:
+			if exists(id) and _turns[id].due == time:
 				_complete(id)
 				_update_detection()
+		rule.after_time(self)
+		_update_detection()
+		if external_eliminated(): return
 		_request_actions()
 		if not waiting.is_empty(): return
 	time = deadline
@@ -190,7 +227,7 @@ func advance_to(deadline: int) -> void:
 func _request_actions() -> void:
 	var automatic := {}
 	for id in actors:
-		if _turns[id].due != time: continue
+		if not exists(id) or _turns[id].due != time: continue
 		waiting.append(id)
 		if properties(id).controller == "behaviorTree":
 			automatic[id] = _behaviors[id].choose(SimulationObservation.encode(self, id, _behavior_cursors[id]))
@@ -214,9 +251,10 @@ func _complete(id: String) -> void:
 	var trigger := ""
 	var details := {}
 	var target: Dictionary = _turns[id].target
+	var destination: Vector2i = props.position
 	if MOVES.has(action):
 		props.facing = action
-		var destination: Vector2i = props.position + MOVES[action]
+		destination = props.position + MOVES[action]
 		if not CellShapes.contains(size, destination):
 			success = false
 			details.reason = "out_of_grid"
@@ -231,6 +269,7 @@ func _complete(id: String) -> void:
 				props.position = destination
 				message = "移动完成"
 	elif action == "jump":
+		destination = target.end
 		var blocker := occupant(id, target.end)
 		if not blocker.is_empty():
 			success = false
@@ -260,6 +299,13 @@ func _complete(id: String) -> void:
 					_detected.erase(target.id)
 				trigger = object.destroy_event_trigger
 				message = "摧毁「%s」%s" % [object.name, "的格子 (%d,%d)" % [target.cell.x, target.cell.y] if nodes[target.id].type == "terrain" else ""]
+	elif action != "wait":
+		var result := rule.complete_action(self, id, action, target)
+		success = result.success
+		message = result.message
+		details = result.duplicate()
+		details.erase("success")
+		details.erase("message")
 	var record := {"time": time, "kind": "action", "actor_id": id, "action": action, "success": success, "message": message}
 	record.merge(details)
 	if not target.is_empty():
@@ -269,9 +315,12 @@ func _complete(id: String) -> void:
 	_turns[id].last_action = record
 	world_events.append(record.duplicate())
 	_turns[id].action = ""
+	if action not in PropertySpec.ACTION_NAMES:
+		_pending_logs.append(record.duplicate())
 	if action in ["pick", "destroy", "jump"]:
 		_log(action, "「%s」%s%s" % [props.name, "" if success else action + " 失败：", message], id, target.id)
 	if not trigger.is_empty(): _execute_trigger(trigger, id)
+	rule.after_action(self, id, action, destination)
 
 func _switch_camera_frames() -> void:
 	var tick := time / UNITS_PER_TICK
@@ -293,7 +342,7 @@ func _update_detection() -> void:
 		var cells := display_cells(node.id)
 		for actor in actors:
 			if properties(actor).faction == node.properties.faction: continue
-			var inside := cells.has(properties(actor).position)
+			var inside := exists(actor) and cells.has(properties(actor).position)
 			if inside == _detected[node.id].has(actor): continue
 			if inside: _detected[node.id][actor] = true
 			else: _detected[node.id].erase(actor)
@@ -351,6 +400,7 @@ func occupant(actor_id: String, cell: Vector2i) -> String:
 	return ""
 
 func vision_cells(id: String) -> Dictionary[Vector2i, bool]:
+	if not exists(id): return {}
 	var props := properties(id)
 	var blocked: Dictionary[Vector2i, bool] = {}
 	for node: Dictionary in nodes.values():

@@ -514,10 +514,10 @@ func _process(delta: float) -> void:
 	var previous := [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]
 	var actor := simulation.focus_actor()
 	simulation.advance(delta)
+	_flush_simulation_logs()
 	if simulation.finished:
 		stop_simulation()
 		return
-	_flush_simulation_logs()
 	if previous[2] != simulation.paused: simulation_changed.emit()
 	if previous != [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]: simulation_updated.emit()
 	if actor != simulation.focus_actor() or previous[0] != simulation.kernel: _request_simulation_input()

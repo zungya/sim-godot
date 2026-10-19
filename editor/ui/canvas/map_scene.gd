@@ -218,6 +218,7 @@ func route_entries() -> Array[Dictionary]:
 	if document == null or selected.is_empty() or not document.is_visible(selected): return entries
 	var node := document.node(selected)
 	if node.type != &"character": return entries
+	if view.context.simulation != null and not view.context.simulation.kernel.exists(selected): return entries
 	var route: Array = view.tool.preview_route() if view.tool.id == &"route" and view.tool.active else node.props.route
 	var step := document.cell_px() * view.zoom
 	for index in route.size():

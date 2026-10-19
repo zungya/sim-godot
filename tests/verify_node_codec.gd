@@ -10,6 +10,7 @@ func _document() -> SceneDocument:
 	check(tx.validate().is_empty(), "Every registered object type can be added")
 	tx.commit().apply(doc)
 	tx = SceneTransaction.new(doc, "Terrain values")
+	InteractionFixture.populate(tx)
 	SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
 	SceneOps.edit_cells(tx, "terrain", [Vector2i(1, 1), Vector2i(2, 1)], [])
 	tx.set_value("terrain", "collision_layer", 1 << 31)
@@ -414,5 +415,21 @@ func _init() -> void:
 	var default_actions := NodeCodec.parse_node(NodeCodec.write(missing_actions), "character.json", true)
 	check(default_actions.node != null and default_actions.warnings.size() == 1 and default_actions.warnings[0].code == "PROPERTY_DEFAULTED" and default_actions.node.props.actions == NodeTypes.spec(&"character", "actions").default and not is_same(default_actions.node.props.actions, NodeTypes.spec(&"character", "actions").default), "Missing action list defaults with warning and a separate container")
 
+	_interaction_rules()
 	_canonical_and_defaults()
 	finish("Node codec")
+
+func _interaction_rules() -> void:
+	var doc := _document()
+	var encoded := NodeCodec.encode(doc.node("map"))
+	check(encoded.version == 7 and NodeCodec.parse_node(NodeCodec.write(encoded)).node.props == doc.node("map").props, "Nondefault selected and unselected rule settings roundtrip in v7 node text")
+	for field in ["interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"]: encoded.properties.erase(field)
+	var text := NodeCodec.write(encoded)
+	var parsed := NodeCodec.parse_node(text, "map.json", true)
+	check(parsed.node != null and parsed.warnings.size() == 5 and parsed.node.props.interaction_rule == "none" and parsed.node.props.fps_health == 4, "A current v7 disk Map fills all five rule settings and reports individual warnings")
+	check(parsed.warnings.all(func(issue: Diagnostic) -> bool: return issue.code == "PROPERTY_DEFAULTED" and issue.file == "map.json" and issue.field.begins_with("properties.") and issue.line == NodeCodec.field_line(StrictJson.parse(text).lines, "properties")) and NodeCodec.parse_node(text).diagnostics.size() == 5, "Disk default warnings have exact paths/lines while ordinary Script still refuses missing fields")
+	encoded = NodeCodec.encode(doc.node("map"))
+	encoded.properties.fps_attack_damage = 101
+	text = NodeCodec.write(encoded)
+	var rejected := NodeCodec.parse_node(text, "map.json")
+	check(rejected.node == null and rejected.diagnostics[0].field == "properties.fps_attack_damage" and rejected.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, "properties.fps_attack_damage"), "Invalid Map rule text locates the precise registered field and line")

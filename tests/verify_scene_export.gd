@@ -17,6 +17,7 @@ func _document(path: String) -> SceneDocument:
 			for type in NodeTypes.item_types_for(fixed.id): tx.add_node(fixed.id, type)
 		tx.add_node("staticEntity", &"terrain"))
 	_edit(doc, func(tx: SceneTransaction) -> void:
+		InteractionFixture.populate(tx)
 		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
@@ -66,7 +67,7 @@ func _document(path: String) -> SceneDocument:
 
 func _structure(doc: SceneDocument) -> void:
 	var encoded := SceneExport.encode(doc)
-	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "nodes"] and encoded.format == "sim-scene"
+	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and encoded.format == "sim-scene"
 		and encoded.version == 6 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
 	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
 	var expected_ids := PackedStringArray()
@@ -153,6 +154,7 @@ func _schema() -> void:
 			if not spec.options.is_empty(): optional["options"] = Array(spec.options)
 			if not spec.targets.is_empty(): optional["targets"] = Array(spec.targets)
 			if not spec.requires.is_empty(): optional["requires"] = spec.requires
+			if not spec.rule.is_empty(): optional["rule"] = spec.rule
 			var actual: Dictionary = property.duplicate()
 			for key in ["name", "kind", "default", "sim"]: actual.erase(key)
 			if actual != optional: bad.append(type + "." + property.name + " constraints")
@@ -266,6 +268,7 @@ func _run() -> void:
 	check(jump == {"name": "jump", "start": [1, 1], "end": [7, 5], "quota_cost": 100}, "Jump exports both absolute cells and full tick cost")
 	check(SceneExport.schema().types.jump.properties[2].kind == "cell", "Schema registers cell")
 	_float32()
+	_interaction_rules()
 	_schema()
 	_save(doc)
 	_tools(doc, folder)
@@ -287,3 +290,14 @@ func _run() -> void:
 	var character_schema: Dictionary = SceneExport.schema().types.character
 	check(character_schema.max_count == 10 and character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name == "action_priority")[0].unique and character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name == "actions")[0].kind == "action_list", "Character schema contains action_list, unique and max_count metadata")
 	finish("Scene export")
+
+func _interaction_rules() -> void:
+	var doc := SimulationFixture.create([Vector2i.ONE], func(_tx: SceneTransaction) -> void: pass)
+	_edit(doc, InteractionFixture.populate)
+	for rule in ["none", "capture", "fps"]:
+		_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("map", "interaction_rule", rule))
+		var exported := SceneExport.encode(doc)
+		var expected: Dictionary = {"none": {"type": "none"}, "capture": {"type": "capture", "catcher": "blue"}, "fps": {"type": "fps", "health": 7, "attack_quota": 3, "attack_damage": 2}}[rule]
+		check(exported.version == 6 and exported.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and JSON.stringify(exported.rule, "", false) == JSON.stringify(expected, "", false) and doc.node("map").props.capture_catcher == "blue" and doc.node("map").props.fps_health == 7, "Export includes only selected rule settings in canonical order while dormant settings remain in the model: " + rule)
+	var map: Array = SceneExport.schema().types.Map.properties
+	check(map[3].rule == "capture" and map.slice(4).all(func(spec: Dictionary) -> bool: return spec.rule == "fps"), "Schema records the rule ownership of every exclusive setting")

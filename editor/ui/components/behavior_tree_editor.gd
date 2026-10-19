@@ -42,10 +42,10 @@ func _ready() -> void:
 		else: selected.erase("cell")
 		_emit(candidate))
 	$Parameters/Key.add_item("last_enemy")
-	for action in PropertySpec.ACTION_NAMES: $Parameters/Action.add_item(action)
+	for action in (PropertySpec.ACTION_NAMES + InteractionRules.action_names()): $Parameters/Action.add_item(action)
 	$Parameters/Action.item_selected.connect(func(index: int) -> void:
 		var candidate: Dictionary = _node.props[_spec.name].duplicate(true)
-		_at(candidate, _selection).action = PropertySpec.ACTION_NAMES[index]
+		_at(candidate, _selection).action = (PropertySpec.ACTION_NAMES + InteractionRules.action_names())[index]
 		_emit(candidate))
 
 func _configure_types(button: Button) -> void:
@@ -118,7 +118,7 @@ func _refresh_parameters() -> void:
 		if selected.target == "cell":
 			$Parameters/Cell/X.text = str(selected.cell.x)
 			$Parameters/Cell/Y.text = str(selected.cell.y)
-	if "action" in fields: $Parameters/Action.select(PropertySpec.ACTION_NAMES.find(selected.action))
+	if "action" in fields: $Parameters/Action.select((PropertySpec.ACTION_NAMES + InteractionRules.action_names()).find(selected.action))
 	for control in [$Parameters/Ticks, $Parameters/Distance, $Parameters/Cell/X, $Parameters/Cell/Y]: control.editable = _enabled
 	for control in [$Parameters/Key, $Parameters/Target, $Parameters/Action]: control.disabled = not _enabled
 	add_button.disabled = not _enabled or selected.type not in BehaviorTreeData.BRANCHES or (selected.type not in ["selector", "sequence"] and not selected.children.is_empty())

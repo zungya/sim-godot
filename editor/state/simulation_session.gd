@@ -71,7 +71,10 @@ func advance(delta: float) -> void:
 	_elapsed -= units
 	kernel.advance_to(kernel.time + units)
 	if not kernel.waiting.is_empty(): _elapsed = 0.0
-	if server != null and server.connected(): server.send(protocol.request_due())
+	if server != null:
+		var updates := protocol.request_due()
+		if server.connected(): server.send(updates)
+		if protocol.ended: finished = true
 
 func submit(action: String) -> bool:
 	return not paused and kernel.submit(current_actor(), action)

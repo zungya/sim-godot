@@ -700,7 +700,23 @@ func _character() -> void:
 		check(added.props.action_priority == 3, "Creation reuses the smallest freed unique value")
 		edit.set_value(added.id, "position", Vector2i(2, 0)))
 
+func _interaction_rules() -> void:
+	var specs := NodeTypes.props(&"Map")
+	check(specs.map(func(spec: PropertySpec) -> String: return spec.name) == ["name", "visible", "interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"], "Map rule properties follow the contracted order")
+	check(specs.slice(2).map(func(spec: PropertySpec) -> Variant: return spec.default) == ["none", "red", 4, 1, 1] and specs.slice(2).all(func(spec: PropertySpec) -> bool: return spec.sim) and specs.slice(2).map(func(spec: PropertySpec) -> String: return spec.rule) == ["", "capture", "fps", "fps", "fps"], "Map rule defaults, ownership and sim flags are registered")
+	check(specs[2].options == PackedStringArray(["none", "capture", "fps"]) and specs[2].group == "交互规则" and specs[3].group == "追逃" and specs[3].option_labels == {"red": "红方", "blue": "蓝方"} and specs[5].label == "attack 耗时（quota）" and specs[6].label == "attack 伤害（health）", "Rule names, labels, factions and groups come from the registry")
+	var doc := _document()
+	var original := doc.node("map")
+	for field in ["fps_health", "fps_attack_quota", "fps_attack_damage"]:
+		for value in [0, 101, 1.0, true]:
+			var tx := SceneTransaction.new(doc, "Reject invalid rule input")
+			tx.set_value("map", field, value)
+			var errors := tx.validate()
+			check(not errors.is_empty() and errors[0].field == "properties." + field and is_same(doc.node("map"), original), "Invalid integer rule setting rejects without changing the model: %s/%s" % [field, value])
+	check(NodeTypes.spec(&"character", "actions").decode([{"name": "wait", "quota": 1}, {"name": "attack", "quota": 1}]) is PropertySpec.DecodeError and NodeTypes.spec(&"behaviorTree", "root").decode({"type": "act", "action": "attack"}) == {"type": "act", "action": "attack"}, "Rule action is valid in behavior act while persisted Action rows remain the eight standard actions")
+
 func _init() -> void:
+	_interaction_rules()
 	_properties()
 	_rules()
 	_transactions()

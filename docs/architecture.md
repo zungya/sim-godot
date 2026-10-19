@@ -170,7 +170,7 @@ SceneExport 以 sim-scene / 6 输出，只接收正常 SceneDocument，经 sim /
 
 behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 的 BehaviorTreeEditor / RouteEditor 直接绑定冻结节点，只有提交表单时复制候选并通过 PropertySpec 与事务校验；每次操作提交完整 root / route，一个撤销步骤。BehaviorTreePresentation 共享中文名称与参数摘要，默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
 
-角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 保持原格式。协议为 v2，场景导出为 v6，节点 / 项目为 v7。
+角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 的角色新增 exists，fps 追加 health。协议为 v3，场景导出为 v6，节点 / 项目为 v7。
 
 [BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照，SimulationPanel 只负责中文呈现，不访问内核私有状态，也不改变协议。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
 
@@ -189,3 +189,9 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action，仅 directInput 可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。Workspace 静态组装 SimulationPortDialog，由 simulation.port 动作打开；端口经表单校验，由 SimulationPreferences 读取 / 写入本机配置，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
 
 RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；CellTarget.node_type 是从节点派生的类型信息，不保存到场景。点击追加或拖动已有路线点时只持有临时预览，松开通过 EditorContext.edit 提交，Esc / Script 切换取消。MapScene.route_entries 统一提供编号、绘制中心与命中位置；编辑和运行都从选中角色的静态路线绘制，显隐沿用文档的父层规则。运行期间工具与表单由 can_edit 锁定。
+
+## 交互规则模块
+
+InteractionRules 登记可信的 NoneRule / CaptureRule / FpsRule 模块，由各模块提供 id、中文名称、地图 PropertySpec 和规则动作名。NodeTypes 取登记的 Map 属性，PropertySpec.rule 用于 Inspector 隐藏专属分组和 schema；SceneExport 在 grid 后输出 rule，只含所选设置。新增规则只添加模块并登记，不加载用户脚本，不修改已有规则或内核主流程。
+
+InteractionRule 固定钩子包括 setup、actions、complete_action、after_action、after_time、character_fields；Simulation 合并可用动作并在固定时序调用，规则不接管调度。fps health 与第一次致零攻击者只在规则实例中，每次 reset 重建。Simulation.eliminate 统一处理移除、取消动作、掉落与检测；record_rule_event 将有序规则字段投影到 world.events，同时产生 Output 日志。capture 在移动完成后立即判定并检测，fps 时刻末统一出局后检测。协议 request_due 在最终时刻检查 external_eliminated，ended 携带未发送世界事件与可选 state；编辑器先排出终局日志、发送消息，再恢复编辑态。MapScene 的标记、视野与路线都排除已出局者。没有 formatInput 的编辑器运行不自动结束。完整契约见[交互规则](interaction_rules.md)。

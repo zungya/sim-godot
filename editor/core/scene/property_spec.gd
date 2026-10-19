@@ -23,6 +23,7 @@ var exclusive_min := false
 var options := PackedStringArray()
 var targets := PackedStringArray()
 var requires := ""
+var rule := ""
 var sim := true
 var unique := false
 var label := ""

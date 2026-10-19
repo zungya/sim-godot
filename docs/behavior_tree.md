@@ -1,6 +1,6 @@
 # 行为树与巡逻路线格式
 
-[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v2](sim_protocol.md)
+[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v3](sim_protocol.md)
 
 当前已实现格式、校验、观测等级、协议、四个模板及确定性的行为树执行。behaviorTree 角色在编辑器、编辑器外部协议与命令行中均由内核自动决策。Inspector 提供树形编辑器与路线点列表，画布提供「路线」工具；运行时显示进行中的节点路径、记忆和路线，编辑入口只读。Script 仍可编辑完整数据。
 
@@ -30,7 +30,7 @@
 | act | 动作 | action |
 | forget | 动作 | key |
 
-ticks 严格为 1–10000 的整数；max_distance 为 0–10000 的整数（0 表示不限）。key 仅允许 last_enemy。target 为 cell、home、last_enemy；cell 恰为两个非负整数，必须在当前网格内。action 为 up、down、left、right、wait、pick、destroy、jump 之一；树可以共用，格式不要求每个引用者的 Action 栏都有该动作，执行阶段将按角色的可用动作判定。
+ticks 严格为 1–10000 的整数；max_distance 为 0–10000 的整数（0 表示不限）。key 仅允许 last_enemy。target 为 cell、home、last_enemy；cell 恰为两个非负整数，必须在当前网格内。action 为 up、down、left、right、wait、pick、destroy、jump 或规则动作 attack 之一；树可以共用，格式不要求每个引用者的可用动作里都有该动作，执行阶段将按角色的可用动作判定。
 
 参数错误定位完整路径，例如 properties.root.children[1].children[0].ticks；节点文本保留准确行号。网格缩小导致任意树中 cell 越界时拒绝整个事务，模型与历史不变。树的所有节点字典与 children 数组在提交后冻结；编码 / 解码与第二次保存保持规范字节稳定。
 
@@ -46,7 +46,7 @@ route 为 0–100 个点的有序数组，每项恰含 cell、wait，例如：
 
 cell 为两个整数且必须在网格内，wait 为 0–10000 的整数 tick。参数缺失、未知字段、小数 / 越界都拒绝，定位 properties.route[i].cell / .wait；缩小网格不裁剪路线，任一点越界拒绝整次操作。数组与每行字典冻结；规范键顺序为 cell、wait，点顺序保留。route_mode 为 loop（循环，默认）或 pingpong（往返），两项均在 patrol 组，标签「路线」「路线模式」，均导出。
 
-三个观测等级对 formatInput 与行为树一致：local 只有自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体观测字段和阻挡语义见[协议 v2](sim_protocol.md)。
+三个观测等级对 formatInput 与行为树一致：local 只有自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体观测字段和阻挡语义见[协议 v3](sim_protocol.md)。
 
 ## 编辑与运行查看
 
@@ -59,6 +59,8 @@ cell 为两个整数且必须在网格内，wait 为 0–10000 的整数 tick。
 运行中选中行为树角色，「运行」页签显示行为树名称、进行中的中文节点路径（如「选择 › 顺序 › 追击」）和记忆（如 last_enemy = (14, 7)）；没有进行中节点或记忆时显示「无」。切换选择时显示对应角色自己的状态，结束运行恢复编辑。运行信息是内核快照，不进入场景、历史、保存或导出。
 
 ## 执行与复位
+
+fps 的 act(attack) 使用与界面 / 协议相同的可用性与锁定目标；其他规则中 attack 不在可用动作列表，act 失败并可转入后续分支。capture 可直接组合 chase / flee；出局角色停止评估，其他角色的 last_enemy 记忆保留。规则见[地图交互规则](interaction_rules.md)。
 
 每个角色在自己的每次行动机会评估一次树：整数时刻先切 camera 帧并检测、执行 timer，再按 Priority 完成全部到期动作并检测，最后在请求阶段评估所有到期角色。各行为树先读取同一个已结算世界，再提交意图；不因其他角色先提交而看到不同状态。动作仍使用角色的 Action / Quota、锁定目标和完成规则。树只能读取该角色的当前观测、自己的静态属性、获准使用的初始地图和自己的运行状态，不读取其他内核状态。行为树事件游标与外部协议游标独立，observe 不改变行为树或任何游标。
 

@@ -37,7 +37,7 @@ static func _check(value: Variant, json: bool, path: String, depth: int, count: 
 			"key":
 				if typeof(param) != TYPE_STRING or param != "last_enemy": return _issue("PROPERTY_RANGE", "记忆项必须为 last_enemy", here)
 			"action":
-				if typeof(param) != TYPE_STRING or param not in PropertySpec.ACTION_NAMES: return _issue("PROPERTY_RANGE", "未知动作", here)
+				if typeof(param) != TYPE_STRING or param not in PropertySpec.ACTION_NAMES + InteractionRules.action_names(): return _issue("PROPERTY_RANGE", "未知动作", here)
 	if "cell" in fields:
 		var cell: Variant = value.cell
 		if json:

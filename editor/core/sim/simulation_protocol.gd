@@ -2,7 +2,7 @@
 class_name SimulationProtocol extends RefCounted
 
 const NAME := "sim-protocol"
-const VERSION := 2
+const VERSION := 3
 var kernel: Simulation
 var controlled: PackedStringArray = []
 var pending: PackedStringArray = []
@@ -80,6 +80,7 @@ func receive(line: String) -> Array[Dictionary]:
 			var agents: Array = []
 			for id: String in message.characters:
 				if id not in kernel.actors: return [error("unknown_character", "未知角色：" + id, {"character": id})]
+				if not kernel.exists(id): return [error("eliminated", "角色已出局：" + id, {"character": id})]
 				var observation := SimulationObservation.encode(kernel, id, _agent_cursors[id])
 				agents.append({"character": id, "observation": observation})
 			return [{"type": "observation", "agents": agents}]
@@ -88,11 +89,13 @@ func receive(line: String) -> Array[Dictionary]:
 ## Unlimited simulation time; stop at the next batch of external decisions.
 func advance() -> Array[Dictionary]:
 	if not started or ended or closed or not pending.is_empty(): return []
-	while kernel.waiting.is_empty(): kernel.advance_to(kernel.next_time())
+	while kernel.waiting.is_empty() and not kernel.external_eliminated(): kernel.advance_to(kernel.next_time())
 	return request_due()
 
 func request_due() -> Array[Dictionary]:
-	if not connection_started or ended or closed or not pending.is_empty(): return []
+	if ended or closed: return []
+	if started and kernel.external_eliminated(): return [_end("eliminated")]
+	if not connection_started or not pending.is_empty(): return []
 	for id in kernel.waiting:
 		if id in controlled: return [_request()]
 	return []
@@ -154,7 +157,12 @@ func _actions(actions: Dictionary) -> Array[Dictionary]:
 func _end(reason: String) -> Dictionary:
 	ended = true
 	pending.clear()
-	return {"type": "ended", "episode": episode, "time": kernel.time, "reason": reason}
+	var result := {"type": "ended", "episode": episode, "time": kernel.time, "reason": reason}
+	if reason == "eliminated":
+		result["world"] = {"events": SimulationObservation.world_events(kernel, _world_cursor)}
+		if _world_state: result.world["state"] = SimulationObservation.world_state(kernel)
+		_world_cursor = kernel.world_events.size()
+	return result
 
 static func _valid_message(message: Dictionary) -> bool:
 	var fields := ["type"]

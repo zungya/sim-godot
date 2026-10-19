@@ -29,6 +29,7 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 			for type in NodeTypes.item_types_for(fixed.id): SceneOps.add_node(tx, NodeTypes.item_parent(type), type)
 		SceneOps.add_node(tx, "staticEntity", &"terrain"))
 	_edit(doc, func(tx: SceneTransaction):
+		InteractionFixture.populate(tx)
 		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
@@ -283,15 +284,16 @@ func _defaults(source: String, original: ProjectSnapshot) -> void:
 	var saved := ProjectStorage.save_project(project, original.scenes, original.current_scene, ProjectStorage.fingerprint(project))
 	check(saved.ok, "Save isolated defaults fixture")
 	var scene := saved.scenes[0]
-	for pair in [["map", "visible"], ["terrain", "opacity"]]:
-		var value := NodeCodec.encode(scene.document.node(pair[0]))
-		value.properties.erase(pair[1])
-		_text(project.path_join(scene.files[pair[0]]), NodeCodec.write(value))
+	var removed := {"map": ["visible", "interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"], "terrain": ["opacity"]}
+	for id: String in removed:
+		var value := NodeCodec.encode(scene.document.node(id))
+		for field: String in removed[id]: value.properties.erase(field)
+		_text(project.path_join(scene.files[id]), NodeCodec.write(value))
 	var loaded := ProjectStorage.load_project(project)
-	check(loaded.manifest_ok and loaded.diagnostics.is_empty() and loaded.scenes[0].document != null and loaded.scenes[0].diagnostics.is_empty() and loaded.scenes[0].warnings.size() == 2, "Missing disk properties produce a normal scene with warnings only")
+	check(loaded.manifest_ok and loaded.diagnostics.is_empty() and loaded.scenes[0].document != null and loaded.scenes[0].diagnostics.is_empty() and loaded.scenes[0].warnings.size() == 7, "Missing disk properties produce a normal scene with warnings only")
 	check(loaded.scenes[1].warnings.is_empty() and loaded.scenes[0].texts.map != NodeCodec.text(loaded.scenes[0].document.node("map")), "Disk originals stay exact and warnings belong only to the affected scene")
 	for warning in loaded.scenes[0].warnings:
-		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == scene.uid and warning.file == project.path_join(scene.files[warning.node_id]) and warning.field in ["properties.visible", "properties.opacity"], "Storage preserves precise default warning metadata")
+		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == scene.uid and warning.file == project.path_join(scene.files[warning.node_id]) and warning.field in ["properties.visible", "properties.opacity", "properties.interaction_rule", "properties.capture_catcher", "properties.fps_health", "properties.fps_attack_quota", "properties.fps_attack_damage"], "Storage preserves precise default warning metadata")
 	var normalized := ProjectStorage.save_project(project, loaded.scenes, loaded.current_scene, loaded.fingerprint)
 	check(normalized.ok, "Save default-filled normal documents")
 	var reopened := ProjectStorage.load_project(project)

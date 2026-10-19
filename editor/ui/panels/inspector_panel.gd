@@ -159,7 +159,8 @@ func _status() -> void:
 func _filter() -> void:
 	var query := filter_edit.text.strip_edges().to_lower()
 	for row: InspectorPropertyRow in _rows.values():
-		row.visible = query.is_empty() or query in row.spec.name.to_lower() or query in row.spec.label.to_lower() or query in row.spec.group.to_lower()
+		var matches_rule: bool = row.spec.rule.is_empty() or _session.document.node("map").props.interaction_rule == row.spec.rule
+		row.visible = matches_rule and (query.is_empty() or query in row.spec.name.to_lower() or query in row.spec.label.to_lower() or query in row.spec.group.to_lower())
 	for group: InspectorPropertyGroup in _groups.values():
 		group.visible = group.body.get_children().any(func(row: Control) -> bool: return row.visible)
 		group.body.visible = not query.is_empty() or group.header.button_pressed

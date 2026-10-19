@@ -86,3 +86,6 @@ layout_mode = 2
 
 [node name="jump" type="Button" parent="Scroll/Content/Actions"]
 layout_mode = 2
+
+[node name="attack" type="Button" parent="Scroll/Content/Actions"]
+layout_mode = 2

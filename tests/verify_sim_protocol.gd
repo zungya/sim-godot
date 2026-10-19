@@ -39,7 +39,7 @@ func _errors() -> void:
 	var client := SimulationClientFixture.new(self, server)
 	await client.connect_to(server.port())
 	var hello := await client.read()
-	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 2 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
+	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 3 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
 	# TCP fragments are held until newline, then parsed as exactly one message.
 	client.send_text("{\"type\":\"sta")
 	await client.pump()
