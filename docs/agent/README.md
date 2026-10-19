@@ -19,7 +19,7 @@
 | sim-interface：仿真外部接口与编辑器接入 | [阶段 3b 验收单](2026-10-16/009-sim-interface-phase-3b-review.md)（[阶段 3a 验收单](2026-10-16/007-sim-interface-phase-3a-review.md)、[计划](2026-10-16/005-sim-interface-plan.md)） | 阶段 3a–3b 全部验收通过，任务完成 |
 | run-polish：运行相关的三项小整理 | [Claude Code 验收单](2026-10-16/012-run-polish-review.md)（[计划](2026-10-16/010-run-polish-plan.md)） | 验收通过，任务完成 |
 | behavior-tree：行为树、观测等级与巡逻路线 | [阶段 3 验收单](2026-10-16/023-behavior-tree-phase-3-review.md)（[阶段 2 验收单](2026-10-16/019-behavior-tree-phase-2-review.md)、[阶段 1 复审](2026-10-16/017-behavior-tree-phase-1-review.md)、[计划](2026-10-16/013-behavior-tree-plan.md)、[增补](2026-10-16/021-behavior-tree-phase-3-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
-| interaction-rules：交互规则插件（追逃碰撞抓捕与 fps） | [阶段 1 执行汇报](2026-10-19/002-interaction-rules-phase-1-execution.md)（[计划](2026-10-19/001-interaction-rules-plan.md)） | 阶段 1 实现与全量 native 验证通过（88 套件 / 10,634 检查），待 Claude Code 验收；阶段 2 待授权 |
+| interaction-rules：交互规则插件（追逃碰撞抓捕与 fps） | [阶段 1 验收单](2026-10-19/003-interaction-rules-phase-1-review.md)（[计划](2026-10-19/001-interaction-rules-plan.md)） | 阶段 1 验收通过，待执行阶段 2 |
 
 ## 历史任务：refactor
 
@@ -51,4 +51,4 @@
 | [2026-10-14](2026-10-14/) | 阶段 5–9 的交接、协作流程配置、文档整理、项目清理及三项验收、对象放置计划与阶段 1 执行 |
 | [2026-10-15](2026-10-15/) | object-placement 阶段 1–3 的执行、返工与验收；event-layer 计划、执行与验收；object-signals 计划、执行与验收；character 计划与阶段 1–2 的执行、验收；simulation 计划 |
 | [2026-10-16](2026-10-16/) | simulation 阶段 1–2 的执行与验收；sim-interface 计划与阶段 3a–3b 的执行、验收；run-polish 计划、执行与验收；behavior-tree 计划、阶段 1 执行 / 返工 / 验收，阶段 2 执行、验收与文档修正，阶段 3 计划增补、执行与验收 |
-| [2026-10-19](2026-10-19/) | interaction-rules 计划与阶段 1 执行 |
+| [2026-10-19](2026-10-19/) | interaction-rules 计划、阶段 1 执行与验收 |
