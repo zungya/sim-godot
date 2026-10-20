@@ -1,7 +1,7 @@
 ## Validated geometry, controllers and rule fixtures for Python phase 2 parity.
 class_name PysimPhaseTwoCases extends RefCounted
 
-const FIXED := ["mutual_fps", "capture_many", "runner_into_catcher", "drop_pick", "drop_destroy", "auto_fraction", "locked_hidden", "attack_missing", "jump_capture", "equal_target", "first_fatal", "capture_priority", "capture_blocked", "behavior_memory", "behavior_patrol"]
+const FIXED := ["mutual_fps", "capture_many", "runner_into_catcher", "drop_pick", "drop_destroy", "auto_fraction", "locked_hidden", "attack_missing", "jump_capture", "equal_target", "first_fatal", "capture_priority", "capture_blocked", "behavior_memory", "behavior_patrol", "runner_into_catchers", "fps_detection_order"]
 
 static func create(asset: String, seed: int, scenario: String) -> SceneDocument:
 	var rng := RandomNumberGenerator.new()
@@ -159,13 +159,30 @@ static func _random(tx: SceneTransaction, rng: RandomNumberGenerator, seed: int,
 	tx.set_value(area, "collision_mask", 4294967295)
 
 static func _fixed(tx: SceneTransaction, scenario: String) -> void:
-	var capture := scenario in ["capture_many", "runner_into_catcher", "drop_pick", "drop_destroy", "jump_capture", "capture_priority", "capture_blocked"]
+	var capture := scenario in ["capture_many", "runner_into_catcher", "runner_into_catchers", "drop_pick", "drop_destroy", "jump_capture", "capture_priority", "capture_blocked"]
 	tx.set_value("map", "interaction_rule", "capture" if capture else "none" if scenario.begins_with("behavior_") else "fps")
-	tx.set_value("map", "fps_health", 1 if scenario in ["mutual_fps", "auto_fraction", "attack_missing", "first_fatal"] else 4)
+	tx.set_value("map", "fps_health", 1 if scenario in ["mutual_fps", "fps_detection_order", "auto_fraction", "attack_missing", "first_fatal"] else 4)
 	tx.set_value("map", "fps_attack_quota", 2 if scenario in ["locked_hidden", "attack_missing"] else 1)
 	var a := _actor(tx, Vector2i.ONE, "red")
 	var b := _actor(tx, Vector2i(2, 1), "blue")
 	match scenario:
+		"runner_into_catchers":
+			tx.set_value(a, "faction", "blue")
+			tx.set_value(b, "faction", "red")
+			tx.set_value(b, "controller", "directInput")
+			var other := _actor(tx, Vector2i(2, 1), "red", "directInput")
+			SceneOps.set_unique_value(tx, other, "action_priority", 1)
+		"fps_detection_order":
+			for actor: String in [a, b]:
+				var item := SimulationFixture.node(tx, &"object")
+				tx.set_value(item, "position", tx.preview().node(actor).props.position)
+			var event := SimulationFixture.signal_event(tx, "统一退出😀")
+			var trigger := SimulationFixture.trigger(tx, [event])
+			var detector := SimulationFixture.node(tx, &"detection")
+			# The first eliminated actor must already be inside enemy detection.
+			tx.set_value(detector, "faction", "blue")
+			tx.set_value(detector, "cells", {Vector2i.ONE: true})
+			tx.set_value(detector, "enemy_exit_event_trigger", trigger)
 		"capture_many":
 			_actor(tx, Vector2i(2, 1), "blue")
 			_actor(tx, Vector2i(7, 7), "blue")

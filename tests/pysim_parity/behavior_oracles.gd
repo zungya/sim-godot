@@ -9,6 +9,9 @@ static func cases() -> Array:
 				var root := _node(kind)
 				result.append(_trace(kind + "/" + level + "/" + mode, root, level, mode))
 	for level: String in ["local", "map", "global"]:
+		result.append(_trace("timeout_boundary/" + level, {"type": "selector", "children": [
+			{"type": "timeout", "ticks": 2, "children": [{"type": "wait", "ticks": 4}]},
+			{"type": "act", "action": "right"}]}, level, "loop"))
 		result.append(_trace("interruption/" + level, {"type": "selector", "children": [
 			{"type": "sequence", "children": [{"type": "see_enemy", "max_distance": 1}, {"type": "act", "action": "up"}]},
 			{"type": "sequence", "children": [{"type": "wait", "ticks": 2}, {"type": "act", "action": "right"}]}]}, level, "pingpong"))

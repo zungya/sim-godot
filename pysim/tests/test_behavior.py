@@ -9,9 +9,12 @@ from pysim.json_text import dumps
 def test_godot_behavior_traces(generated):
     cases = json.loads((generated[0] / 'behavior_oracles.json').read_text())
     kinds = {'selector', 'sequence', 'invert', 'force_success', 'timeout', 'cooldown', 'see_enemy', 'has_memory', 'at', 'carrying', 'move_to', 'patrol', 'chase', 'flee', 'wait', 'act', 'forget'}
-    assert {c['name'].split('/')[0] for c in cases} >= kinds | {'interruption', 'forget_retry', '巡逻', '巡逻守卫', '定点守卫', '逃跑者'}
-    assert len(cases) == 112
+    assert {c['name'].split('/')[0] for c in cases} >= kinds | {'timeout_boundary', 'interruption', 'forget_retry', '巡逻', '巡逻守卫', '定点守卫', '逃跑者'}
+    assert len(cases) == 115
     for case in cases:
+        if case['name'].startswith('timeout_boundary/'):
+            boundary = {step['observation']['time']: step['expected']['action'] for step in case['steps']}
+            assert boundary[119] == 'wait' and boundary[120] == 'right'
         runtime = Behavior(tuple(case['size']), case['properties'], case['tree'], case['terrain'])
         for index, step in enumerate(case['steps']):
             action = runtime.choose(deepcopy(step['observation']))

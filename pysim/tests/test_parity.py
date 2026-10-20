@@ -99,6 +99,12 @@ def _choices(request, rng, forced=None):
     return result
 
 
+@pytest.mark.parametrize('scenario', PHASE_TWO_FIXED)
+def test_phase_two_fixed(godot, generated, scenario):
+    case = next(c for c in generated[1] if c['scenario'] == scenario)
+    _phase_two_parity(godot, generated[0], case)
+
+
 @pytest.mark.parametrize('index', range(PARITY_COUNT + 9))
 def test_cli_parity(godot, generated, index):
     folder, cases = generated
@@ -214,6 +220,10 @@ def _phase_two_choices(request, rng, scenario):
             action = rng.choice(preferred if preferred and rng.random() < 0.6 else enabled)
         elif time == 0 and scenario in fixed:
             action = fixed[scenario].get(id, 'wait')
+        elif scenario == 'runner_into_catchers':
+            action = 'right' if id == 'character' and time == 0 else 'wait'
+        elif scenario == 'fps_detection_order':
+            action = 'pick' if time == 0 else 'attack'
         elif scenario in ('drop_pick', 'drop_destroy'):
             action = {0: {'character': 'pick'}, 60: {'character_2': 'left'}, 120: {'character_2': 'pick'} if scenario == 'drop_pick' else {'character_3': 'destroy'}}.get(time, {}).get(id, 'wait')
         elif scenario == 'locked_hidden':
@@ -305,7 +315,28 @@ def _tree_kinds(root):
 def _check_phase_two_fixed(scenario, messages, events):
     first = [e for e in events if e['time'] <= 60]
     eliminated = [e for e in first if e['kind'] == 'eliminated']
-    if scenario == 'mutual_fps':
+    if scenario == 'runner_into_catchers':
+        catchers = [n['properties'] for n in messages[0]['scene']['nodes'] if n['type'] == 'character' and n['properties']['faction'] == 'red']
+        assert catchers[0]['position'] == catchers[1]['position'] == [2, 1]
+        assert not any(p['independent_occupy'] for p in catchers)
+        assert catchers[0]['action_priority'] > catchers[1]['action_priority']
+        terminal = [m for m in messages if m['type'] == 'ended']
+        assert len(terminal) == 2
+        for message in terminal:
+            caught = [e for e in message['world']['events'] if e['kind'] == 'eliminated']
+            assert [(e['actor'], e['by'], e['cause']) for e in caught] == [('character', 'character_2', 'capture')]
+    elif scenario == 'fps_detection_order':
+        terminal = [m for m in messages if m['type'] == 'ended']
+        assert len(terminal) == 2
+        for message in terminal:
+            assert message['time'] == 120
+            final = message['world']['events']
+            assert [e['kind'] for e in final] == ['action', 'action', 'eliminated', 'drop', 'eliminated', 'drop', 'exit', 'event_trigger', 'event', 'notice']
+            assert [e['actor'] for e in final if e['kind'] == 'eliminated'] == ['character', 'character_2']
+            assert [(e['actor'], e['source']) for e in final if e['kind'] == 'drop'] == [('character', 'object'), ('character_2', 'object_2')]
+            assert all(e['actor'] == 'character' for e in final[6:])
+            assert final[6]['source'] == 'detection' and final[-1]['message'] == '统一退出😀'
+    elif scenario == 'mutual_fps':
         assert [m['time'] for m in messages if m['type'] == 'ended'] == [60, 60]
         assert [e['actor'] for e in eliminated[:2]] == ['character', 'character_2']
     elif scenario == 'capture_many':
@@ -342,12 +373,6 @@ def _check_phase_two_fixed(scenario, messages, events):
         assert eliminated and any(e.get('reason') == 'blocked' for e in first)
     elif scenario == 'behavior_patrol':
         assert {'up', 'down', 'left', 'right', 'wait'} <= {e['action'] for e in events if e['kind'] == 'action' and e['actor'] == 'character_2'}
-
-
-@pytest.mark.parametrize('scenario', PHASE_TWO_FIXED)
-def test_phase_two_fixed(godot, generated, scenario):
-    case = next(c for c in generated[1] if c['scenario'] == scenario)
-    _phase_two_parity(godot, generated[0], case)
 
 
 def test_close_before_start(godot, generated):
