@@ -14,7 +14,8 @@ task_usage() {
   printf '  --native         also run the desktop-window variants of the selected suites\n'
   printf '  --display        also run the window-mode transitions (slow; toggles fullscreen)\n'
   printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
-  printf 'pysim runs uv/pytest, including at least 60 real Godot parity sessions.\n'
+  printf 'pysim runs uv/pytest, including at least 120 random real Godot parity sessions.\n'
+  printf 'SIM_FRONT_PYSIM_TIMEOUT sets the separate pysim limit (default 600 seconds).\n'
   printf 'SIM_FRONT_TIMEOUT is the limit in seconds for one suite (default 120); a stuck suite fails.\n'
 }
 
@@ -87,13 +88,14 @@ start_check() {
 
 report_check() {
   local task_name="$1"
+  local task_check_timeout="${2:-$task_timeout}"
   local task_log="$task_log_dir/$task_name.log"
   local task_status
   task_status="$(cat "$task_log_dir/$task_name.status")"
   rm -f "$task_log_dir/$task_name.status"
   if [[ "$task_status" -ne 0 ]] || grep -Eq '(^|[[:space:]])(SCRIPT ERROR:|ERROR:)' "$task_log"; then
     if [[ "$task_status" -eq 142 ]]; then
-      printf 'FAIL %s (no result after %s s; stopped)\n' "$task_name" "$task_timeout" >&2
+      printf 'FAIL %s (no result after %s s; stopped)\n' "$task_name" "$task_check_timeout" >&2
     else
       printf 'FAIL %s (exit %s)\n' "$task_name" "$task_status" >&2
     fi
@@ -131,11 +133,16 @@ done
 
 if [[ " ${task_checks[*]} " == *" pysim "* ]]; then
   task_python_status=0
+  task_python_timeout="${SIM_FRONT_PYSIM_TIMEOUT:-600}"
+  task_python_limit=()
+  if command -v perl > /dev/null 2>&1; then
+    task_python_limit=(perl -e 'alarm shift @ARGV; exec @ARGV' "$task_python_timeout")
+  fi
   SIM_FRONT_GODOT="$task_godot" PYSIM_REQUIRE_GODOT=1 \
-    ${task_limit[@]+"${task_limit[@]}"} uv run --project "$task_root/pysim" --locked pytest "$task_root/pysim/tests" \
+    ${task_python_limit[@]+"${task_python_limit[@]}"} uv run --project "$task_root/pysim" --locked pytest "$task_root/pysim/tests" \
     > "$task_log_dir/pysim.log" 2>&1 || task_python_status=$?
   printf '%s\n' "$task_python_status" > "$task_log_dir/pysim.status"
-  report_check pysim
+  report_check pysim "$task_python_timeout"
 fi
 
 if [[ "$task_native" == true ]]; then

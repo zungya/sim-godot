@@ -4,7 +4,7 @@
 
 pysim 在 Python 进程内读取编辑器导出的 sim-scene 6 文件，使用与 Godot 命令行相同的 sim-protocol 3 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本仍为 7；每 tick 60 整数单位。
 
-当前完成阶段 1：严格加载校验、无交互规则的调度、八种标准动作、占位、视野、检测、事件、timer、开门、拾取、摧毁、jump、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，至少要有一个 formatInput 才能建立会话。行为树控制的角色以及 capture / fps 会话返回 STAGE_2_REQUIRED，提示「阶段 2 支持」；导出校验仍完整检查这些规则与树，未被引用的 behaviorTree 可以加载。PyTorch 适配、训练与性能记录属于阶段 3，当前没有 torch 依赖。
+当前完成阶段 1–2：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、timer、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。PyTorch 适配、训练与性能记录属于阶段 3，当前没有 torch 依赖。
 
 ## 安装与命令行
 
@@ -16,7 +16,7 @@ uv run --project pysim python -m pysim check /absolute/scene.simscene.json
 uv run --project pysim python -m pysim run /absolute/scene.simscene.json --steps 10 --seed 0
 ```
 
-check 校验并概括场景，不建立会话，所以也能检查阶段 2 的场景。run 按 seed 随机选择每个待决策角色的可用动作，策略与 tools/sim_client_example.py 相同；达到指定批次数后 end，再 close。--steps 必须为正整数。错误以非零码退出，包含稳定代码和 JSON 路径。
+check 校验并概括场景，不建立会话。run 按 seed 随机选择每个待决策角色的可用动作，策略与 tools/sim_client_example.py 相同；达到指定批次数后 end；全部外部角色提前出局时直接使用 ended，再 close。--steps 必须为正整数。错误以非零码退出，包含稳定代码和 JSON 路径。
 
 从编辑器使用 Mod+E 导出有效内存场景；也可以从磁盘项目导出：
 
@@ -35,9 +35,11 @@ session = Session(load_scene("scene.simscene.json"))
 hello = session.hello()
 request = session.start(world_state=True)[0]
 for _ in range(10):
+    if request["type"] == "ended":
+        break
     choices = {agent["character"]: "wait" for agent in request["agents"]}
     request = session.actions(choices)[0]
-ended = session.end()[0]
+ended = session.end()[0] if request["type"] == "request" else request
 session.close()
 ```
 
@@ -53,6 +55,14 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 需要复现一轮接收多个客户端消息的宿主时，使用 `receive(message)` 或 `receive_line(line)`，接收阶段不自动推进，然后统一调用 `advance()`。例如先 receive 有效 actions，再 receive observe，会收到 not_waiting；随后 advance 才生成下一条 request。这与 Godot 一次 TCP 收取中的批量消息一致。一次调用只提供一个 JSON 值，不能把多条行拼成一个输入值。
 
 `Scene(data)` 在字典边界执行完整校验；`parse_scene(text_or_bytes)` 解析文本，`load_scene(path)` 读取文件。Scene.export、hello、观测及消息均返回独立快照，不与输入数据或内核共享可变容器。不要直接修改 Session 的内核运行状态。
+
+## 行为树与交互规则
+
+每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，无路时忽略临时占位再找路；追击、逃跑和等距选择遵循 Godot 顺序。完整节点契约见[行为树](behavior_tree.md)。
+
+capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被占位阻挡也可能抓捕，立即取消出局者动作、掉落携带物并更新检测。fps 共享 attack，以真实视野选最近敌人，等距按文档顺序；提交锁定目标，完成时只检查目标是否仍在场。当前时刻的全部动作结算后按 Priority 统一处理 health 为 0 的角色，允许同刻互相击倒；首次致命攻击者保留。health 按协议固定顺序出现在 self / seen / global / world 字段中。详见[交互规则](interaction_rules.md)。
+
+全部 formatInput 角色出局时，Session 在该时刻结算结束后直接返回 reason=eliminated 的 ended，包含尚未发送的世界事件以及可选 state；不会发送空 request。仍在等待的会话 observe 已出局角色返回 eliminated。reset 清空规则 health / 致命来源、出局、掉落、行为树状态与观测游标，重新发送开局请求。
 
 ## 严格加载、编码与错误
 
@@ -75,7 +85,7 @@ SceneError 含 code、path、message。主要代码如下：
 | DUPLICATE_NAME / UNIQUE_VALUE / NODE_COUNT | 名称、唯一值或数量限制 |
 | GRID_LIMIT / CELL_RANGE / CELLS_ORDER | 网格总量、坐标边界或集合排序 |
 | NODE_REFERENCE / REQUIRED_REFERENCE / OCCUPANCY_OVERLAP | 引用或跨节点占位错误 |
-| STAGE_2_REQUIRED / NO_CONTROLLED | 通过加载校验后，当前阶段不能建立此会话 |
+| NO_CONTROLLED | 有效场景没有 formatInput 角色，不能建立外部会话 |
 
 外部读取的一般兼容策略允许忽略同版本新增字段；pysim 采用用户指定的严格策略，遇到未知字段也拒绝，防止漏掉新模拟语义。
 
@@ -85,14 +95,16 @@ SceneError 含 code、path、message。主要代码如下：
 uv run --project pysim --locked pytest
 ./tools/verify.sh pysim
 ./tools/verify.sh --native
-PYSIM_PARITY_CASES=120 ./tools/verify.sh pysim
+PYSIM_PARITY_CASES=180 ./tools/verify.sh pysim
 ```
 
-默认 60 个随机会话，另有 9 个定点场景；PYSIM_PARITY_CASES 只能设为不少于 60 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_TIMEOUT（单套件默认 120 秒）。torch 测试不在当前日常验证中。
+默认 120 个随机会话，另有 24 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试不在当前日常验证中。
 
-Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机覆盖三种观测等级、混合 formatInput / directInput、Quota 1–5、分数时刻、地形 / 门、camera 帧 / 检测、事件 / timer、触发、拾取 / 摧毁 / jump、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。
+Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / timer、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
 
-Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交换，从 hello 开始比较全部服务端字节。还覆盖命令行中可达的协议错误（busy 是 TCP 连接错误；eliminated 随阶段 2）、不推进的批量接收、observe 非受控角色、end / reset / close 和多回合。文档的完整协议示例逐字节检查；schema.json 与 dump_schema.gd 的副本逐字节比对；导出 / 协议版本号和浮点位模式也单独核对。
+另外使用实际 Godot BehaviorRuntime 产生 112 条各 20 次决策的轨迹，逐字节比较动作、运行路径与记忆，覆盖全部 17 种节点、超时 / 冷却 / 中断、同次重试、地图知识和四个模板。
+
+Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交换，从 hello 开始比较全部服务端字节。还覆盖命令行中可达的协议错误（包含 eliminated；busy 属于 TCP 连接层）、不推进的批量接收、observe 非受控角色、end / reset / close 和多回合。文档的完整协议示例逐字节检查；schema.json 与 dump_schema.gd 的副本逐字节比对；导出 / 协议版本号和浮点位模式也单独核对。
 
 互操作测试通过编辑器的 Mod+E 和导出对话框生成文件，再用 export_scene.gd 导出同一项目，核对两份文件字节并由 pysim 加载；编辑器导出还会实际建立会话，运行 check / run 命令。
 
@@ -105,7 +117,9 @@ Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交�
 | json_text、_numbers | StrictJson 语法、JSON / Grisu2 编码 |
 | scene、schema.json | SceneExport.schema、PropertySpec、SceneRules、BehaviorTreeData 的格式边界 |
 | cells | CharacterVision、CellOccupancy、网格边界 |
-| kernel | Simulation 的调度、动作、检测和事件 |
+| kernel | Simulation 的调度、动作、检测、事件、统一出局 / 掉落 |
+| behavior | BehaviorRuntime、BehaviorNavigation 的观测驱动评估与确定性寻路 |
+| rules | NoneRule、CaptureRule、FpsRule 的共享动作与结算钩子 |
 | observation | SimulationObservation 的角色与世界投影 |
 | protocol | SimulationProtocol 与命令行宿主的 receive / advance 生命周期 |
 | __main__ | check / run 入口，run 策略对应 sim_client_example.py |

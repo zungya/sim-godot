@@ -39,7 +39,7 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 - 仿真语义：调度、动作、占位、视野、检测、事件、timer、行为树、交互规则。
 - 观测、世界事件或协议。
 
-纯编辑器界面或工具改动，在计划中注明不涉及 Python 仿真。计划的验收标准必须包含同步核对项，验收时检查代码、对拍覆盖和实际结果。当前 pysim 阶段 1 暂不建立行为树或 capture / fps 会话，阶段 2 承接这些已明确的缺口。使用方式与模块对应见 [Python 仿真](docs/python_sim.md)。
+纯编辑器界面或工具改动，在计划中注明不涉及 Python 仿真。计划的验收标准必须包含同步核对项，验收时检查代码、对拍覆盖和实际结果。当前 pysim 已支持行为树及 none / capture / fps 全部规则；PyTorch 适配按阶段 3 另行推进。使用方式与模块对应见 [Python 仿真](docs/python_sim.md)。
 
 ## 状态与模块边界
 

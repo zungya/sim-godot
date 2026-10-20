@@ -24,7 +24,7 @@ character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上�
 
 行为树阶段 1–3 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v3，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；Inspector 支持中文树形编辑、四种模板与路线点列表，画布支持路线添加 / 拖动和编号连线，运行页签查看节点路径与记忆；Script 可编辑完整数据，详见[行为树格式](behavior_tree.md)。交互规则阶段 1–2 已实现地图规则登记、追逃抓捕、fps 攻击 / health、出局 / 掉落、协议 v3 与自动结束，见[交互规则](interaction_rules.md)。角色 Action 栏同步显示共享只读 attack，运行页签可查看所选 / 待输入角色的 health 和出局原因；捕获和攻击不再列为未实现内核。
 
-Python 原生仿真阶段 1 已提供 uv 工程、严格导出加载、无规则核心内核与协议接口，默认验证含真实 Godot 对拍；行为树 / 交互规则与 PyTorch 适配按后续阶段推进，见 [Python 仿真](python_sim.md)。影响导出或仿真的功能必须在同一任务同步 pysim。
+Python 原生仿真阶段 1–2 已提供 uv 工程、严格导出加载、完整内核、行为树、none / capture / fps 规则与协议接口，默认验证含 120 份随机场景与 24 份定点场景的真实 Godot 对拍；PyTorch 适配按阶段 3 推进，见 [Python 仿真](python_sim.md)。影响导出或仿真的功能必须在同一任务同步 pysim。
 
 ## 文件工作流
 

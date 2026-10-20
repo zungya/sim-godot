@@ -18,9 +18,11 @@ func _init() -> void:
 	assert(image.save_png(source) == OK)
 	var cases: Array = []
 	for seed in args[1].to_int():
-		cases.append(_case(folder, source, seed, "random"))
+		cases.append(_case(folder, source, seed, "random", true))
 	for scenario in ["priority", "pick_race", "target_missing", "jump_blocked", "out_of_grid", "frames_timer", "vision_corners", "unpickable", "destroy_priority"]:
 		cases.append(_case(folder, source, 1000 + cases.size(), scenario))
+	for scenario in PysimPhaseTwoCases.FIXED:
+		cases.append(_case(folder, source, 10000 + cases.size(), scenario, true))
 	_write(folder.path_join("cases.json"), NodeCodec.write(cases))
 	_write(folder.path_join("schema.json"), NodeCodec.write(SceneExport.schema()))
 	var floats: Array = []
@@ -33,16 +35,21 @@ func _init() -> void:
 	_write(folder.path_join("floats.json"), NodeCodec.write(floats))
 	_write(folder.path_join("versions.json"), NodeCodec.write({"export": SceneExport.VERSION, "protocol": SimulationProtocol.VERSION, "units": Simulation.UNITS_PER_TICK}))
 	_write(folder.path_join("controls.json"), StrictJson.stringify({"text": JsonControlFixture.text(true), "slashes": ["\\v", "\\\\v", "\\\\\\v"]}) + "\n")
-	print("Generated %d random + 9 fixed pysim parity cases" % args[1].to_int())
+	_write(folder.path_join("behavior_oracles.json"), NodeCodec.write(PysimBehaviorOracles.cases()))
+	var templates := {}
+	for label: String in BehaviorTemplates.all(): templates[label] = BehaviorTreeData.ordered(BehaviorTemplates.all()[label], true)
+	_write(folder.path_join("templates.json"), NodeCodec.write(templates))
+	print("Generated %d random + %d fixed pysim parity cases" % [args[1].to_int(), 9 + PysimPhaseTwoCases.FIXED.size()])
 	quit()
 
-func _case(folder: String, source: String, seed: int, scenario: String) -> Dictionary:
+func _case(folder: String, source: String, seed: int, scenario: String, phase_two := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 1789
 	var project := folder.path_join("case-%d" % seed)
 	assert(DirAccess.make_dir_recursive_absolute(project) == OK)
 	var asset := ProjectStorage.import_asset(project, source)
 	assert(asset.ok)
+	if phase_two: return _save(project, PysimPhaseTwoCases.create(asset.relative_path, seed, scenario), seed, scenario, 2)
 	var side := rng.randi_range(8, 12)
 	var doc := SceneDocument.create("随机-%d 中文😀" % seed, asset.relative_path, Vector2i(160, 160), Vector2.ZERO, Vector2(80, 0), 80, 1, side, side)
 	doc.uid = "00000000-0000-4000-8000-%012x" % (seed + 1)
@@ -128,6 +135,9 @@ func _case(folder: String, source: String, seed: int, scenario: String) -> Dicti
 	var issues := tx.validate()
 	assert(issues.is_empty(), str(issues.map(func(issue: Diagnostic) -> String: return issue.code + ":" + issue.message)))
 	tx.commit().apply(doc)
+	return _save(project, doc, seed, scenario, 1)
+
+func _save(project: String, doc: SceneDocument, seed: int, scenario: String, phase: int) -> Dictionary:
 	var snapshot := SceneSnapshot.new()
 	snapshot.uid = doc.uid
 	snapshot.document = doc
@@ -136,7 +146,7 @@ func _case(folder: String, source: String, seed: int, scenario: String) -> Dicti
 	assert(loaded.manifest_ok and loaded.scenes[0].document != null)
 	var export_path := project.path_join("scene.simscene.json")
 	assert(SceneExport.save(loaded.scenes[0].document, export_path).is_empty())
-	return {"seed": seed, "scenario": scenario, "project": project, "export": export_path, "uid": doc.uid}
+	return {"seed": seed, "scenario": scenario, "project": project, "export": export_path, "uid": doc.uid, "phase": phase}
 
 func _fixed(tx: SceneTransaction, scenario: String, side: int) -> void:
 	for id in ["character", "character_2"]:

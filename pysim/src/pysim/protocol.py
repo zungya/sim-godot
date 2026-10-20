@@ -18,11 +18,6 @@ class Session:
     """Owns one CLI-style connection. receive() and advance() also allow host batching."""
     def __init__(self, scene: Scene):
         self._scene = scene.export()
-        if self._scene['rule']['type'] != 'none':
-            raise SceneError('STAGE_2_REQUIRED', 'rule.type', 'capture / fps 会话在阶段 2 支持')
-        for i, node in enumerate(self._scene['nodes']):
-            if node['type'] == 'character' and node['properties']['controller'] == 'behaviorTree':
-                raise SceneError('STAGE_2_REQUIRED', f'nodes[{i}].properties.controller', '行为树控制会话在阶段 2 支持')
         self.kernel = Kernel(self._scene)
         self.controlled = [id for id in self.kernel.actors if self.kernel.properties(id)['controller'] == 'formatInput']
         if not self.controlled:
@@ -104,6 +99,8 @@ class Session:
             for id in message['characters']:
                 if id not in self.kernel.actors:
                     return [error('unknown_character', '未知角色：' + id, {'character': id})]
+                if not self.kernel.exists(id):
+                    return [error('eliminated', '角色已出局：' + id, {'character': id})]
                 agents.append({'character': id, 'observation': observation.encode(self.kernel, id, self._agent_cursors[id])})
             return [{'type': 'observation', 'agents': agents}]
         return []
@@ -111,8 +108,10 @@ class Session:
     def advance(self) -> list[dict]:
         if not self.started or self.ended or self.closed or self.pending:
             return []
-        while not self.kernel.waiting:
+        while not self.kernel.waiting and not self.kernel.external_eliminated():
             self.kernel.advance_to(self.kernel.next_time())
+        if self.kernel.external_eliminated():
+            return [self._end('eliminated')]
         return [self._request()]
 
     def _start_episode(self):
@@ -157,10 +156,16 @@ class Session:
         self.pending.clear()
         return []
 
-    def _end(self):
+    def _end(self, reason='client'):
         self.ended = True
         self.pending.clear()
-        return {'type': 'ended', 'episode': self.episode, 'time': self.kernel.time, 'reason': 'client'}
+        result = {'type': 'ended', 'episode': self.episode, 'time': self.kernel.time, 'reason': reason}
+        if reason == 'eliminated':
+            result['world'] = {'events': observation.world_events(self.kernel, self._world_cursor)}
+            if self._world_state:
+                result['world']['state'] = observation.world_state(self.kernel)
+            self._world_cursor = len(self.kernel.world_events)
+        return result
 
     @staticmethod
     def _valid_message(message):

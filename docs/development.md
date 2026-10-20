@@ -96,7 +96,7 @@ CanvasWorkspace 与 NodeScriptPanel 静态常驻，2D / Script 仅互斥显示�
 
 VerifySuite 的断言失败或脚本 / 运行错误立即结束该套件；无进展与 runner 超时是额外的停止保险。runner 完成其他独立套件后返回非零，导入失败立即停止。即使 Godot 退出码为零，日志出现 SCRIPT ERROR / ERROR 也失败。
 
-SIM_FRONT_GODOT 指定可执行路径，默认查 PATH 的 godot 和 macOS 安装位置；SIM_FRONT_JOBS 控制 headless 并行数，SIM_FRONT_TIMEOUT 控制单套件最后的超时保险。
+SIM_FRONT_GODOT 指定可执行路径，默认查 PATH 的 godot 和 macOS 安装位置；SIM_FRONT_JOBS 控制 headless 并行数，SIM_FRONT_TIMEOUT 控制 Godot 单套件最后的超时保险（默认 120 秒），SIM_FRONT_PYSIM_TIMEOUT 单独控制 Python 测试与对拍（默认 600 秒）。
 
 ```sh
 SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
@@ -183,8 +183,8 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 ## Python 仿真开发与验证
 
-新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前阶段 1 暂拒绝行为树 / capture / fps 会话，后续阶段按计划补齐。
+新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；PyTorch 适配另按阶段 3 推进。
 
-使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 60，可增加；SIM_FRONT_TIMEOUT 可适应扩大后的单套件耗时。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 24 份定点场景与 112 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
 
 StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。

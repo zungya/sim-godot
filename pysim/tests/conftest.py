@@ -5,12 +5,14 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections import Counter
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PARITY_COUNT = int(os.environ.get('PYSIM_PARITY_CASES', '60'))
-if PARITY_COUNT < 60:
-    raise ValueError('PYSIM_PARITY_CASES must be at least 60')
+PARITY_COUNT = int(os.environ.get('PYSIM_PARITY_CASES', '120'))
+if PARITY_COUNT < 120:
+    raise ValueError('PYSIM_PARITY_CASES must be at least 120')
+PHASE_TWO_FIXED = ('mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
 
 
 @pytest.fixture(scope='session')
@@ -45,7 +47,8 @@ def generated(godot):
         assert 'SCRIPT ERROR' not in result.stderr and 'ERROR:' not in result.stderr, result.stderr
         folder = Path(directory)
         cases = json.loads((folder / 'cases.json').read_text())
-        assert len(cases) == PARITY_COUNT + 9
+        assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED)
+        assert {c['scenario'] for c in cases if c['phase'] == 2 and c['scenario'] != 'random'} == set(PHASE_TWO_FIXED)
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
         rows = [json.loads(p.read_text()) for p in result_folder.glob('case-*.json')]
@@ -54,7 +57,25 @@ def generated(godot):
             for key in ('errors', 'event_kinds', 'actions', 'action_failures', 'levels', 'quotas', 'controllers'):
                 result[key] = sorted({item for row in rows for item in row[key]})
             result['fractional_sessions'] = sum(row['fractional_time'] for row in rows)
-            result['complete'] = len(rows) == PARITY_COUNT + 9
+            random_rows = [row for row in rows if row['scenario'] == 'random']
+            result['random_rules'] = dict(sorted(Counter(row['rule'] for row in random_rows).items()))
+            result['random_behavior_sessions'] = sum(row['behavior_actors'] > 0 for row in random_rows)
+            result['random_behavior_actors'] = sum(row['behavior_actors'] for row in random_rows)
+            result['behavior_attacks'] = sum(row.get('behavior_attacks', 0) for row in rows)
+            for key in ('behavior_levels', 'route_modes', 'templates', 'tree_kinds'):
+                result[key] = sorted({item for row in rows for item in row.get(key, [])})
+            result['random_geometry_counts'] = {kind: sorted({row['geometry'][kind] for row in random_rows}) for kind in ('character', 'camera', 'object', 'terrain', 'jump')}
+            result['distinct_random_actor_layouts'] = len({json.dumps(row['actor_positions']) for row in random_rows})
+            result['complete'] = len(rows) == len(cases)
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
+                assert min(result['random_rules'].values()) >= PARITY_COUNT // 3
+                assert set(result['random_rules']) == {'none', 'capture', 'fps'}
+                assert result['random_behavior_sessions'] == PARITY_COUNT
+                assert result['behavior_attacks'] > 0
+                assert result['behavior_levels'] == ['global', 'local', 'map']
+                assert result['route_modes'] == ['loop', 'pingpong']
+                assert len(result['templates']) == 4 and len(result['tree_kinds']) == 17
+                assert all(len(counts) > 1 for counts in result['random_geometry_counts'].values())
+                assert result['distinct_random_actor_layouts'] == PARITY_COUNT
                 (artifacts / 'summary.json').write_text(json.dumps({**result, 'results': str(result_folder)}, ensure_ascii=False, indent=2) + '\n')

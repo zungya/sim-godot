@@ -52,9 +52,9 @@ def encode(kernel, id, since=0):
                 continue
             entry = {'id': target_id, 'faction': item['faction'], 'position': list(item['position']), 'facing': item['facing']}
             if item['position'] in visible:
-                seen['characters'].append({**entry, 'blocked': blocked(item)})
+                seen['characters'].append({**entry, **kernel.rule.character_fields(target_id, 'seen'), 'blocked': blocked(item)})
             if is_global:
-                globally['characters'].append({**entry, 'carried': kernel.carried(target_id), 'blocked': blocked(item)})
+                globally['characters'].append({**entry, 'carried': kernel.carried(target_id), **kernel.rule.character_fields(target_id, 'global'), 'blocked': blocked(item)})
         elif kind == 'object':
             entry = {'id': target_id, 'position': list(item['position'])}
             if is_global:
@@ -84,7 +84,7 @@ def encode(kernel, id, since=0):
         row = {'time': record['time'], 'kind': record['kind']}
         row.update(action_result(record) if record['kind'] == 'action' else {'source': record['source_id']})
         events.append(row)
-    own = {'id': id, 'faction': p['faction'], 'position': list(p['position']), 'facing': p['facing'], 'quota': p['quota'], 'carried': kernel.carried(id), 'last_action': action_result(kernel.last_action(id))}
+    own = {'id': id, 'faction': p['faction'], 'position': list(p['position']), 'facing': p['facing'], 'quota': p['quota'], **kernel.rule.character_fields(id, 'self'), 'carried': kernel.carried(id), 'last_action': action_result(kernel.last_action(id))}
     result = {'time': kernel.time, 'self': own, 'visible_cells': list(map(list, positions)), 'seen': seen}
     if is_global:
         result['global'] = globally
@@ -103,6 +103,8 @@ def world_events(kernel, since):
                 row['target'] = record['target']
             if 'cell' in record:
                 row['cell'] = list(record['cell'])
+        elif 'rule_fields' in record:
+            row.update(record['rule_fields'])
         else:
             if record['kind'] != 'timer':
                 row['actor'] = record['actor_id']
@@ -118,7 +120,7 @@ def world_state(kernel):
     for node in kernel.nodes.values():
         p, id = node['properties'], node['id']
         if node['type'] == 'character':
-            result['characters'].append({'id': id, 'exists': kernel.exists(id), 'position': list(p['position']), 'facing': p['facing'], 'carried': kernel.carried(id)})
+            result['characters'].append({'id': id, 'exists': kernel.exists(id), 'position': list(p['position']), 'facing': p['facing'], 'carried': kernel.carried(id), **kernel.rule.character_fields(id, 'world')})
         elif node['type'] == 'object':
             result['objects'].append({'id': id, 'exists': kernel.exists(id), 'position': list(p['position'])})
         elif node['type'] == 'camera':

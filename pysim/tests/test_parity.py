@@ -10,7 +10,7 @@ import struct
 import subprocess
 import time
 import pytest
-from conftest import ROOT, PARITY_COUNT
+from conftest import ROOT, PARITY_COUNT, PHASE_TWO_FIXED
 from pysim import EXPORT_VERSION, PROTOCOL_VERSION, UNITS_PER_TICK, Session, load_scene
 from pysim.json_text import dumps, loads
 from pysim.protocol import encode
@@ -103,6 +103,9 @@ def _choices(request, rng, forced=None):
 def test_cli_parity(godot, generated, index):
     folder, cases = generated
     case = cases[index]
+    if case['phase'] == 2:
+        _phase_two_parity(godot, folder, case)
+        return
     peer = Peer(godot, case)
     rng = random.Random(case['seed'])
     try:
@@ -186,6 +189,165 @@ def test_cli_parity(godot, generated, index):
         assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
     finally:
         peer.close()
+
+
+def _phase_two_choices(request, rng, scenario):
+    time = request['time']
+    fixed = {
+        'mutual_fps': {'character': 'attack', 'character_2': 'attack'},
+        'capture_many': {'character': 'right'},
+        'runner_into_catcher': {'character': 'right'},
+        'jump_capture': {'character': 'jump'},
+        'capture_priority': {'character': 'right', 'character_2': 'up'},
+        'capture_blocked': {'character': 'right'},
+        'equal_target': {'character': 'attack'},
+        'first_fatal': {'character': 'attack', 'character_2': 'attack', 'character_3': 'attack'},
+        'attack_missing': {'character': 'attack', 'character_3': 'attack'},
+    }
+    choices = {}
+    for agent in request['agents']:
+        id, own = agent['character'], agent['observation']['self']
+        enabled = [a['name'] for a in agent['observation']['actions'] if a['enabled']]
+        action = 'wait'
+        if scenario == 'random':
+            preferred = [name for name in enabled if name in ('pick', 'destroy', 'jump', 'attack')]
+            action = rng.choice(preferred if preferred and rng.random() < 0.6 else enabled)
+        elif time == 0 and scenario in fixed:
+            action = fixed[scenario].get(id, 'wait')
+        elif scenario in ('drop_pick', 'drop_destroy'):
+            action = {0: {'character': 'pick'}, 60: {'character_2': 'left'}, 120: {'character_2': 'pick'} if scenario == 'drop_pick' else {'character_3': 'destroy'}}.get(time, {}).get(id, 'wait')
+        elif scenario == 'locked_hidden':
+            action = 'attack' if id == 'character' and time == 0 else 'left' if id == 'character_2' and time < 24 else 'wait'
+        elif scenario == 'behavior_memory' and id == 'character':
+            action = 'down' if own['position'][1] < 7 else 'right' if own['position'][0] < 7 else 'wait'
+        assert action in enabled, (scenario, time, id, action, enabled)
+        choices[id] = action
+    return choices
+
+
+def _phase_two_parity(godot, folder, case):
+    peer = Peer(godot, case)
+    rng = random.Random(case['seed'])
+    try:
+        for line in ('{bad\n', '{"type":"unknown"}\n', '{"type":"start"}\n'):
+            assert peer.batch([line])[0]['type'] == 'error'
+        assert peer.send({'type': 'end'})[0]['code'] == 'not_started'
+        initial = peer.send({'type': 'start', 'world_state': case['seed'] % 2 == 0})[0]
+        request = initial
+        assert peer.send({'type': 'actions', 'actions': {}})[0]['code'] == 'missing_actions'
+        assert peer.send({'type': 'actions', 'actions': {'unknown': 'wait'}})[0]['code'] == 'unknown_character'
+        invalid = {a['character']: 'wait' for a in request['agents']}
+        invalid[request['agents'][0]['character']] = 'unknown_action'
+        assert peer.send({'type': 'actions', 'actions': invalid})[0]['code'] == 'invalid_action'
+        for episode in range(2):
+            for step in range(50 if episode == 0 else 20):
+                alive = [id for id in peer.session.kernel.actors if peer.session.kernel.exists(id)]
+                if step % 5 == 0:
+                    assert peer.send({'type': 'observe', 'characters': alive})[0]['type'] == 'observation'
+                    dead = [id for id in peer.session.kernel.actors if not peer.session.kernel.exists(id)]
+                    if dead:
+                        assert peer.send({'type': 'observe', 'characters': dead[:1]})[0]['code'] == 'eliminated'
+                choices = _phase_two_choices(request, rng, case['scenario'])
+                if step == 5:
+                    reply = peer.batch([encode({'type': 'actions', 'actions': choices}), encode({'type': 'observe', 'characters': []})])
+                    assert reply[0]['code'] == 'not_waiting'
+                    request = reply[1]
+                else:
+                    request = peer.send({'type': 'actions', 'actions': choices})[0]
+                if request['type'] == 'ended':
+                    assert request['reason'] == 'eliminated' and any(row['kind'] == 'eliminated' for row in request['world']['events'])
+                    break
+                assert request['agents']
+            if request['type'] != 'ended':
+                assert peer.send({'type': 'end'})[0]['reason'] == 'client'
+            assert peer.send({'type': 'observe', 'characters': []})[0]['code'] == 'episode_ended'
+            if episode == 0:
+                request = peer.send({'type': 'reset'})[0]
+                assert {**request, 'episode': 1} == initial
+        peer.send({'type': 'close'})
+        messages = [json.loads(row['server_godot']) for row in peer.records if 'server_godot' in row]
+        events = [event for message in messages if 'world' in message for event in message['world']['events']]
+        _check_phase_two_fixed(case['scenario'], messages, events)
+        scene = peer.session.hello()['scene']
+        actors = [n['properties'] for n in scene['nodes'] if n['type'] == 'character']
+        trees = {n['id']: n['properties']['root'] for n in scene['nodes'] if n['type'] == 'behaviorTree'}
+        templates = json.loads((folder / 'templates.json').read_text())
+        automatic = {n['id'] for n in scene['nodes'] if n['type'] == 'character' and n['properties']['controller'] == 'behaviorTree'}
+        used_trees = [trees[p['behavior']] for p in actors if p['controller'] == 'behaviorTree']
+        metrics = {'seed': case['seed'], 'scenario': case['scenario'], 'messages': len(messages), 'episodes': peer.session.episode, 'matched': True,
+                   'errors': sorted({m['code'] for m in messages if m['type'] == 'error'}),
+                   'event_kinds': sorted({e['kind'] for e in events}), 'actions': sorted({e['action'] for e in events if e['kind'] == 'action'}),
+                   'action_failures': sorted({e['reason'] for e in events if e['kind'] == 'action' and not e['success']}),
+                   'levels': sorted({p['observation_level'] for p in actors}), 'quotas': sorted({p['quota'] for p in actors}),
+                   'controllers': sorted({p['controller'] for p in actors}), 'fractional_time': any(m.get('time', 0) % 60 for m in messages),
+                   'rule': scene['rule']['type'], 'behavior_actors': sum(p['controller'] == 'behaviorTree' for p in actors),
+                   'behavior_levels': sorted({p['observation_level'] for p in actors if p['controller'] == 'behaviorTree'}),
+                   'route_modes': sorted({p['route_mode'] for p in actors if p['controller'] == 'behaviorTree'}),
+                   'templates': sorted(label for label, root in templates.items() if root in used_trees),
+                   'tree_kinds': sorted({kind for root in used_trees for kind in _tree_kinds(root)}),
+                   'behavior_attacks': sum(e['kind'] == 'action' and e['actor'] in automatic and e['action'] == 'attack' for e in events),
+                   'geometry': {kind: sum(n['type'] == kind for n in scene['nodes']) for kind in ('character', 'camera', 'object', 'terrain', 'jump')},
+                   'actor_positions': [p['position'] for p in actors]}
+        result = ROOT / '.godot/pysim-parity/results' / folder.name
+        result.mkdir(parents=True, exist_ok=True)
+        (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
+        assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
+    finally:
+        peer.close()
+
+
+def _tree_kinds(root):
+    yield root['type']
+    for child in root.get('children', []):
+        yield from _tree_kinds(child)
+
+
+def _check_phase_two_fixed(scenario, messages, events):
+    first = [e for e in events if e['time'] <= 60]
+    eliminated = [e for e in first if e['kind'] == 'eliminated']
+    if scenario == 'mutual_fps':
+        assert [m['time'] for m in messages if m['type'] == 'ended'] == [60, 60]
+        assert [e['actor'] for e in eliminated[:2]] == ['character', 'character_2']
+    elif scenario == 'capture_many':
+        assert [e['actor'] for e in eliminated[:2]] == ['character_2', 'character_3']
+        assert not any(e['kind'] == 'action' and e['actor'] in ('character_2', 'character_3') for e in first)
+    elif scenario == 'runner_into_catcher':
+        ended = next(m for m in messages if m['type'] == 'ended')
+        assert ended['time'] == 60 and ended['reason'] == 'eliminated'
+        assert [e['kind'] for e in ended['world']['events']] == ['action', 'eliminated', 'action']
+    elif scenario in ('drop_pick', 'drop_destroy'):
+        assert any(e['kind'] == 'drop' and e['source'] == 'object' for e in events)
+        assert sum(e['kind'] == 'notice' and e['message'] == '重拾触发😀' for e in events) >= 4
+        assert any(e['kind'] == 'exit' and e['actor'] == 'character' for e in events)
+    elif scenario == 'auto_fraction':
+        assert [m['time'] for m in messages if m['type'] == 'ended'] == [12, 12]
+        assert not any(e['kind'] == 'action' and e['actor'] == 'character' for e in events)
+    elif scenario == 'locked_hidden':
+        views = [a['observation'] for m in messages if m['type'] == 'observation' for a in m['agents'] if a['character'] == 'character' and 24 <= a['observation']['time'] < 120]
+        assert any(not any(e['id'] == 'character_2' for e in v['seen']['characters']) and any(e['id'] == 'character_2' for e in v['global']['characters']) for v in views)
+        assert any(e['kind'] == 'action' and e['action'] == 'attack' and e['actor'] == 'character' and e['time'] == 120 and e['success'] for e in events)
+    elif scenario == 'attack_missing':
+        assert any(e['kind'] == 'action' and e['action'] == 'attack' and e.get('reason') == 'target_missing' and e['time'] == 120 for e in events)
+    elif scenario == 'jump_capture':
+        assert any(e['kind'] == 'eliminated' and e['actor'] == 'character_2' and e['time'] == 20 for e in events)
+        assert any(e.get('reason') == 'destination_blocked' for e in events)
+    elif scenario == 'equal_target':
+        assert all(e['target'] == 'character_2' for e in events if e['kind'] == 'action' and e['action'] == 'attack')
+    elif scenario == 'first_fatal':
+        assert all(e['by'] == 'character_3' for e in eliminated if e['actor'] == 'character')
+    elif scenario == 'capture_priority':
+        assert not eliminated
+        assert [e['actor'] for e in first if e['kind'] == 'action'][:2] == ['character_2', 'character']
+    elif scenario == 'capture_blocked':
+        assert eliminated and any(e.get('reason') == 'blocked' for e in first)
+    elif scenario == 'behavior_patrol':
+        assert {'up', 'down', 'left', 'right', 'wait'} <= {e['action'] for e in events if e['kind'] == 'action' and e['actor'] == 'character_2'}
+
+
+@pytest.mark.parametrize('scenario', PHASE_TWO_FIXED)
+def test_phase_two_fixed(godot, generated, scenario):
+    case = next(c for c in generated[1] if c['scenario'] == scenario)
+    _phase_two_parity(godot, generated[0], case)
 
 
 def test_close_before_start(godot, generated):

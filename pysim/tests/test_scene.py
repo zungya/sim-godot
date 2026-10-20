@@ -222,7 +222,7 @@ def test_behavior_tree_structure_even_when_unused(scene, root, code, path):
     reject(scene, code, 'nodes[1].properties.root' + path)
 
 
-def test_tree_depth_count_route_bounds_and_stage_guards(scene):
+def test_tree_depth_count_route_bounds_and_behavior_session(scene):
     tree = {'type': 'patrol'}
     for _ in range(16):
         tree = {'type': 'invert', 'children': [tree]}
@@ -233,23 +233,21 @@ def test_tree_depth_count_route_bounds_and_stage_guards(scene):
     with pytest.raises(SceneError, match='200'):
         Scene(scene)
     scene['nodes'][1]['properties']['root'] = {'type': 'act', 'action': 'attack'}
-    assert Session(Scene(scene))  # An unused tree may mention stage-2 actions.
+    assert Session(Scene(scene))
     scene['nodes'][0]['properties']['controller'] = 'behaviorTree'
     scene['nodes'][0]['properties']['behavior'] = 'behaviorTree'
-    with pytest.raises(SceneError, match='阶段 2'):
-        Session(Scene(scene))
+    scene['nodes'].append(node('character', 'external', name='external', position=[1, 0], action_priority=2, controller='formatInput'))
+    assert Session(Scene(scene)).start()[0]['agents'][0]['character'] == 'external'
     scene = example()
     scene['nodes'][0]['properties']['route'] = [{'cell': [2, 0], 'wait': 0}]
     reject(scene, 'CELL_RANGE', 'nodes[0].properties.route[0].cell')
 
 
 @pytest.mark.parametrize('rule', [{'type': 'capture', 'catcher': 'blue'}, {'type': 'fps', 'health': 100, 'attack_quota': 1, 'attack_damage': 2}])
-def test_rule_load_but_session_is_explicitly_stage_2(scene, rule):
+def test_rule_load_and_session(scene, rule):
     scene['rule'] = rule
     loaded = Scene(scene)
-    with pytest.raises(SceneError) as issue:
-        Session(loaded)
-    assert issue.value.code == 'STAGE_2_REQUIRED' and issue.value.path == 'rule.type'
+    assert Session(loaded).start()[0]['type'] == 'request'
 
 
 def test_no_external_character_and_invalid_rule(scene):
