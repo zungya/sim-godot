@@ -20,7 +20,7 @@
 | run-polish：运行相关的三项小整理 | [Claude Code 验收单](2026-10-16/012-run-polish-review.md)（[计划](2026-10-16/010-run-polish-plan.md)） | 验收通过，任务完成 |
 | behavior-tree：行为树、观测等级与巡逻路线 | [阶段 3 验收单](2026-10-16/023-behavior-tree-phase-3-review.md)（[阶段 2 验收单](2026-10-16/019-behavior-tree-phase-2-review.md)、[阶段 1 复审](2026-10-16/017-behavior-tree-phase-1-review.md)、[计划](2026-10-16/013-behavior-tree-plan.md)、[增补](2026-10-16/021-behavior-tree-phase-3-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
 | interaction-rules：交互规则插件（追逃碰撞抓捕与 fps） | [阶段 2 验收单](2026-10-20/001-interaction-rules-phase-2-review.md)（[阶段 1 验收单](2026-10-19/003-interaction-rules-phase-1-review.md)、[计划](2026-10-19/001-interaction-rules-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
-| python-sim：Python 原生仿真（pysim） | [阶段 2 执行汇报](2026-10-20/007-python-sim-phase-2-execution.md)（[阶段 1 复审](2026-10-20/006-python-sim-phase-1-review.md)、[返工汇报](2026-10-20/005-python-sim-phase-1-rework.md)、[计划](2026-10-20/002-python-sim-plan.md)） | 阶段 1 验收通过；阶段 2 实现完成，待 Claude Code 验收 |
+| python-sim：Python 原生仿真（pysim） | [阶段 2 返工计划](2026-10-20/008-python-sim-phase-2-rework-plan.md)（[阶段 2 执行汇报](2026-10-20/007-python-sim-phase-2-execution.md)、[阶段 1 复审](2026-10-20/006-python-sim-phase-1-review.md)、[计划](2026-10-20/002-python-sim-plan.md)） | 阶段 1 通过；阶段 2 实现与 Godot 一致，验收要求补对拍覆盖 R7–R9，待 Codex 修复 |
 
 ## 历史任务：refactor
 
@@ -53,4 +53,4 @@
 | [2026-10-15](2026-10-15/) | object-placement 阶段 1–3 的执行、返工与验收；event-layer 计划、执行与验收；object-signals 计划、执行与验收；character 计划与阶段 1–2 的执行、验收；simulation 计划 |
 | [2026-10-16](2026-10-16/) | simulation 阶段 1–2 的执行与验收；sim-interface 计划与阶段 3a–3b 的执行、验收；run-polish 计划、执行与验收；behavior-tree 计划、阶段 1 执行 / 返工 / 验收，阶段 2 执行、验收与文档修正，阶段 3 计划增补、执行与验收 |
 | [2026-10-19](2026-10-19/) | interaction-rules 计划、阶段 1 执行与验收、阶段 2 执行 |
-| [2026-10-20](2026-10-20/) | interaction-rules 阶段 2 验收；python-sim 计划、阶段 1 执行 / 返工 / 复审与阶段 2 执行 |
+| [2026-10-20](2026-10-20/) | interaction-rules 阶段 2 验收；python-sim 计划、阶段 1 执行 / 返工 / 复审、阶段 2 执行与返工计划 |
