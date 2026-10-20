@@ -195,3 +195,9 @@ RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；Cell
 InteractionRules 登记可信的 NoneRule / CaptureRule / FpsRule 模块，由各模块提供 id、中文名称、地图 PropertySpec 和规则动作名。NodeTypes 取登记的 Map 属性，PropertySpec.rule 用于 Inspector 隐藏专属分组和 schema；SceneExport 在 grid 后输出 rule，只含所选设置。新增规则只添加模块并登记，不加载用户脚本，不修改已有规则或内核主流程。
 
 InteractionRule 固定钩子包括 setup、actions、complete_action、after_action、after_time、character_fields；Simulation 合并可用动作并在固定时序调用，规则不接管调度。fps health 与第一次致零攻击者只在规则实例中，每次 reset 重建。Simulation.eliminate 统一处理移除、取消动作、掉落与检测；record_rule_event 将有序规则字段投影到 world.events，同时产生 Output 日志。capture 在移动完成后立即判定并检测，fps 时刻末统一出局后检测。协议 request_due 在最终时刻检查 external_eliminated，ended 携带未发送世界事件与可选 state；编辑器先排出终局日志、发送消息，再恢复编辑态。MapScene 的标记、视野与路线都排除已出局者。没有 formatInput 的编辑器运行不自动结束。完整契约见[交互规则](interaction_rules.md)。
+
+## Python 原生仿真
+
+根目录 pysim/ 是 uv 管理的独立 Python 包，不依赖 Godot 运行时；.gdignore 将虚拟环境与缓存排除在资源扫描之外。scene 在加载边界完整校验导出，之后 kernel / cells / observation 只读有效数据；protocol 管理回合与游标，公开 Session、字典 / JSON 行接口和 receive / advance 宿主边界。schema.json 是 dump_schema.gd 的受测副本，float 编码复现 Godot Grisu2。当前阶段 1 的行为树角色和 capture / fps 会话明确拒绝，未引用的树仍完整校验。
+
+Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出，Python 测试启动 run_sim.gd 比较全部服务端消息字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。

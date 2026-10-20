@@ -49,7 +49,7 @@ func _init() -> void:
 	if result != OK:
 		_fail("无法监听 127.0.0.1:%d（%s）。" % [port, error_string(result)])
 		return
-	print(JSON.stringify({"type": "ready", "host": "127.0.0.1", "port": port, "scene": scene.uid}, "", false))
+	print(StrictJson.stringify({"type": "ready", "host": "127.0.0.1", "port": port, "scene": scene.uid}))
 
 func _process(_delta: float) -> bool:
 	if _server == null: return false

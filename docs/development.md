@@ -180,3 +180,11 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 内核在动作后与时刻末各提供一个钩子，规则通过 available_actions 统一提供动作，行为树与协议不复制规则动作名单。使用 eliminate 执行共同出局流程，capture 立即检测，fps 批量完成后统一检测；record_rule_event 复制有序字段供 world.events 与日志使用，角色事件仍只含 action / enter / exit。停止和 reset 不把规则状态写回文档。编辑器自动结束前先 flush 日志并发送终局事件，服务端排空后断开。
 
 局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。interaction_rules_phase_2_ui 覆盖共享只读 attack、Map 修改 / 切规则 / 撤销实时同步、标准动作保存隔离、所选 / 待输入角色的 health、击倒 / 抓捕原因、重开 / 外部 reset、大小窗口与原生 health 文本像素。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v3 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。
+
+## Python 仿真开发与验证
+
+新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前阶段 1 暂拒绝行为树 / capture / fps 会话，后续阶段按计划补齐。
+
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 60，可增加；SIM_FRONT_TIMEOUT 可适应扩大后的单套件耗时。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+
+StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。

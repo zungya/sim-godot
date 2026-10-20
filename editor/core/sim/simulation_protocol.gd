@@ -32,7 +32,7 @@ func hello() -> Dictionary:
 		"scene": _scene.duplicate(true), "controlled": Array(controlled)}
 
 static func encode(message: Dictionary) -> String:
-	return JSON.stringify(message, "", false, true) + "\n"
+	return StrictJson.stringify(message) + "\n"
 
 static func error(code: String, message: String, fields: Dictionary = {}) -> Dictionary:
 	var result := {"type": "error", "code": code, "message": message}

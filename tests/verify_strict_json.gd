@@ -1,6 +1,11 @@
 extends VerifySuite
 
 func _init() -> void:
+	var controls := JsonControlFixture.text(true)
+	var encoded := StrictJson.stringify({controls: [controls, "\\v", "\\\\v"]})
+	var decoded := StrictJson.parse(encoded)
+	check(decoded.ok and decoded.value.keys() == [controls] and decoded.value[controls] == [controls, "\\v", "\\\\v"], "Every control, literal backslash-v, Unicode and dictionary keys use standard reversible escapes")
+	check(encoded.contains("\\u0001") and encoded.contains("\\u000b") and encoded.contains("\\u001f") and encoded.contains("\\b") and encoded.contains("\\f") and encoded.contains("\\n") and encoded.contains("\\r") and encoded.contains("\\t"), "Control escaping uses short standard escapes and lowercase unicode escapes")
 	var chinese := RegEx.create_from_string("[一-鿿]")
 	for source in ["null", "true", "false", "0", "-0", "42", "-42", "1.25", "2e3", "-1E-2", "[]", "{}", "[1, true, null]", "\"中文😀\"", "\"\\uD83D\\uDE00\"", "\"\\\"\\\\\\/\\b\\f\\n\\r\\t\""]:
 		check(StrictJson.parse(source).ok, "Accept standard JSON: " + source)

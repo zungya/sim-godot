@@ -250,6 +250,9 @@ func _write(path: String, text: String) -> void:
 	file.close()
 
 func _run() -> void:
+	var control_doc := JsonControlFixture.document()
+	var controls := StrictJson.parse(SceneExport.text(control_doc))
+	check(controls.ok and controls.value == SceneExport.encode(control_doc), "Export containing every representable single-line control strictly round-trips")
 	var folder := temp_dir("export_project")
 	var source := temp_dir("export_source").path_join("image.png")
 	var image := Image.create(32, 24, false, Image.FORMAT_RGB8)

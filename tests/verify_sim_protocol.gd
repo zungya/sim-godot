@@ -256,6 +256,15 @@ func _same_turn_send() -> void:
 	server.stop()
 
 func _run() -> void:
+	var control_protocol := SimulationProtocol.new(SceneExport.encode(JsonControlFixture.document()))
+	var control_messages: Array[Dictionary] = [control_protocol.hello()]
+	control_messages.append_array(control_protocol.receive('{"type":"start","world_state":true}'))
+	control_protocol.receive('{"type":"actions","actions":{"character":"wait"}}')
+	control_messages.append_array(control_protocol.advance())
+	check(control_messages.back().world.events.any(func(event: Dictionary) -> bool: return event.kind == "notice" and event.message == JsonControlFixture.text()), "Control-bearing notice reaches real protocol world events")
+	for message in control_messages:
+		var decoded := StrictJson.parse(SimulationProtocol.encode(message))
+		check(decoded.ok and decoded.value == message, "Protocol hello / request with controls parses without splitting or invalid escapes")
 	await _same_turn_send()
 	await _before_start()
 	await _errors()

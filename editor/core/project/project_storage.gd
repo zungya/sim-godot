@@ -137,7 +137,7 @@ static func save_project(root: String, scenes: Array[SceneSnapshot], current_sce
 	if temporary.is_empty():
 		result.diagnostics.append(_diagnostic("UNSAFE_PATH", "临时清单路径不安全。", root))
 		return result
-	var manifest_bytes := (JSON.stringify(manifest, "\t", false, true) + "\n").to_utf8_buffer()
+	var manifest_bytes := (StrictJson.stringify(manifest, "\t") + "\n").to_utf8_buffer()
 	var message := _write(temporary, manifest_bytes)
 	if not message.is_empty():
 		result.diagnostics.append(_diagnostic("WRITE_MANIFEST", message, temporary))

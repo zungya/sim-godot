@@ -1,0 +1,1052 @@
+{
+	"format": "sim-schema",
+	"node_version": 7,
+	"export_version": 6,
+	"fixed_nodes": [
+		{
+			"id": "map",
+			"type": "Map",
+			"parent": ""
+		},
+		{
+			"id": "image",
+			"type": "Basemap",
+			"parent": "map"
+		},
+		{
+			"id": "grid",
+			"type": "Grid",
+			"parent": "map"
+		},
+		{
+			"id": "entity",
+			"type": "Layer",
+			"parent": "map"
+		},
+		{
+			"id": "staticEntity",
+			"type": "Layer",
+			"parent": "entity"
+		},
+		{
+			"id": "dynamicEntity",
+			"type": "Layer",
+			"parent": "entity"
+		},
+		{
+			"id": "semantic",
+			"type": "Layer",
+			"parent": "map"
+		},
+		{
+			"id": "trigger",
+			"type": "LogicLayer",
+			"parent": "map"
+		},
+		{
+			"id": "event",
+			"type": "LogicLayer",
+			"parent": "map"
+		},
+		{
+			"id": "signal",
+			"type": "LogicLayer",
+			"parent": "map"
+		},
+		{
+			"id": "behavior",
+			"type": "LogicLayer",
+			"parent": "map"
+		}
+	],
+	"types": {
+		"Map": {
+			"parent": "",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "Map",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "interaction_rule",
+					"kind": "enum",
+					"default": "none",
+					"sim": true,
+					"options": [
+						"none",
+						"capture",
+						"fps"
+					]
+				},
+				{
+					"name": "capture_catcher",
+					"kind": "enum",
+					"default": "red",
+					"sim": true,
+					"options": [
+						"red",
+						"blue"
+					],
+					"rule": "capture"
+				},
+				{
+					"name": "fps_health",
+					"kind": "int",
+					"default": 4,
+					"sim": true,
+					"min": 1,
+					"max": 100,
+					"rule": "fps"
+				},
+				{
+					"name": "fps_attack_quota",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 100,
+					"rule": "fps"
+				},
+				{
+					"name": "fps_attack_damage",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 100,
+					"rule": "fps"
+				}
+			]
+		},
+		"Basemap": {
+			"parent": "",
+			"properties": [
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "path",
+					"kind": "asset_path",
+					"default": "assets/0000000000000000000000000000000000000000000000000000000000000000.png",
+					"sim": false
+				},
+				{
+					"name": "size",
+					"kind": "size",
+					"default": [1, 1],
+					"sim": false
+				},
+				{
+					"name": "offset",
+					"kind": "vec2",
+					"default": [0.0, 0.0],
+					"sim": false
+				},
+				{
+					"name": "measure_start",
+					"kind": "vec2",
+					"default": [0.0, 0.0],
+					"sim": false,
+					"min": 0.0,
+					"max": 1e+15
+				},
+				{
+					"name": "measure_end",
+					"kind": "vec2",
+					"default": [1.0, 1.0],
+					"sim": false,
+					"min": 0.0,
+					"max": 1e+15
+				},
+				{
+					"name": "real_length_m",
+					"kind": "float",
+					"default": 1.0,
+					"sim": false,
+					"min": 0.0,
+					"max": 1e+15,
+					"exclusive_min": true
+				}
+			]
+		},
+		"Grid": {
+			"parent": "",
+			"properties": [
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "columns",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 10000
+				},
+				{
+					"name": "rows",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 10000
+				},
+				{
+					"name": "cell_m",
+					"kind": "float",
+					"default": 1.0,
+					"sim": true,
+					"min": 0.0,
+					"max": 1e+15,
+					"exclusive_min": true
+				}
+			]
+		},
+		"Layer": {
+			"parent": "",
+			"properties": [
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				}
+			]
+		},
+		"LogicLayer": {
+			"parent": "",
+			"properties": []
+		},
+		"behaviorTree": {
+			"parent": "behavior",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "behaviorTree",
+					"sim": true
+				},
+				{
+					"name": "root",
+					"kind": "behavior_tree",
+					"default": {
+						"type": "selector",
+						"children": [
+							{
+								"type": "sequence",
+								"children": [
+									{
+										"type": "see_enemy",
+										"max_distance": 0
+									},
+									{
+										"type": "chase"
+									}
+								]
+							},
+							{
+								"type": "sequence",
+								"children": [
+									{
+										"type": "has_memory",
+										"key": "last_enemy"
+									},
+									{
+										"type": "move_to",
+										"target": "last_enemy"
+									},
+									{
+										"type": "forget",
+										"key": "last_enemy"
+									}
+								]
+							},
+							{
+								"type": "patrol"
+							}
+						]
+					},
+					"sim": true
+				}
+			]
+		},
+		"terrain": {
+			"parent": "staticEntity",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "terrain",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "kind",
+					"kind": "enum",
+					"default": "",
+					"sim": true,
+					"options": [
+						"",
+						"ground_preset",
+						"floor_preset",
+						"wall_preset",
+						"entrance_preset"
+					]
+				},
+				{
+					"name": "cells",
+					"kind": "cells",
+					"default": [],
+					"sim": true
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 1.0,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0,
+					"requires": "kind"
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [1.0, 1.0, 1.0],
+					"sim": false,
+					"requires": "kind"
+				},
+				{
+					"name": "collision_layer",
+					"kind": "bitmask32",
+					"default": 1,
+					"sim": true,
+					"requires": "kind"
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true,
+					"requires": "kind"
+				},
+				{
+					"name": "independent_occupy",
+					"kind": "bool",
+					"default": true,
+					"sim": true,
+					"requires": "kind"
+				},
+				{
+					"name": "pass_event",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"passEvent"
+					],
+					"requires": "kind"
+				},
+				{
+					"name": "can_be_destroyed",
+					"kind": "bool",
+					"default": false,
+					"sim": true,
+					"requires": "kind"
+				},
+				{
+					"name": "destroy_quota_cost",
+					"kind": "int",
+					"default": 5,
+					"sim": true,
+					"min": 1,
+					"max": 100,
+					"requires": "kind"
+				},
+				{
+					"name": "destroy_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					],
+					"requires": "kind"
+				}
+			]
+		},
+		"object": {
+			"parent": "staticEntity",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "object",
+					"sim": true
+				},
+				{
+					"name": "position",
+					"kind": "cell",
+					"default": [0, 0],
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 1.0,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [0.95, 0.75, 0.25],
+					"sim": false
+				},
+				{
+					"name": "collision_layer",
+					"kind": "bitmask32",
+					"default": 2,
+					"sim": true
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true
+				},
+				{
+					"name": "can_be_destroyed",
+					"kind": "bool",
+					"default": false,
+					"sim": true
+				},
+				{
+					"name": "destroy_quota_cost",
+					"kind": "int",
+					"default": 5,
+					"sim": true,
+					"min": 1,
+					"max": 100
+				},
+				{
+					"name": "destroy_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				},
+				{
+					"name": "can_be_picked",
+					"kind": "bool",
+					"default": true,
+					"sim": true
+				},
+				{
+					"name": "pickup_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				},
+				{
+					"name": "custom_properties",
+					"kind": "key_values",
+					"default": [],
+					"sim": true
+				}
+			]
+		},
+		"character": {
+			"parent": "dynamicEntity",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "character",
+					"sim": true
+				},
+				{
+					"name": "position",
+					"kind": "cell",
+					"default": [0, 0],
+					"sim": true
+				},
+				{
+					"name": "faction",
+					"kind": "enum",
+					"default": "red",
+					"sim": true,
+					"options": [
+						"red",
+						"blue"
+					]
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 1.0,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [0.9, 0.3, 0.3],
+					"sim": false
+				},
+				{
+					"name": "collision_layer",
+					"kind": "bitmask32",
+					"default": 2,
+					"sim": true
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true
+				},
+				{
+					"name": "independent_occupy",
+					"kind": "bool",
+					"default": true,
+					"sim": true
+				},
+				{
+					"name": "facing",
+					"kind": "enum",
+					"default": "up",
+					"sim": true,
+					"options": [
+						"up",
+						"down",
+						"left",
+						"right"
+					]
+				},
+				{
+					"name": "vision_range",
+					"kind": "int",
+					"default": 5,
+					"sim": true,
+					"min": 1,
+					"max": 30
+				},
+				{
+					"name": "vision_angle",
+					"kind": "int",
+					"default": 90,
+					"sim": true,
+					"min": 1,
+					"max": 360
+				},
+				{
+					"name": "awareness_range",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 0,
+					"max": 5
+				},
+				{
+					"name": "observation_level",
+					"kind": "enum",
+					"default": "local",
+					"sim": true,
+					"options": [
+						"local",
+						"map",
+						"global"
+					]
+				},
+				{
+					"name": "action_priority",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 10,
+					"unique": true
+				},
+				{
+					"name": "actions",
+					"kind": "action_list",
+					"default": [
+						{
+							"name": "up",
+							"quota": 1
+						},
+						{
+							"name": "down",
+							"quota": 1
+						},
+						{
+							"name": "left",
+							"quota": 1
+						},
+						{
+							"name": "right",
+							"quota": 1
+						},
+						{
+							"name": "wait",
+							"quota": 1
+						}
+					],
+					"sim": true
+				},
+				{
+					"name": "quota",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 5
+				},
+				{
+					"name": "controller",
+					"kind": "enum",
+					"default": "directInput",
+					"sim": true,
+					"options": [
+						"directInput",
+						"formatInput",
+						"behaviorTree"
+					]
+				},
+				{
+					"name": "behavior",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"behaviorTree"
+					]
+				},
+				{
+					"name": "route",
+					"kind": "route",
+					"default": [],
+					"sim": true
+				},
+				{
+					"name": "route_mode",
+					"kind": "enum",
+					"default": "loop",
+					"sim": true,
+					"options": [
+						"loop",
+						"pingpong"
+					]
+				}
+			],
+			"max_count": 10
+		},
+		"camera": {
+			"parent": "dynamicEntity",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "camera",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "position",
+					"kind": "cell",
+					"default": [0, 0],
+					"sim": true
+				},
+				{
+					"name": "faction",
+					"kind": "enum",
+					"default": "blue",
+					"sim": true,
+					"options": [
+						"red",
+						"blue"
+					]
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 1.0,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [0.3, 0.75, 1.0],
+					"sim": false
+				},
+				{
+					"name": "collision_layer",
+					"kind": "bitmask32",
+					"default": 4,
+					"sim": true
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true
+				},
+				{
+					"name": "independent_occupy",
+					"kind": "bool",
+					"default": true,
+					"sim": true
+				},
+				{
+					"name": "can_be_destroyed",
+					"kind": "bool",
+					"default": false,
+					"sim": true
+				},
+				{
+					"name": "destroy_quota_cost",
+					"kind": "int",
+					"default": 5,
+					"sim": true,
+					"min": 1,
+					"max": 100
+				},
+				{
+					"name": "destroy_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				},
+				{
+					"name": "detection_action",
+					"kind": "cell_frames",
+					"default": [
+						{
+							"ticks": 1,
+							"cells": []
+						}
+					],
+					"sim": true
+				},
+				{
+					"name": "enemy_enter_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				},
+				{
+					"name": "enemy_exit_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				}
+			]
+		},
+		"area": {
+			"parent": "semantic",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "area",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "cells",
+					"kind": "cells",
+					"default": [],
+					"sim": true
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 0.5,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [0.35, 0.8, 0.45],
+					"sim": false
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true
+				}
+			]
+		},
+		"jump": {
+			"parent": "semantic",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "jump",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "start",
+					"kind": "cell",
+					"default": [0, 0],
+					"sim": true
+				},
+				{
+					"name": "end",
+					"kind": "cell",
+					"default": [0, 0],
+					"sim": true
+				},
+				{
+					"name": "quota_cost",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 100
+				}
+			]
+		},
+		"timer": {
+			"parent": "trigger",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "timer",
+					"sim": true
+				},
+				{
+					"name": "interval",
+					"kind": "int",
+					"default": 1,
+					"sim": true,
+					"min": 1,
+					"max": 2147483647
+				},
+				{
+					"name": "events",
+					"kind": "node_refs",
+					"default": [],
+					"sim": true,
+					"targets": [
+						"passEvent",
+						"signalEvent"
+					]
+				}
+			]
+		},
+		"detection": {
+			"parent": "semantic",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "detection",
+					"sim": true
+				},
+				{
+					"name": "visible",
+					"kind": "bool",
+					"default": true,
+					"sim": false
+				},
+				{
+					"name": "cells",
+					"kind": "cells",
+					"default": [],
+					"sim": true
+				},
+				{
+					"name": "faction",
+					"kind": "enum",
+					"default": "blue",
+					"sim": true,
+					"options": [
+						"red",
+						"blue"
+					]
+				},
+				{
+					"name": "opacity",
+					"kind": "float",
+					"default": 0.5,
+					"sim": false,
+					"min": 0.0,
+					"max": 1.0
+				},
+				{
+					"name": "color",
+					"kind": "color",
+					"default": [1.0, 0.55, 0.2],
+					"sim": false
+				},
+				{
+					"name": "collision_mask",
+					"kind": "bitmask32",
+					"default": 0,
+					"sim": true
+				},
+				{
+					"name": "enemy_enter_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				},
+				{
+					"name": "enemy_exit_event_trigger",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"targets": [
+						"eventTrigger"
+					]
+				}
+			]
+		},
+		"eventTrigger": {
+			"parent": "trigger",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "eventTrigger",
+					"sim": true
+				},
+				{
+					"name": "events",
+					"kind": "node_refs",
+					"default": [],
+					"sim": true,
+					"targets": [
+						"passEvent",
+						"signalEvent"
+					]
+				}
+			]
+		},
+		"passEvent": {
+			"parent": "event",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "passEvent",
+					"sim": true
+				}
+			]
+		},
+		"signalEvent": {
+			"parent": "event",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "signalEvent",
+					"sim": true
+				},
+				{
+					"name": "signals",
+					"kind": "signal_list",
+					"default": [],
+					"sim": true,
+					"targets": [
+						"noticeCli"
+					]
+				}
+			]
+		},
+		"noticeCli": {
+			"parent": "signal",
+			"properties": [
+				{
+					"name": "name",
+					"kind": "string",
+					"default": "noticeCli",
+					"sim": true
+				}
+			],
+			"max_count": 1,
+			"signal_payload": [
+				{
+					"name": "message",
+					"kind": "string",
+					"default": "测试信号",
+					"sim": true
+				}
+			]
+		}
+	}
+}

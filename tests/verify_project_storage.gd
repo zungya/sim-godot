@@ -303,6 +303,17 @@ func _defaults(source: String, original: ProjectSnapshot) -> void:
 	check(normalized.scenes[0].files.map != loaded.scenes[0].files.map and normalized.scenes[0].files.terrain != loaded.scenes[0].files.terrain and normalized.scenes[0].files.grid == loaded.scenes[0].files.grid, "Default filling creates new files only for normalized nodes")
 
 func _init() -> void:
+	var controls_project := SimulationFixture.project(self, [JsonControlFixture.document()])
+	var controls := ProjectStorage.load_project(controls_project)
+	var manifest := FileAccess.get_file_as_string(controls_project.path_join(ProjectStorage.MANIFEST))
+	check(controls.manifest_ok and controls.scenes[0].document != null and StrictJson.parse(manifest).ok, "Project manifest and nodes with controls load without corruption")
+	var saved_controls := ProjectStorage.save_project(controls_project, controls.scenes, controls.current_scene, controls.fingerprint)
+	var reopened_controls := ProjectStorage.load_project(controls_project)
+	var before_manifest: Dictionary = StrictJson.parse(manifest).value
+	var after_manifest := StrictJson.parse(FileAccess.get_file_as_string(controls_project.path_join(ProjectStorage.MANIFEST)))
+	before_manifest.erase("revision")
+	after_manifest.value.erase("revision")
+	check(saved_controls.ok and after_manifest.ok and StrictJson.stringify(after_manifest.value) == StrictJson.stringify(before_manifest) and reopened_controls.scenes[0].texts == controls.scenes[0].texts, "Second save preserves control text and node bytes; only the manifest revision changes")
 	_paths()
 	_assets()
 	var project := temp_dir("storage_roundtrip")

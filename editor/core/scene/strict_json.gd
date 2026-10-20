@@ -10,6 +10,26 @@ class StrictJsonResult extends RefCounted:
 static func parse(source: String) -> StrictJsonResult:
 	return Reader.new(source).read()
 
+## Keep Godot's numeric formatting/order; repair its non-standard string escapes.
+static func stringify(value: Variant, indent := "") -> String:
+	var raw := JSON.stringify(value, indent, false, true)
+	var result := PackedStringArray()
+	var quoted := false
+	var index := 0
+	while index < raw.length():
+		var token := raw.substr(index, 1)
+		if quoted and token == "\\":
+			var next := raw.substr(index + 1, 1)
+			result.append("\\u000b" if next == "v" else token + next)
+			index += 2
+			continue
+		if token == "\"": quoted = not quoted
+		if quoted and raw.unicode_at(index) < 32:
+			result.append("\\u%04x" % raw.unicode_at(index))
+		else: result.append(token)
+		index += 1
+	return "".join(result)
+
 class Reader extends RefCounted:
 	var source: String
 	var pos := 0

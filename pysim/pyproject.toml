@@ -1,0 +1,17 @@
+[project]
+name = "pysim"
+version = "0.1.0"
+description = "Native Python implementation of sim-front's exported scene and sim-protocol v3"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

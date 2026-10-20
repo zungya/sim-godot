@@ -25,11 +25,21 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 3. 登记自动接入树的创建菜单、通用 Inspector、NodeCodec、ProjectStorage、SceneExport 和 schema，不复制类型名单或序列化分支。需要跨节点约束时修改 `editor/core/scene/scene_rules.gd`；需要 terrain 预设值时修改 `editor/core/terrain/terrain_presets.gd`。需要新 kind 才扩展 `property_spec.gd` 的编码 / 解码 / 检查及 `ui/components/inspector_property_row.gd/.tscn` 的控件映射。
 4. 只有需要专用编辑体验时才增加 Inspector 分组、MapScene 渲染或 CanvasTool 子类；工具在 `ui/canvas/tools/canvas_tools.gd` 登记，按钮使用静态模板。所有修改仍走事务，控件不持有用户数据副本。
 5. 在 `tests/verify_scene_model.gd`、`verify_node_codec.gd`、`verify_project_storage.gd`、`verify_scene_export.gd` 中补有意义的默认值、往返、拒绝和边界验证；涉及状态 / UI 时补 editor_state 或相应 UI 套件。特别检查 sim / requires、schema 默认值、未知 / 缺失属性、引用、失败后对象身份与历史不变，以及第二次保存字节稳定。
-6. 同步 `docs/scene_format.md`；新增用户操作时更新 README / 开发文档。字段不能只存在于控件或运行时字典，保存不得静默丢失登记数据。
+6. 同步 `docs/scene_format.md`；新增用户操作时更新 README / 开发文档；涉及导出或仿真时同步 pysim、测试和对拍场景。字段不能只存在于控件或运行时字典，保存不得静默丢失登记数据。
 
 当前处于开发阶段，没有必须保留的项目或导出文件。不兼容变更（改名、删除、改变含义、收紧范围、改变 parent、新增固定节点）增加对应的节点 / 项目 / 导出版本；旧版本明确拒绝，旧项目重建，不写迁移、兼容分支或保留过时格式测试。项目结构变化使旧清单无法使用时同步增加 ProjectStorage.VERSION，让项目在打开入口按版本拒绝；更新格式文档与开发预览目录。
 
 新增属性不升节点版本：当前版本磁盘文件缺失属性时补登记默认值，每项报 PROPERTY_DEFAULTED warning，文档视为已修改；正常 Script 草稿缺失属性仍拒绝。未知属性始终拒绝。新增对象类型不影响已有同版本文件。导出有独立版本，只增字段保持版本，读取方忽略未知字段；不兼容变更同步更新导出版本与格式文档，不预建迁移框架。
+
+## Python 仿真同步
+
+`pysim/` 读取导出文件，复刻 Godot 仿真，与命令行运行器逐字节一致。以后添加任何功能，都先判断是否影响 Python 仿真。凡改变以下任一项，必须在同一任务中同步修改 pysim 与测试、扩展对拍场景，并通过 `./tools/verify.sh`：
+
+- 导出格式或 schema。
+- 仿真语义：调度、动作、占位、视野、检测、事件、timer、行为树、交互规则。
+- 观测、世界事件或协议。
+
+纯编辑器界面或工具改动，在计划中注明不涉及 Python 仿真。计划的验收标准必须包含同步核对项，验收时检查代码、对拍覆盖和实际结果。当前 pysim 阶段 1 暂不建立行为树或 capture / fps 会话，阶段 2 承接这些已明确的缺口。使用方式与模块对应见 [Python 仿真](docs/python_sim.md)。
 
 ## 状态与模块边界
 
@@ -61,7 +71,7 @@ BottomDock 独立于中心模式，Output、Validation、Map overview 常驻，T
 
 ## 验证与资源
 
-运行 `./tools/verify.sh`；UI / 输入改动运行 `./tools/verify.sh --native`，窗口控制 / 显示设置改动再加 `--display`。局部开发可指定套件；SIM_FRONT_GODOT 指定 Godot 路径。验证覆盖大小窗口、Script 中 resize、相机 / 纹理保留、隐藏输入和真实控件操作，不只看 visible 值。
+运行 `./tools/verify.sh`；UI / 输入改动运行 `./tools/verify.sh --native`，窗口控制 / 显示设置改动再加 `--display`。局部开发可指定套件；SIM_FRONT_GODOT 指定 Godot 路径。默认流程还运行 uv 管理的 pysim 测试和真实 Godot 对拍，缺少 uv 或对拍不能运行时失败；也可指定 `pysim` 单独运行。验证覆盖大小窗口、Script 中 resize、相机 / 纹理保留、隐藏输入和真实控件操作，不只看 visible 值。
 
 测试使用 VerifySuite、UIFixture 的公共 API 与真实输入，失败或脚本报错立即退出对应套件。循环汇总失败项后断言，不为等价数据重复检查。临时项目由夹具创建并清理，不向仓库 fixture 写测试数据；自动测试不输出截图。生成缓存、探针、人工截图和日志放 `.godot/`。
 

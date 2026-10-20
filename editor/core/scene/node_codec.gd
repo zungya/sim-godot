@@ -34,7 +34,7 @@ static func _write(value: Variant, depth: int) -> String:
 		TYPE_DICTIONARY:
 			if value.is_empty(): return "{}"
 			for key in value:
-				parts.append(child_indent + JSON.stringify(key, "", false, true) + ": " + _write(value[key], depth + 1))
+				parts.append(child_indent + StrictJson.stringify(key) + ": " + _write(value[key], depth + 1))
 			return "{\n" + ",\n".join(parts) + "\n" + indent + "}"
 		TYPE_ARRAY:
 			if value.is_empty(): return "[]"
@@ -46,7 +46,7 @@ static func _write(value: Variant, depth: int) -> String:
 			for item in value: parts.append(_write(item, depth + 1))
 			if numeric: return "[" + ", ".join(parts) + "]"
 			return "[\n" + child_indent + (",\n" + child_indent).join(parts) + "\n" + indent + "]"
-	return JSON.stringify(value, "", false, true)
+	return StrictJson.stringify(value)
 
 static func parse_node(source: String, file := "", fill_missing := false) -> NodeParseResult:
 	var result := NodeParseResult.new()

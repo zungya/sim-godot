@@ -6,6 +6,8 @@
 
 ## 通用 JSON 与属性 kind
 
+节点文本、导出、清单及协议使用 StrictJson.stringify 写出：U+0000–U+001F 中，`\b \f \n \r \t` 使用标准短转义，其余使用小写 `\u00xx`，字符串不得含这些原样控制字符或非标准 `\v`。其余字典顺序、数字格式与版本不变。
+
 文件使用 UTF-8 JSON。拒绝注释、尾随逗号、重复键（含 Unicode 转义后重复）、非法字符串控制字符、非标准数字、超过 64 层嵌套及值后的多余内容；属性不接受 null。整数记号不含小数点或指数，不能以布尔值代替数值。浮点 kind 可接收整数或浮点记号。数值必须有限，绝对值不超过 1e15；下表与 schema 可给出更严格的范围。
 
 | kind | JSON 表示与规则 |
@@ -424,6 +426,8 @@ behaviorTree 导出 name、root；root 必须按[行为树格式](behavior_tree.
 先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串通常合法，但 character.controller 为 behaviorTree 时 behavior 必须非空，否则报 REQUIRED_REFERENCE（properties.behavior）；behavior 的非空引用必须指向 behaviorTree。node_refs 的每一项必须为非空 id；signal_list 每行 target 非空，目标也必须满足 targets，payload 恰好符合其信号类型格式；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。destroy_event_trigger、enemy_enter_event_trigger 和 enemy_exit_event_trigger 的目标 type 必须是 eventTrigger，不使用显示名称。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 和 area 尚无运行语义。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
+
+仓库内 [pysim](python_sim.md) 实现完整导出校验，并采用严格更新策略：不认识的版本、类型或字段均拒绝并提示「pysim 需要更新」，防止静默遗漏模拟语义。与 Godot 的导出、schema 和协议由默认验证逐字节对拍。
 
 ### Schema 与工具
 

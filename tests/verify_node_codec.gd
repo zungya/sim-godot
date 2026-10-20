@@ -141,6 +141,11 @@ func _canonical_and_defaults() -> void:
 	check(NodeCodec.text(empty).contains('"cells": []'), "Unpainted terrain uses an empty one-line cell array")
 
 func _init() -> void:
+	var control_doc := JsonControlFixture.document()
+	for id in ["map", "character", "signalEvent"]:
+		var source := NodeCodec.text(control_doc.node(id))
+		var parsed := NodeCodec.parse_node(source)
+		check(parsed.node != null and parsed.diagnostics.is_empty() and NodeCodec.text(parsed.node) == source, "Control text reads back and a second encoding is byte stable: " + id)
 	var doc := _document()
 	for id in doc.ids():
 		var node := doc.node(id)

@@ -14,6 +14,7 @@ task_usage() {
   printf '  --native         also run the desktop-window variants of the selected suites\n'
   printf '  --display        also run the window-mode transitions (slow; toggles fullscreen)\n'
   printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
+  printf 'pysim runs uv/pytest, including at least 60 real Godot parity sessions.\n'
   printf 'SIM_FRONT_TIMEOUT is the limit in seconds for one suite (default 120); a stuck suite fails.\n'
 }
 
@@ -39,7 +40,7 @@ if [[ ! -x "$task_godot" ]]; then
   exit 2
 fi
 
-task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state editor_actions_ui workspace_slice scene_export scene_export_ui object_placement camera_placement event_layer object_signals character character_vision character_vision_ui simulation simulation_ui simulation_phase_2 simulation_phase_2_ui sim_observation sim_protocol sim_runner sim_interface_ui marker_layout character_indicator behavior_format behavior_format_ui behavior_runtime behavior_simulation behavior_ui behavior_tree_ui route_ui interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui)
+task_checks=(headless project display project_manager basemap_loader grid_calibration grid_window_layout map_tabs workspace_preview scene_layers scene_context terrain_panel terrain_editing terrain_shapes terrain_inspector terrain_occupancy node_document_ui scene_documents document_edgecases strict_json scene_model node_codec project_storage editor_state editor_actions_ui workspace_slice scene_export scene_export_ui object_placement camera_placement event_layer object_signals character character_vision character_vision_ui simulation simulation_ui simulation_phase_2 simulation_phase_2_ui sim_observation sim_protocol sim_runner sim_interface_ui marker_layout character_indicator behavior_format behavior_format_ui behavior_runtime behavior_simulation behavior_ui behavior_tree_ui route_ui interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui pysim)
 # Suites with a desktop-window variant; names ending in ":flag" pass --native to the script.
 task_native_checks=(grid_calibration:flag grid_window_layout map_tabs scene_layers:flag scene_context:flag terrain_panel:flag terrain_editing:flag terrain_shapes:flag terrain_inspector:flag terrain_occupancy:flag node_document_ui:flag scene_documents document_edgecases:flag editor_state editor_actions_ui:flag workspace_slice:flag scene_export_ui:flag object_placement:flag camera_placement:flag event_layer:flag object_signals:flag character:flag character_vision_ui:flag simulation_ui:flag simulation_phase_2_ui:flag sim_interface_ui:flag marker_layout:flag character_indicator:flag behavior_format_ui:flag behavior_ui:flag behavior_tree_ui:flag route_ui:flag interaction_rules_ui:flag interaction_rules_phase_2_ui:flag)
 
@@ -51,6 +52,11 @@ if [[ "${#task_selected[@]}" -gt 0 ]]; then
     fi
   done
   task_checks=("${task_selected[@]}")
+fi
+
+if [[ " ${task_checks[*]} " == *" pysim "* ]] && ! command -v uv > /dev/null 2>&1; then
+  printf 'uv executable not found; install uv to run pysim verification.\n' >&2
+  exit 2
 fi
 
 task_jobs="${SIM_FRONT_JOBS:-}"
@@ -95,7 +101,7 @@ report_check() {
     task_failures=$((task_failures + 1))
   else
     printf 'PASS %s\n' "$task_name"
-    grep -E 'verification:|checks.*failures' "$task_log" || true
+    grep -E 'verification:|checks.*failures|[0-9]+ passed' "$task_log" || true
   fi
 }
 
@@ -113,13 +119,24 @@ fi
 
 # Headless suites are independent processes with their own temporary folders.
 for task_check in "${task_checks[@]}"; do
+  if [[ "$task_check" == pysim ]]; then continue; fi
   while [[ "$(jobs -rp | wc -l)" -ge "$task_jobs" ]]; do sleep 0.05; done
   start_check "$task_check" --headless -s "res://tests/verify_$task_check.gd" &
 done
 wait
 for task_check in "${task_checks[@]}"; do
+  if [[ "$task_check" == pysim ]]; then continue; fi
   report_check "$task_check"
 done
+
+if [[ " ${task_checks[*]} " == *" pysim "* ]]; then
+  task_python_status=0
+  SIM_FRONT_GODOT="$task_godot" PYSIM_REQUIRE_GODOT=1 \
+    ${task_limit[@]+"${task_limit[@]}"} uv run --project "$task_root/pysim" --locked pytest "$task_root/pysim/tests" \
+    > "$task_log_dir/pysim.log" 2>&1 || task_python_status=$?
+  printf '%s\n' "$task_python_status" > "$task_log_dir/pysim.status"
+  report_check pysim
+fi
 
 if [[ "$task_native" == true ]]; then
   for task_entry in "${task_native_checks[@]}"; do
