@@ -9,7 +9,15 @@ uv run python -m pysim run /absolute/scene.simscene.json --steps 10 --seed 0
 uv run pytest
 ```
 
-已支持 none / capture / fps 全部规则：formatInput 由外部决策，directInput 原地 wait，behaviorTree 自动执行四个模板或自定义树。包括 attack、health、出局 / 掉落及自动结束；reset 重建全部运行状态。PyTorch 适配在阶段 3。
+已支持 none / capture / fps 全部规则：formatInput 由外部决策，directInput 原地 wait，behaviorTree 自动执行四个模板或自定义树。包括 attack、health、出局 / 掉落及自动结束；reset 重建全部运行状态。可选 pysim.rl 提供按权限编码的张量、固定角色槽位的批量环境、时限 / 自动 reset、奖励回调与训练示例。
+
+```sh
+uv sync --extra torch --locked
+uv run --extra torch --locked pytest torch_tests
+uv run --extra torch --locked python examples/train_fps.py --device cpu
+```
+
+核心 tests 与可选 torch_tests 分开运行；设备、接口、通道表和性能记录见[完整说明](../docs/python_sim.md#pytorch-适配与批量环境)。
 
 安装、加载校验、字典 / 行消息、严格 JSON、对拍和模块对应见[完整说明](../docs/python_sim.md)。本包不提供 TCP 服务端、不读编辑器项目、不计算奖励。仿真运行不需要 Godot；pytest 的逐字节对拍需要 Godot，verify.sh 禁止跳过。
 

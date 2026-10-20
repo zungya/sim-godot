@@ -101,7 +101,7 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 命令行可通过 TCP 外部策略控制 formatInput 角色：从项目目录选地图，只监听本机 127.0.0.1，默认端口 5577；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发和观测字段见[仿真外部协议 v3](docs/sim_protocol.md)。
 
-Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，PyTorch 适配在阶段 3，详见 [Python 仿真](docs/python_sim.md)。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
+Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
 
 ```sh
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --port 5577

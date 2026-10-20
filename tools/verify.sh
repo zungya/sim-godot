@@ -16,6 +16,7 @@ task_usage() {
   printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
   printf 'pysim runs uv/pytest, including at least 120 random real Godot parity sessions.\n'
   printf 'SIM_FRONT_PYSIM_TIMEOUT sets the separate pysim limit (default 600 seconds).\n'
+  printf 'Optional torch tests: uv run --project pysim --extra torch --locked pytest pysim/torch_tests\n'
   printf 'SIM_FRONT_TIMEOUT is the limit in seconds for one suite (default 120); a stuck suite fails.\n'
 }
 

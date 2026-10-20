@@ -5,6 +5,11 @@ description = "Native Python implementation of sim-front's exported scene and si
 requires-python = ">=3.12"
 dependencies = []
 
+[project.optional-dependencies]
+torch = [
+    "torch>=2.8,<3",
+]
+
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"

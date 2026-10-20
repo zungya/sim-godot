@@ -4,7 +4,7 @@
 
 pysim 在 Python 进程内读取编辑器导出的 sim-scene 6 文件，使用与 Godot 命令行相同的 sim-protocol 3 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本仍为 7；每 tick 60 整数单位。
 
-当前完成阶段 1–2：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、timer、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。PyTorch 适配、训练与性能记录属于阶段 3，当前没有 torch 依赖。
+当前完成阶段 1–3：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、timer、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。可选 pysim.rl 提供张量编码、批量环境、奖励回调和训练示例；核心仍只依赖标准库。
 
 ## 安装与命令行
 
@@ -98,7 +98,7 @@ uv run --project pysim --locked pytest
 PYSIM_PARITY_CASES=180 ./tools/verify.sh pysim
 ```
 
-默认 120 个随机会话，另有 26 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试不在当前日常验证中。
+默认 120 个随机会话，另有 26 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
 
 Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / timer、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻；另有逃方进入多个捕方同格时只被文档顺序首个捕方抓捕，以及 fps 同刻多人出局 / 掉落全部完成后才执行检测退出与触发链。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
 
@@ -109,6 +109,167 @@ Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交�
 互操作测试通过编辑器的 Mod+E 和导出对话框生成文件，再用 export_scene.gd 导出同一项目，核对两份文件字节并由 pysim 加载；编辑器导出还会实际建立会话，运行 check / run 命令。
 
 临时项目在 `.godot/pysim-parity/` 创建并清理；每个成功会话的统计在 results/。失败时 failures/case-<seed>/ 保存两边记录、第一处字节差异及复现项目。任何对拍差异都会使测试失败。
+
+## PyTorch 适配与批量环境
+
+可选模块 `pysim.rl` 提供策略张量和批量环境。核心依赖仍为空；只导入 `pysim` 不导入 torch。缺少 torch 时导入 `pysim.rl` 会给出安装命令。核心默认 pytest 与 `verify.sh` 不收集 torch_tests；可选测试需显式运行：
+
+```sh
+uv sync --project pysim --extra torch --locked
+uv run --project pysim --extra torch --locked pytest pysim/torch_tests
+uv run --project pysim --extra torch --locked python pysim/examples/train_fps.py --device cpu
+uv run --project pysim --extra torch --locked python pysim/examples/train_fps.py --device mps --output .godot/pysim-rl/training-mps.json
+uv run --project pysim --extra torch --locked python pysim/examples/benchmark.py --devices cpu mps
+```
+
+本机验证 PyTorch 2.14.1 的 CPU 与 MPS；张量可通过 `device='cuda'` 放到 CUDA，本机没有 CUDA 设备。仿真始终由 CPU 上的独立 Session 推进。设备使用遵循 [PyTorch MPS 文档](https://docs.pytorch.org/docs/2.14/notes/mps.html)。
+
+```python
+import torch
+from pysim import load_scene
+from pysim.rl import BatchEnv
+
+env = BatchEnv(load_scene('pysim/examples/fps.simscene.json'), 16,
+               device='cpu', max_time=300, auto_reset=True)
+observation = env.observe()  # 构造时已启动 episode 1
+for _ in range(20):
+    actions = torch.full(observation.needs_action.shape, -1,
+                         dtype=torch.int64, device=env.device)
+    active = observation.needs_action
+    actions[active] = torch.multinomial(
+        observation.action_mask[active].float(), 1).squeeze(-1)
+    result = env.step(actions)
+    observation = result.observation
+    # result.rewards 为 [N,A]；result.infos 供奖励、日志或 critic 使用
+    # 没有传 reward 时奖励为零
+    # infos 包含全局世界信息，策略只使用相应角色的 observation 切片
+
+env.close()
+```
+
+N 个环境复制同一个有效 Scene，A 是它的 formatInput 角色数，槽位按 Priority 固定，角色出局不挤占槽位。每张地图建立自己的 BatchEnv。ObservationBatch 字段如下，所有张量位于所选 device：
+
+| 字段 | 形状 / dtype | 含义 |
+| --- | --- | --- |
+| grid | [N,A,36,H,W] / float32 | y、x 格子通道；每个角色独立编码 |
+| features | [N,A,108] / float32 | 自身、公共规则与合法观测的向量特征 |
+| action_mask | [N,A,9] / bool | observation.actions 中各动作的 enabled；未列出为 false |
+| needs_action | [N,A] / bool | 当前 request 是否要求该角色提交动作 |
+| present | [N,A] / bool | 该固定槽位的角色是否仍在场 |
+| time、episode | [N] / int64 | 当前仿真整数单位、回合号；60 单位为一 tick |
+
+`step` 接受 int64 [N,A]。需决策槽位必须选 enabled=true 的编号，其余槽位必须为 -1。全部环境输入先检查再推进，错误 dtype / 形状 / 编号、被屏蔽动作或多余提交直接报错，其他环境也不会推进。忙碌但在场的角色仍有观测与可用动作，needs_action=false；不能据 action_mask 单独判断是否可提交。出局槽位的网格、向量与动作掩码全部为零。移动的掩码照协议保持 enabled，不替策略预判越界或阻挡。
+
+| 编号 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ACTIONS | up | down | left | right | wait | pick | destroy | jump | attack |
+
+### 权限与网格通道
+
+ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角色的 grid、features、action_mask。只读取网格大小、公共 rule、自身静态属性及该角色观测：local 的初始地图通道为零；map 读取开局非角色地图；global 再读取 observation.global。其他全部角色都不进入初始地图通道。各策略分别处理自己的 [N,A] 切片；拼接其他角色或 infos 中的世界数据属于集中式 critic 的输入。
+
+通道是固定、有损的策略表示；格子集合用 1 表示存在，多层重合取并集，health 通道为该格其他角色的 health / 初始 health 之和，route_wait 为该格路线停留 tick 之和。字符串、对象 ID、完整事件 payload、camera 帧号和树文本不编码进这些通道；原始消息仍保留。完整通道顺序：
+
+| 索引 | CHANNELS 名称 | 含义 |
+| --- | --- | --- |
+| 0 | visible | 当前可见格 |
+| 1 | self | 自身位置 |
+| 2 | seen_ally | 可见友方角色 |
+| 3 | seen_enemy | 可见敌方角色 |
+| 4 | seen_actor_blocked | 可见角色对自己占位 |
+| 5 | seen_health | 可见其他角色 health 比例之和 |
+| 6 | seen_object | 可见物品 |
+| 7 | seen_ally_camera | 可见友方 camera |
+| 8 | seen_enemy_camera | 可见敌方 camera |
+| 9 | seen_camera_blocked | 可见 camera 对自己占位 |
+| 10 | seen_terrain | 可见地形存在 |
+| 11 | seen_terrain_blocked | 可见地形对自己占位 |
+| 12 | home | 自身开局位置 |
+| 13 | route | 自身路线点存在 |
+| 14 | route_wait | 自身路线在该格的 wait tick 之和 |
+| 15 | map_terrain | 开局已加载地形 |
+| 16 | map_terrain_blocked | 开局地形对自己占位 |
+| 17 | map_object | 开局物品 |
+| 18 | map_ally_camera | 开局友方 camera |
+| 19 | map_enemy_camera | 开局敌方 camera |
+| 20 | map_camera_blocked | 开局 camera 对自己占位 |
+| 21 | map_ally_detection | 开局友方 detection 格 |
+| 22 | map_enemy_detection | 开局敌方 detection 格 |
+| 23 | map_jump_start | 开局 jump 起点 |
+| 24 | map_jump_end | 开局 jump 终点 |
+| 25 | map_area | 开局 area 格 |
+| 26 | global_ally | 全局友方角色 |
+| 27 | global_enemy | 全局敌方角色 |
+| 28 | global_actor_blocked | 全局角色对自己占位 |
+| 29 | global_health | 全局其他角色 health 比例之和 |
+| 30 | global_object | 全局现存物品 |
+| 31 | global_ally_camera | 全局友方 camera |
+| 32 | global_enemy_camera | 全局敌方 camera |
+| 33 | global_camera_blocked | 全局 camera 对自己占位 |
+| 34 | global_terrain | 全局现存地形 |
+| 35 | global_terrain_blocked | 全局地形对自己占位 |
+
+向量特征顺序与归一化如下。规则不是 fps 时 health / has_health 为 0；last_action 为空时 last_success 与全部 last_* 为 0。
+
+| 索引 | 特征 | 值 |
+| --- | --- | --- |
+| 0–1 | time_ticks、elapsed_ticks | 整数时间 / 60、距自身上次请求的单位 / 60 |
+| 2–3 | x、y | 坐标 / max(1, 宽或高 - 1) |
+| 4–8 | quota、health、has_health、carried、faction_red | quota/5、health/初始 health、是否 fps、携带数量、是否红方 |
+| 9–12 | facing_up/down/left/right | 当前朝向 one-hot |
+| 13–15 | level_local/map/global | 观测等级 one-hot |
+| 16–19 | vision_range、vision_angle、awareness_range、independent_occupy | range/max(H,W)、angle/360、awareness/max(H,W)、bool |
+| 20–21 | has_last_action、last_success | 上一动作存在 / 成功 |
+| 22–25 | event_action_success、event_action_failure、event_enter、event_exit | 本次自身 observation.events 中相应事件数量 |
+| 26–57 | layer_0 … layer_31 | 自身 collision_layer 各 bit；完整保留高位 |
+| 58–89 | mask_0 … mask_31 | 自身 collision_mask 各 bit |
+| 90–98 | cost_up … cost_attack | 按 ACTIONS 顺序，当前 cost/100；未列出为 0 |
+| 99–107 | last_up … last_attack | 上一动作 one-hot |
+
+map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉 open 地形。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
+
+### 回合、时限与奖励
+
+`max_time` 是正整数仿真单位或 None，精确截断在该时刻。截断前所有已到期动作、行为树决策和世界事件照常完成，尚未完成的动作不会提前结算。`terminated[N]` 表示全部外部角色自然出局，`truncated[N]` 表示达到时限；同刻自然出局优先。时限保留协议的 client-ended 消息，truncated 单独标记，不增加协议字段。
+
+`StepResult` 包含下一次 observation、rewards[N,A]、terminated[N]、truncated[N] 和 infos。每项 info 有原始 message、world（events / state）及 advanced。自动 reset 时 observation 已是下一回合，info.final_observation 保留 [1,A,…] 的最终张量，info.reset_message 保留完整初始请求；终局奖励与事件只计算一次。关闭自动 reset 后，已结束环境的后续 step 需全 -1，该行 message=None、events=[]、advanced=false，奖励为零；未结束的其他环境继续推进。`reset(indices=None)` 重建全部或指定环境，其他环境不变。
+
+用户可传 `reward(context) -> 每个固定槽位一个有限数值`，也可返回一维 torch 张量。RewardContext 含 env_index、controlled、previous / message、world、terminated / truncated；消息与世界均为独立副本。回调只在环境实际推进时调用，异常直接抛出。核心仿真不计算奖励；示例的 fps_reward 对攻击、击倒、受击、出局与耗时给出一种可替换的定义。
+
+### 示例训练与性能记录
+
+附带的 [fps 场景](../pysim/examples/fps.simscene.json) 由 [Godot 夹具](../tests/pysim_parity/rl_example.gd) 经事务生成，默认对拍检查提交文件与真实导出字节一致。5×5 地图中一个外部角色对抗带 cooldown 的行为树射手。训练脚本使用按掩码采样的 actor-critic，回合最长 5 tick；自然结束和时限都在示例回报递推中停止 bootstrap。输出 JSON、CSV 曲线和 .pt 参数；输出默认放 `.godot/pysim-rl/`。
+
+2026-10-20 本机实测：Apple M5 / macOS 26.5 arm64，PyTorch 2.14.1、Godot 4.7.2，单个 torch CPU 线程；seed=7、16 环境、rollout=8、150 次更新，随机 / 训练后各评估 128 回合。
+
+| 设备 | 随机平均回报 | 训练后贪心平均回报 | 训练决策/s（含网络和更新） |
+| --- | --- | --- | --- |
+| CPU | -1.7613 | 5.5500 | 2,966.9 |
+| MPS | -1.7449 | 5.5500 | 1,021.8 |
+
+![CPU 与 MPS 的示例回报曲线](images/python-sim-training.png)
+
+曲线是最近 100 个完成回合的平均回报；这组结果只描述附带小场景。原始命令、耗时与日志见[阶段 3 汇报](agent/2026-10-20/011-python-sim-phase-3-execution.md)。
+
+基准先比较 100 个决策批次的全部服务端字节，再单独计时。每次预热 20 批次，计时 300 批次，重复 3 次取中位数，world_state=true；排除 Godot 进程启动、导入和项目生成。Python JSON 行接口为 4,192.5 决策批次/s，Godot TCP 为 120.8 批次/s。两端均含 JSON 编码 / 解码，Godot 另含 TCP 与宿主轮询，因此这不是两套内核纯计算速度的比值。
+
+批量测试用相同场景、固定 wait 策略与 5 tick 自动 reset，计入字典协议、CPU 仿真、张量打包和设备传输，不含网络训练；计时前后同步 GPU（[MPS synchronize](https://docs.pytorch.org/docs/2.14/mps.html#torch.mps.synchronize)）。
+
+| 设备 | N=1 环境决策/s | N=16 环境决策/s | N=64 环境决策/s |
+| --- | --- | --- | --- |
+| CPU | 4,835.4 | 4,793.4 | 4,653.6 |
+| MPS | 373.2 | 1,626.3 | 1,816.3 |
+
+### GPU 向量化可行性
+
+当前张量和策略网络可以放在 GPU，N 个 Session 在 CPU 逐个推进。以上小场景中，CPU 的张量环境更快；MPS 批量放置摊薄了一部分传输 / 调度开销。以下是依据实现结构与实测的分析：
+
+- 整核向量化需要把节点、格子、携带物、目标和行为树状态编译成固定容量张量，稳定 ID 映射为索引。事件需要有序缓冲及明确溢出拒绝策略，不能静默丢事件。
+- 不同 Quota / 耗时需要独立决策时刻掩码。Priority 动作结算、文档顺序平局、capture 立即检测和 fps 批量出局后检测，都要保持当前顺序；无序并行归约会改变结果。
+- 树分支、持久状态、BFS、视野遮挡和地图变化使环境间控制流不同。矩阵化可能减少并行收益，网格与实体量增大还会提高临时张量开销，需要另行测量。
+- 核心视野使用双精度计算，MPS 不支持 float64；将其改成 float32 会威胁边界与逐字节一致。CUDA 路径也要验证数值与稳定顺序。JSON 字符串、中文消息与 Grisu2 编码仍需 CPU 端处理。
+
+完整 GPU 内核需要以现有逐字节对拍和错误注入作为验收门槛；本阶段交付的是 CPU 仿真上的张量适配与批量调用。
 
 ## 模块对应与同步
 
@@ -123,5 +284,6 @@ Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交�
 | observation | SimulationObservation 的角色与世界投影 |
 | protocol | SimulationProtocol 与命令行宿主的 receive / advance 生命周期 |
 | __main__ | check / run 入口，run 策略对应 sim_client_example.py |
+| rl.encoding、rl.environment | 角色权限内张量、动作掩码与独立 Session 批量调用；奖励由外部回调计算 |
 
 以后改导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，必须在同一任务中同步 pysim 和测试、扩展对拍并通过 verify.sh；纯编辑器改动在计划中注明不涉及。正式约定见 [AGENTS.md](../AGENTS.md#python-仿真同步)。

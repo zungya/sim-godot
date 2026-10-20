@@ -200,4 +200,6 @@ InteractionRule 固定钩子包括 setup、actions、complete_action、after_act
 
 根目录 pysim/ 是 uv 管理的独立 Python 包，不依赖 Godot 运行时；.gdignore 将虚拟环境与缓存排除在资源扫描之外。scene 在加载边界完整校验导出，之后 kernel / cells / behavior / rules / observation 直接使用有效数据；protocol 管理回合与游标，公开 Session、字典 / JSON 行接口和 receive / advance 宿主边界。schema.json 是 dump_schema.gd 的受测副本，float 编码复现 Godot Grisu2。behavior 为每个角色独立持有节点状态、路线、记忆和地图知识，仅使用该观测等级允许的数据；rules 实现 none / capture / fps 钩子，调度、移除与检测留在 kernel。protocol 在全部外部角色出局后返回最终时刻的 ended；reset 重建行为树和规则状态。
 
+可选 rl.encoding 只用角色允许的自身属性、初始地图与 observation 构造固定张量；rl.environment 管理独立 Session 的固定 Priority 槽位、掩码、精确时限与 reset。世界事件 / 状态提供给外部奖励或 critic，策略编码器不读取 world。CPU 处理仿真，张量和网络可放 CPU / MPS / CUDA；核心不导入 torch。
+
 Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出，Python 测试启动 run_sim.gd 比较全部服务端消息字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。

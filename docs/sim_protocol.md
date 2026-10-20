@@ -78,7 +78,7 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 
 顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`actions`、`events` 排列。
 
-角色 observation_level 默认为 local。local 策略只使用公共的 hello.scene.rule、网格大小、自身静态属性与每次自身观测；map 策略再可读取 hello.scene 中的开局地图，但排除其他全部角色（敌我都不包含）；global 策略再使用每次的 global 字段。hello.scene 仍为完整初始场景，供奖励或集中式 critic，客户端负责按每个角色等级限制策略输入。formatInput 与行为树角色采用同一观测函数。
+角色 observation_level 默认为 local。local 策略只使用公共的 hello.scene.rule、网格大小、自身静态属性与每次自身观测；map 策略再可读取 hello.scene 中的开局地图，但排除其他全部角色（敌我都不包含）；global 策略再使用每次的 global 字段。hello.scene 仍为完整初始场景，供奖励或集中式 critic，客户端负责按每个角色等级限制策略输入。[pysim.rl](python_sim.md#权限与网格通道) 的编码器按此权限隔离策略张量，world 仅供奖励或集中式 critic 使用。formatInput 与行为树角色采用同一观测函数。
 
 | 字段 | 内容与顺序 |
 | --- | --- |

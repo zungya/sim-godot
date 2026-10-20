@@ -11,7 +11,7 @@
 | [场景格式](scene_format.md) | 当前节点文本、私有项目存储、对外导出、schema 与版本契约 |
 | [地图交互规则](interaction_rules.md) | 追逃碰撞抓捕、fps、health、出局与掉落、自动结束及规则设置 |
 | [仿真外部协议](sim_protocol.md) | TCP JSON 行协议 v3、角色观测、回合控制、命令行运行器与示例客户端 |
-| [Python 原生仿真](python_sim.md) | uv 工程、导出加载校验、进程内消息接口、命令行与逐字节对拍 |
+| [Python 原生仿真](python_sim.md) | uv 工程、导出校验、协议接口、逐字节对拍、PyTorch 张量 / 批量环境、训练与性能 |
 | [行为树与巡逻路线](behavior_tree.md) | 格式 / 校验、四种模板、评估与复位、感知 / 记忆、寻路与巡逻规则 |
 | [后续规划](roadmap.md) | 尚未实现的产品方向，具体执行由新任务计划确定 |
 

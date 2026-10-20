@@ -39,6 +39,7 @@ func _init() -> void:
 	var templates := {}
 	for label: String in BehaviorTemplates.all(): templates[label] = BehaviorTreeData.ordered(BehaviorTemplates.all()[label], true)
 	_write(folder.path_join("templates.json"), NodeCodec.write(templates))
+	_write(folder.path_join("rl-example.simscene.json"), NodeCodec.write(SceneExport.encode(PysimRlExample.create(SimulationFixture.ASSET))))
 	print("Generated %d random + %d fixed pysim parity cases" % [args[1].to_int(), 9 + PysimPhaseTwoCases.FIXED.size()])
 	quit()
 

@@ -183,8 +183,10 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 ## Python 仿真开发与验证
 
-新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；PyTorch 适配另按阶段 3 推进。
+新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
 
 使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 26 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+
+可选测试用 `uv run --project pysim --extra torch --locked pytest pysim/torch_tests`，本机覆盖 CPU / MPS；训练与基准命令、完整张量布局见 [Python 仿真](python_sim.md#pytorch-适配与批量环境)。根 pytest.ini 与 pysim 的配置让默认 pytest 只收集核心 tests，verify.sh 也显式选择核心目录，未安装 torch 的日常验证不受影响。
 
 StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。

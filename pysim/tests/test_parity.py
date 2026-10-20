@@ -397,6 +397,16 @@ def test_schema_versions_and_float_bytes(generated):
     assert dumps(loads(controls)) == controls
 
 
+def test_rl_example_matches_godot_export(generated):
+    committed = ROOT / 'pysim/examples/fps.simscene.json'
+    assert committed.read_bytes() == (generated[0] / 'rl-example.simscene.json').read_bytes()
+    scene = load_scene(committed)
+    exported = scene.export()
+    assert exported['rule']['type'] == 'fps'
+    assert any(n['type'] == 'character' and n['properties']['controller'] == 'behaviorTree' for n in exported['nodes'])
+    assert Session(scene).start()[0]['agents'][0]['character'] == 'character'
+
+
 def test_godot_existing_nul_decode(godot, generated):
     peer = Peer(godot, generated[1][0])
     try:

@@ -1,0 +1,158 @@
+{
+	"format": "sim-scene",
+	"version": 6,
+	"uid": "ca800000-0000-4000-8000-000000000001",
+	"name": "PyTorch 射击练习",
+	"grid": {
+		"columns": 5,
+		"rows": 5,
+		"cell_m": 1.0
+	},
+	"rule": {
+		"type": "fps",
+		"health": 3,
+		"attack_quota": 1,
+		"attack_damage": 1
+	},
+	"nodes": [
+		{
+			"id": "behaviorTree",
+			"type": "behaviorTree",
+			"parent": "behavior",
+			"properties": {
+				"name": "behaviorTree",
+				"root": {
+					"type": "selector",
+					"children": [
+						{
+							"type": "cooldown",
+							"ticks": 1,
+							"children": [
+								{
+									"type": "act",
+									"action": "attack"
+								}
+							]
+						},
+						{
+							"type": "act",
+							"action": "wait"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "character",
+			"type": "character",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "character",
+				"position": [1, 2],
+				"faction": "red",
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": false,
+				"facing": "up",
+				"vision_range": 8,
+				"vision_angle": 360,
+				"awareness_range": 1,
+				"observation_level": "local",
+				"action_priority": 1,
+				"actions": [
+					{
+						"name": "up",
+						"quota": 1
+					},
+					{
+						"name": "down",
+						"quota": 1
+					},
+					{
+						"name": "left",
+						"quota": 1
+					},
+					{
+						"name": "right",
+						"quota": 1
+					},
+					{
+						"name": "wait",
+						"quota": 1
+					},
+					{
+						"name": "pick",
+						"quota": 1
+					},
+					{
+						"name": "destroy"
+					},
+					{
+						"name": "jump"
+					}
+				],
+				"quota": 1,
+				"controller": "formatInput",
+				"behavior": "",
+				"route": [],
+				"route_mode": "loop"
+			}
+		},
+		{
+			"id": "character_2",
+			"type": "character",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "character (2)",
+				"position": [2, 2],
+				"faction": "blue",
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": false,
+				"facing": "up",
+				"vision_range": 8,
+				"vision_angle": 360,
+				"awareness_range": 1,
+				"observation_level": "local",
+				"action_priority": 2,
+				"actions": [
+					{
+						"name": "up",
+						"quota": 1
+					},
+					{
+						"name": "down",
+						"quota": 1
+					},
+					{
+						"name": "left",
+						"quota": 1
+					},
+					{
+						"name": "right",
+						"quota": 1
+					},
+					{
+						"name": "wait",
+						"quota": 1
+					},
+					{
+						"name": "pick",
+						"quota": 1
+					},
+					{
+						"name": "destroy"
+					},
+					{
+						"name": "jump"
+					}
+				],
+				"quota": 1,
+				"controller": "behaviorTree",
+				"behavior": "behaviorTree",
+				"route": [],
+				"route_mode": "loop"
+			}
+		}
+	]
+}
