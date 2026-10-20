@@ -1,6 +1,8 @@
 extends VerifySuite
 
 func _init() -> void:
+	var ordinary := {"中文😀": ["quoted \"text\" and \\path", 1, 1e15, true]}
+	check(StrictJson.stringify(ordinary) == JSON.stringify(ordinary, "", false, true), "Ordinary JSON keeps native bytes without control repair")
 	var controls := JsonControlFixture.text(true)
 	var encoded := StrictJson.stringify({controls: [controls, "\\v", "\\\\v"]})
 	var decoded := StrictJson.parse(encoded)

@@ -162,7 +162,8 @@ class Kernel:
             if self.properties(id)['controller'] != 'formatInput':
                 automatic.append(id)
         for id in automatic:
-            assert self.submit(id, 'wait')
+            accepted = self.submit(id, 'wait')
+            assert accepted
 
     def _complete(self, id):
         turn, p = self._turns[id], self.properties(id)

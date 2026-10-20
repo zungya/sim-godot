@@ -1,5 +1,7 @@
 class_name StrictJson extends RefCounted
 
+static var _raw_controls := RegEx.create_from_string("[\\x00-\\x1f]")
+
 class StrictJsonResult extends RefCounted:
 	var ok := false
 	var value: Variant
@@ -13,6 +15,8 @@ static func parse(source: String) -> StrictJsonResult:
 ## Keep Godot's numeric formatting/order; repair its non-standard string escapes.
 static func stringify(value: Variant, indent := "") -> String:
 	var raw := JSON.stringify(value, indent, false, true)
+	# Scan in native code; ordinary output needs no GDScript character-by-character copy.
+	if not raw.contains("\\v") and _raw_controls.search(raw) == null: return raw
 	var result := PackedStringArray()
 	var quoted := false
 	var index := 0

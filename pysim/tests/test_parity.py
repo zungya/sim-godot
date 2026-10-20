@@ -99,7 +99,7 @@ def _choices(request, rng, forced=None):
     return result
 
 
-@pytest.mark.parametrize('index', range(PARITY_COUNT + 7))
+@pytest.mark.parametrize('index', range(PARITY_COUNT + 9))
 def test_cli_parity(godot, generated, index):
     folder, cases = generated
     case = cases[index]
@@ -107,7 +107,8 @@ def test_cli_parity(godot, generated, index):
     rng = random.Random(case['seed'])
     try:
         # Include malformed syntax, raw UTF-8 and all stage-1 reachable error codes.
-        invalid = ['{bad\n', '{"type":"end","\\u0074ype":"reset"}\n', '[]\n', '{"type":1}\n', '{"type":"unknown\\u0001中文"}\n', '{"type":"start"}\n', '{"type":"observe","characters":["character","character"]}\n', b'{"type":"end"}\xff\n']
+        invalid = ['{bad\n', '{"type":"end","\\u0074ype":"reset"}\n', '[]\n', '{"type":1}\n', '{"type":"unknown\\u0001中文"}\n', '{"type":"start"}\n', '{"type":"observe","characters":["character","character"]}\n', b'{"type":"end"}\xff\n',
+                   b'{"type":"end"}\0garbage\n', '\ufeff{"type":"end"}\n', '{"type":"a\0b"}\n', b'{"type":"end"}\0\xff\n']
         for line in invalid:
             assert peer.batch([line])[0]['type'] == 'error'
         assert peer.send({'type': 'end'})[0]['code'] == 'not_started'
@@ -135,16 +136,28 @@ def test_cli_parity(godot, generated, index):
             'jump_blocked': {'character': 'jump', 'character_2': 'wait'},
             'out_of_grid': {'character': 'up'},
             'frames_timer': {'character': 'wait', 'character_2': 'wait'},
+            'unpickable': {'character': 'pick', 'character_2': 'wait'},
         }.get(case['scenario'])
+        destroyed = []
         for step in range(20):
-            request = peer.send({'type': 'actions', 'actions': _choices(request, rng, guided if step == 0 or case['scenario'] == 'frames_timer' else None)})[0]
+            forced = guided if step == 0 or case['scenario'] == 'frames_timer' else None
+            if case['scenario'] == 'destroy_priority':
+                forced = {a['character']: 'destroy' if a['character'] == 'character' and any(row['name'] == 'destroy' and row['enabled'] for row in a['observation']['actions']) else 'wait' for a in request['agents']}
+            request = peer.send({'type': 'actions', 'actions': _choices(request, rng, forced)})[0]
+            destroyed.extend(row['target'] for row in request['world']['events'] if row['kind'] == 'action' and row['action'] == 'destroy' and row['success'])
             if step == 0 and case['scenario'] != 'random':
                 events = request['world']['events']
                 expected_reason = {'priority': 'blocked', 'pick_race': 'target_missing', 'target_missing': 'target_missing', 'jump_blocked': 'destination_blocked', 'out_of_grid': 'out_of_grid'}.get(case['scenario'])
                 if expected_reason:
                     assert any(row.get('reason') == expected_reason for row in events), (case['scenario'], events)
+                if case['scenario'] == 'unpickable':
+                    assert any(row['kind'] == 'action' and row['action'] == 'pick' and row['target'] == 'object_2' for row in events)
+                    own = next(a for a in request['agents'] if a['character'] == 'character')['observation']
+                    assert next(row for row in own['actions'] if row['name'] == 'pick')['enabled'] is False
             if step % 5 == 0:
                 peer.send({'type': 'observe', 'characters': all_actors})
+        if case['scenario'] == 'destroy_priority':
+            assert destroyed == ['camera', 'object_2', 'terrain_2']
         # One TCP write is one CLI receive turn: valid intention, two not_waiting errors, end.
         batch = [encode({'type': 'actions', 'actions': _choices(request, rng)}), encode({'type': 'observe', 'characters': []}), encode({'type': 'actions', 'actions': {}}), encode({'type': 'end'})]
         result = peer.batch(batch)
@@ -203,6 +216,39 @@ def test_godot_existing_nul_decode(godot, generated):
         reply = peer.batch(['{"type":"a\\u0000b"}\n'])[0]
         assert reply == {'type': 'error', 'code': 'unknown_type', 'message': '未知消息类型：a\ufffdb'}
         peer.send({'type': 'close'})
+    finally:
+        peer.close()
+
+
+@pytest.mark.parametrize('line', [
+    b'{"type":"start","world_state":false}\0\n',
+    b'{"type":"end"}\0garbage\n',
+    b'\xef\xbb\xbf{"type":"end"}\n',
+    b'{"type":"close"}\0{"type":"start"}\n',
+    b'{"type":"a\0b"}\n',
+    b'{"type":"end","x":"\0"}\n',
+    b'{"type":"a\rb"}\n',
+    b'{"type":\r"end"}\n',
+    b'{"type":"end"}\xef\xbb\xbf\n',
+    b'\xef\xbb\xbf\xef\xbb\xbf{"type":"end"}\n',
+    b'{"type":"end"}\0\xff\n',
+    b'\xff\0{"type":"end"}\n',
+    b'{"a\\u0000":1,"a\\ufffd":2}\n',
+    b'\xef\xbb\xbf{"type":"start","world_state":false}\0ignored\n',
+    b'\0{"type":"close"}\n',
+    b'{"type":"end"}\0\xef\xbb\xbf\n',
+    b'{"type":"unterminated\n',
+    b'{"type":"unterminated\r\n',
+])
+def test_transport_line_decoding(godot, generated, line):
+    peer = Peer(godot, generated[1][0])
+    try:
+        reply = peer.batch([line])
+        text_session = Session(load_scene(peer.case['export']))
+        # A str containing surrogateescaped invalid bytes must fail before NUL truncation too.
+        assert text_session.exchange_line(line.decode('utf-8', errors='surrogateescape')) == [encode(row) for row in reply]
+        if not peer.session.closed:
+            peer.send({'type': 'close'})
     finally:
         peer.close()
 

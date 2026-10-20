@@ -27,7 +27,7 @@
 | node_ref | 空字符串表示无引用，否则为稳定节点 id；目标必须存在且类型属于 targets，按 id 精确匹配 |
 | node_refs | 有序稳定节点 id 数组，0–100 项，不重复、不允许空 id；每项的目标必须存在且类型属于 targets；诊断定位到 properties.<name>[i] |
 | action_list | 动作数组；每项 name 只能是 up、down、left、right、wait、pick、destroy、jump，各最多一次且必须有 wait。destroy 和 jump 只含 name，其他动作恰含 name / quota，quota 为 1–100 的整数。读取接受任意顺序，运行时与保存按上述固定顺序，数组及行冻结；诊断到 properties.<name>[i].name / .quota |
-| key_values | 有序数组 [{"key":"type","value":"medkit"}]；0–100 项，每项恰含 key、value。key 为单行 1–64 码位，首尾无 Unicode 空白且区分大小写不重复；value 为单行 0–256 码位，可以为空，原样保留空格。诊断到 properties.<name>[i].key / .value |
+| key_values | 有序数组 [{"key":"type","value":"medkit"}]；0–100 项，每项恰含 key、value。key 为单行 1–64 码位，首尾无 Godot PCRE2 UCP 判定的空白（含 U+180E，完整字符集见 [Python 仿真](python_sim.md#严格加载编码与错误)），且区分大小写不重复；value 为单行 0–256 码位，可以为空，原样保留空格。诊断到 properties.<name>[i].key / .value |
 | signal_list | 有序数组 [{"target":"noticeCli","payload":{"message":"测试信号"}}]；0–100 项，每项恰含 target、payload。target 为非空合法 id，存在且类型属于 targets，允许重复；payload 恰含目标类型 signal_payload 登记的字段，并逐项按其 PropertySpec 校验。诊断到 [i].target / .payload / .payload.<字段> |
 | route | 有序路线点数组，每点恰含 cell（两个整数）与 wait（0–10000 tick）；0–100 点，坐标必须在网格内，缩小网格越界整次拒绝；路径到 [i].cell / .wait |
 | behavior_tree | 严格嵌套节点对象，最多 200 节点、16 层；字段顺序为 type、参数、children；完整格式见 [行为树](behavior_tree.md) |

@@ -101,3 +101,30 @@ def test_cli_check_run_and_precise_error_path(tmp_path):
     assert result.returncode != 0 and 'nodes[0].properties.quota' in result.stderr
     result = subprocess.run([*command, 'run', str(file), '--steps', '0'], capture_output=True, text=True)
     assert result.returncode != 0 and 'positive' in result.stderr
+
+
+def test_optimized_python_preserves_submissions_and_wire_bytes(tmp_path):
+    file = tmp_path / 'optimized.simscene.json'
+    file.write_text(dumps(session().hello()['scene']))
+    script = '''
+import sys
+from pysim import Session, load_scene
+from pysim.protocol import encode
+s = Session(load_scene(sys.argv[1]))
+print(s.hello_line(), end='')
+request = s.start(True)[0]
+print(encode(request), end='')
+for _ in range(8):
+    replies = s.actions({a['character']: 'wait' for a in request['agents']})
+    for row in replies: print(encode(row), end='')
+    request = replies[0]
+for row in s.observe(['direct']) + s.end() + s.reset() + s.close():
+    print(encode(row), end='')
+'''
+    ordinary = subprocess.run([sys.executable, '-c', script, str(file)], capture_output=True, timeout=15)
+    optimized = subprocess.run([sys.executable, '-O', '-c', script, str(file)], capture_output=True, timeout=15)
+    assert ordinary.returncode == optimized.returncode == 0, (ordinary.stderr, optimized.stderr)
+    assert ordinary.stdout == optimized.stdout
+    replies = [json.loads(line) for line in ordinary.stdout.splitlines()]
+    assert max(row['time'] for row in replies if row['type'] == 'request') > 60
+    assert any(event['kind'] == 'action' and event['actor'] == 'direct' for row in replies if 'world' in row for event in row['world']['events'])

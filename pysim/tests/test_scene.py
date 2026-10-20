@@ -279,6 +279,28 @@ def test_nul_follows_existing_godot_string_decode(scene):
     assert parse_scene(dumps(scene)).export()['name'] == 'a\ufffdb'
 
 
+@pytest.mark.parametrize('edge', [chr(code) for code in [*range(9, 14), 0x20, 0x85, 0xa0, 0x1680, 0x180e, *range(0x2000, 0x200b), 0x2028, 0x2029, 0x202f, 0x205f, 0x3000]])
+@pytest.mark.parametrize('side', ['first', 'last'])
+def test_custom_key_godot_edge_whitespace(scene, edge, side):
+    key = edge + 'key' if side == 'first' else 'key' + edge
+    scene['nodes'].append(node('object', custom_properties=[{'key': key, 'value': ''}]))
+    reject(scene, 'PROPERTY_RANGE', 'nodes[1].properties.custom_properties[0].key')
+
+
+@pytest.mark.parametrize('edge', ['\x01', '\x1c', '\x1f', '\u200b', '\ufeff'])
+def test_custom_key_non_whitespace_is_preserved(scene, edge):
+    rows = [{'key': edge + 'key' + edge, 'value': ''}, {'key': 'in\u180eside', 'value': ''}]
+    scene['nodes'].append(node('object', custom_properties=rows))
+    assert Scene(scene).export()['nodes'][1]['properties']['custom_properties'] == rows
+
+
+@pytest.mark.parametrize('prefix,suffix', [('\ufeff', ''), ('', '\0ignored')])
+def test_scene_json_does_not_use_transport_decoding(prefix, suffix):
+    with pytest.raises(SceneError) as issue:
+        parse_scene(prefix + dumps(example()) + suffix)
+    assert issue.value.code == 'JSON_SYNTAX'
+
+
 def test_numeric_dictionary_boundary_does_not_overflow(scene):
     scene['grid']['cell_m'] = 10**400
     reject(scene, 'PROPERTY_RANGE', 'grid.cell_m')

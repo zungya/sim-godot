@@ -5,7 +5,6 @@ from pathlib import Path
 import json
 import math
 import re
-import unicodedata
 from . import EXPORT_VERSION
 from .json_text import JsonError, loads
 
@@ -20,6 +19,8 @@ _TREE_PARAMS = {'selector': (), 'sequence': (), 'invert': (), 'force_success': (
                 'patrol': (), 'chase': (), 'flee': (), 'wait': ('ticks',), 'act': ('action',), 'forget': ('key',)}
 _BRANCHES = ('selector', 'sequence', 'invert', 'force_success', 'timeout', 'cooldown')
 _ASCII_EDGES = ''.join(map(chr, range(33)))
+_KEY_EDGE_SPACE = frozenset(map(chr, [*range(9, 14), 0x20, 0x85, 0xa0, 0x1680, 0x180e,
+                                     *range(0x2000, 0x200b), 0x2028, 0x2029, 0x202f, 0x205f, 0x3000]))
 
 
 class SceneError(ValueError):
@@ -234,9 +235,7 @@ class _Validator:
                 here = f'{path}[{i}]'
                 _fields(row, ['key', 'value'], here)
                 key, text = _text(row['key'], here + '.key'), _text(row['value'], here + '.value')
-                def space(c):
-                    return c in ' \t\r\n\v\f\x85' or unicodedata.category(c).startswith('Z')
-                if not key or len(key) > 64 or '\r' in key or '\n' in key or space(key[0]) or space(key[-1]) or key in seen:
+                if not key or len(key) > 64 or '\r' in key or '\n' in key or key[0] in _KEY_EDGE_SPACE or key[-1] in _KEY_EDGE_SPACE or key in seen:
                     _fail('PROPERTY_RANGE', here + '.key', '属性名格式无效或重复')
                 if len(text) > 256 or '\r' in text or '\n' in text:
                     _fail('PROPERTY_RANGE', here + '.value', '属性值须为最多 256 码位的单行文本')

@@ -43,7 +43,15 @@ class Session:
         if self.closed:
             return []
         try:
+            # Match SimulationServer's whole-line UTF-8 validation and Godot decoding.
+            if isinstance(line, bytes):
+                line = line.decode('utf-8')
+            elif isinstance(line, str):
+                line.encode('utf-8')
+            line = line.removesuffix('\n').removeprefix('\ufeff').partition('\x00')[0]
             message = json_text.loads(line)
+        except UnicodeError:
+            return [error('malformed_json', '消息必须使用有效 UTF-8。')]
         except json_text.JsonError as issue:
             return [error('malformed_json', issue.message)]
         return self._receive(message)
@@ -144,7 +152,8 @@ class Session:
             else:
                 return [error('invalid_action', '动作不在该角色的 Action 栏中。', {'character': id, 'action': actions[id], 'reason': 'not_listed'})]
         for id in self.pending:
-            assert self.kernel.submit(id, actions[id])
+            accepted = self.kernel.submit(id, actions[id])
+            assert accepted
         self.pending.clear()
         return []
 

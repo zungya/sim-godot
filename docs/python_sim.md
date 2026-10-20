@@ -8,7 +8,7 @@ pysim 在 Python 进程内读取编辑器导出的 sim-scene 6 文件，使用�
 
 ## 安装与命令行
 
-需要 uv；仓库固定 Python 3.12，包 requires-python >=3.12。uv.lock 包含开发依赖 pytest；核心没有第三方运行依赖。pysim/.gdignore 阻止 Godot 扫描 Python 虚拟环境和缓存。
+需要 uv；仓库固定 Python 3.12，包 requires-python >=3.12。uv.lock 包含开发依赖 pytest；核心没有第三方运行依赖。pysim/.gdignore 阻止 Godot 扫描 Python 虚拟环境和缓存。pytest 找到 Godot 后会先自动执行资源导入，再生成对拍场景；干净检出可直接运行，导入失败会显示原因。
 
 ```sh
 uv sync --project pysim --locked
@@ -48,6 +48,8 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 - `exchange(message: dict) -> list[dict]`：字典消息。
 - `exchange_line(line: str | bytes) -> list[str]`：UTF-8 JSON 行消息，返回含末尾 LF 的消息行，可直接与 TCP 客户端记录比较。无效 UTF-8 和 JSON 同样返回协议 error。
 
+行接口每次接收一条物理行，末尾 LF 可省略；有 LF 时先去掉这一个行终止符，保留 CRLF 中的 CR。随后复现 SimulationServer 的既有解码顺序：先校验整行 UTF-8（包括 NUL 后的字节），去掉一个行首 BOM，再在第一个原始 NUL 处截断，最后严格解析 JSON；str 输入执行相同规则，无效代理项视为无效 UTF-8。因此 `{"type":"end"}` 后的 NUL 和尾随内容会被忽略，字符串内部的原始 NUL 则截断成不完整 JSON。文件加载 parse_scene / load_scene 不使用这层传输解码，仍拒绝原始 NUL 和行首 BOM。
+
 需要复现一轮接收多个客户端消息的宿主时，使用 `receive(message)` 或 `receive_line(line)`，接收阶段不自动推进，然后统一调用 `advance()`。例如先 receive 有效 actions，再 receive observe，会收到 not_waiting；随后 advance 才生成下一条 request。这与 Godot 一次 TCP 收取中的批量消息一致。一次调用只提供一个 JSON 值，不能把多条行拼成一个输入值。
 
 `Scene(data)` 在字典边界执行完整校验；`parse_scene(text_or_bytes)` 解析文本，`load_scene(path)` 读取文件。Scene.export、hello、观测及消息均返回独立快照，不与输入数据或内核共享可变容器。不要直接修改 Session 的内核运行状态。
@@ -56,11 +58,11 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 
 加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须完整，不补默认值；未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
 
-JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转义控制字符、无效 UTF-8 / Unicode 代理项、超过 64 层嵌套及值后多余内容；区分整数和浮点记号，整数保持 int64。数值属性有限且绝对值不超过 1e15，并受 schema 更严格的范围约束。名称长度按码位计，空白判断裁剪 U+0000–U+0020；custom_properties 的 key 使用 Unicode 空白规则。
+JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转义控制字符、无效 UTF-8 / Unicode 代理项、超过 64 层嵌套及值后多余内容；区分整数和浮点记号，整数保持 int64。数值属性有限且绝对值不超过 1e15，并受 schema 更严格的范围约束。名称长度按码位计，空白判断裁剪 U+0000–U+0020；custom_properties 的 key 首尾空白与 Godot 的 PCRE2 UCP 相同，固定为 26 个字符：U+0009–U+000D、U+0020、U+0085、U+00A0、U+1680、U+180E、U+2000–U+200A、U+2028、U+2029、U+202F、U+205F、U+3000。这里包含 Python 当前 Unicode 空白分类不含的 U+180E。
 
 编码保留插入顺序与 Unicode；标准控制字符使用 `\b \f \n \r \t`，其余用小写 `\u00xx`。浮点使用与 Godot 4.7 相同的 Grisu2 数字和科学计数阈值，例如 `1e+15`、`1e-05`，负零输出 `0.0`。算法来源与许可证在 [第三方说明](../pysim/THIRD_PARTY_NOTICES)。
 
-Godot 4.7 的既有字符串解码把合法转义 `\u0000` 映射为 U+FFFD（�），pysim 为保持协议逐字节一致而复现这一点；原始未转义 NUL 仍拒绝。编码器对 Python 字符串中的 NUL 输出标准 `\u0000`；读回时遵循上述 Godot 字符串行为。其他 ASCII 控制字符可往返，名称和 notice 的 CR / LF 仍按名称规则拒绝。这不是新增的 Godot 解析修订。
+Godot 4.7 的既有字符串解码把合法转义 `\u0000` 映射为 U+FFFD（�），pysim 为保持协议逐字节一致而复现这一点；严格 JSON 文件读取仍拒绝原始未转义 NUL，行接口则先经过上文的传输解码。编码器对 Python 字符串中的 NUL 输出标准 `\u0000`；读回时遵循上述 Godot 字符串行为。其他 ASCII 控制字符可往返，名称和 notice 的 CR / LF 仍按名称规则拒绝。这不是新增的 Godot 解析修订。
 
 SceneError 含 code、path、message。主要代码如下：
 
@@ -86,9 +88,9 @@ uv run --project pysim --locked pytest
 PYSIM_PARITY_CASES=120 ./tools/verify.sh pysim
 ```
 
-默认 60 个随机会话，另有 7 个定点场景；PYSIM_PARITY_CASES 只能设为不少于 60 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_TIMEOUT（单套件默认 120 秒）。torch 测试不在当前日常验证中。
+默认 60 个随机会话，另有 9 个定点场景；PYSIM_PARITY_CASES 只能设为不少于 60 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_TIMEOUT（单套件默认 120 秒）。torch 测试不在当前日常验证中。
 
-Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机覆盖三种观测等级、混合 formatInput / directInput、Quota 1–5、分数时刻、地形 / 门、camera 帧 / 检测、事件 / timer、触发、拾取 / 摧毁 / jump、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer 和视野角落。
+Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机覆盖三种观测等级、混合 formatInput / directInput、Quota 1–5、分数时刻、地形 / 门、camera 帧 / 检测、事件 / timer、触发、拾取 / 摧毁 / jump、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。
 
 Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交换，从 hello 开始比较全部服务端字节。还覆盖命令行中可达的协议错误（busy 是 TCP 连接错误；eliminated 随阶段 2）、不推进的批量接收、observe 非受控角色、end / reset / close 和多回合。文档的完整协议示例逐字节检查；schema.json 与 dump_schema.gd 的副本逐字节比对；导出 / 协议版本号和浮点位模式也单独核对。
 

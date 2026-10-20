@@ -19,7 +19,7 @@ func _init() -> void:
 	var cases: Array = []
 	for seed in args[1].to_int():
 		cases.append(_case(folder, source, seed, "random"))
-	for scenario in ["priority", "pick_race", "target_missing", "jump_blocked", "out_of_grid", "frames_timer", "vision_corners"]:
+	for scenario in ["priority", "pick_race", "target_missing", "jump_blocked", "out_of_grid", "frames_timer", "vision_corners", "unpickable", "destroy_priority"]:
 		cases.append(_case(folder, source, 1000 + cases.size(), scenario))
 	_write(folder.path_join("cases.json"), NodeCodec.write(cases))
 	_write(folder.path_join("schema.json"), NodeCodec.write(SceneExport.schema()))
@@ -33,7 +33,7 @@ func _init() -> void:
 	_write(folder.path_join("floats.json"), NodeCodec.write(floats))
 	_write(folder.path_join("versions.json"), NodeCodec.write({"export": SceneExport.VERSION, "protocol": SimulationProtocol.VERSION, "units": Simulation.UNITS_PER_TICK}))
 	_write(folder.path_join("controls.json"), StrictJson.stringify({"text": JsonControlFixture.text(true), "slashes": ["\\v", "\\\\v", "\\\\\\v"]}) + "\n")
-	print("Generated %d random + 7 fixed pysim parity cases" % args[1].to_int())
+	print("Generated %d random + 9 fixed pysim parity cases" % args[1].to_int())
 	quit()
 
 func _case(folder: String, source: String, seed: int, scenario: String) -> Dictionary:
@@ -164,3 +164,12 @@ func _fixed(tx: SceneTransaction, scenario: String, side: int) -> void:
 			tx.set_value("jump", "quota_cost", 1)
 		"out_of_grid": tx.set_value("character", "position", Vector2i.ZERO)
 		"vision_corners": tx.set_value("character", "vision_range", 5)
+		"unpickable":
+			tx.set_value("object", "can_be_picked", false)
+			tx.set_value("object_2", "position", Vector2i.ONE)
+		"destroy_priority":
+			tx.set_value("camera", "destroy_quota_cost", 1)
+			tx.set_value("object_2", "destroy_quota_cost", 2)
+			tx.set_value("terrain_2", "cells", {Vector2i(2, 1): true})
+			tx.set_value("terrain_2", "independent_occupy", false)
+			tx.set_value("terrain_2", "destroy_quota_cost", 3)

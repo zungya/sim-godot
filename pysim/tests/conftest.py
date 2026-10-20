@@ -22,6 +22,16 @@ def godot():
         if os.environ.get('PYSIM_REQUIRE_GODOT') == '1':
             pytest.fail('Godot is required by tools/verify.sh; set SIM_FRONT_GODOT')
         pytest.skip('Godot unavailable; set SIM_FRONT_GODOT to run parity')
+    artifacts = ROOT / '.godot/pysim-parity'
+    artifacts.mkdir(parents=True, exist_ok=True)
+    try:
+        result = subprocess.run([candidate, '--headless', '--editor', '--import', '--quit', '--path', str(ROOT)], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as issue:
+        pytest.fail(f'Godot resource import failed: {issue}')
+    output = result.stdout + result.stderr
+    (artifacts / 'import.log').write_text(output)
+    if result.returncode != 0 or 'SCRIPT ERROR:' in output or 'ERROR:' in output:
+        pytest.fail(f'Godot resource import failed (exit {result.returncode}):\n{output}')
     return candidate
 
 
@@ -35,7 +45,7 @@ def generated(godot):
         assert 'SCRIPT ERROR' not in result.stderr and 'ERROR:' not in result.stderr, result.stderr
         folder = Path(directory)
         cases = json.loads((folder / 'cases.json').read_text())
-        assert len(cases) == PARITY_COUNT + 7
+        assert len(cases) == PARITY_COUNT + 9
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
         rows = [json.loads(p.read_text()) for p in result_folder.glob('case-*.json')]
@@ -44,7 +54,7 @@ def generated(godot):
             for key in ('errors', 'event_kinds', 'actions', 'action_failures', 'levels', 'quotas', 'controllers'):
                 result[key] = sorted({item for row in rows for item in row[key]})
             result['fractional_sessions'] = sum(row['fractional_time'] for row in rows)
-            result['complete'] = len(rows) == PARITY_COUNT + 7
+            result['complete'] = len(rows) == PARITY_COUNT + 9
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
                 (artifacts / 'summary.json').write_text(json.dumps({**result, 'results': str(result_folder)}, ensure_ascii=False, indent=2) + '\n')
