@@ -7,6 +7,7 @@ import math
 import re
 from . import EXPORT_VERSION
 from .json_text import JsonError, loads
+from .logic import IMPLEMENTED_TYPES
 
 SCHEMA = json.loads(files(__package__).joinpath('schema.json').read_text(encoding='utf-8'))
 ACTIONS = ('up', 'down', 'left', 'right', 'wait', 'pick', 'destroy', 'jump')
@@ -193,8 +194,8 @@ class _Validator:
                 here = f'{path}[{i}]'
                 if type(row) is not dict or 'type' not in row:
                     _fail('MISSING_PROPERTY', here + '.type', '规则行缺少 type')
-                if type(row['type']) is not str or row['type'] not in registry:
-                    _fail('UPDATE_REQUIRED', here + '.type', '未知规则类型，pysim 需要更新')
+                if type(row['type']) is not str or row['type'] not in registry or row['type'] not in IMPLEMENTED_TYPES[spec['category']]:
+                    _fail('UPDATE_REQUIRED', here + '.type', '未知或尚未实现的规则类型，pysim 需要更新')
                 params = registry[row['type']]['parameters']
                 _fields(row, ['type', *(p['name'] for p in params)], here)
                 result.append({'type': row['type'], **{p['name']: self.property(p, row[p['name']], here + '.' + p['name']) for p in params}})

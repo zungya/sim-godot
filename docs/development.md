@@ -195,6 +195,6 @@ StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准�
 
 新增时机 / 条件 / 动作在 editor/core/logic/types/ 添加可信 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 对应钩子，再登记到 LogicTypes.MODULES。引用参数声明 targets、required，开关门目标再声明 loaded；信号 payload 的字段由目标类型登记。PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支。
 
-新时机在 Simulation 的相应公共流程分派，明确与动作、出局、掉落、检测及 every 的先后；会引发新时机的动作需另行规定连锁顺序与上限。同步 pysim.logic / schema / 校验和真实对拍场景，补规则运行、边界、冻结、第二次保存与失败不改历史检查，并更新格式和协议文档。当前版本没有规则连锁。
+新时机在 Simulation 的相应公共流程分派，明确与动作、出局、掉落、检测及 every 的先后；会引发新时机的动作需另行规定连锁顺序与上限。同步 pysim.logic 的语义与 IMPLEMENTED_TYPES、schema / 校验和真实对拍场景；默认测试核对实现清单与 schema 一致，并从 schema 推导时机原因、实际条件判定和动作执行的覆盖要求。补规则运行、边界、冻结、第二次保存与失败不改历史检查，并更新格式和协议文档。当前版本没有规则连锁。
 
 局部运行 `./tools/verify.sh --native logic_rules logic_rules_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

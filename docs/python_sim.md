@@ -106,6 +106,8 @@ Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效
 
 Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交换，从 hello 开始比较全部服务端字节。还覆盖命令行中可达的协议错误（包含 eliminated；busy 属于 TCP 连接层）、不推进的批量接收、observe 非受控角色、end / reset / close 和多回合。文档的完整协议示例逐字节检查；schema.json 与 dump_schema.gd 的副本逐字节比对；导出 / 协议版本号和浮点位模式也单独核对。
 
+规则类型另核对 pysim.logic.IMPLEMENTED_TYPES 与 schema.logic 逐类相等；只更新 schema、尚未实现语义的类型在加载时以 UPDATE_REQUIRED 拒绝，提示「pysim 需要更新」，路径到该行的 type。完整对拍的覆盖要求从 schema 推导：每种时机实际出现在 rule.cause，每种条件实际完成判定，每种动作实际调用执行钩子；仅在场景中出现的行不算运行覆盖。统计写入 logic_causes、logic_conditions、logic_actions。
+
 互操作测试通过编辑器的 Mod+E 和导出对话框生成文件，再用 export_scene.gd 导出同一项目，核对两份文件字节并由 pysim 加载；编辑器导出还会实际建立会话，运行 check / run 命令。
 
 临时项目在 `.godot/pysim-parity/` 创建并清理；每个成功会话的统计在 results/。失败时 failures/case-<seed>/ 保存两边记录、第一处字节差异及复现项目。任何对拍差异都会使测试失败。
@@ -289,4 +291,4 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 
 以后改导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，必须在同一任务中同步 pysim 和测试、扩展对拍并通过 verify.sh；纯编辑器改动在计划中注明不涉及。正式约定见 [AGENTS.md](../AGENTS.md#python-仿真同步)。
 
-规则加载从 schema.logic 读取类别、行类型与参数描述，未知类型仍报需要更新；规则和信号字段限制、世界事件顺序见[规则与通道](scene_format.md#规则与通道)及[协议 v4](sim_protocol.md)。PyTorch 的通道布局和角色观测格式保持不变，附带 fps 导出已重新生成。
+规则加载从 schema.logic 读取类别、行类型与参数描述，并核对 pysim 已实现类型；未知或尚未实现的类型报需要更新。规则和信号字段限制、世界事件顺序见[规则与通道](scene_format.md#规则与通道)及[协议 v4](sim_protocol.md)。PyTorch 的通道布局和角色观测格式保持不变，附带 fps 导出已重新生成。

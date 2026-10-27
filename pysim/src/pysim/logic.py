@@ -1,6 +1,11 @@
 """Trusted rule hooks; CPU ordering mirrors core/logic and Simulation."""
 _WHEN_SOURCE = {'picked_up': 'object', 'destroyed': 'target', 'enemy_enter': 'detector', 'enemy_exit': 'detector',
                 'area_enter': 'area', 'area_exit': 'area', 'eliminated': 'character'}
+IMPLEMENTED_TYPES = {
+    'when': frozenset((*_WHEN_SOURCE, 'every')),
+    'conditions': frozenset(('actor_faction', 'actor_is', 'actor_carries')),
+    'actions': frozenset(('open', 'close', 'signal')),
+}
 
 
 def matches(row, kind, source, time):
@@ -22,6 +27,14 @@ def accepts(sim, row, actor):
     raise AssertionError(kind)
 
 
+def execute(sim, row, actor, rule_id):
+    action = row['type']
+    if action == 'open': sim.open_terrain(row['terrain'], actor, rule_id)
+    elif action == 'close': sim.close_terrain(row['terrain'], actor, rule_id)
+    elif action == 'signal': sim.send_signal(row['target'], row['payload'], actor, rule_id)
+    else: raise AssertionError(action)
+
+
 def dispatch(sim, kind, source='', actor=''):
     for node in sim.nodes.values():
         if node['type'] != 'rule': continue
@@ -32,8 +45,4 @@ def dispatch(sim, kind, source='', actor=''):
         sim.logic_runs[id] += 1
         sim.record_rule_event('rule', actor, {'actor': actor, 'source': id, 'cause': kind}, '')
         for row in p['actions']:
-            action = row['type']
-            if action == 'open': sim.open_terrain(row['terrain'], actor, id)
-            elif action == 'close': sim.close_terrain(row['terrain'], actor, id)
-            elif action == 'signal': sim.send_signal(row['target'], row['payload'], actor, id)
-            else: raise AssertionError(action)
+            execute(sim, row, actor, id)

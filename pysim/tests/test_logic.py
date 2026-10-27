@@ -2,11 +2,58 @@
 from copy import deepcopy
 import json
 import pytest
-from conftest import LOGIC_FIXED, ROOT
+from conftest import LOGIC_FIXED, ROOT, assert_logic_coverage
 from test_scene import node, reject
 from test_parity import Peer
-from pysim import Scene
+from pysim import Scene, Session
+from pysim.logic import IMPLEMENTED_TYPES
+from pysim.scene import SCHEMA
 from test_scene import scene
+
+
+def test_implemented_logic_categories_match_schema():
+    assert IMPLEMENTED_TYPES.keys() == SCHEMA['logic'].keys(), 'pysim 需要更新：规则类别与 schema 不一致'
+
+
+@pytest.mark.parametrize('category', SCHEMA['logic'])
+def test_implemented_logic_types_match_schema(category):
+    expected = {row['type'] for row in SCHEMA['logic'][category]}
+    implemented = IMPLEMENTED_TYPES[category]
+    assert implemented == expected, f'pysim 需要更新：logic.{category} missing={sorted(expected - implemented)}, unknown={sorted(implemented - expected)}'
+
+
+@pytest.mark.parametrize('category', SCHEMA['logic'])
+def test_schema_only_logic_type_is_rejected(scene, monkeypatch, category):
+    future = {'type': 'future_rule_type', 'label': '未来类型', 'parameters': []}
+    monkeypatch.setitem(SCHEMA['logic'], category, [*SCHEMA['logic'][category], future])
+    scene['nodes'].append(node('rule', 'rule_1', **{category: [{'type': future['type']}]}))
+    reject(scene, 'UPDATE_REQUIRED', f'nodes[1].properties.{category}[0].type')
+
+
+@pytest.mark.parametrize('category', SCHEMA['logic'])
+def test_runtime_coverage_requirements_follow_schema(monkeypatch, category):
+    result = {field: [row['type'] for row in SCHEMA['logic'][kind]] for kind, field in
+              [('when', 'logic_causes'), ('conditions', 'logic_conditions'), ('actions', 'logic_actions')]}
+    assert_logic_coverage(result)
+    monkeypatch.setitem(SCHEMA['logic'], category, [*SCHEMA['logic'][category], {'type': 'future_rule_type'}])
+    with pytest.raises(AssertionError, match=rf'{category}.*missing=.*future_rule_type'):
+        assert_logic_coverage(result)
+
+
+def test_coverage_records_execution_instead_of_rule_presence(scene, logic_coverage):
+    scene['nodes'] += [node('object', position=[1, 0]), node('terrain', 'gate', kind='wall_preset'), node('noticeCli')]
+    idle = node('rule', 'idle', name='idle', conditions=[{'type': 'actor_faction', 'faction': 'red'}],
+                actions=[{'type': 'open', 'terrain': 'gate'}])
+    blocked = node('rule', 'blocked', name='blocked', when=[{'type': 'every', 'ticks': 1}],
+                   conditions=[{'type': 'actor_is', 'character': 'character'}, {'type': 'actor_carries', 'object': 'object'}],
+                   actions=[{'type': 'close', 'terrain': 'gate'}])
+    running = node('rule', 'running', name='running', when=[{'type': 'every', 'ticks': 1}],
+                   actions=[{'type': 'signal', 'target': 'noticeCli', 'payload': {'message': '已执行'}}])
+    scene['nodes'] += [idle, blocked, running]
+    session = Session(Scene(scene))
+    session.start(True)
+    session.actions({'character': 'wait'})
+    assert logic_coverage() == {'logic_conditions': ['actor_is'], 'logic_actions': ['signal']}
 
 
 @pytest.mark.parametrize('category,row,code,tail', [
@@ -100,7 +147,7 @@ def _assert_trace(scenario, messages):
 
 
 @pytest.mark.parametrize('scenario', LOGIC_FIXED)
-def test_logic_cli_parity(godot, generated, scenario):
+def test_logic_cli_parity(godot, generated, scenario, logic_coverage):
     folder, cases = generated
     case = next(c for c in cases if c['scenario'] == scenario)
     peer = Peer(godot, case)
@@ -129,6 +176,7 @@ def test_logic_cli_parity(godot, generated, scenario):
                    'close_outcomes': ['unchanged'] if scenario == 'logic_nochange' else sorted({'success' if e['success'] else 'blocked' for e in events if e['kind'] == 'close'})}
         target = ROOT / '.godot/pysim-parity/results' / folder.name
         target.mkdir(parents=True, exist_ok=True)
+        metrics.update(logic_coverage())
         (target / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert not peer.stderr_path.read_text()
     finally:

@@ -100,17 +100,17 @@ def _choices(request, rng, forced=None):
 
 
 @pytest.mark.parametrize('scenario', PHASE_TWO_FIXED)
-def test_phase_two_fixed(godot, generated, scenario):
+def test_phase_two_fixed(godot, generated, scenario, logic_coverage):
     case = next(c for c in generated[1] if c['scenario'] == scenario)
-    _phase_two_parity(godot, generated[0], case)
+    _phase_two_parity(godot, generated[0], case, logic_coverage)
 
 
 @pytest.mark.parametrize('index', range(PARITY_COUNT + 9))
-def test_cli_parity(godot, generated, index):
+def test_cli_parity(godot, generated, index, logic_coverage):
     folder, cases = generated
     case = cases[index]
     if case['phase'] == 2:
-        _phase_two_parity(godot, folder, case)
+        _phase_two_parity(godot, folder, case, logic_coverage)
         return
     peer = Peer(godot, case)
     rng = random.Random(case['seed'])
@@ -191,6 +191,8 @@ def test_cli_parity(godot, generated, index):
                    'levels': sorted({actor['observation_level'] for actor in actors}), 'quotas': sorted({actor['quota'] for actor in actors}),
                    'controllers': sorted({actor['controller'] for actor in actors}),
                    'fractional_time': any(row.get('time', 0) % 60 != 0 for row in messages)}
+        metrics['logic_causes'] = sorted({row['cause'] for row in events if row['kind'] == 'rule'})
+        metrics.update(logic_coverage())
         (summary / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
     finally:
@@ -235,7 +237,7 @@ def _phase_two_choices(request, rng, scenario):
     return choices
 
 
-def _phase_two_parity(godot, folder, case):
+def _phase_two_parity(godot, folder, case, logic_coverage):
     peer = Peer(godot, case)
     rng = random.Random(case['seed'])
     try:
@@ -300,6 +302,8 @@ def _phase_two_parity(godot, folder, case):
                    'actor_positions': [p['position'] for p in actors]}
         result = ROOT / '.godot/pysim-parity/results' / folder.name
         result.mkdir(parents=True, exist_ok=True)
+        metrics['logic_causes'] = sorted({e['cause'] for e in events if e['kind'] == 'rule'})
+        metrics.update(logic_coverage())
         (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
     finally:
