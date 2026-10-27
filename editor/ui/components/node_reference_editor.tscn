@@ -1,0 +1,13 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/node_reference_editor.gd" id="script"]
+[node name="Reference" type="HBoxContainer"]
+script = ExtResource("script")
+[node name="Choose" type="Button" parent="."]
+size_flags_horizontal = 3
+clip_text = true
+alignment = 0
+text_overrun_behavior = 3
+[node name="Menu" type="PopupMenu" parent="Choose"]
+[node name="Go" type="Button" parent="."]
+text = "转到"
+tooltip_text = "在场景树与 Inspector 中选中引用的节点"

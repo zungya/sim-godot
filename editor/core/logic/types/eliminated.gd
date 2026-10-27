@@ -4,6 +4,7 @@ func _init() -> void:
 	id = "eliminated"
 	category = "when"
 	label = "角色出局"
+	template_label = "出局时"
 
 func parameters() -> Array[PropertySpec]:
 	return [node_parameter("character", ["character"], false)]

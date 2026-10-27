@@ -1,0 +1,15 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/logic_rows_editor.gd" id="script"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/node_reference_editor.tscn" id="reference"]
+[node name="LogicRows" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Empty" type="Label" parent="."]
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+[node name="Rows" type="VBoxContainer" parent="."]
+theme_override_constants/separation = 12
+[node name="Add" type="Button" parent="."]
+text = "+ 添加"
+[node name="Menu" type="PopupMenu" parent="Add"]
+[node name="PendingChannel" parent="." instance=ExtResource("reference")]
+visible = false

@@ -13,7 +13,7 @@ func _run() -> void:
 	var id := f.context.selected_id()
 	check(id == "rule_1" and f.context.selected_node().props == {"name": "rule", "max_runs": 0, "when": [], "conditions": [], "actions": []}, "Real menu creates rule_1 with all five defaults")
 	var inspector := f.workspace.inspector
-	check(inspector.row_for("when").get_node("Logic").text.contains("规则不会执行") and inspector.row_for("actions").get_node("Logic").text.contains("在 Script 中编辑"), "Empty rules show a non-error prompt and Script editing instructions")
+	check(inspector.row_for("when").logic_editor.get_node("Empty").text.contains("规则不会执行") and inspector.row_for("actions").logic_editor.add_button.text == "+ 添加", "Empty rules show a non-error prompt and the registered row editor")
 	await f.type_text(inspector.row_for("max_runs").integer_edit, "2", true)
 	check(f.context.selected_node().props.max_runs == 2, "Maximum executions uses the real integer input")
 	f.context.undo()
@@ -39,14 +39,14 @@ func _run() -> void:
 	raw.properties.actions = [{"type": "open", "terrain": door}, {"type": "signal", "target": channel, "payload": {"name": "目标", "fields": [{"key": "队伍", "value": "红方"}]}}, {"type": "signal", "target": "noticeCli", "payload": {"message": "开门通知"}}]
 	await f.type_text(panel.editor, NodeCodec.write(raw))
 	await f.click(panel.apply_button)
-	check(f.context.selected_node().props.actions.size() == 3 and inspector.row_for("actions").get_node("Logic").text.contains("打开地形") and inspector.row_for("actions").get_node("Logic").text.contains("目标"), "Real Script apply updates the ordered, read-only summary")
+	check(f.context.selected_node().props.actions.size() == 3 and inspector.row_for("actions").logic_editor.row_at(0).get_node("Summary").text.contains("打开地形") and inspector.row_for("actions").logic_editor.row_at(1).get_node("Summary").text.contains("目标"), "Real Script apply updates the ordered row editors")
 	original = f.context.selected_node()
 	f.context.undo()
 	check(f.context.selected_node().props.actions.is_empty(), "One undo restores the complete Script rule edit")
 	f.context.redo()
 	check(is_same(original, f.context.selected_node()), "Redo restores the exact frozen rule")
 	f.context.edit("Rename channel", SceneOps.rename.bind(channel, "情报信号"))
-	check(inspector.row_for("actions").get_node("Logic").text.contains("情报信号"), "Summary follows referenced channel renaming")
+	check(inspector.row_for("actions").logic_editor.row_at(1).get_node("Summary").text.contains("情报信号"), "Summary follows referenced channel renaming")
 	f.context.undo()
 	state = f.context.active.history.state_id()
 	raw.properties.actions[0].terrain = "missing"

@@ -2,6 +2,7 @@
 class_name InspectorPropertyRow extends VBoxContainer
 
 signal value_changed(value: Variant, continuous: bool)
+signal reference_requested(id: String)
 signal editing_finished
 signal input_rejected(code: String, message: String, path: String)
 @onready var text_edit: LineEdit = $String
@@ -20,8 +21,10 @@ signal input_rejected(code: String, message: String, path: String)
 @onready var actions_editor: ActionListEditor = $Actions
 @onready var integer_edit: LineEdit = $Integer/Edit
 @onready var frames_editor: CellFramesEditor = $Frames
-@onready var reference_button: Button = $Reference
-@onready var reference_menu: PopupMenu = $Reference/Menu
+@onready var reference: NodeReferenceEditor = $Reference
+@onready var reference_button: Button = reference.button
+@onready var reference_menu: PopupMenu = reference.menu
+@onready var logic_editor: LogicRowsEditor = $Logic
 @onready var behavior_editor: BehaviorTreeEditor = $BehaviorTree
 @onready var route_editor: RouteEditor = $Route
 var spec: PropertySpec
@@ -66,8 +69,8 @@ func _ready() -> void:
 		cells_list.visible = expanded
 		cells_button.icon = EIcons.tex("chevron_down" if expanded else "chevron_right", 12)
 		if expanded: _fill_cells())
-	reference_button.pressed.connect(_show_references)
-	reference_menu.id_pressed.connect(func(index: int) -> void: _emit(reference_menu.get_item_metadata(reference_menu.get_item_index(index))))
+	reference.value_changed.connect(func(id: String) -> void: _emit(id))
+	reference.reference_requested.connect(func(id: String) -> void: reference_requested.emit(id))
 
 func configure(property: PropertySpec) -> void:
 	spec = property
@@ -109,9 +112,8 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 		reference_menu.hide()
 	mask_editor.set_editable(enabled)
 	for control in [x_edit, y_edit, cell_x, cell_y]: control.editable = enabled
-	reference_button.disabled = not enabled
 	match spec.kind:
-		&"logic_rows": $Logic.text = LogicPresentation.summary(value, spec.category, document)
+		&"logic_rows": pass
 		&"behavior_tree": behavior_editor.bind_value(node, spec, enabled)
 		&"route": route_editor.bind_value(node, spec, enabled)
 		&"string": text_edit.text = value
@@ -129,7 +131,7 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 		&"vec2":
 			x_edit.set_value_no_signal(value.x)
 			y_edit.set_value_no_signal(value.y)
-		&"node_ref": reference_button.text = "<空>" if value.is_empty() else document.node(value).props.name
+		&"node_ref": reference.bind_value(document, spec, value, enabled)
 		&"cells":
 			cells_button.text = "%s (%d)" % [spec.label, value.size()]
 			cells_list.clear()
@@ -142,7 +144,8 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 	_binding = false
 
 func commit() -> void:
-	if spec.kind == &"behavior_tree": behavior_editor.commit()
+	if spec.kind == &"logic_rows": logic_editor.commit()
+	elif spec.kind == &"behavior_tree": behavior_editor.commit()
 	elif spec.kind == &"route": route_editor.commit()
 	elif spec.kind == &"action_list": actions_editor.commit()
 	elif spec.kind == &"key_values": key_values_editor.commit()
@@ -160,6 +163,7 @@ func commit() -> void:
 			if control.get_line_edit().is_editing(): control.apply()
 
 func clear_binding() -> void:
+	logic_editor.clear_binding()
 	behavior_editor.clear_binding()
 	route_editor.clear_binding()
 	actions_editor.clear_binding()
@@ -189,23 +193,9 @@ func _fill_cells() -> void:
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
 	for cell: Vector2i in cells: cells_list.add_item("<%d, %d>" % [cell.x, cell.y])
 
-func _show_references() -> void:
-	reference_menu.clear()
-	reference_menu.add_radio_check_item("<清除>")
-	reference_menu.set_item_checked(0, _node.props[spec.name].is_empty())
-	reference_menu.set_item_metadata(0, "")
-	for id in _document.ids():
-		var target := _document.node(id)
-		if target.type in spec.targets:
-			reference_menu.add_radio_check_item(target.props.name)
-			reference_menu.set_item_checked(reference_menu.item_count - 1, _node.props[spec.name] == id)
-			reference_menu.set_item_metadata(reference_menu.item_count - 1, id)
-	reference_menu.reset_size()
-	var transform := get_global_transform_with_canvas() if reference_menu.is_embedded() else get_screen_transform()
-	reference_menu.position = Vector2i(transform * reference_button.position + Vector2(0, reference_button.size.y))
-	reference_menu.popup()
-
 func close_popups() -> void:
+	logic_editor.close_popups()
+	reference.close_popup()
 	behavior_editor.close_popups()
 	actions_editor.menu.hide()
 	options.get_popup().hide()

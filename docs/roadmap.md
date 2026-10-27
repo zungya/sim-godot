@@ -6,7 +6,7 @@
 
 ## 对象放置与专用属性
 
-camera / object / character 的放置与移动、camera 检测帧、jump 两端点、detection / area 选区及通用占位已实现。规则阶段 1 已实现 when / conditions / actions 登记格式、区域进出、开关门、出局时机、终端与自定义信号，Godot 与 pysim 同步。Inspector 显示摘要并用 Script 编辑；完整行编辑、实体引用组、模板与转到留待阶段 2。
+camera / object / character 的放置与移动、camera 检测帧、jump 两端点、detection / area 选区及通用占位已实现。规则阶段 1 已实现 when / conditions / actions 登记格式、区域进出、开关门、出局时机、终端与自定义信号，Godot 与 pysim 同步。规则阶段 2 提供 Inspector 的登记行编辑、实体反向引用组、预填模板、引用转到及通道快速新建；Script 仍可编辑完整规则。
 
 character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上限、单格放置 / 移动、含地形遮挡的视野计算与画布高亮已实现；camera 和 detection 同样保存阵营。拾取、定时、触发、信号及 camera 检测帧的运行语义已接入仿真。剩余对象工作：area 的其他专用细节、物品种类 / 图标区分、可视化事件图、关门语义和更多信号输出目标。
 

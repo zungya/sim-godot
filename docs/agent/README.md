@@ -21,7 +21,7 @@
 | behavior-tree：行为树、观测等级与巡逻路线 | [阶段 3 验收单](2026-10-16/023-behavior-tree-phase-3-review.md)（[阶段 2 验收单](2026-10-16/019-behavior-tree-phase-2-review.md)、[阶段 1 复审](2026-10-16/017-behavior-tree-phase-1-review.md)、[计划](2026-10-16/013-behavior-tree-plan.md)、[增补](2026-10-16/021-behavior-tree-phase-3-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
 | interaction-rules：交互规则插件（追逃碰撞抓捕与 fps） | [阶段 2 验收单](2026-10-20/001-interaction-rules-phase-2-review.md)（[阶段 1 验收单](2026-10-19/003-interaction-rules-phase-1-review.md)、[计划](2026-10-19/001-interaction-rules-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | python-sim：Python 原生仿真（pysim） | [阶段 3 验收单](2026-10-21/001-python-sim-phase-3-review.md)（[阶段 2 复审](2026-10-20/010-python-sim-phase-2-review.md)、[阶段 1 复审](2026-10-20/006-python-sim-phase-1-review.md)、[计划](2026-10-20/002-python-sim-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
-| logic-rules：规则化的事件与信号（当 / 如果 / 执行） | [阶段 1 复审](2026-10-28/003-logic-rules-phase-1-review.md)（[阶段 1 返工计划](2026-10-28/001-logic-rules-phase-1-rework-plan.md)、[计划](2026-10-27/001-logic-rules-plan.md)） | 阶段 1 验收通过（R1–R2 已关闭），待执行阶段 2 |
+| logic-rules：规则化的事件与信号（当 / 如果 / 执行） | [阶段 2 执行汇报](2026-10-28/004-logic-rules-phase-2-execution.md)（[阶段 1 复审](2026-10-28/003-logic-rules-phase-1-review.md)、[计划](2026-10-27/001-logic-rules-plan.md)） | 阶段 1 已通过，阶段 2 已完成，待 Claude Code 验收 |
 
 ## 历史任务：refactor
 
@@ -57,4 +57,4 @@
 | [2026-10-20](2026-10-20/) | interaction-rules 阶段 2 验收；python-sim 计划、阶段 1–2 的执行、返工与复审、阶段 3 执行 |
 | [2026-10-21](2026-10-21/) | python-sim 阶段 3 验收 |
 | [2026-10-27](2026-10-27/) | logic-rules 计划与阶段 1 执行 |
-| [2026-10-28](2026-10-28/) | logic-rules 阶段 1 的验收、返工与复审 |
+| [2026-10-28](2026-10-28/) | logic-rules 阶段 1 的验收、返工与复审，阶段 2 执行 |

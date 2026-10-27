@@ -4,6 +4,7 @@ class_name LogicType extends RefCounted
 var id: String
 var category: String
 var label: String
+var template_label := ""
 
 func parameters() -> Array[PropertySpec]:
 	return []

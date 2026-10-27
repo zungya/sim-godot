@@ -96,3 +96,21 @@ static func set_unique_value(tx: SceneTransaction, id: String, property: String,
 			tx.set_value(other_id, property, previous)
 			break
 	tx.set_value(id, property, value)
+
+static func add_rule(tx: SceneTransaction, base_name: String, property: String, row: Dictionary) -> String:
+	var used := {}
+	var view := tx.preview()
+	for id in view.ids():
+		var item := view.node(id)
+		if NodeTypes.has_prop(item.type, "name"): used[item.props.name.to_lower()] = true
+	var name := base_name.left(256)
+	var number := 2
+	while used.has(name.to_lower()):
+		var suffix := " (%d)" % number
+		name = base_name.left(256 - suffix.length()) + suffix
+		number += 1
+	var rule := tx.add_node(NodeTypes.item_parent(&"rule"), &"rule")
+	if rule == null: return ""
+	tx.set_value(rule.id, "name", name)
+	tx.set_value(rule.id, property, [row])
+	return rule.id

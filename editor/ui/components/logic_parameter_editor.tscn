@@ -1,0 +1,23 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/logic_parameter_editor.gd" id="script"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/node_reference_editor.tscn" id="reference"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/key_values_editor.tscn" id="key_values"]
+[node name="Parameter" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Title" type="Label" parent="."]
+theme_type_variation = "DimLabel"
+[node name="Text" type="LineEdit" parent="."]
+[node name="Integer" type="HBoxContainer" parent="."]
+[node name="Edit" type="LineEdit" parent="Integer"]
+size_flags_horizontal = 3
+[node name="Down" type="Button" parent="Integer"]
+text = "−"
+[node name="Up" type="Button" parent="Integer"]
+text = "+"
+[node name="Enum" type="OptionButton" parent="."]
+fit_to_longest_item = false
+clip_text = true
+[node name="Reference" parent="." instance=ExtResource("reference")]
+[node name="KeyValues" parent="." instance=ExtResource("key_values")]
+[node name="Repeat" type="Timer" parent="."]
+wait_time = 0.15

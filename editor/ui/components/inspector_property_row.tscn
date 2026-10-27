@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/action_list_editor.tscn" id="actions"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/behavior_tree_editor.tscn" id="behavior"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/route_editor.tscn" id="route"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/node_reference_editor.tscn" id="reference"]
+[ext_resource type="PackedScene" path="res://editor/ui/components/logic_rows_editor.tscn" id="logic"]
 [node name="PropertyRow" type="VBoxContainer"]
 size_flags_horizontal = 3
 script = ExtResource("script")
@@ -66,11 +68,8 @@ visible = false
 custom_minimum_size = Vector2(0, 132)
 focus_mode = 0
 allow_select = false
-[node name="Reference" type="Button" parent="."]
+[node name="Reference" parent="." instance=ExtResource("reference")]
 visible = false
-text = "<空>"
-alignment = 0
-[node name="Menu" type="PopupMenu" parent="Reference"]
 [node name="Readonly" type="Label" parent="."]
 visible = false
 autowrap_mode = 3
@@ -97,7 +96,5 @@ visible = false
 [node name="Route" parent="." instance=ExtResource("route")]
 visible = false
 
-[node name="Logic" type="Label" parent="."]
+[node name="Logic" parent="." instance=ExtResource("logic")]
 visible = false
-custom_minimum_size = Vector2(1, 0)
-autowrap_mode = 3

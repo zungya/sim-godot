@@ -4,12 +4,12 @@ class_name KeyValuesEditor extends VBoxContainer
 signal value_changed(value: Array)
 signal input_rejected(code: String, message: String, path: String)
 const ROW := preload("res://editor/ui/components/key_values_row.tscn")
-var _node: SceneNode
+var _read: Callable
 var _spec: PropertySpec
 
 func _ready() -> void:
 	$Add.pressed.connect(func() -> void:
-		var candidate: Array = _node.props[_spec.name].duplicate(true)
+		var candidate: Array = _read.call().duplicate(true)
 		var keys: Array = candidate.map(func(row: Dictionary) -> String: return row.key)
 		var key := "property"
 		var number := 2
@@ -20,9 +20,12 @@ func _ready() -> void:
 		_emit(candidate))
 
 func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
-	_node = node
+	bind_source(func() -> Array: return node.props[spec.name], spec, enabled)
+
+func bind_source(read: Callable, spec: PropertySpec, enabled: bool) -> void:
+	_read = read
 	_spec = spec
-	var values: Array = node.props[spec.name]
+	var values: Array = read.call()
 	if $Rows.get_child_count() != values.size():
 		_clear_rows()
 		for index in values.size():
@@ -35,7 +38,7 @@ func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
 			row.get_node("Header/Up").pressed.connect(func() -> void: _move(index, index - 1))
 			row.get_node("Header/Down").pressed.connect(func() -> void: _move(index, index + 1))
 			row.get_node("Header/Remove").pressed.connect(func() -> void:
-				var candidate: Array = _node.props[_spec.name].duplicate(true)
+				var candidate: Array = _read.call().duplicate(true)
 				candidate.remove_at(index)
 				_emit(candidate))
 	for index in values.size():
@@ -56,7 +59,7 @@ func commit() -> void:
 
 func clear_binding() -> void:
 	_clear_rows()
-	_node = null
+	_read = Callable()
 	$Add.disabled = true
 
 func _clear_rows() -> void:
@@ -73,13 +76,13 @@ func _control(row: Node, field: String) -> LineEdit:
 
 func _submit(index: int, field: String) -> void:
 	var text := _control($Rows.get_child(index), field).text
-	if text == _node.props[_spec.name][index][field]: return
-	var candidate: Array = _node.props[_spec.name].duplicate(true)
+	if text == _read.call()[index][field]: return
+	var candidate: Array = _read.call().duplicate(true)
 	candidate[index][field] = text
 	_emit(candidate)
 
 func _move(index: int, destination: int) -> void:
-	var candidate: Array = _node.props[_spec.name].duplicate(true)
+	var candidate: Array = _read.call().duplicate(true)
 	var row: Dictionary = candidate.pop_at(index)
 	candidate.insert(destination, row)
 	_emit(candidate)

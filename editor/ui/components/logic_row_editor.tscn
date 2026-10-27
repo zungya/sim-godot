@@ -1,0 +1,25 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/components/logic_row_editor.gd" id="script"]
+[node name="LogicRow" type="VBoxContainer"]
+script = ExtResource("script")
+[node name="Header" type="HBoxContainer" parent="."]
+[node name="Expand" type="Button" parent="Header"]
+size_flags_horizontal = 3
+toggle_mode = true
+button_pressed = true
+clip_text = true
+alignment = 0
+[node name="Up" type="Button" parent="Header"]
+text = "↑"
+tooltip_text = "上移"
+[node name="Down" type="Button" parent="Header"]
+text = "↓"
+tooltip_text = "下移"
+[node name="Remove" type="Button" parent="Header"]
+text = "×"
+tooltip_text = "删除此行"
+[node name="Summary" type="Label" parent="."]
+visible = false
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+[node name="Parameters" type="VBoxContainer" parent="."]

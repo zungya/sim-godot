@@ -148,7 +148,7 @@ PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树
 
 rule 是 semantic 与 signal 之间的固定 LogicLayer，规则节点同名但编号从 rule_1 起。LogicTypes 登记可信时机 / 条件 / 动作模块，模块声明 id、category、label、PropertySpec 参数与运行钩子。PropertySpec.logic_rows 从登记表校验、规范编码；SceneRules 验证行内引用与通道 payload。schema.logic 导出同一登记结构。noticeCli 与 signalCli 的格式在 NodeTypes.signal_payload 登记，分别支持终端文字和 name / fields。检测源 detection 与 area 位于 semantic。
 
-KeyValuesEditor 使用静态行模板编辑物品的文本键值。规则的名称 / max_runs 由通用属性行编辑，三个列表由 LogicPresentation 从登记模块与当前引用名称生成只读摘要，并提示在 Script 编辑；名称变化和撤销会刷新。规则行的专用编辑器属于后续阶段。嵌套候选在提交时复制，经过事务后深度冻结，不持有用户数据副本。
+KeyValuesEditor 使用静态行模板和只读 getter 编辑物品或信号中的文本键值。规则名称 / max_runs 使用通用属性行，LogicRowsEditor / LogicRowEditor / LogicParameterEditor 按 LogicTypes 参数与通道格式声明生成三个列表；LogicPresentation 提供默认值、模板和句子摘要。NodeRulesGroup 从当前文档派生反向引用与用途，模板经 SceneOps.add_rule 创建并选中；NodeReferenceEditor 共用引用筛选、转到与通道快速新建。创建通道与修改规则在同一事务中提交，切换通道种类同时替换格式字段；失败保持文档与历史。嵌套候选仅在提交时复制，控件只保存绑定与展开等视图状态，数字连续操作合并并在结束时封口；编辑 / 撤销 / 重做实时刷新。Script 继续编辑相同数据。
 
 ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy / jump 不持有本地耗时。fps 的共享 attack 使用独立静态只读行，直接从 Map 读取耗时 / 伤害；Map 编辑及撤销 / 重做通知会刷新已打开的角色 Inspector，不写入 action_list。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
 

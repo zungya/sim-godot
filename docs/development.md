@@ -44,7 +44,7 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 
 格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名 + 可选帧索引），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells / cell / cell_frames 属性自动接入目标派生与范围检查；缩小网格裁剪 cells 及各帧，越界 cell 拒绝整次事务。可占位节点由 collision_layer / independent_occupy 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名 + 帧索引缓存，只在格子变化时重建。terrain / detection 使用 cells 目标，工具 id 保持 terrain_*；jump 用 cell 目标提供移动工具，按 CellMarkers 登记 S / E。含 cell 属性的类型由树发起 context.begin_placement，PlacementTool 接管画布，context.place_cell 在所有点确定后通过 SceneOps.place_node 一次提交。待创建状态只在 context，预览只在工具，禁止提前创建节点。camera 未选帧时提供选择和移动，单点移动接受任意目标格；选中帧后 context.cell_target 指向 detection_action 的该帧，六种选区工具继续复用。帧目标不参与占位，SceneOps.set_target_cells 以完整属性候选提交。帧选择仅保存在 session.selected_frame，不进入模型、草稿或导出。Inspector 使用静态 CellFramesEditor / cell_frame_row，tick 严格解析，按住加减连续更新并在松开时封口；删除选中帧清除选择，排序跟随，节点 / 地图切换清除。
 
-Rule 固定分类位于 Semantic 与 Signal 之间，不绘制、不提供眼睛。规则的三个列表可在 Script 编辑，Inspector 显示登记摘要；运行中执行时机、条件和动作。旧格式在解析边界明确拒绝，项目管理页显示 PROJECT_VERSION 并留在管理页；不自动清理旧项目。
+Rule 固定分类位于 Semantic 与 Signal 之间，不绘制、不提供眼睛。规则的三个列表可在 Inspector 的登记行编辑器或 Script 编辑；运行中执行时机、条件和动作。旧格式在解析边界明确拒绝，项目管理页显示 PROJECT_VERSION 并留在管理页；不自动清理旧项目。
 
 更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；开发阶段不兼容变更（含 parent 和固定结构变化）增加对应版本，旧版本拒绝、旧项目重建，不写迁移或兼容分支；新增属性的默认值规则保留。
 
@@ -116,7 +116,8 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | character_vision / character_vision_ui | 核心视野规则、独立几何对照 / 射线对称、100×100 全向性能、缓存复用、地形 / 移动真实输入、原生填充 / 轮廓 / 显隐 / Script 与地图生命周期 |
 | character | 角色放置 / 占位 / 取消、人形与朝向像素、严格整数、Action 菜单 / 编辑 / 撤销、唯一 Priority 交换与上限、大小窗口 |
 | object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值真实列表输入 / 撤销 / 展开、切换与保存提交、数量上限与删除提示 |
-| camera_placement / logic_rules / logic_rules_ui | camera 检测帧 / 像素、规则摘要 / Script、开关门、具名删除拒绝 |
+| camera_placement / logic_rules / logic_rules_ui | camera 检测帧 / 像素、规则行 / Script 同步、开关门、具名删除拒绝 |
+| logic_editor_ui / logic_templates_ui | 登记参数、连续输入与拒绝恢复、排序 / 折叠、通道字段、模板 / 反向引用 / 转到、快速新建原子撤销、运行锁和大小窗口 |
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
@@ -193,8 +194,12 @@ StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准�
 
 ## 规则与信号开发
 
-新增时机 / 条件 / 动作在 editor/core/logic/types/ 添加可信 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 对应钩子，再登记到 LogicTypes.MODULES。引用参数声明 targets、required，开关门目标再声明 loaded；信号 payload 的字段由目标类型登记。PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支。
+新增时机 / 条件 / 动作在 editor/core/logic/types/ 添加可信 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 对应钩子，再登记到 LogicTypes.MODULES。需要从实体快速创建时声明 template_label，模板来源从 when / actions 的引用参数 targets 推导；枚举的中文选项写在参数 option_labels。引用参数声明 targets、required，开关门目标再声明 loaded；信号 payload 的字段由目标类型登记。PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支。
 
 新时机在 Simulation 的相应公共流程分派，明确与动作、出局、掉落、检测及 every 的先后；会引发新时机的动作需另行规定连锁顺序与上限。同步 pysim.logic 的语义与 IMPLEMENTED_TYPES、schema / 校验和真实对拍场景；默认测试核对实现清单与 schema 一致，并从 schema 推导时机原因、实际条件判定和动作执行的覆盖要求。补规则运行、边界、冻结、第二次保存与失败不改历史检查，并更新格式和协议文档。当前版本没有规则连锁。
 
-局部运行 `./tools/verify.sh --native logic_rules logic_rules_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
+LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按参数声明生成 LogicParameterEditor，通道的 string / key_values 字段来自 NodeTypes.signal_payload。控件通过只读 getter 读取当前冻结节点，提交时才复制候选；通道种类切换时同一事务替换 payload。数字长按加减按节点 / 列表 / 行参数合并，松开、失焦或解绑封口；文本提交严格解码，拒绝由 Inspector 重新绑定恢复。展开状态只保存在控件，不进入模型。NodeReferenceEditor 共用类型 / loaded 筛选与「转到」，信号目标额外按通道登记提供快速新建并检查 creation_error；没有通道时先选 / 建通道再提交整行，不向文档写入无效中间态。NodeRulesGroup 从当前规则遍历反向引用和用途，并从登记生成实体模板，模板创建经 SceneOps.add_rule 的一个事务完成。编辑、撤销 / 重做、文档与选择变更按上下文信号刷新，运行时只保留浏览与跳转。
+
+本阶段仅增加编辑器与创建操作，不修改 schema、导出、运行语义、观测或协议，不涉及 Python 仿真及张量布局；最终全量仍运行默认真实对拍。
+
+局部运行 `./tools/verify.sh --native logic_rules logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

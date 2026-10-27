@@ -4,6 +4,8 @@
 [ext_resource type="Texture2D" path="res://editor/ui/icons/search.svg" id="search"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/inspector_property_row.tscn" id="row"]
 
+[ext_resource type="PackedScene" path="res://editor/ui/components/node_rules_group.tscn" id="rules"]
+
 [node name="InspectorPanel" type="VBoxContainer"]
 theme = ExtResource("theme")
 theme_override_constants/separation = 12
@@ -112,6 +114,8 @@ theme_type_variation = "DimLabel"
 
 [node name="ImageOffset" type="Label" parent="Scroll/Form/Summary/Offset"]
 unique_name_in_owner = true
+
+[node name="Rules" parent="Scroll/Form" instance=ExtResource("rules")]
 
 [node name="ResourcePath" type="Label" parent="."]
 visible = false

@@ -2,6 +2,7 @@ class_name InspectorPanel extends VBoxContainer
 
 const ROW = preload("res://editor/ui/components/inspector_property_row.tscn")
 const GROUP = preload("res://editor/ui/components/inspector_property_group.tscn")
+@onready var rules_group: NodeRulesGroup = $Scroll/Form/Rules
 @onready var filter_edit: LineEdit = $FilterEdit
 @onready var name_row: InspectorPropertyRow = %NameProperty
 @onready var name_edit: LineEdit = name_row.text_edit
@@ -18,19 +19,25 @@ func _ready() -> void:
 
 func bind(context: EditorContext) -> void:
 	_context = context
+	rules_group.bind(context)
 	context.project_changed.connect(_bind_selection)
 	context.active_document_changed.connect(_bind_selection)
 	context.selection_changed.connect(func(_id: String) -> void:
 		_bind_selection())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:
 		if session != context.active: return
+		if _node == null or _node.id != context.selected_id():
+			_bind_selection()
+			return
 		if context.selected_id() in edit.changed_ids(): _bind_values()
 		elif _node != null:
 			_summary()
 			for row: InspectorPropertyRow in _rows.values():
 				if row.spec.kind == &"node_ref" and _node.props[row.spec.name] in edit.changed_ids(): row.bind_value(_node, _session.document, _context.can_edit())
 				elif row.spec.kind == &"action_list" and "map" in edit.changed_ids(): row.actions_editor.bind_rule(_session.document.node("map"))
-				elif row.spec.unique or row.spec.kind == &"logic_rows": row.bind_value(_node, _session.document, _context.can_edit()))
+				elif row.spec.unique: row.bind_value(_node, _session.document, _context.can_edit())
+				elif row.spec.kind == &"logic_rows": row.logic_editor.bind(_context, _node.id, row.spec)
+			rules_group.refresh())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_selection())
 	context.frame_selection_changed.connect(_bind_values)
@@ -104,6 +111,7 @@ func _build_rows() -> void:
 func _connect_row(row: InspectorPropertyRow) -> void:
 	row.value_changed.connect(func(value: Variant, continuous: bool) -> void: _edit(row.spec.name, value, continuous))
 	row.editing_finished.connect(_seal)
+	row.reference_requested.connect(func(id: String) -> void: _context.select(id))
 	row.input_rejected.connect(func(code: String, message: String, path: String) -> void: _context.reject_form(_node.id, row.spec.name + path, code, message))
 
 func _name_changed(value: Variant, _continuous: bool) -> void:
@@ -128,8 +136,10 @@ func _bind_values() -> void:
 	for row: InspectorPropertyRow in _rows.values():
 		row.bind_value(_node, _session.document, _context.can_edit())
 		if row.spec.kind == &"cell_frames": row.frames_editor.bind(_context, _node.id)
+		elif row.spec.kind == &"logic_rows": row.logic_editor.bind(_context, _node.id, row.spec)
 	$ObjectRow/ObjectName.text = _node.props.name if NodeTypes.has_prop(_node.type, "name") else _node.id
 	$Scroll/Form/NoKind.visible = _node.type == &"terrain" and _node.props.kind.is_empty()
+	rules_group.refresh()
 	_summary()
 	_status()
 	_filter()
