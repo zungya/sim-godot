@@ -15,23 +15,13 @@ func _document() -> SceneDocument:
 	SceneOps.edit_cells(tx, "terrain", [Vector2i(1, 1), Vector2i(2, 1)], [])
 	tx.set_value("terrain", "collision_layer", 1 << 31)
 	tx.set_value("terrain", "collision_mask", 4294967295)
-	tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
-	tx.set_value("terrain", "pass_event", "passEvent")
-	tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
 	tx.set_value("object", "position", Vector2i(2, 2))
 	tx.set_value("object", "can_be_picked", false)
-	tx.set_value("object", "pickup_event_trigger", "eventTrigger")
-	tx.set_value("object", "destroy_event_trigger", "eventTrigger")
 	tx.set_value("object", "custom_properties", [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}])
 	tx.set_value("area", "cells", {Vector2i.ONE: true, Vector2i(7, 5): true})
 	tx.set_value("area", "collision_mask", 4294967295)
-	tx.set_value("timer", "interval", 7)
-	tx.set_value("timer", "events", ["passEvent", "signalEvent"])
-	tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}])
 	tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(9, 7): true})
 	tx.set_value("detection", "collision_mask", 4294967295)
-	tx.set_value("detection", "enemy_enter_event_trigger", "eventTrigger")
-	tx.set_value("detection", "enemy_exit_event_trigger", "eventTrigger")
 	tx.set_value("jump", "start", Vector2i(1, 1))
 	tx.set_value("jump", "end", Vector2i(9, 7))
 	tx.set_value("jump", "quota_cost", 100)
@@ -47,10 +37,8 @@ func _document() -> SceneDocument:
 	tx.set_value("character", "vision_angle", 180)
 	tx.set_value("character", "awareness_range", 2)
 	tx.set_value("camera", "collision_mask", 4294967295)
-	tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
-	tx.set_value("camera", "enemy_enter_event_trigger", "eventTrigger")
-	tx.set_value("camera", "enemy_exit_event_trigger", "eventTrigger")
 	tx.set_value("camera", "detection_action", [{"ticks": 3, "cells": {Vector2i(2, 1): true, Vector2i.ONE: true}}, {"ticks": 2147483647, "cells": {Vector2i(7, 5): true}}])
+	LogicFixture.populate(tx)
 	tx.set_value("image", "offset", Vector2(-3.5, 2.25))
 	check(tx.validate().is_empty(), "Full terrain values and reference are valid")
 	tx.commit().apply(doc)
@@ -142,7 +130,7 @@ func _canonical_and_defaults() -> void:
 
 func _init() -> void:
 	var control_doc := JsonControlFixture.document()
-	for id in ["map", "character", "signalEvent"]:
+	for id in ["map", "character", "rule_1"]:
 		var source := NodeCodec.text(control_doc.node(id))
 		var parsed := NodeCodec.parse_node(source)
 		check(parsed.node != null and parsed.diagnostics.is_empty() and NodeCodec.text(parsed.node) == source, "Control text reads back and a second encoding is byte stable: " + id)
@@ -179,7 +167,7 @@ func _init() -> void:
 	check(scene.document.uid == doc.uid and scene.document.ids() == doc.ids(), "Scene identity and node order preserved")
 	for id in doc.ids(): check(NodeCodec.encode(scene.document.node(id)) == NodeCodec.encode(doc.node(id)), "Scene roundtrip preserves " + id)
 	var reordered := {}
-	for id in ["terrain", "grid", "image", "map", "signal", "event", "trigger", "semantic", "dynamicEntity", "staticEntity", "entity"]:
+	for id in ["terrain", "grid", "image", "map", "signal", "rule", "semantic", "dynamicEntity", "staticEntity", "entity"]:
 		reordered[id] = sources[id]
 	for id in doc.ids():
 		if not reordered.has(id): reordered[id] = sources[id]
@@ -194,16 +182,16 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [6, 8, 7.0, "7", null]:
+	for version in [7, 9, 8.0, "8", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
 	var unsupported := NodeCodec.encode(doc.node("grid"))
-	unsupported.version = 6
+	unsupported.version = 7
 	unsupported.properties.columns = 10000
 	unsupported.properties.rows = 2
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 7", "Version six produces only the exact version diagnostic before invalid grid rules")
+	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 8", "Version seven produces only the exact version diagnostic before invalid grid rules")
 	value = NodeCodec.encode(doc.node("map"))
 	value.format = "other"
 	_reject(value, "FORMAT", "Wrong format rejected")
@@ -245,12 +233,11 @@ func _init() -> void:
 	missing.erase("grid")
 	check(_has(NodeCodec.decode_scene(doc.uid, missing, files).diagnostics, "MISSING_NODE"), "Incomplete scene rejected")
 	var bad_ref := sources.duplicate()
-	value = NodeCodec.encode(doc.node("terrain"))
-	value.properties.destroy_event_trigger = "missing"
-	bad_ref.terrain = JSON.stringify(value, "\t", false, true)
+	value = NodeCodec.encode(doc.node("rule_1"))
+	value.properties.actions[0].terrain = "missing"
+	bad_ref.rule_1 = NodeCodec.write(value)
 	scene = NodeCodec.decode_scene(doc.uid, bad_ref, files)
-	check(scene.document == null and _has(scene.diagnostics, "NODE_REFERENCE"), "Cross-node reference rejected at decode boundary")
-	check(scene.diagnostics[0].field == "properties.destroy_event_trigger" and scene.diagnostics[0].line == _line(bad_ref.terrain, "\"destroy_event_trigger\""), "Cross-node diagnostic points at the reference property")
+	check(scene.document == null and scene.diagnostics[0].field == "properties.actions[0].terrain" and scene.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(bad_ref.rule_1).lines, "properties.actions[0].terrain"), "Cross-node rule diagnostic locates its parameter")
 	value = NodeCodec.encode(doc.node("map"))
 	value.properties.name = ""
 	var raw := JSON.stringify(value, "\t", false, true)
@@ -285,7 +272,7 @@ func _init() -> void:
 	check(_sources(doc) == sources, "Rejected text and scene decoding never modify source model")
 	for id in ["terrain", "detection", "jump"]:
 		var older := NodeCodec.encode(doc.node(id))
-		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "faction", "opacity", "color", "collision_mask", "enemy_enter_event_trigger", "enemy_exit_event_trigger"] if id == "detection" else ["start", "end", "quota_cost"])
+		var fields: Array = ["independent_occupy"] if id == "terrain" else (["visible", "cells", "faction", "opacity", "color", "collision_mask"] if id == "detection" else ["start", "end", "quota_cost"])
 		for field in fields: older.properties.erase(field)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(older), "older.json", true)
 		check(defaulted.node != null and defaulted.warnings.size() == fields.size(), "Current disk node with missing fields fills every new property: " + id)
@@ -303,7 +290,7 @@ func _init() -> void:
 	for field in missing_camera.properties.keys():
 		if field not in ["name", "visible"]: missing_camera.properties.erase(field)
 	var filled := NodeCodec.parse_node(NodeCodec.write(missing_camera), "camera.json", true)
-	check(filled.node != null and filled.warnings.size() == 13 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Missing camera receives all defaults and individual warnings")
+	check(filled.node != null and filled.warnings.size() == 10 and filled.node.props.position == Vector2i.ZERO and filled.node.props.collision_layer == 4 and filled.node.props.independent_occupy, "Missing camera receives all defaults and individual warnings")
 	filled.node.props.detection_action[0].cells[Vector2i.ONE] = true
 	check(NodeTypes.spec(&"camera", "detection_action").default[0].cells.is_empty(), "Missing camera frame defaults do not alias registry containers")
 	check(_has(NodeCodec.parse_node(NodeCodec.write(missing_camera)).diagnostics, "MISSING_PROPERTY"), "Normal camera draft cannot omit new fields")
@@ -319,46 +306,6 @@ func _init() -> void:
 	check(bad_parse.node == null and bad_parse.diagnostics[0].field == "properties.detection_action[2].cells[3][0]" and bad_parse.diagnostics[0].line == _line(bad_text, "invalid-frame-coordinate"), "Frame decode error locates the nested component and line")
 	var decoded_camera := NodeCodec.decode_scene(doc.uid, sources, files).document.node("camera")
 	check(decoded_camera.props.detection_action.is_read_only() and decoded_camera.props.detection_action[0].is_read_only() and decoded_camera.props.detection_action[0].cells.is_read_only(), "Disk decode freezes all frame containers")
-	var list_node := NodeCodec.encode(doc.node("eventTrigger"))
-	var defaulted_list := list_node.duplicate(true)
-	defaulted_list.properties.erase("events")
-	var filled_list := NodeCodec.parse_node(NodeCodec.write(defaulted_list), "event.json", true)
-	check(filled_list.node != null and filled_list.warnings.size() == 1 and filled_list.node.props.events.is_empty(), "Missing current-version event list defaults with one warning")
-	filled_list.node.props.events.append("passEvent")
-	check(NodeTypes.spec(&"eventTrigger", "events").default.is_empty(), "Default-filled reference list does not alias the registry")
-	var frozen_list := NodeCodec.decode_scene(doc.uid, sources, files).document.node("eventTrigger")
-	check(frozen_list.props.events == ["signalEvent", "passEvent"] and frozen_list.props.events.is_read_only(), "Decoded event references retain order and freeze")
-	for invalid in ["missing", "noticeCli", "signalEvent", 123, "bad:id"]:
-		var candidate := list_node.duplicate(true)
-		candidate.properties.events = ["signalEvent", invalid]
-		var text := NodeCodec.write(candidate)
-		var candidates := sources.duplicate()
-		candidates.eventTrigger = text
-		var rejected := NodeCodec.decode_scene(doc.uid, candidates, files)
-		var lines := StrictJson.parse(text).lines
-		check(rejected.document == null and rejected.diagnostics[0].field == "properties.events[1]" and rejected.diagnostics[0].line == lines["properties.events[1]"], "Reference item schema/type/existence failure has exact path and line")
-	var new_sources := _sources(doc)
-	var signal_node := NodeCodec.encode(doc.node("signalEvent"))
-	var signal_cases := [
-		[{"target": "missing", "payload": {"message": "ok"}}, "properties.signals[0].target"],
-		[{"target": "object", "payload": {"message": "ok"}}, "properties.signals[0].target"],
-		[{"target": "noticeCli", "payload": {"message": " "}}, "properties.signals[0].payload.message"],
-		[{"target": "noticeCli", "payload": {"message": "x\ny"}}, "properties.signals[0].payload.message"],
-		[{"target": "noticeCli", "payload": {"message": "x".repeat(257)}}, "properties.signals[0].payload.message"],
-		[{"target": "noticeCli", "payload": {"message": true}}, "properties.signals[0].payload.message"],
-		[{"target": "noticeCli", "payload": {}}, "properties.signals[0].payload.message"],
-		[{"target": "noticeCli", "payload": {"message": "x", "extra": "bad"}}, "properties.signals[0].payload"],
-		[{"target": "noticeCli"}, "properties.signals[0].payload"],
-		[{"payload": {}}, "properties.signals[0].target"],
-		[{"target": "noticeCli", "payload": {}, "extra": 0}, "properties.signals[0].payload"]]
-	for case in signal_cases:
-		var candidate := signal_node.duplicate(true)
-		candidate.properties.signals = [case[0]]
-		var text := NodeCodec.write(candidate)
-		var inputs := new_sources.duplicate()
-		inputs.signalEvent = text
-		var rejection := NodeCodec.decode_scene(doc.uid, inputs, files)
-		check(rejection.document == null and rejection.diagnostics[0].field == case[1] and rejection.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, case[1]), "Signal structure/target/payload failure has the precise nested path and source line")
 	var custom_node := NodeCodec.encode(doc.node("object"))
 	for case in [[{"key": "", "value": "x"}, "key"], [{"key": "x ", "value": "x"}, "key"], [{"key": "x", "value": "a\nb"}, "value"], [{"key": "x"}, "value"], [{"key": "x", "value": "y", "extra": 0}, "key"]]:
 		var candidate := custom_node.duplicate(true)
@@ -367,11 +314,12 @@ func _init() -> void:
 		var rejected := NodeCodec.parse_node(text)
 		var path: String = "properties.custom_properties[0]." + case[1]
 		check(rejected.node == null and rejected.diagnostics[0].field == path and rejected.diagnostics[0].line == NodeCodec.field_line(StrictJson.parse(text).lines, path), "Custom key/value error retains the exact nested field and source line")
+	var new_sources := _sources(doc)
 	var decoded_new := NodeCodec.decode_scene(doc.uid, new_sources, files).document
-	check(decoded_new.node("object").props.custom_properties[0].is_read_only() and decoded_new.node("signalEvent").props.signals[0].payload.is_read_only(), "Disk decoding freezes nested custom and signal fields")
-	for id in ["object", "signalEvent"]:
+	check(decoded_new.node("object").props.custom_properties[0].is_read_only() and decoded_new.node("rule_1").props.actions[2].payload.is_read_only(), "Disk decoding freezes nested custom and signal fields")
+	for id in ["object", "rule_1"]:
 		var candidate := NodeCodec.encode(doc.node(id))
-		var property := "custom_properties" if id == "object" else "signals"
+		var property := "custom_properties" if id == "object" else "actions"
 		candidate.properties.erase(property)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(candidate), "current-missing.json", true)
 		check(defaulted.node != null and defaulted.warnings.size() == 1 and defaulted.node.props[property] == [], "Missing new current-version container receives an individual default warning")
@@ -427,11 +375,11 @@ func _init() -> void:
 func _interaction_rules() -> void:
 	var doc := _document()
 	var encoded := NodeCodec.encode(doc.node("map"))
-	check(encoded.version == 7 and NodeCodec.parse_node(NodeCodec.write(encoded)).node.props == doc.node("map").props, "Nondefault selected and unselected rule settings roundtrip in v7 node text")
+	check(encoded.version == 8 and NodeCodec.parse_node(NodeCodec.write(encoded)).node.props == doc.node("map").props, "Nondefault selected and unselected rule settings roundtrip in v8 node text")
 	for field in ["interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"]: encoded.properties.erase(field)
 	var text := NodeCodec.write(encoded)
 	var parsed := NodeCodec.parse_node(text, "map.json", true)
-	check(parsed.node != null and parsed.warnings.size() == 5 and parsed.node.props.interaction_rule == "none" and parsed.node.props.fps_health == 4, "A current v7 disk Map fills all five rule settings and reports individual warnings")
+	check(parsed.node != null and parsed.warnings.size() == 5 and parsed.node.props.interaction_rule == "none" and parsed.node.props.fps_health == 4, "A current v8 disk Map fills all five rule settings and reports individual warnings")
 	check(parsed.warnings.all(func(issue: Diagnostic) -> bool: return issue.code == "PROPERTY_DEFAULTED" and issue.file == "map.json" and issue.field.begins_with("properties.") and issue.line == NodeCodec.field_line(StrictJson.parse(text).lines, "properties")) and NodeCodec.parse_node(text).diagnostics.size() == 5, "Disk default warnings have exact paths/lines while ordinary Script still refuses missing fields")
 	encoded = NodeCodec.encode(doc.node("map"))
 	encoded.properties.fps_attack_damage = 101

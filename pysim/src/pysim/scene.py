@@ -185,16 +185,24 @@ class _Validator:
             return self.cells(value, path)
         if kind == 'node_ref':
             return _id(value, path, empty=True)
-        if kind == 'node_refs':
+        if kind == 'logic_rows':
             _array(value, path)
-            seen = set()
-            for i, target in enumerate(value):
+            registry = {r['type']: r for r in SCHEMA['logic'][spec['category']]}
+            result = []
+            for i, row in enumerate(value):
                 here = f'{path}[{i}]'
-                _id(target, here)
-                if target in seen:
-                    _fail('PROPERTY_RANGE', here, '引用不能重复')
-                seen.add(target)
-            return value.copy()
+                if type(row) is not dict or 'type' not in row:
+                    _fail('MISSING_PROPERTY', here + '.type', '规则行缺少 type')
+                if type(row['type']) is not str or row['type'] not in registry:
+                    _fail('UPDATE_REQUIRED', here + '.type', '未知规则类型，pysim 需要更新')
+                params = registry[row['type']]['parameters']
+                _fields(row, ['type', *(p['name'] for p in params)], here)
+                result.append({'type': row['type'], **{p['name']: self.property(p, row[p['name']], here + '.' + p['name']) for p in params}})
+            return result
+        if kind == 'signal_payload':
+            if type(value) is not dict:
+                _fail('PROPERTY_TYPE', path, '信号 payload 必须为对象')
+            return deepcopy(value)
         if kind == 'action_list':
             _array(value, path, 1, 8)
             by_name = {}
@@ -242,17 +250,6 @@ class _Validator:
                 seen.add(key)
                 result.append({'key': key, 'value': text})
             return result
-        if kind == 'signal_list':
-            _array(value, path)
-            result = []
-            for i, row in enumerate(value):
-                here = f'{path}[{i}]'
-                _fields(row, ['target', 'payload'], here)
-                _id(row['target'], here + '.target')
-                if type(row['payload']) is not dict:
-                    _fail('PROPERTY_TYPE', here + '.payload', '信号 payload 必须为对象')
-                result.append({'target': row['target'], 'payload': deepcopy(row['payload'])})
-            return result
         if kind == 'behavior_tree':
             return self.tree(value, path)
         _fail('UPDATE_REQUIRED', path, '未知属性 kind，pysim 需要更新')
@@ -283,7 +280,7 @@ class _Validator:
         if raw['format'] != 'sim-scene':
             _fail('UPDATE_REQUIRED', 'format', '仅支持 sim-scene；pysim 需要更新')
         if type(raw['version']) is not int or raw['version'] != EXPORT_VERSION:
-            _fail('UPDATE_REQUIRED', 'version', '仅支持 sim-scene 6；pysim 需要更新')
+            _fail('UPDATE_REQUIRED', 'version', '仅支持 sim-scene 7；pysim 需要更新')
         if type(raw['uid']) is not str or not _UID.fullmatch(raw['uid']):
             _fail('SCENE_UID', 'uid', '场景 uid 必须为小写 UUID v4')
         scene_name = _name(raw['name'], 'name')
@@ -354,16 +351,26 @@ class _Validator:
                 value = node['properties'][spec['name']]
                 if spec['kind'] == 'node_ref' and value:
                     reference(value, spec['targets'], path)
-                elif spec['kind'] == 'node_refs':
-                    for j, target in enumerate(value):
-                        reference(target, spec['targets'], f'{path}[{j}]')
-                elif spec['kind'] == 'signal_list':
+                elif spec['kind'] == 'logic_rows':
+                    registry = {r['type']: r for r in SCHEMA['logic'][spec['category']]}
                     for j, row in enumerate(value):
                         here = f'{path}[{j}]'
-                        reference(row['target'], spec['targets'], here + '.target')
-                        payload_specs = SCHEMA['types'][by_id[row['target']]['type']]['signal_payload']
-                        _fields(row['payload'], [s['name'] for s in payload_specs], here + '.payload')
-                        row['payload'] = {s['name']: self.property(s, row['payload'][s['name']], here + '.payload.' + s['name']) for s in sorted(payload_specs, key=lambda s: s['name'])}
+                        for param in registry[row['type']]['parameters']:
+                            name = param['name']
+                            if param['kind'] != 'node_ref':
+                                continue
+                            target = row[name]
+                            if not target:
+                                if param.get('required'):
+                                    _fail('REQUIRED_REFERENCE', here + '.' + name, '规则参数引用不能为空')
+                                continue
+                            reference(target, param['targets'], here + '.' + name)
+                            if param.get('loaded') and not by_id[target]['properties']['kind']:
+                                _fail('NODE_REFERENCE', here + '.' + name, '引用的地形必须已加载')
+                            if name == 'target' and 'payload' in row:
+                                payload_specs = SCHEMA['types'][by_id[target]['type']]['signal_payload']
+                                _fields(row['payload'], [s['name'] for s in payload_specs], here + '.payload')
+                                row['payload'] = {s['name']: self.property(s, row['payload'][s['name']], here + '.payload.' + s['name']) for s in sorted(payload_specs, key=lambda s: s['name'])}
 
     def occupancy(self, nodes):
         occupied = {}

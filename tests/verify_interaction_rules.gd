@@ -107,17 +107,17 @@ func _fps() -> void:
 func _drops() -> void:
 	var doc := InteractionFixture.create("capture", [Vector2i.ONE, Vector2i(2, 1), Vector2i(4, 1)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character_3", "faction", "red")
-		var pickup := SimulationFixture.trigger(tx, [SimulationFixture.signal_event(tx, "拾取触发")])
+		var pickup := SimulationFixture.logic(tx, [], [SimulationFixture.notice(tx, "拾取触发")])
 		for index in 2:
 			var item := SimulationFixture.node(tx, &"object")
 			tx.set_value(item, "position", Vector2i(2, 1))
-			tx.set_value(item, "pickup_event_trigger", pickup)
+			SimulationFixture.listen(tx, pickup, {"type": "picked_up", "object": item})
 			tx.set_value(item, "destroy_quota_cost", 1)
 			tx.set_value(item, "can_be_destroyed", true)
 		var detector := SimulationFixture.node(tx, &"detection")
 		tx.set_value(detector, "faction", "red")
 		tx.set_value(detector, "cells", {Vector2i(2, 1): true})
-		tx.set_value(detector, "enemy_exit_event_trigger", SimulationFixture.trigger(tx, [SimulationFixture.signal_event(tx, "离开触发")])))
+		SimulationFixture.listen(tx, SimulationFixture.logic(tx, [], [SimulationFixture.notice(tx, "离开触发")]), {"type": "enemy_exit", "detector": detector}))
 	var original := SceneExport.text(doc)
 	var kernel := Simulation.new(SceneExport.encode(doc))
 	InteractionFixture.act(kernel, {"character_2": "pick"}, 60)

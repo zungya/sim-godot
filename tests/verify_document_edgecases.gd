@@ -24,7 +24,7 @@ func _validation_click(f: UIFixture, issue: Diagnostic) -> void:
 	check(false, "Validation contains located issue: " + issue.code)
 
 func _stale_source(f: UIFixture) -> void:
-	var id := f.add_node(&"eventTrigger")
+	var id := f.add_node(&"rule")
 	check(f.workspace.project_controller.save(), "Stale-node fixture saves its new node")
 	var session := f.context.active
 	var path: String = f.folder.path_join(session.files[id])

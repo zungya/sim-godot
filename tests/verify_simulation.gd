@@ -125,12 +125,6 @@ func _isolation() -> void:
 		own.clear()
 		check(not sim.events("character").is_empty() and sim.events("character")[0].action == "right" and sim.events("character_2")[0].action == "up", "Event histories are actor-specific and cannot be mutated through reads")
 	check(snapshots[0] == snapshots[1] and NodeCodec.write(input) == before and SceneExport.text(doc) == before, "Repeated input yields identical runtime states/events without changing export input or document")
-	for type in [&"camera", &"detection"]:
-		for entry in [["enemy_enter_event_trigger", "敌人进入时 eventTrigger"], ["enemy_exit_event_trigger", "敌人离开时 eventTrigger"]]:
-			var spec := NodeTypes.spec(type, entry[0])
-			check(spec.label == entry[1] and spec.targets == PackedStringArray(["eventTrigger"]) and spec.default == "" and spec.sim and spec.group == ("detectionAction" if type == &"camera" else ""), "Enter/exit references carry exact metadata and defaults")
-	var action_spec := NodeTypes.spec(&"character", "actions")
-	check(action_spec.decode([{"name": "jump", "quota": 1}, {"name": "wait", "quota": 1}]) is PropertySpec.DecodeError, "Jump refuses a local cost")
 
 func _controllers() -> void:
 	var doc := _document([Vector2i.ONE, Vector2i(2, 2), Vector2i(3, 3)], [1, 3, 5])

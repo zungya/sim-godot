@@ -6,10 +6,10 @@ func _init() -> void: call_deferred("_run")
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
-	var event := f.add_node(&"eventTrigger")
+	var event := f.add_node(&"rule")
 	var id := f.add_node(&"terrain", "wall_preset")
 	f.edit_cells(id, [Vector2i(2, 2), Vector2i(3, 2)])
-	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(id, "destroy_event_trigger", event))
+	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(event, "when", [{"type": "destroyed", "target": id}]))
 	check(f.workspace.project_controller.save() and f.context.active.files.size() == NodeTypes.FIXED_NODES.size() + 2 and f.workspace.fs_panel.tree.get_root().get_child_count() >= 3, "Saving creates individual node files, portable assets and a refreshed FileSystem")
 	var panel := f.workspace.viewport_workspace.script_panel
 	f.context.reveal(f.context.active.uid, id)
@@ -43,10 +43,13 @@ func _run() -> void:
 	check(f.workspace.viewport_workspace.output_panel.is_visible_in_tree() and f.workspace.viewport_workspace.is_script_active(), "A save failure displays Output alongside Script")
 	await f.click(panel.discard_button)
 	check(not f.context.is_project_dirty(), "Discarding a bad draft returns to the saved baseline")
-	value.properties.destroy_event_trigger = "missing"
+	f.context.reveal(f.context.active.uid, event)
+	await frames()
+	value = NodeCodec.encode(f.context.selected_node())
+	value.properties.when[0].target = "missing"
 	await f.type_text(panel.editor, NodeCodec.write(value))
 	await f.click(panel.apply_button)
-	check(f.has_issue("NODE_REFERENCE", id) and f.context.selected_node().props.destroy_event_trigger == event, "Bad references are rejected without partial application")
+	check(f.has_issue("NODE_REFERENCE", event) and f.context.selected_node().props.when[0].target == id, "Bad rule references are rejected without partial application")
 	await f.click(panel.discard_button)
 	# Two nodes' related drafts apply as one transaction.
 	var session := f.context.active

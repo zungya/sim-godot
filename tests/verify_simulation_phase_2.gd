@@ -22,16 +22,11 @@ func _doc(positions: Array, build: Callable, quotas: Array = [], priorities: Arr
 	tx.commit().apply(doc)
 	return doc
 
-func _signal(tx: SceneTransaction, message: String) -> String:
-	if not tx.preview().has("noticeCli"): _node(tx, &"noticeCli")
-	var id := _node(tx, &"signalEvent")
-	tx.set_value(id, "signals", [{"target": "noticeCli", "payload": {"message": message}}])
-	return id
+func _signal(tx: SceneTransaction, message: String) -> Dictionary:
+	return SimulationFixture.notice(tx, message)
 
-func _trigger(tx: SceneTransaction, events: Array) -> String:
-	var id := _node(tx, &"eventTrigger")
-	tx.set_value(id, "events", events)
-	return id
+func _trigger(tx: SceneTransaction, actions: Array) -> String:
+	return SimulationFixture.logic(tx, [], actions)
 
 func _terrain(tx: SceneTransaction, kind: String, cells: Dictionary) -> String:
 	var id := _node(tx, &"terrain")
@@ -74,8 +69,8 @@ func _detection() -> void:
 			var id := _node(tx, type)
 			if type == &"camera": tx.set_value(id, "detection_action", [{"ticks": 100, "cells": {Vector2i(1, 2): true}}])
 			else: tx.set_value(id, "cells", {Vector2i(1, 2): true})
-			tx.set_value(id, "enemy_enter_event_trigger", enter)
-			tx.set_value(id, "enemy_exit_event_trigger", leave)
+			SimulationFixture.listen(tx, enter, {"type": "enemy_enter", "detector": id})
+			SimulationFixture.listen(tx, leave, {"type": "enemy_exit", "detector": id})
 			tx.set_value(id, "visible", false), [5])
 	var sim := Simulation.new(SceneExport.encode(doc))
 	check(sim.drain_logs().is_empty(), "Outside actors do not trigger at tick zero")
@@ -100,28 +95,26 @@ func _detection() -> void:
 func _event_order() -> void:
 	var doc := _doc([Vector2i(1, 1)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "facing", "right")
-		var pass_event := _node(tx, &"passEvent")
+		var open_action := {"type": "open", "terrain": "terrain"}
 		var door := _terrain(tx, "entrance_preset", {Vector2i(2, 1): true})
-		tx.set_value(door, "pass_event", pass_event)
 		var signal_enter := _signal(tx, "enter-A")
-		tx.set_value(signal_enter, "signals", [{"target": "noticeCli", "payload": {"message": "enter-A"}}, {"target": "noticeCli", "payload": {"message": "enter-B"}}])
-		var enter := _trigger(tx, [pass_event, signal_enter])
+		var enter := _trigger(tx, [open_action, signal_enter, _signal(tx, "enter-B")])
 		var leave := _trigger(tx, [_signal(tx, "exit")])
 		var camera := _node(tx, &"camera")
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(0, 0): true}}, {"ticks": 2, "cells": {Vector2i(1, 1): true}}])
-		tx.set_value(camera, "enemy_enter_event_trigger", enter)
-		tx.set_value(camera, "enemy_exit_event_trigger", leave)
+		SimulationFixture.listen(tx, enter, {"type": "enemy_enter", "detector": camera})
+		SimulationFixture.listen(tx, leave, {"type": "enemy_exit", "detector": camera})
 		for message in ["timer-1", "timer-2"]:
-			var timer := _node(tx, &"timer")
-			tx.set_value(timer, "events", [_signal(tx, message)]))
+			var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+			tx.set_value(timer, "actions", [_signal(tx, message)]))
 	var before := SceneExport.text(doc)
 	var sim := Simulation.new(SceneExport.encode(doc))
 	check(not sim.vision_cells("character").has(Vector2i(3, 1)), "Closed door blocks runtime vision")
 	_act(sim, {"character": "right"})
 	var entries := sim.drain_logs()
 	check(_kind(entries, "notice").map(func(e: Dictionary) -> String: return e.message.get_slice("：", 1)) == ["enter-A", "enter-B", "timer-1", "timer-2", "exit"] and entries.all(func(e: Dictionary) -> bool: return e.time == 60), "Integer ordering is frame/detection/trigger/events, timers in document order, then action/detection")
-	check(sim.properties("character").position == Vector2i(2, 1) and sim.last_action("character").success and not sim.properties("terrain").independent_occupy and sim.is_open_terrain("terrain") and sim.vision_cells("character").has(Vector2i(3, 1)), "Immediate passEvent opening affects the same-time movement and visibility")
-	check(_kind(sim.events("character"), "action").size() == 1 and sim.events("character")[0].kind == "enter" and sim.events("character").back().kind == "notice" and SceneExport.text(doc) == before, "Related events stay in the actor history without replacing last action or changing the document")
+	check(sim.properties("character").position == Vector2i(2, 1) and sim.last_action("character").success and not sim.properties("terrain").independent_occupy and sim.is_open_terrain("terrain") and sim.vision_cells("character").has(Vector2i(3, 1)), "Immediate rule opening affects the same-time movement and visibility")
+	check(_kind(sim.events("character"), "action").size() == 1 and sim.events("character")[0].kind == "enter" and sim.events("character").back().kind == "exit" and SceneExport.text(doc) == before, "Related events stay in the actor history without replacing last action or changing the document")
 	var boundary := Simulation.new(SceneExport.encode(_doc([Vector2i(1, 1)], func(tx: SceneTransaction) -> void:
 		var camera := _node(tx, &"camera")
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(2, 1): true}}, {"ticks": 1, "cells": {}}]))))
@@ -129,12 +122,12 @@ func _event_order() -> void:
 	check(boundary.drain_logs().is_empty(), "An expired frame cannot report a spurious entry at the completion boundary")
 	var timers := Simulation.new(SceneExport.encode(_doc([], func(tx: SceneTransaction) -> void:
 		for interval in [2, 3]:
-			var timer := _node(tx, &"timer")
-			tx.set_value(timer, "interval", interval)
-			tx.set_value(timer, "events", [_signal(tx, str(interval))]))))
+			var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+			tx.set_value(timer, "when", [{"type": "every", "ticks": interval}])
+			tx.set_value(timer, "actions", [_signal(tx, str(interval))]))))
 	check(timers.drain_logs().is_empty(), "Timers do not fire at zero")
 	timers.advance_to(360)
-	check(_kind(timers.drain_logs(), "timer").map(func(e: Dictionary) -> Array: return [e.time, e.source_id]) == [[120, "timer"], [180, "timer_2"], [240, "timer"], [360, "timer"], [360, "timer_2"]], "Timer intervals repeat at exact multiples and same-time document order")
+	check(_kind(timers.drain_logs(), "rule").map(func(e: Dictionary) -> Array: return [e.time, e.rule_fields.source]) == [[120, "rule_1"], [180, "rule_2"], [240, "rule_1"], [360, "rule_1"], [360, "rule_2"]], "Timer intervals repeat at exact multiples and same-time document order")
 
 func _pick() -> void:
 	var doc := _doc([Vector2i(1, 1)], func(tx: SceneTransaction) -> void:
@@ -145,7 +138,7 @@ func _pick() -> void:
 			var item := _node(tx, &"object")
 			tx.set_value(item, "position", Vector2i(1, 1))
 			tx.set_value(item, "can_be_picked", index != 0)
-		tx.set_value("object_2", "pickup_event_trigger", _trigger(tx, [_signal(tx, "picked")])), [3])
+		SimulationFixture.listen(tx, _trigger(tx, [_signal(tx, "picked")]), {"type": "picked_up", "object": "object_2"}), [3])
 	var sim := Simulation.new(SceneExport.encode(doc))
 	check(_action(sim, "pick").target.id == "object_2" and _action(sim, "pick").cost == 3 and sim.submit("character", "pick"), "Pick skips unpickable items and locks the first eligible document item and local quota")
 	sim.advance_to(59)
@@ -203,8 +196,8 @@ func _destroy() -> void:
 		tx.set_value(camera, "can_be_destroyed", true)
 		tx.set_value(camera, "destroy_quota_cost", 2)
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(1, 2): true}}])
-		tx.set_value(camera, "enemy_exit_event_trigger", _trigger(tx, [_signal(tx, "should-not-leave")]))
-		tx.set_value(camera, "destroy_event_trigger", _trigger(tx, [_signal(tx, "destroyed")])), [], [2, 1])))
+		SimulationFixture.listen(tx, _trigger(tx, [_signal(tx, "should-not-leave")]), {"type": "enemy_exit", "detector": camera})
+		SimulationFixture.listen(tx, _trigger(tx, [_signal(tx, "destroyed")]), {"type": "destroyed", "target": camera}), [], [2, 1])))
 	race.drain_logs()
 	_act(race, {"character": "destroy", "character_2": "destroy"})
 	var logs := race.drain_logs()
@@ -250,16 +243,16 @@ func _determinism() -> void:
 	var doc := _doc([Vector2i.ONE], func(tx: SceneTransaction) -> void:
 		var object := _node(tx, &"object")
 		tx.set_value(object, "position", Vector2i.ONE)
-		tx.set_value(object, "pickup_event_trigger", _trigger(tx, [_signal(tx, "拾取信号")]))
+		SimulationFixture.listen(tx, _trigger(tx, [_signal(tx, "拾取信号")]), {"type": "picked_up", "object": object})
 		var jump := _node(tx, &"jump")
 		tx.set_value(jump, "start", Vector2i.ONE)
 		tx.set_value(jump, "end", Vector2i(4, 4))
 		var detection := _node(tx, &"detection")
 		tx.set_value(detection, "cells", {Vector2i(4, 4): true})
-		tx.set_value(detection, "enemy_enter_event_trigger", _trigger(tx, [_signal(tx, "到达")]))
-		var timer := _node(tx, &"timer")
-		tx.set_value(timer, "interval", 2)
-		tx.set_value(timer, "events", [_signal(tx, "计时")]))
+		SimulationFixture.listen(tx, _trigger(tx, [_signal(tx, "到达")]), {"type": "enemy_enter", "detector": detection})
+		var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+		tx.set_value(timer, "when", [{"type": "every", "ticks": 2}])
+		tx.set_value(timer, "actions", [_signal(tx, "计时")]))
 	var input := SceneExport.encode(doc)
 	var original := NodeCodec.write(input)
 	var results: Array = []

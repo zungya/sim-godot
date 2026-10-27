@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v7，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v8，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -36,15 +36,15 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 &"door": {"parent": "staticEntity", "properties": _named(&"door")}
 ```
 
-这是登记示例，当前没有 door 类型；门由 terrain 的 entrance_preset 和 pass_event 绑定表达。树创建菜单、通用 Inspector、文本、保存、导出与 schema 会自动接入，不在多个面板复制类型分支。对象自身需要的跨节点规则加到 SceneRules，专用绘图 / 操作需要时才添加 MapScene 或 CanvasTool。
+这是登记示例，当前没有 door 类型；门由 terrain 的 entrance_preset 与规则 open / close 动作表达。树创建菜单、通用 Inspector、文本、保存、导出与 schema 会自动接入，不在多个面板复制类型分支。对象自身需要的跨节点规则加到 SceneRules，专用绘图 / 操作需要时才添加 MapScene 或 CanvasTool。
 
 给类型加属性，在其列表加入 PropertySpec，并设置运行时默认值、kind、范围、sim 和必要的 targets / requires。模拟属性设 sim=true；编辑器显示属性设 false。requires 指向另一个字符串属性，该值为空时 Inspector 禁用、导出省略，节点文本仍完整保留。label、group、suffix、option_labels 与 editor 控制通用 Inspector；readonly 仅在创建 / 读取 / 修复时确定，正常文本编辑不能改。
 
-现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。cell 使用两个整数文本框，在表单边界严格解析，不截断小数或夹取越界值，另一分量取当前模型。cell_frames 严格校验帧对象字段、帧数、整数 tick 与 cells，冻结数组及各层字典。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。node_refs 是有序、无重复的稳定 id 数组，0–100 项，PropertySpec 校验形状与 id，SceneRules 对每项按 targets 校验引用并保留 [i] 路径。提交后数组只读，NodeCodec 补默认值和事务候选都复制容器。Inspector 的 NodeRefsEditor 使用静态行模板，添加菜单排除已加入项，排序 / 移除只提交候选数组，不持有可变用户数据副本。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
+现有 kind 直接使用 PropertySpec 编解码；新增 kind 时才扩展 property_spec.gd 与 inspector_property_row.gd/.tscn。cell 使用两个整数文本框，在表单边界严格解析，不截断小数或夹取越界值，另一分量取当前模型。cell_frames 严格校验帧对象字段、帧数、整数 tick 与 cells，冻结数组及各层字典。地形加载时需要预设的属性同时加入 TerrainPresets.kind_attributes。logic_rows 从登记表校验类别、字段与参数，SceneRules 检查具体引用和通道 payload，诊断保留 [i].参数 路径。嵌套数组 / 字典深度冻结；候选和默认值复制隔离。范围规则放 PropertySpec，节点 / 跨节点规则放 SceneRules，工具增量查询复用核心规则，不在 UI 重写同一校验。
 
 格子选区通过 context.cell_target() 派生 CellTarget（节点 id + 属性名 + 可选帧索引），用 SceneOps.edit_cell_target 提交。CanvasTools 以目标 kind 登记可用工具，不复制节点类型名单；新增 cells / cell / cell_frames 属性自动接入目标派生与范围检查；缩小网格裁剪 cells 及各帧，越界 cell 拒绝整次事务。可占位节点由 collision_layer / independent_occupy 登记及其 requires 条件识别，工具与 SceneRules 使用 CellOccupancy 的同一位交集查询，诊断 code 为 OCCUPANCY_OVERLAP。需要显示格子集合的类型在 CellRenderers 登记属性和提示，复用 MapScene 的填充 / 高亮 / 轮廓；CellShapes 与 CellGeometry 无地形依赖。几何按节点 id + 属性名 + 帧索引缓存，只在格子变化时重建。terrain / detection 使用 cells 目标，工具 id 保持 terrain_*；jump 用 cell 目标提供移动工具，按 CellMarkers 登记 S / E。含 cell 属性的类型由树发起 context.begin_placement，PlacementTool 接管画布，context.place_cell 在所有点确定后通过 SceneOps.place_node 一次提交。待创建状态只在 context，预览只在工具，禁止提前创建节点。camera 未选帧时提供选择和移动，单点移动接受任意目标格；选中帧后 context.cell_target 指向 detection_action 的该帧，六种选区工具继续复用。帧目标不参与占位，SceneOps.set_target_cells 以完整属性候选提交。帧选择仅保存在 session.selected_frame，不进入模型、草稿或导出。Inspector 使用静态 CellFramesEditor / cell_frame_row，tick 严格解析，按住加减连续更新并在松开时封口；删除选中帧清除选择，排序跟随，节点 / 地图切换清除。
 
-Event 固定分类在 Trigger 与 Signal 之间，不绘制、不提供眼睛。detection 位于 Semantic，继承其显隐；Event 下只创建 passEvent / signalEvent。所有事件只是编辑数据，外部执行约定见 scene_format。地形切种类的预设包含 pass_event 空值，卸载保留当前属性。旧格式在解析边界明确拒绝，项目管理页遇到 PROJECT_VERSION 留在管理页并显示存储层诊断。开发工具和编辑器均不自动删除旧项目；已授权的一次性清理在交接汇报记录。
+Rule 固定分类位于 Semantic 与 Signal 之间，不绘制、不提供眼睛。规则的三个列表可在 Script 编辑，Inspector 显示登记摘要；运行中执行时机、条件和动作。旧格式在解析边界明确拒绝，项目管理页显示 PROJECT_VERSION 并留在管理页；不自动清理旧项目。
 
 更新 scene_format.md 及相关用户说明；新增 / 删除测试同步 verify.sh。格式演进遵循[节点与导出版本规则](scene_format.md#格式演进)：新增属性磁盘补默认值并报 warning，草稿缺失仍拒绝；未知字段拒绝；开发阶段不兼容变更（含 parent 和固定结构变化）增加对应版本，旧版本拒绝、旧项目重建，不写迁移或兼容分支；新增属性的默认值规则保留。
 
@@ -58,7 +58,7 @@ Event 固定分类在 Trigger 与 Signal 之间，不绘制、不提供眼睛。
 
 跨模块只调用公共接口。面板 bind(context)，监听 document_edited 等信号，根据 changed_ids / structural 刷新；不得用集中刷新补状态副本。日志 / 短提示 / 诊断定位通过 context 信号与 reveal。
 
-新增信号目标在 NodeTypes 登记 signal_payload（有序 PropertySpec，目前只允许 JSON / 运行时值相同的 string kind）；signal_list.targets 自动取声明格式的类型。数量限制登记 max_count，由 SceneRules 验证并同步创建菜单禁用原因，schema 自动输出这两项元数据。key_values / signal_list 的数组、行字典和 payload 都要冻结、复制隔离；新增复合 kind 的诊断保留嵌套路径和行号。
+新增通道在 NodeTypes 登记 signal_payload（有序 PropertySpec，字段支持 string / key_values）；signal 动作的 target 从通道登记自动获取。数量限制登记 max_count，SceneRules 验证并同步创建菜单禁用原因，schema 输出格式元数据。logic_rows、payload 与字段列表均深度冻结，复制隔离，并保留完整嵌套诊断路径。
 
 列表中的文本在 Enter、失焦、节点 / 地图切换、应用 / 保存前提交；拒绝后重新绑定模型恢复输入。行移除前断开提交回调。信号展开状态仅属于 Inspector，排序跟随该行，不写文件。CellMarkers 的 shape 登记同时服务绘制和放置预览，避免按标签文字分支。
 
@@ -115,8 +115,8 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
 | character_vision / character_vision_ui | 核心视野规则、独立几何对照 / 射线对称、100×100 全向性能、缓存复用、地形 / 移动真实输入、原生填充 / 轮廓 / 显隐 / Script 与地图生命周期 |
 | character | 角色放置 / 占位 / 取消、人形与朝向像素、严格整数、Action 菜单 / 编辑 / 撤销、唯一 Priority 交换与上限、大小窗口 |
-| object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值和信号真实列表输入 / 撤销 / 展开、切换与保存提交、timer 输入、数量上限与删除提示 |
-| camera_placement / event_layer | camera 检测帧 / 像素、门与事件列表、具名删除拒绝 |
+| object_signals | object 放置 / 重叠 / 移动 / 像素、area 六种工具、键值真实列表输入 / 撤销 / 展开、切换与保存提交、数量上限与删除提示 |
+| camera_placement / logic_rules / logic_rules_ui | camera 检测帧 / 像素、规则摘要 / Script、开关门、具名删除拒绝 |
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
@@ -147,15 +147,15 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 7 / 7 / 6 / 3；F5 使用 user://workspace_preview_v7。版本拒绝测试仅保留节点 / 项目 6、8、7.0、字符串 7、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
+节点 / 项目 / 导出 / 协议当前为 8 / 8 / 7 / 4；F5 使用 user://workspace_preview_v8。版本拒绝测试仅保留节点 / 项目 7、9、8.0、字符串 8、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
 内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 固定为 1–5，不再放宽；每 tick 60 单位精确覆盖最多 10 个间隔不均匀的行动时刻，调度直接跳转。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
 
-运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → timer → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，触发链立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
+运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → every 规则 → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，规则动作立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
 
-局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、事件和 timer 顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`。
+局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、规则与定时顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`。
 
 外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；notice 原文仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，编辑器与命令行都只监听 127.0.0.1。
 
@@ -179,14 +179,22 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 内核在动作后与时刻末各提供一个钩子，规则通过 available_actions 统一提供动作，行为树与协议不复制规则动作名单。使用 eliminate 执行共同出局流程，capture 立即检测，fps 批量完成后统一检测；record_rule_event 复制有序字段供 world.events 与日志使用，角色事件仍只含 action / enter / exit。停止和 reset 不把规则状态写回文档。编辑器自动结束前先 flush 日志并发送终局事件，服务端排空后断开。
 
-局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。interaction_rules_phase_2_ui 覆盖共享只读 attack、Map 修改 / 切规则 / 撤销实时同步、标准动作保存隔离、所选 / 待输入角色的 health、击倒 / 抓捕原因、重开 / 外部 reset、大小窗口与原生 health 文本像素。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v3 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。
+局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。interaction_rules_phase_2_ui 覆盖共享只读 attack、Map 修改 / 切规则 / 撤销实时同步、标准动作保存隔离、所选 / 待输入角色的 health、击倒 / 抓捕原因、重开 / 外部 reset、大小窗口与原生 health 文本像素。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v4 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。
 
 ## Python 仿真开发与验证
 
-新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
+新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
 
-使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 26 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 34 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
 
 可选测试用 `uv run --project pysim --extra torch --locked pytest pysim/torch_tests`，本机覆盖 CPU / MPS；训练与基准命令、完整张量布局见 [Python 仿真](python_sim.md#pytorch-适配与批量环境)。根 pytest.ini 与 pysim 的配置让默认 pytest 只收集核心 tests，verify.sh 也显式选择核心目录，未安装 torch 的日常验证不受影响。
 
 StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。
+
+## 规则与信号开发
+
+新增时机 / 条件 / 动作在 editor/core/logic/types/ 添加可信 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 对应钩子，再登记到 LogicTypes.MODULES。引用参数声明 targets、required，开关门目标再声明 loaded；信号 payload 的字段由目标类型登记。PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支。
+
+新时机在 Simulation 的相应公共流程分派，明确与动作、出局、掉落、检测及 every 的先后；会引发新时机的动作需另行规定连锁顺序与上限。同步 pysim.logic / schema / 校验和真实对拍场景，补规则运行、边界、冻结、第二次保存与失败不改历史检查，并更新格式和协议文档。当前版本没有规则连锁。
+
+局部运行 `./tools/verify.sh --native logic_rules logic_rules_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

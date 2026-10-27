@@ -1,5 +1,0 @@
-[gd_scene format=3]
-[node name="Field" type="VBoxContainer"]
-[node name="Title" type="Label" parent="."]
-theme_type_variation = "DimLabel"
-[node name="Edit" type="LineEdit" parent="."]

@@ -8,17 +8,13 @@ func _init() -> void: call_deferred("_run")
 func _node(tx: SceneTransaction, type: StringName) -> String:
 	return tx.add_node(NodeTypes.item_parent(type), type).id
 
-func _signal(tx: SceneTransaction, messages: Array) -> String:
-	var id := _node(tx, &"signalEvent")
-	var rows: Array = []
-	for message: String in messages: rows.append({"target": "noticeCli", "payload": {"message": message}})
-	tx.set_value(id, "signals", rows)
-	return id
+func _signal(tx: SceneTransaction, messages: Array) -> Array:
+	var result: Array = []
+	for message in messages: result.append(SimulationFixture.notice(tx, message))
+	return result
 
 func _trigger(tx: SceneTransaction, messages: Array) -> String:
-	var id := _node(tx, &"eventTrigger")
-	tx.set_value(id, "events", [_signal(tx, messages)])
-	return id
+	return SimulationFixture.logic(tx, [], _signal(tx, messages))
 
 func _baseline(f: UIFixture) -> Array:
 	var session := f.context.active
@@ -58,40 +54,40 @@ func _run() -> void:
 		var item := _node(tx, &"object")
 		tx.set_value(item, "name", "钥匙")
 		tx.set_value(item, "position", Vector2i(10, 10))
-		tx.set_value(item, "pickup_event_trigger", _trigger(tx, ["拾取完成"]))
+		SimulationFixture.listen(tx, _trigger(tx, ["拾取完成"]), {"type": "picked_up", "object": item})
 		var front := _node(tx, &"object")
 		tx.set_value(front, "position", Vector2i(11, 10))
 		tx.set_value(front, "can_be_destroyed", true)
 		tx.set_value(front, "destroy_quota_cost", 1)
-		tx.set_value(front, "destroy_event_trigger", _trigger(tx, ["物品摧毁"]))
+		SimulationFixture.listen(tx, _trigger(tx, ["物品摧毁"]), {"type": "destroyed", "target": front})
 		for index in 2:
 			var camera := _node(tx, &"camera")
 			tx.set_value(camera, "position", Vector2i(11, 10) if index == 0 else Vector2i(13, 8))
 			tx.set_value(camera, "can_be_destroyed", true)
 			tx.set_value(camera, "destroy_quota_cost", 2)
 			tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(8, 8 - index): true}}, {"ticks": 1, "cells": {Vector2i(9, 8 - index): true}}])
-			tx.set_value(camera, "destroy_event_trigger", _trigger(tx, ["摄像头摧毁"]))
+			SimulationFixture.listen(tx, _trigger(tx, ["摄像头摧毁"]), {"type": "destroyed", "target": camera})
 		var wall := _node(tx, &"terrain")
 		SceneOps.set_terrain_kind(tx, wall, "wall_preset")
 		tx.set_value(wall, "cells", {Vector2i(11, 10): true, Vector2i(11, 11): true})
 		tx.set_value(wall, "destroy_quota_cost", 1)
-		tx.set_value(wall, "destroy_event_trigger", _trigger(tx, ["地形摧毁"]))
+		SimulationFixture.listen(tx, _trigger(tx, ["地形摧毁"]), {"type": "destroyed", "target": wall})
 		var door := _node(tx, &"terrain")
 		SceneOps.set_terrain_kind(tx, door, "entrance_preset")
 		tx.set_value(door, "cells", {Vector2i(15, 10): true})
-		var pass_event := _node(tx, &"passEvent")
-		tx.set_value(door, "pass_event", pass_event)
-		var timer := _node(tx, &"timer")
-		tx.set_value(timer, "interval", 2)
-		tx.set_value(timer, "events", [pass_event, _signal(tx, ["计时开门"])])
+		var open_action := {"type": "open", "terrain": door}
+		var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+		tx.set_value(timer, "when", [{"type": "every", "ticks": 2}])
+		tx.set_value(timer, "actions", [open_action] + _signal(tx, ["计时开门"]))
+		SimulationFixture.logic(tx, [{"type": "every", "ticks": 3}, {"type": "every", "ticks": 4}], [{"type": "close", "terrain": door}], [], 2)
 		var jump := _node(tx, &"jump")
 		tx.set_value(jump, "start", Vector2i(10, 10))
 		tx.set_value(jump, "end", Vector2i(14, 10))
 		var detection := _node(tx, &"detection")
 		tx.set_value(detection, "cells", {Vector2i(10, 10): true})
 		tx.set_value(detection, "visible", false)
-		tx.set_value(detection, "enemy_enter_event_trigger", _trigger(tx, ["初始进入 A", "初始进入 B"]))
-		tx.set_value(detection, "enemy_exit_event_trigger", _trigger(tx, ["离开检测区"])))
+		SimulationFixture.listen(tx, _trigger(tx, ["初始进入 A", "初始进入 B"]), {"type": "enemy_enter", "detector": detection})
+		SimulationFixture.listen(tx, _trigger(tx, ["离开检测区"]), {"type": "enemy_exit", "detector": detection}))
 	check(errors.is_empty(), "UI scenario passes the same transaction boundary as authored scenes")
 	check(w.project_controller.save(), "Save original objects, frames, doors and source files")
 	var baseline := _baseline(f)
@@ -116,7 +112,7 @@ func _run() -> void:
 	_pixel(f, Vector2i(9, 7), BASE, "The next camera frame is not drawn early")
 	await _act(f, "pick", 12)
 	check(sim.carried("character") == ["object"] and view.scene.marker_at(Vector2i(10, 10), "object").is_empty() and panel.carried_label.text.contains("钥匙") and panel.result_label.text.contains("pick") and panel.result_label.text.contains("拾取「钥匙」") and panel.action_button("pick").disabled, "Pickup removes the marker and shows the item name and action result after its notice")
-	check(w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("[tick 1/5] signalEvent → noticeCli：拾取完成"), "Output includes the exact fractional tick and event/target names")
+	check(w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("[tick 1/5] 规则「rule」→「noticeCli」：拾取完成"), "Output includes the exact fractional tick and event/target names")
 	await _act(f, "destroy", 36)
 	check(not sim.exists("camera") and view.scene.marker_at(Vector2i(11, 10), "camera").is_empty() and not view.scene.marker_at(Vector2i(11, 10), "object_2").is_empty() and panel.action_button("destroy").text.contains("1/5 tick"), "Destroy hides the camera and next targets the object with its own cost")
 	_pixel(f, Vector2i(8, 8), BASE, "Destroyed camera no longer draws its detection frame")
@@ -134,12 +130,18 @@ func _run() -> void:
 	check(panel.action_button("wait").disabled and panel.action_button("destroy").disabled and sim.time == 72, "Pause disables newly enabled interaction controls without changing the runtime")
 	await f.click(w.menu_bar.run_button)
 	await _act(f, "wait", 120)
-	check(sim.is_open_terrain("terrain_2") and not sim.properties("terrain_2").independent_occupy and view.scene.vision_cells().has(Vector2i(16, 10)) and panel.result_label.text.contains("wait"), "Timer opens the door permanently, immediately updates FOV and leaves the last action result intact")
+	check(sim.is_open_terrain("terrain_2") and not sim.properties("terrain_2").independent_occupy and view.scene.vision_cells().has(Vector2i(16, 10)) and panel.result_label.text.contains("wait"), "Periodic rule opens the door, immediately updates FOV and leaves the last action result intact")
 	var open_fill := BASE.blend(Color(doc.node("terrain_2").props.color, MapScene.OPEN_DOOR_ALPHA)).blend(Color(doc.node("character").props.color, MapScene.VISION_FILL_ALPHA))
 	_pixel(f, Vector2i(15, 10), open_fill, "Open door uses a visibly lighter fill in the native canvas")
 	_pixel(f, Vector2i(8, 7), camera_fill, "Camera animation loops to its first frame")
 	await _act(f, "right", 132)
 	check(sim.properties("character").position == Vector2i(15, 10) and panel.result_label.text.contains("移动完成"), "Opened door permits passage")
+	await _act(f, "wait", 180)
+	check(sim.is_open_terrain("terrain_2") and panel.logic_label.text.contains("失败：被「character」挡住"), "Closing while the character occupies the door reports the named blocker in the runtime tab")
+	await _act(f, "right", 192)
+	await _act(f, "wait", 240)
+	check(not sim.is_open_terrain("terrain_2") and sim.properties("terrain_2").independent_occupy and w.viewport_workspace.output_label.get_parsed_text().contains("关闭"), "Leaving the door permits a later rule to close it")
+	_pixel(f, Vector2i(15, 10), doc.node("terrain_2").props.color, "Successful close restores native door fill while simulation continues")
 	output = w.viewport_workspace.output_panel.output_label.get_parsed_text()
 	var ordered := ["拾取完成", "摄像头摧毁", "物品摧毁", "地形摧毁", "离开检测区", "计时开门"]
 	var previous := -1
@@ -147,7 +149,7 @@ func _run() -> void:
 		var index := output.find(message)
 		check(index > previous, "Output keeps chronological notices: " + message)
 		previous = index
-	check(output.contains("eventTrigger") and output.contains("打开") and output.contains("拾取") and output.contains("摧毁") and output.contains("跳跃完成") and output.contains("进入") and output.contains("离开"), "Output includes each planned event category")
+	check(output.contains("执行规则") and output.contains("打开") and output.contains("拾取") and output.contains("摧毁") and output.contains("跳跃完成") and output.contains("进入") and output.contains("离开"), "Output includes each planned event category")
 	w.inspector_dock.set_current_index(0)
 	c.select("character")
 	await frames()

@@ -1,6 +1,6 @@
 # pysim
 
-Python 3.12+、标准库内核，读取 sim-front 导出的 sim-scene 6，提供 sim-protocol 3 的进程内接口。
+Python 3.12+、标准库内核，读取 sim-front 导出的 sim-scene 7，提供 sim-protocol 4 的进程内接口。
 
 ```sh
 uv sync --locked

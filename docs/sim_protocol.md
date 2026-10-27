@@ -1,8 +1,8 @@
-# 仿真外部协议 v3
+# 仿真外部协议 v4
 
 [文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
 
-协议名称 `sim-protocol`，版本 `3`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 7、sim-node / 7、sim-scene / 6，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+协议名称 `sim-protocol`，版本 `4`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 8、sim-node / 8、sim-scene / 7，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
 
 Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进程内调用同一协议的字典 / JSON 行接口，无需 TCP 或 Godot。已支持行为树和 none / capture / fps 全部规则；错误代码、中文消息和全部服务端字段均由真实命令行对拍核对。
 
@@ -41,7 +41,7 @@ hello / start / request / actions / observe 使用下方相同字段与错误代
 
 所有 time、elapsed 都是整数单位，每 tick **60** 份。time 从本回合开始计，顶层 request.time 与每个 observation.time 相同。Quota 固定 1–5；角色在自己的决策时刻经过的机会数为 `time × quota ÷ 60`，总是整数。elapsed 是该角色距上一条请求经过的时间，首次为 0。
 
-内核按[行动约定](scene_format.md#行动约定)及[交互规则](interaction_rules.md#动作与结算顺序)推进：整数时刻切全部 camera 帧并检测 → timer → 按 Priority 逐个完成动作、执行规则判定并检测 → fps 同刻统一出局并检测 → 判定自动结束或请求全部到期在场角色。同一时刻的 formatInput 角色合成一条 request，按 Priority 升序；全部动作合法才统一提交，提交意图不会改变世界。执行中的动作不能替换或排队。
+内核按[行动约定](scene_format.md#行动约定)及[交互规则](interaction_rules.md#动作与结算顺序)推进：整数时刻切全部 camera 帧并检测 → every 规则 → 按 Priority 逐个完成动作、执行规则判定并检测 → fps 同刻统一出局并检测 → 判定自动结束或请求全部到期在场角色。同一时刻的 formatInput 角色合成一条 request，按 Priority 升序；全部动作合法才统一提交，提交意图不会改变世界。执行中的动作不能替换或排队。
 
 每个角色有独立事件游标，只在向它发出 request 时前移；world.events 的游标只在发出 request 或自动出局的 ended 时前移。observe 不改变运行状态或任一游标。第一次请求包含 tick 0 初始化产生的事件；后续请求覆盖两次请求之间的全部对应事件，无重复、无遗漏。非 formatInput 角色没有请求游标推进，observe 可查看它本回合以来的相关事件。
 
@@ -68,7 +68,7 @@ hello / start / request / actions / observe 使用下方相同字段与错误代
 | reset | 无 | start 后任何时候丢弃当前回合，episode 加 1，从完整初始场景重新开始并发第一条 request；保留 world_state 选择 |
 | close | 无 | 任意时刻关闭运行器；活跃回合先回复 reason=client 的 ended，随后断开并以 0 退出；尚未 start 或已 ended 时不重复发 ended |
 
-end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。连接断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，检测与 timer 状态、携带物品、目标移除和所有事件游标都重置。
+end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。连接断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，规则执行次数、检测 / 区域状态、携带物品、目标移除和所有事件游标都重置。
 
 有效 actions 不另发确认；宿主推进后发下一条 request。批量消息在一轮收取中依次处理，因此在已接受 actions、下一条 request 尚未生成时再次发送 actions 或 observe，会收到 not_waiting。客户端应收到下一条 request 后再回复。
 
@@ -97,7 +97,7 @@ seen 的四类字段按 characters、objects、cameras、terrain 排列。已摧
 
 global.characters 是全部其他在场角色，按 id、faction、position、facing、carried、blocked 输出，fps 在 carried 后增加 health；carried 为携带物品 id。global.objects 是现存物品（id、position）；global.cameras 是现存 camera（id、faction、position、frame、blocked），各数组按文档顺序。global.terrain 是全图相对初始场景的 destroyed / open 变化，与 world.state.terrain 相同；区别于 seen.terrain 的当前格列表。global 不受视野与编辑器显隐限制，不包括角色自己或已移除的物品 / camera。world.state 的所有角色均带 exists（出局为 false），fps 再带 health，不因观测等级而变。
 
-last_action 按 action、success 排列；失败时依次附 reason、by 或 target。角色 events 的 action 字段同 last_action；enter / exit 附 source（检测源 id）。角色观测不包含 eventTrigger、timer 或 noticeCli 文字；这些只进入世界事件。
+last_action 按 action、success 排列；失败时依次附 reason、by 或 target。角色 events 的 action 字段同 last_action；enter / exit 附 source（检测源 id）。角色观测仅含自己的 action / enter / exit，不包含规则、区域或信号文字；这些只进入世界事件。
 
 | 失败 reason | 附加字段 |
 | --- | --- |
@@ -110,28 +110,31 @@ fps 的 attack 耗时固定来自 rule.attack_quota，视野内有在场敌人�
 
 ## 世界事件与完整状态
 
-world 先 events，start 指定 world_state=true 时再 state。世界事件每项先 time、kind，随后按下表排列字段；包括所有角色的动作、初始化检测及无角色触发的 timer 事件。
+world 先 events，start 指定 world_state=true 时再 state。世界事件每项先 time、kind，随后按下表排列字段；包括所有角色的动作、初始化检测及无角色触发的 every 规则事件。
 
 | kind | 字段 |
 | --- | --- |
 | action | actor、action、success；失败附 reason、by（如有）；交互附 target，地形 destroy 另附 cell |
 | enter、exit | actor、source（camera / detection） |
-| event_trigger | actor、source（eventTrigger） |
-| event | actor、source（passEvent / signalEvent） |
-| open | actor、source（被打开的地形群） |
-| notice | actor、source（noticeCli）、event（signalEvent）、message（payload.message 原文） |
-| timer | source（timer） |
+| area_enter、area_exit | actor、source（area） |
+| rule | actor、source（规则）、cause（匹配的时机 type） |
+| open | actor、source（地形）、rule |
+| close | actor、source（地形）、rule、success；失败时追加 by（挡住的占位者） |
+| notice | actor、source（noticeCli）、rule、message（payload.message 原文） |
+| signal | actor、source（signalCli）、rule、name、fields（按行顺序的 key / value 数组） |
 | eliminated | actor（出局者）、by（致其出局的角色）、cause（capture / health） |
 | drop | actor（出局者）、source（掉落物品） |
 
-无角色的触发链使用空字符串 actor。世界 action 的 target 仍保留成功交互的稳定目标 id；目标消失失败时只出现一次 target。角色 action 不含全局目标详情，失败所需 target / by 除外。执行事件先于该动作结算后的检测，日志顺序就是实际执行顺序。
+无角色的 every 规则使用空字符串 actor。世界 action 的 target 仍保留成功交互的稳定目标 id；目标消失失败时只出现一次 target。角色 action 不含全局目标详情，失败所需 target / by 除外。规则动作先于该动作结算后的检测，日志顺序就是实际执行顺序。
 
 world.state 按 characters、objects、cameras、terrain 排列：
 
 - characters：每项 id、exists、position、facing、carried；fps 追加 health。出局角色保留最后位置和朝向、carried 因掉落而为空。
 - objects：每项 id、exists、position，保留已移除身份。
 - cameras：每项 id、exists、frame，被移除后的帧冻结在最后状态。
-- terrain：destroyed、open，每项 terrain、cell，包含视野外变化。
+- terrain：destroyed、open，每项 terrain、cell，包含视野外变化。open 是当前由规则打开的剩余格子，成功关门后移除；初始即不占位不列入 open。
+
+出局处理顺序为 eliminated → 匹配规则及其动作 → 按携带顺序 drop → 检测 / 区域离开；fps 同刻全部出局 / 掉落完成后统一检测。每次时机的规则文档顺序、去重、条件和次数限制见[规则与通道](scene_format.md#规则与通道)。
 
 完整初始场景只在 hello 给出。各角色自己的观测供策略使用；world 中的全局信息供外部计算奖励或集中式 critic 使用，本程序不计算奖励或胜负。
 
@@ -160,7 +163,7 @@ world.state 按 characters、objects、cameras、terrain 排列：
 <!-- protocol-example -->
 
 ```json
-{"type":"hello","protocol":"sim-protocol","version":3,"units_per_tick":60,"scene":{"format":"sim-scene","version":6,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"rule":{"type":"none"},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"observation_level":"local","action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput","behavior":"","route":[],"route_mode":"loop"}}]},"controlled":["character"]}
+{"type":"hello","protocol":"sim-protocol","version":4,"units_per_tick":60,"scene":{"format":"sim-scene","version":7,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"rule":{"type":"none"},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"observation_level":"local","action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput","behavior":"","route":[],"route_mode":"loop"}}]},"controlled":["character"]}
 {"type":"start","world_state":false}
 {"type":"request","episode":1,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":[]},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
 {"type":"actions","actions":{"character":"wait"}}

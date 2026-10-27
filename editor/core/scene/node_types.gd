@@ -8,8 +8,7 @@ const FIXED_NODES := [
 	{"id": "staticEntity", "type": &"Layer", "parent": "entity"},
 	{"id": "dynamicEntity", "type": &"Layer", "parent": "entity"},
 	{"id": "semantic", "type": &"Layer", "parent": "map"},
-	{"id": "trigger", "type": &"LogicLayer", "parent": "map"},
-	{"id": "event", "type": &"LogicLayer", "parent": "map"},
+	{"id": "rule", "type": &"LogicLayer", "parent": "map"},
 	{"id": "signal", "type": &"LogicLayer", "parent": "map"},
 	{"id": "behavior", "type": &"LogicLayer", "parent": "map"}]
 static var ITEM_TYPES := {
@@ -20,12 +19,10 @@ static var ITEM_TYPES := {
 	&"camera": {"parent": "dynamicEntity", "properties": _camera_props()},
 	&"area": {"parent": "semantic", "properties": _area_props()},
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
-	&"timer": {"parent": "trigger", "properties": _timer_props()},
 	&"detection": {"parent": "semantic", "properties": _detection_props()},
-	&"eventTrigger": {"parent": "trigger", "properties": _event_trigger_props()},
-	&"passEvent": {"parent": "event", "properties": _named(&"passEvent", false)},
-	&"signalEvent": {"parent": "event", "properties": _signal_event_props()},
-	&"noticeCli": {"parent": "signal", "properties": _named(&"noticeCli", false), "max_count": 1, "signal_payload": _notice_payload()}}
+	&"rule": {"label": "规则", "parent": "rule", "properties": _rule_props()},
+	&"noticeCli": {"parent": "signal", "properties": _named(&"noticeCli", false), "max_count": 1, "signal_payload": _notice_payload()},
+	&"signalCli": {"label": "自定义信号", "parent": "signal", "properties": _named(&"signalCli", false), "signal_payload": _custom_payload()}}
 static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _registry := _build()
 
@@ -60,6 +57,9 @@ static func item_types_for(parent_id: String) -> PackedStringArray:
 	for type in ITEM_TYPES:
 		if ITEM_TYPES[type].parent == parent_id: result.append(type)
 	return result
+
+static func item_label(type: StringName) -> String:
+	return ITEM_TYPES[type].get("label", String(type))
 
 static func item_parent(type: StringName) -> String:
 	return ITEM_TYPES[type].parent
@@ -130,10 +130,6 @@ static func _build() -> Dictionary:
 	registry[&"LogicLayer"] = logic
 	for type in ITEM_TYPES:
 		registry[type] = ITEM_TYPES[type].properties
-		for property: PropertySpec in registry[type]:
-			if property.kind == &"signal_list": property.targets = signal_types()
-	for type in signal_types():
-		for property in signal_payload(type): assert(property.kind == &"string", "输出格式字段目前只支持 string")
 	return registry
 
 static func _terrain_props() -> Array[PropertySpec]:
@@ -147,11 +143,6 @@ static func _terrain_props() -> Array[PropertySpec]:
 	coordinates.label = "选中单元格"
 	properties.append_array([kind, coordinates])
 	var attributes := _entity_attributes()
-	var pass_event := PropertySpec.new("pass_event", &"node_ref", "")
-	pass_event.targets = PackedStringArray(["passEvent"])
-	pass_event.label = "PassEvent"
-	pass_event.group = "Collision"
-	attributes.insert(5, pass_event)
 	for attribute in attributes: attribute.requires = "kind"
 	properties.append_array(attributes)
 	return properties
@@ -180,13 +171,10 @@ static func _entity_attributes(independent := true) -> Array[PropertySpec]:
 	var color := PropertySpec.new("color", &"color", Color.WHITE)
 	color.label = "颜色"
 	color.sim = false
-	var trigger := PropertySpec.new("destroy_event_trigger", &"node_ref", "")
-	trigger.label = "eventTrigger"
-	trigger.targets = PackedStringArray(["eventTrigger"])
 	var attributes: Array[PropertySpec] = [opacity, color,
 		PropertySpec.new("collision_layer", &"bitmask32", 1), PropertySpec.new("collision_mask", &"bitmask32", 0),
 		PropertySpec.new("independent_occupy", &"bool", true), PropertySpec.new("can_be_destroyed", &"bool", false),
-		_integer("destroy_quota_cost", 5, 1, 100, "QuotaCost", "quota"), trigger]
+		_integer("destroy_quota_cost", 5, 1, 100, "QuotaCost", "quota")]
 	attributes[2].label = "Layer"
 	attributes[3].label = "Mask"
 	attributes[4].label = "IndependentOccupy"
@@ -229,18 +217,7 @@ static func _selection_props(type: StringName, tint: Color) -> Array[PropertySpe
 static func _detection_props() -> Array[PropertySpec]:
 	var properties := _selection_props(&"detection", Color(1.0, 0.55, 0.2))
 	properties.insert(3, _faction("blue"))
-	properties.append_array(_detection_triggers())
 	return properties
-
-static func _detection_triggers(group := "") -> Array[PropertySpec]:
-	var result: Array[PropertySpec] = []
-	for entry in [["enemy_enter_event_trigger", "敌人进入时 eventTrigger"], ["enemy_exit_event_trigger", "敌人离开时 eventTrigger"]]:
-		var spec := PropertySpec.new(entry[0], &"node_ref", "")
-		spec.label = entry[1]
-		spec.targets = PackedStringArray(["eventTrigger"])
-		spec.group = group
-		result.append(spec)
-	return result
 
 static func _area_props() -> Array[PropertySpec]:
 	return _selection_props(&"area", Color(0.35, 0.8, 0.45))
@@ -254,41 +231,29 @@ static func _camera_props() -> Array[PropertySpec]:
 	for spec in _entity_attributes():
 		if spec.name == "color": spec.default = Color(0.3, 0.75, 1.0)
 		elif spec.name == "collision_layer": spec.default = 4
-		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
 		properties.append(spec)
 	var frames := PropertySpec.new("detection_action", &"cell_frames", [{"ticks": 1, "cells": {}}])
 	frames.label = "动画帧"
 	frames.group = "detectionAction"
 	properties.append(frames)
-	properties.append_array(_detection_triggers("detectionAction"))
 	return properties
 
-static func _events() -> PropertySpec:
-	var events := PropertySpec.new("events", &"node_refs", [])
-	events.targets = PackedStringArray(["passEvent", "signalEvent"])
-	events.label = "事件列表"
-	return events
-
-static func _event_trigger_props() -> Array[PropertySpec]:
-	var properties := _named(&"eventTrigger", false)
-	properties.append(_events())
+static func _rule_props() -> Array[PropertySpec]:
+	var properties := _named(&"rule", false)
+	properties.append(_integer("max_runs", 0, 0, 2147483647, "最多执行次数"))
+	for category in ["when", "conditions", "actions"]:
+		var rows := PropertySpec.new(category, &"logic_rows", [])
+		rows.category = category
+		rows.label = {"when": "当", "conditions": "如果", "actions": "执行"}[category]
+		properties.append(rows)
 	return properties
 
-static func _timer_props() -> Array[PropertySpec]:
-	var properties := _named(&"timer", false)
-	var interval := _number("interval", &"int", 1, 1, 2147483647)
-	interval.label = "间隔"
-	interval.editor = &"integer"
-	interval.suffix = "tick"
-	properties.append_array([interval, _events()])
-	return properties
-
-static func _signal_event_props() -> Array[PropertySpec]:
-	var properties := _named(&"signalEvent", false)
-	var signals := PropertySpec.new("signals", &"signal_list", [])
-	signals.label = "信号列表"
-	properties.append(signals)
-	return properties
+static func _custom_payload() -> Array[PropertySpec]:
+	var name := PropertySpec.new("name", &"string", "信号")
+	name.label = "信号名"
+	var fields := PropertySpec.new("fields", &"key_values", [])
+	fields.label = "字段"
+	return [name, fields]
 
 static func _notice_payload() -> Array[PropertySpec]:
 	var message := PropertySpec.new("message", &"string", "测试信号")
@@ -303,19 +268,14 @@ static func _object_props() -> Array[PropertySpec]:
 	for spec in _entity_attributes(false):
 		if spec.name == "color": spec.default = Color(0.95, 0.75, 0.25)
 		elif spec.name == "collision_layer": spec.default = 2
-		elif spec.name == "destroy_event_trigger": spec.label = "被摧毁 eventTrigger"
 		properties.append(spec)
 	var picked := PropertySpec.new("can_be_picked", &"bool", true)
 	picked.label = "canBePicked"
 	picked.group = "pickup"
-	var trigger := PropertySpec.new("pickup_event_trigger", &"node_ref", "")
-	trigger.label = "被捡起 eventTrigger"
-	trigger.targets = PackedStringArray(["eventTrigger"])
-	trigger.group = "pickup"
 	var custom := PropertySpec.new("custom_properties", &"key_values", [])
 	custom.label = "自定义属性"
 	custom.group = "property"
-	properties.append_array([picked, trigger, custom])
+	properties.append_array([picked, custom])
 	return properties
 
 static func _behavior_props() -> Array[PropertySpec]:

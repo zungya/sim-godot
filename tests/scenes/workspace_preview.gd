@@ -3,7 +3,7 @@ class_name WorkspacePreview
 extends Control
 
 @export_file("*.png", "*.jpg", "*.jpeg", "*.webp", "*.bmp") var image_path := "res://tests/fixtures/workspace/example.png"
-@export_dir var project_root := "user://workspace_preview_v7"
+@export_dir var project_root := "user://workspace_preview_v8"
 @export var measure_start := Vector2(110, 330)
 @export var measure_end := Vector2(110, 514)
 @export var real_length_m := 150.0

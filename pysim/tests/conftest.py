@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PARITY_COUNT = int(os.environ.get('PYSIM_PARITY_CASES', '120'))
 if PARITY_COUNT < 120:
     raise ValueError('PYSIM_PARITY_CASES must be at least 120')
+LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange')
 PHASE_TWO_FIXED = ('runner_into_catchers', 'fps_detection_order', 'mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
 
 
@@ -47,7 +48,7 @@ def generated(godot):
         assert 'SCRIPT ERROR' not in result.stderr and 'ERROR:' not in result.stderr, result.stderr
         folder = Path(directory)
         cases = json.loads((folder / 'cases.json').read_text())
-        assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED)
+        assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED) + len(LOGIC_FIXED)
         assert {c['scenario'] for c in cases if c['phase'] == 2 and c['scenario'] != 'random'} == set(PHASE_TWO_FIXED)
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
@@ -56,6 +57,8 @@ def generated(godot):
             result = {'random_sessions': sum(row['scenario'] == 'random' for row in rows), 'fixed_sessions': sum(row['scenario'] != 'random' for row in rows), 'server_messages': sum(row['messages'] for row in rows), 'episodes': sum(row['episodes'] for row in rows), 'matched': all(row['matched'] for row in rows)}
             for key in ('errors', 'event_kinds', 'actions', 'action_failures', 'levels', 'quotas', 'controllers'):
                 result[key] = sorted({item for row in rows for item in row[key]})
+            for key in ('logic_causes', 'close_outcomes'):
+                result[key] = sorted({item for row in rows for item in row.get(key, [])})
             result['fractional_sessions'] = sum(row['fractional_time'] for row in rows)
             random_rows = [row for row in rows if row['scenario'] == 'random']
             result['random_rules'] = dict(sorted(Counter(row['rule'] for row in random_rows).items()))
@@ -69,6 +72,8 @@ def generated(godot):
             result['complete'] = len(rows) == len(cases)
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
+                assert result['logic_causes'] == ['area_enter', 'area_exit', 'destroyed', 'eliminated', 'enemy_enter', 'enemy_exit', 'every', 'picked_up']
+                assert result['close_outcomes'] == ['blocked', 'success', 'unchanged']
                 assert min(result['random_rules'].values()) >= PARITY_COUNT // 3
                 assert set(result['random_rules']) == {'none', 'capture', 'fps'}
                 assert result['random_behavior_sessions'] == PARITY_COUNT

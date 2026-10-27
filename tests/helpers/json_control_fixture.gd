@@ -12,6 +12,6 @@ static func document() -> SceneDocument:
 	return SimulationFixture.create([Vector2i.ONE], func(tx: SceneTransaction) -> void:
 		tx.set_value("map", "name", "地图" + text())
 		tx.set_value("character", "name", "角色" + text())
-		var event := SimulationFixture.signal_event(tx, text())
-		var timer := SimulationFixture.node(tx, &"timer")
-		tx.set_value(timer, "events", [event]), [], ["formatInput"])
+		var event := SimulationFixture.notice(tx, text())
+		var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+		tx.set_value(timer, "actions", [event]), [], ["formatInput"])

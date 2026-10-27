@@ -92,11 +92,8 @@ static func world_events(kernel: Simulation, since: int) -> Array:
 		elif record.has("rule_fields"):
 			row.merge(record.rule_fields)
 		else:
-			if record.kind != "timer": row.actor = record.actor_id
+			row.actor = record.actor_id
 			row.source = record.source_id
-			if record.kind == "notice":
-				row.event = record.event
-				row.message = record.text
 		events.append(row)
 	return events
 
@@ -120,7 +117,7 @@ static func _terrain_changes(kernel: Simulation) -> Dictionary:
 		for position: Vector2i in sorted_cells(kernel.initial_cells(node.id)):
 			var entry := {"terrain": node.id, "cell": cell(position)}
 			if not node.properties.cells.has(position): result.destroyed.append(entry)
-			elif kernel.terrain_was_opened(node.id): result.open.append(entry)
+			elif kernel.terrain_is_opened(node.id): result.open.append(entry)
 	return result
 
 static func sorted_cells(cells: Dictionary) -> Array:

@@ -30,16 +30,22 @@ static func terrain(tx: SceneTransaction, kind: String, cells: Dictionary) -> St
 	tx.set_value(id, "cells", cells)
 	return id
 
-static func signal_event(tx: SceneTransaction, text: String) -> String:
+static func notice(tx: SceneTransaction, text: String) -> Dictionary:
 	if not tx.preview().has("noticeCli"): node(tx, &"noticeCli")
-	var id := node(tx, &"signalEvent")
-	tx.set_value(id, "signals", [{"target": "noticeCli", "payload": {"message": text}}])
+	return {"type": "signal", "target": "noticeCli", "payload": {"message": text}}
+
+static func logic(tx: SceneTransaction, when: Array, actions: Array, conditions: Array = [], max_runs := 0) -> String:
+	var id := node(tx, &"rule")
+	tx.set_value(id, "when", when)
+	tx.set_value(id, "conditions", conditions)
+	tx.set_value(id, "actions", actions)
+	tx.set_value(id, "max_runs", max_runs)
 	return id
 
-static func trigger(tx: SceneTransaction, events: Array) -> String:
-	var id := node(tx, &"eventTrigger")
-	tx.set_value(id, "events", events)
-	return id
+static func listen(tx: SceneTransaction, rule_id: String, timing: Dictionary) -> void:
+	var rows: Array = tx.preview().node(rule_id).props.when.duplicate(true)
+	rows.append(timing)
+	tx.set_value(rule_id, "when", rows)
 
 static func act(kernel: Simulation, choices: Dictionary) -> void:
 	for id in kernel.waiting.duplicate(): assert(kernel.submit(id, choices[id] if choices.has(id) else "wait"))

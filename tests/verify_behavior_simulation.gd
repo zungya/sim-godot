@@ -57,10 +57,9 @@ func _knowledge(level: String, door := false) -> Simulation:
 		tx.set_value("character", "awareness_range", 0)
 		var terrain := SimulationFixture.terrain(tx, "entrance_preset" if door else "wall_preset", {Vector2i(3, 1): true})
 		if door:
-			var event := SimulationFixture.node(tx, &"passEvent")
-			tx.set_value(terrain, "pass_event", event)
-			var timer := SimulationFixture.node(tx, &"timer")
-			tx.set_value(timer, "events", [event]), [], ["behaviorTree", "directInput"])
+			var event := {"type": "open", "terrain": terrain}
+			var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+			tx.set_value(timer, "actions", [event]), [], ["behaviorTree", "directInput"])
 	return Simulation.new(SceneExport.encode(doc))
 
 func _perception() -> void:

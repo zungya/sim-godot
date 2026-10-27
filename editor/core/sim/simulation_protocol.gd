@@ -2,7 +2,7 @@
 class_name SimulationProtocol extends RefCounted
 
 const NAME := "sim-protocol"
-const VERSION := 3
+const VERSION := 4
 var kernel: Simulation
 var controlled: PackedStringArray = []
 var pending: PackedStringArray = []

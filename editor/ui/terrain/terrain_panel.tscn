@@ -70,7 +70,7 @@ preset_color = Color(0.5, 0.5, 0.5, 1)
 unique_name_in_owner = true
 layout_mode = 2
 button_group = SubResource("presets")
-tooltip_text = "entrance_preset · 棕色门；Layer 2，Mask 全不选，可摧毁；在 Collision 绑定 PassEvent"
+tooltip_text = "entrance_preset · 棕色门；Layer 2，Mask 全不选，可摧毁；可由规则打开或关闭"
 preset_id = "entrance_preset"
 preset_color = Color(0.55, 0.38, 0.22, 1)
 

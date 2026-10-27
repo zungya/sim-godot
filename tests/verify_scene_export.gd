@@ -21,23 +21,13 @@ func _document(path: String) -> SceneDocument:
 		SceneOps.set_terrain_kind(tx, "terrain", "wall_preset")
 		tx.set_value("terrain", "collision_layer", 1 << 31)
 		tx.set_value("terrain", "collision_mask", 4294967295)
-		tx.set_value("terrain", "destroy_event_trigger", "eventTrigger")
-		tx.set_value("terrain", "pass_event", "passEvent")
-		tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"])
 		tx.set_value("object", "position", Vector2i(2, 2))
 		tx.set_value("object", "can_be_picked", false)
-		tx.set_value("object", "pickup_event_trigger", "eventTrigger")
-		tx.set_value("object", "destroy_event_trigger", "eventTrigger")
 		tx.set_value("object", "custom_properties", [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}])
 		tx.set_value("area", "cells", {Vector2i.ONE: true, Vector2i(7, 5): true})
 		tx.set_value("area", "collision_mask", 4294967295)
-		tx.set_value("timer", "interval", 7)
-		tx.set_value("timer", "events", ["passEvent", "signalEvent"])
-		tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}])
 		tx.set_value("detection", "cells", {Vector2i(1, 1): true, Vector2i(7, 5): true})
 		tx.set_value("detection", "collision_mask", 4294967295)
-		tx.set_value("detection", "enemy_enter_event_trigger", "eventTrigger")
-		tx.set_value("detection", "enemy_exit_event_trigger", "eventTrigger")
 		tx.set_value("jump", "start", Vector2i(1, 1))
 		tx.set_value("jump", "end", Vector2i(7, 5))
 		tx.set_value("jump", "quota_cost", 100)
@@ -53,10 +43,8 @@ func _document(path: String) -> SceneDocument:
 		tx.set_value("character", "vision_angle", 180)
 		tx.set_value("character", "awareness_range", 2)
 		tx.set_value("camera", "collision_mask", 4294967295)
-		tx.set_value("camera", "destroy_event_trigger", "eventTrigger")
-		tx.set_value("camera", "enemy_enter_event_trigger", "eventTrigger")
-		tx.set_value("camera", "enemy_exit_event_trigger", "eventTrigger")
 		tx.set_value("camera", "detection_action", [{"ticks": 3, "cells": {Vector2i(2, 1): true, Vector2i.ONE: true}}, {"ticks": 2147483647, "cells": {Vector2i(7, 5): true}}])
+		LogicFixture.populate(tx)
 		tx.set_value("terrain", "cells", {Vector2i(7, 5): true, Vector2i(1, 1): true})
 		SceneOps.set_terrain_kind(tx, "terrain_2", "ground_preset")
 		tx.set_value("terrain_2", "cells", {Vector2i(1, 1): true})
@@ -68,7 +56,7 @@ func _document(path: String) -> SceneDocument:
 func _structure(doc: SceneDocument) -> void:
 	var encoded := SceneExport.encode(doc)
 	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and encoded.format == "sim-scene"
-		and encoded.version == 6 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
+		and encoded.version == 7 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
 	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
 	var expected_ids := PackedStringArray()
 	for id in doc.ids():
@@ -86,7 +74,7 @@ func _structure(doc: SceneDocument) -> void:
 			bad.append(node.id)
 	check(actual_ids == expected_ids and bad.is_empty(), "Every registered object uses exactly the sim/requires properties, in document/spec order: " + str(bad))
 	var terrain: Dictionary = encoded.nodes[0].properties
-	check(terrain.collision_layer == 1 << 31 and terrain.collision_mask == 4294967295 and terrain.destroy_event_trigger == "eventTrigger"
+	check(terrain.collision_layer == 1 << 31 and terrain.collision_mask == 4294967295
 		and terrain.cells == [[1, 1], [7, 5]], "Hidden loaded terrain retains 32-bit masks, stable references and sorted coordinates")
 	check(encoded.nodes.back().properties == {"name": "terrain (2)", "kind": "", "cells": [[1, 1]]}, "Unloaded terrain exports only name, kind and cells despite retained attributes")
 	var text := SceneExport.text(doc)
@@ -146,7 +134,10 @@ func _schema() -> void:
 			var spec := NodeTypes.spec(type, property.name)
 			if property.kind != String(spec.kind) or property.sim != spec.sim or spec.decode(property.default) != spec.default:
 				bad.append(type + "." + property.name + " default")
-			var optional := {}
+			var optional := {"label": spec.label}
+			if not spec.category.is_empty(): optional["category"] = spec.category
+			if spec.required: optional["required"] = true
+			if spec.loaded: optional["loaded"] = true
 			if is_finite(spec.min_value): optional["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
 			if is_finite(spec.max_value): optional["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
 			if spec.unique: optional["unique"] = true
@@ -267,7 +258,7 @@ func _run() -> void:
 	for node in SceneExport.encode(doc).nodes:
 		if node.type == "detection": detection = node.properties
 		if node.type == "jump": jump = node.properties
-	check(detection == {"name": "detection", "cells": [[1, 1], [7, 5]], "faction": "blue", "collision_mask": 4294967295, "enemy_enter_event_trigger": "eventTrigger", "enemy_exit_event_trigger": "eventTrigger"}, "Detection exports all simulation fields and no display properties")
+	check(detection == {"name": "detection", "cells": [[1, 1], [7, 5]], "faction": "blue", "collision_mask": 4294967295}, "Detection exports all simulation fields and no display properties")
 	check(jump == {"name": "jump", "start": [1, 1], "end": [7, 5], "quota_cost": 100}, "Jump exports both absolute cells and full tick cost")
 	check(SceneExport.schema().types.jump.properties[2].kind == "cell", "Schema registers cell")
 	_float32()
@@ -278,16 +269,10 @@ func _run() -> void:
 	var camera: Dictionary
 	for node in SceneExport.encode(doc).nodes:
 		if node.type == "camera": camera = node.properties
-	check(camera == {"name": "camera", "position": [3, 2], "faction": "blue", "collision_layer": 4, "collision_mask": 4294967295, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "eventTrigger", "detection_action": [{"ticks": 3, "cells": [[1, 1], [2, 1]]}, {"ticks": 2147483647, "cells": [[7, 5]]}], "enemy_enter_event_trigger": "eventTrigger", "enemy_exit_event_trigger": "eventTrigger"}, "Camera exports every simulation field and absolute ordered frame, omitting display properties")
+	check(camera == {"name": "camera", "position": [3, 2], "faction": "blue", "collision_layer": 4, "collision_mask": 4294967295, "independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5, "detection_action": [{"ticks": 3, "cells": [[1, 1], [2, 1]]}, {"ticks": 2147483647, "cells": [[7, 5]]}]}, "Camera exports every simulation field and absolute ordered frame, omitting display properties")
 	var events := {}
 	for node in SceneExport.encode(doc).nodes: events[node.id] = node
-	check(events.terrain.properties.pass_event == "passEvent" and not events.terrain_2.properties.has("pass_event"), "Loaded terrain exports its PassEvent while unloaded terrain omits it")
-	check(events.eventTrigger.properties == {"name": "eventTrigger", "events": ["signalEvent", "passEvent"]} and events.passEvent.properties == {"name": "passEvent"} and events.signalEvent.properties == {"name": "signalEvent", "signals": [{"target": "noticeCli", "payload": {"message": "警报测试"}}, {"target": "noticeCli", "payload": {"message": "第二条"}}]}, "Event chain exports all simulation fields and ordered references")
-	check(events.detection.parent == "semantic" and SceneExport.schema().node_version == 7 and SceneExport.schema().export_version == 6 and SceneExport.schema().types.eventTrigger.properties[1].kind == "node_refs", "Export and schema use the new versions, semantic detection and reference-list kind")
-	check(events.object.properties == {"name": "object", "position": [2, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": "eventTrigger", "can_be_picked": false, "pickup_event_trigger": "eventTrigger", "custom_properties": [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}]}, "Object exports every simulation field and ordered text property without display fields or IndependentOccupy")
-	check(events.area.properties == {"name": "area", "cells": [[1, 1], [7, 5]], "collision_mask": 4294967295} and events.timer.properties == {"name": "timer", "interval": 7, "events": ["passEvent", "signalEvent"]}, "Area and timer export the exact new simulation fields")
-	var notice_schema: Dictionary = SceneExport.schema().types.noticeCli
-	check(notice_schema.max_count == 1 and notice_schema.signal_payload == [{"name": "message", "kind": "string", "default": "测试信号", "sim": true}] and SceneExport.schema().types.object.properties.back().kind == "key_values" and SceneExport.schema().types.signalEvent.properties[1].kind == "signal_list", "Schema contains count limits, target-owned payload metadata and both new kinds")
+	check(events.object.properties == {"name": "object", "position": [2, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": false, "custom_properties": [{"key": "type", "value": "medkit"}, {"key": "uses", "value": "3"}]}, "Object exports every simulation field and ordered text property without display fields or IndependentOccupy")
 	var character: Dictionary = events.character.properties
 	check(character == {"name": "character", "position": [4, 2], "faction": "blue", "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "right", "vision_range": 12, "vision_angle": 180, "awareness_range": 2, "observation_level": "global", "action_priority": 7, "actions": [{"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}, {"name": "destroy"}, {"name": "jump"}], "quota": 3, "controller": "behaviorTree", "behavior": "behaviorTree", "route": [{"cell": [3, 4], "wait": 2}, {"cell": [6, 5], "wait": 0}], "route_mode": "pingpong"}, "Character exports every simulation field with canonical actions and no display state")
 	var character_schema: Dictionary = SceneExport.schema().types.character
@@ -301,6 +286,6 @@ func _interaction_rules() -> void:
 		_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("map", "interaction_rule", rule))
 		var exported := SceneExport.encode(doc)
 		var expected: Dictionary = {"none": {"type": "none"}, "capture": {"type": "capture", "catcher": "blue"}, "fps": {"type": "fps", "health": 7, "attack_quota": 3, "attack_damage": 2}}[rule]
-		check(exported.version == 6 and exported.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and JSON.stringify(exported.rule, "", false) == JSON.stringify(expected, "", false) and doc.node("map").props.capture_catcher == "blue" and doc.node("map").props.fps_health == 7, "Export includes only selected rule settings in canonical order while dormant settings remain in the model: " + rule)
+		check(exported.version == 7 and exported.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and JSON.stringify(exported.rule, "", false) == JSON.stringify(expected, "", false) and doc.node("map").props.capture_catcher == "blue" and doc.node("map").props.fps_health == 7, "Export includes only selected rule settings in canonical order while dormant settings remain in the model: " + rule)
 	var map: Array = SceneExport.schema().types.Map.properties
 	check(map[3].rule == "capture" and map.slice(4).all(func(spec: Dictionary) -> bool: return spec.rule == "fps"), "Schema records the rule ownership of every exclusive setting")

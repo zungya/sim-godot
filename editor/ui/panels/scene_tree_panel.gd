@@ -14,7 +14,7 @@ var _outline_entries: Array[Dictionary] = []
 const VISIBILITY_BUTTON := 0
 const SCRIPT_BUTTON := 1
 const ERROR_COLOR := Color("f08b8b")
-const FIXED_TITLES := {"image": "底图", "grid": "Grid", "entity": "Entity", "semantic": "Semantic", "trigger": "Trigger", "event": "Event", "signal": "Signal", "behavior": "Behavior"}
+const FIXED_TITLES := {"image": "底图", "grid": "Grid", "entity": "Entity", "semantic": "Semantic", "rule": "Rule", "signal": "Signal", "behavior": "Behavior"}
 
 func _ready() -> void:
 	tree.cell_selected.connect(func() -> void:
@@ -182,7 +182,7 @@ func _on_context_menu(point: Vector2, button: int) -> void:
 	elif _context_node == "grid" and not _context.active.is_broken(): actions.append("resize_grid")
 	elif not _context.active.is_broken() and NodeTypes.is_item_type(_context.active.document.node(_context_node).type): actions.append("delete_node")
 	for action in actions:
-		context_menu.add_item("删除地图" if action == "delete_map" else ("删除（%s）" % _context.actions.shortcut_text(&"node.delete") if action == "delete_node" else ("重新自定义 Grid…" if action == "resize_grid" else action)))
+		context_menu.add_item("删除地图" if action == "delete_map" else ("删除（%s）" % _context.actions.shortcut_text(&"node.delete") if action == "delete_node" else ("重新自定义 Grid…" if action == "resize_grid" else NodeTypes.item_label(StringName(action)))))
 		var index := context_menu.item_count - 1
 		context_menu.set_item_metadata(index, action)
 		if NodeTypes.is_item_type(StringName(action)):

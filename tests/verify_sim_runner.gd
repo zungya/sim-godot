@@ -141,7 +141,7 @@ func _interaction_cli() -> void:
 	var child := await _start(folder, doc.uid, port, doc.uid)
 	var client := SimulationClientFixture.new(self)
 	await client.connect_to(port)
-	check((await client.read()).version == 3, "Actual CLI rule runner advertises v3")
+	check((await client.read()).version == 4, "Actual CLI rule runner advertises v4")
 	client.send({"type": "start", "world_state": true})
 	await client.read()
 	client.send({"type": "actions", "actions": {"character": "attack", "character_2": "attack"}})
@@ -159,5 +159,5 @@ func _interaction_cli() -> void:
 	child = await _start(folder, doc.uid, port, doc.uid)
 	var output: Array = []
 	var status := OS.execute("python3", [ProjectSettings.globalize_path("res://tools/sim_client_example.py"), "--port", str(port), "--steps", "20", "--seed", "0"], output, true)
-	check(status == 0 and "\n".join(output).contains("reason=eliminated") and "\n".join(output).contains("episode 2") and "\n".join(output).contains("closed"), "Python v3 example completes automatically ended episodes, resets and closes: " + "\n".join(output))
+	check(status == 0 and "\n".join(output).contains("reason=eliminated") and "\n".join(output).contains("episode 2") and "\n".join(output).contains("closed"), "Python v4 example completes automatically ended episodes, resets and closes: " + "\n".join(output))
 	await _exit(child)

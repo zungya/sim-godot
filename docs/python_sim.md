@@ -1,10 +1,10 @@
 # Python 原生仿真 pysim
 
-[文档导航](README.md) · [场景格式](scene_format.md#外部读取与校验) · [协议 v3](sim_protocol.md) · [开发与验证](development.md)
+[文档导航](README.md) · [场景格式](scene_format.md#外部读取与校验) · [协议 v4](sim_protocol.md) · [开发与验证](development.md)
 
-pysim 在 Python 进程内读取编辑器导出的 sim-scene 6 文件，使用与 Godot 命令行相同的 sim-protocol 3 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本仍为 7；每 tick 60 整数单位。
+pysim 在 Python 进程内读取编辑器导出的 sim-scene 7 文件，使用与 Godot 命令行相同的 sim-protocol 4 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本为 8；每 tick 60 整数单位。
 
-当前完成阶段 1–3：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、timer、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。可选 pysim.rl 提供张量编码、批量环境、奖励回调和训练示例；核心仍只依赖标准库。
+当前完成阶段 1–3：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、定时规则、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。可选 pysim.rl 提供张量编码、批量环境、奖励回调和训练示例；核心仍只依赖标准库。
 
 ## 安装与命令行
 
@@ -98,9 +98,9 @@ uv run --project pysim --locked pytest
 PYSIM_PARITY_CASES=180 ./tools/verify.sh pysim
 ```
 
-默认 120 个随机会话，另有 26 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
+默认 120 个随机会话，另有 34 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
 
-Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / timer、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / timer、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻；另有逃方进入多个捕方同格时只被文档顺序首个捕方抓捕，以及 fps 同刻多人出局 / 掉落全部完成后才执行检测退出与触发链。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
+Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / 定时规则、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。新增八个规则定点逐字节覆盖所有时机 / 条件 / 动作、重复时机只执行一次、文档 / Priority 顺序、多个 every 间隔与次数上限、关门成功 / 冲突 / 无变化、capture / fps 出局前携带、区域开局进入与出局离开，以及中文 / emoji / 控制字符信号。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / 定时规则、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻；另有逃方进入多个捕方同格时只被文档顺序首个捕方抓捕，以及 fps 同刻多人出局 / 掉落全部完成后才执行检测退出与触发链。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
 
 另外使用实际 Godot BehaviorRuntime 产生 115 条各 20 次决策的轨迹，逐字节比较动作、运行路径与记忆，覆盖全部 17 种节点、超时 / 冷却 / 中断、同次重试、地图知识和四个模板。timeout 边界轨迹在 119 单位时仍 wait，恰好到 120 单位时改选 right，直接检验到期中断。
 
@@ -226,7 +226,7 @@ ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角�
 | 90–98 | cost_up … cost_attack | 按 ACTIONS 顺序，当前 cost/100；未列出为 0 |
 | 99–107 | last_up … last_attack | 上一动作 one-hot |
 
-map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉 open 地形。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
+map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉当前 open 地形，成功关门会重新出现阻挡通道。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
 
 ### 回合、时限与奖励
 
@@ -278,6 +278,7 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 | json_text、_numbers | StrictJson 语法、JSON / Grisu2 编码 |
 | scene、schema.json | SceneExport.schema、PropertySpec、SceneRules、BehaviorTreeData 的格式边界 |
 | cells | CharacterVision、CellOccupancy、网格边界 |
+| logic | 规则时机、条件、动作的可信分派，对应 LogicTypes 与 Simulation 钩子 |
 | kernel | Simulation 的调度、动作、检测、事件、统一出局 / 掉落 |
 | behavior | BehaviorRuntime、BehaviorNavigation 的观测驱动评估与确定性寻路 |
 | rules | NoneRule、CaptureRule、FpsRule 的共享动作与结算钩子 |
@@ -286,4 +287,6 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 | __main__ | check / run 入口，run 策略对应 sim_client_example.py |
 | rl.encoding、rl.environment | 角色权限内张量、动作掩码与独立 Session 批量调用；奖励由外部回调计算 |
 
-以后改导出 / schema、调度、动作、占位、视野、检测、事件、timer、行为树、规则、观测或协议，必须在同一任务中同步 pysim 和测试、扩展对拍并通过 verify.sh；纯编辑器改动在计划中注明不涉及。正式约定见 [AGENTS.md](../AGENTS.md#python-仿真同步)。
+以后改导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，必须在同一任务中同步 pysim 和测试、扩展对拍并通过 verify.sh；纯编辑器改动在计划中注明不涉及。正式约定见 [AGENTS.md](../AGENTS.md#python-仿真同步)。
+
+规则加载从 schema.logic 读取类别、行类型与参数描述，未知类型仍报需要更新；规则和信号字段限制、世界事件顺序见[规则与通道](scene_format.md#规则与通道)及[协议 v4](sim_protocol.md)。PyTorch 的通道布局和角色观测格式保持不变，附带 fps 导出已重新生成。

@@ -1,8 +1,0 @@
-[gd_scene format=3]
-[ext_resource type="Script" path="res://editor/ui/components/signal_list_editor.gd" id="script"]
-[node name="Signals" type="VBoxContainer"]
-script = ExtResource("script")
-[node name="Rows" type="VBoxContainer" parent="."]
-[node name="Add" type="Button" parent="."]
-text = "+ 添加信号"
-[node name="Menu" type="PopupMenu" parent="Add"]

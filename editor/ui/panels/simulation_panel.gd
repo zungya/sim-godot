@@ -12,6 +12,7 @@ var _actor := ""
 @onready var carried_label: Label = $Scroll/Content/Carried
 @onready var behavior_label: Label = $Scroll/Content/Behavior
 @onready var path_label: Label = $Scroll/Content/Path
+@onready var logic_label: Label = $Scroll/Content/Logic
 @onready var memory_label: Label = $Scroll/Content/Memory
 
 func _ready() -> void:
@@ -41,6 +42,11 @@ func _refresh() -> void:
 	connection_label.visible = not connection_label.text.is_empty()
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
+	var messages := PackedStringArray()
+	for record: Dictionary in session.kernel.world_events:
+		if record.kind in ["rule", "open", "close", "notice", "signal", "area_enter", "area_exit"]:
+			messages.append("tick %s · %s" % [Simulation.format_time(record.time), record.message])
+	logic_label.text = "规则记录：\n" + "\n".join(messages.slice(maxi(0, messages.size() - 12)))
 	_refresh_behavior()
 	var selected := _context.selected_node()
 	_actor = selected.id if selected != null and selected.type == &"character" else session.focus_actor()

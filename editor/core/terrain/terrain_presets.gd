@@ -13,6 +13,6 @@ const KINDS := {
 
 static func kind_attributes(kind: String) -> Dictionary:
 	var defaults := {"opacity": 1.0, "collision_layer": 1, "collision_mask": 1,
-		"independent_occupy": true, "pass_event": "", "can_be_destroyed": false, "destroy_quota_cost": 5, "destroy_event_trigger": ""}
+		"independent_occupy": true, "can_be_destroyed": false, "destroy_quota_cost": 5}
 	defaults.merge(KINDS[kind], true)
 	return defaults

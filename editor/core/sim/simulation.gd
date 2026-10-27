@@ -17,6 +17,7 @@ var _initial_terrain: Dictionary = {}
 var _vision_cache: Dictionary = {}
 var _removed: Dictionary = {}
 var _opened: Dictionary = {}
+var _logic_runs: Dictionary = {}
 var _camera_frames: Dictionary = {}
 var _detected: Dictionary = {}
 var _pending_logs: Array[Dictionary] = []
@@ -39,7 +40,8 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 		if node.type == "camera":
 			for frame: Dictionary in props.detection_action: frame.cells = _decode_cells(frame.cells)
 			_camera_frames[node.id] = 0
-		if node.type in ["camera", "detection"]: _detected[node.id] = {}
+		if node.type in ["camera", "detection", "area"]: _detected[node.id] = {}
+		if node.type == "rule": _logic_runs[node.id] = 0
 		if node.type == "jump":
 			props.start = Vector2i(props.start[0], props.start[1])
 			props.end = Vector2i(props.end[0], props.end[1])
@@ -114,6 +116,7 @@ func eliminate(actor: String, by: String, cause: String, message: String, detect
 	_turns[actor].action = ""
 	if _behaviors.has(actor): _behaviors[actor].running_path.clear()
 	record_rule_event("eliminated", actor, {"actor": actor, "by": by, "cause": cause}, message)
+	_dispatch_logic("eliminated", actor, actor)
 	for item: String in _turns[actor].carried:
 		_removed.erase(item)
 		properties(item).position = properties(actor).position
@@ -132,7 +135,7 @@ func is_open_terrain(id: String) -> bool:
 	var props := properties(id)
 	return _opened.has(id) or (props.kind == "entrance_preset" and not props.independent_occupy)
 
-func terrain_was_opened(id: String) -> bool:
+func terrain_is_opened(id: String) -> bool:
 	return _opened.has(id)
 
 func drain_logs() -> Array[Dictionary]:
@@ -217,7 +220,7 @@ func advance_to(deadline: int) -> void:
 		if time % UNITS_PER_TICK == 0:
 			_switch_camera_frames()
 			_update_detection()
-			_run_timers()
+			_dispatch_logic("every")
 		for id in actors:
 			if exists(id) and _turns[id].due == time:
 				_complete(id)
@@ -253,7 +256,7 @@ func _complete(id: String) -> void:
 	var props := properties(id)
 	var success := true
 	var message := "等待完成"
-	var trigger := ""
+	var timing := ""
 	var details := {}
 	var target: Dictionary = _turns[id].target
 	var destination: Vector2i = props.position
@@ -295,14 +298,14 @@ func _complete(id: String) -> void:
 			if action == "pick":
 				_removed[target.id] = true
 				_turns[id].carried.append(target.id)
-				trigger = object.pickup_event_trigger
+				timing = "picked_up"
 				message = "拾取「%s」" % object.name
 			else:
 				if nodes[target.id].type == "terrain": object.cells.erase(target.cell)
 				else:
 					_removed[target.id] = true
 					_detected.erase(target.id)
-				trigger = object.destroy_event_trigger
+				timing = "destroyed"
 				message = "摧毁「%s」%s" % [object.name, "的格子 (%d,%d)" % [target.cell.x, target.cell.y] if nodes[target.id].type == "terrain" else ""]
 	elif action != "wait":
 		var result := rule.complete_action(self, id, action, target)
@@ -324,7 +327,7 @@ func _complete(id: String) -> void:
 		_pending_logs.append(record.duplicate())
 	if action in ["pick", "destroy", "jump"]:
 		_log(action, "「%s」%s%s" % [props.name, "" if success else action + " 失败：", message], id, target.id)
-	if not trigger.is_empty(): _execute_trigger(trigger, id)
+	if not timing.is_empty(): _dispatch_logic(timing, target.id, id)
 	rule.after_action(self, id, action, destination)
 
 func _switch_camera_frames() -> void:
@@ -343,43 +346,68 @@ func _switch_camera_frames() -> void:
 
 func _update_detection() -> void:
 	for node: Dictionary in nodes.values():
-		if node.type not in ["camera", "detection"] or not exists(node.id): continue
+		if node.type not in ["camera", "detection", "area"] or not exists(node.id): continue
 		var cells := display_cells(node.id)
 		for actor in actors:
-			if properties(actor).faction == node.properties.faction: continue
+			if node.type != "area" and properties(actor).faction == node.properties.faction: continue
 			var inside := exists(actor) and cells.has(properties(actor).position)
 			if inside == _detected[node.id].has(actor): continue
 			if inside: _detected[node.id][actor] = true
 			else: _detected[node.id].erase(actor)
-			_log("enter" if inside else "exit", "「%s」%s「%s」的检测范围" % [properties(actor).name, "进入" if inside else "离开", node.properties.name], actor, node.id)
-			_execute_trigger(node.properties.enemy_enter_event_trigger if inside else node.properties.enemy_exit_event_trigger, actor)
+			var kind := "area_enter" if inside else "area_exit"
+			if node.type == "area":
+				record_rule_event(kind, actor, {"actor": actor, "source": node.id}, "「%s」%s区域「%s」" % [properties(actor).name, "进入" if inside else "离开", node.properties.name])
+			else:
+				kind = "enemy_enter" if inside else "enemy_exit"
+				_log("enter" if inside else "exit", "「%s」%s「%s」的检测范围" % [properties(actor).name, "进入" if inside else "离开", node.properties.name], actor, node.id)
+			_dispatch_logic(kind, node.id, actor)
 
-func _run_timers() -> void:
-	var tick := time / UNITS_PER_TICK
+func _dispatch_logic(type: String, source := "", actor := "") -> void:
+	var occurrence := {"type": type, "source": source, "time": time}
 	for node: Dictionary in nodes.values():
-		if node.type != "timer" or tick % node.properties.interval != 0: continue
-		_log("timer", "定时器「%s」触发" % node.properties.name, "", node.id)
-		for event: String in node.properties.events: _execute_event(event)
+		if node.type != "rule": continue
+		var props: Dictionary = node.properties
+		if props.max_runs > 0 and _logic_runs[node.id] >= props.max_runs: continue
+		var matched := false
+		for row: Dictionary in props.when:
+			if LogicTypes.find("when", row.type).matches(row, occurrence):
+				matched = true
+				break
+		if not matched: continue
+		var accepted := true
+		for condition: Dictionary in props.conditions:
+			if not LogicTypes.find("conditions", condition.type).accepts(self, condition, actor):
+				accepted = false
+				break
+		if not accepted: continue
+		_logic_runs[node.id] += 1
+		record_rule_event("rule", actor, {"actor": actor, "source": node.id, "cause": type}, "执行规则「%s」（%s）" % [props.name, LogicTypes.find("when", type).label])
+		for action: Dictionary in props.actions: LogicTypes.find("actions", action.type).execute(self, action, actor, node.id)
 
-func _execute_trigger(id: String, actor := "") -> void:
-	if id.is_empty(): return
-	_log("event_trigger", "执行 eventTrigger「%s」" % properties(id).name, actor, id)
-	for event: String in properties(id).events: _execute_event(event, actor)
+func open_terrain(id: String, actor: String, rule_id: String) -> void:
+	var props := properties(id)
+	if not props.independent_occupy: return
+	props.independent_occupy = false
+	_opened[id] = true
+	record_rule_event("open", actor, {"actor": actor, "source": id, "rule": rule_id}, "规则「%s」打开「%s」" % [properties(rule_id).name, props.name])
 
-func _execute_event(id: String, actor := "") -> void:
-	var node: Dictionary = nodes[id]
-	_log("event", "执行事件「%s」" % node.properties.name, actor, id)
-	if node.type == "passEvent":
-		for terrain: Dictionary in nodes.values():
-			if terrain.type != "terrain" or terrain.properties.kind.is_empty(): continue
-			var props: Dictionary = terrain.properties
-			if props.pass_event != id or not props.independent_occupy: continue
-			props.independent_occupy = false
-			_opened[terrain.id] = true
-			_log("open", "「%s」打开「%s」" % [node.properties.name, props.name], actor, terrain.id)
+func close_terrain(id: String, actor: String, rule_id: String) -> void:
+	if not _opened.has(id): return
+	var props := properties(id)
+	for node: Dictionary in nodes.values():
+		if node.type not in ["character", "camera"] or not exists(node.id) or not props.cells.has(node.properties.position): continue
+		if CellOccupancy.shared_bits(props.collision_layer, CellOccupancy.occupancy_bits(node.properties.independent_occupy, node.properties.collision_layer)) == 0: continue
+		record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": false, "by": node.id}, "规则「%s」关闭「%s」失败：被「%s」挡住" % [properties(rule_id).name, props.name, node.properties.name])
+		return
+	props.independent_occupy = true
+	_opened.erase(id)
+	record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": true}, "规则「%s」关闭「%s」" % [properties(rule_id).name, props.name])
+
+func send_signal(target: String, payload: Dictionary, actor: String, rule_id: String) -> void:
+	if nodes[target].type == "noticeCli":
+		record_rule_event("notice", actor, {"actor": actor, "source": target, "rule": rule_id, "message": payload.message}, "规则「%s」→「%s」：%s" % [properties(rule_id).name, properties(target).name, payload.message])
 	else:
-		for row: Dictionary in node.properties.signals:
-			_log("notice", "%s → %s：%s" % [node.properties.name, properties(row.target).name, row.payload.message], actor, row.target, {"event": id, "text": row.payload.message})
+		record_rule_event("signal", actor, {"actor": actor, "source": target, "rule": rule_id, "name": payload.name, "fields": payload.fields}, "规则「%s」→「%s」信号「%s」：%s" % [properties(rule_id).name, properties(target).name, payload.name, StrictJson.stringify(payload.fields)])
 
 func _log(kind: String, message: String, actor := "", source := "", fields: Dictionary = {}) -> void:
 	var record := {"time": time, "kind": kind, "message": message, "actor_id": actor, "source_id": source}

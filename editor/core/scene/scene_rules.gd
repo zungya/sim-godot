@@ -65,16 +65,15 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 				unique_values[key].append(id)
 			if property.kind == &"node_ref":
 				_reference(doc, node, property, node.props[property.name], "properties." + property.name, result)
-			elif property.kind == &"node_refs":
-				var targets: Array = node.props[property.name]
-				for index in targets.size():
-					_reference(doc, node, property, targets[index], "properties.%s[%d]" % [property.name, index], result)
-			elif property.kind == &"signal_list":
+			elif property.kind == &"logic_rows":
 				for index in node.props[property.name].size():
 					var row: Dictionary = node.props[property.name][index]
 					var path := "properties.%s[%d]" % [property.name, index]
-					if _reference(doc, node, property, row.target, path + ".target", result):
-						_check_payload(doc.node(row.target).type, row.payload, id, path + ".payload", result)
+					for parameter in LogicTypes.find(property.category, row.type).parameters():
+						if parameter.kind != &"node_ref": continue
+						var target: String = row[parameter.name]
+						if _reference(doc, node, parameter, target, path + "." + parameter.name, result) and row.has("payload") and parameter.name == "target":
+							_check_payload(doc.node(target).type, row.payload, id, path + ".payload", result)
 		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
 			for property in NodeTypes.props(node.type):
@@ -110,9 +109,14 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 	return _with_uid(result, doc.uid)
 
 static func _reference(doc: SceneDocument, node: SceneNode, spec: PropertySpec, target: String, path: String, result: Array[Diagnostic]) -> bool:
-	if target.is_empty(): return true
+	if target.is_empty():
+		if spec.required: result.append(Diagnostic.create("REQUIRED_REFERENCE", "请选择「%s」的目标。" % spec.name, node.id, path))
+		return not spec.required
 	if not doc.has(target) or not String(doc.node(target).type) in spec.targets:
 		result.append(Diagnostic.create("NODE_REFERENCE", "引用必须指向已存在的目标节点，允许的类型为：" + ", ".join(spec.targets), node.id, path))
+		return false
+	if spec.loaded and doc.node(target).props.kind.is_empty():
+		result.append(Diagnostic.create("NODE_REFERENCE", "引用的地形必须已加载。", node.id, path))
 		return false
 	return true
 
@@ -128,7 +132,7 @@ static func _check_payload(type: StringName, payload: Dictionary, id: String, pa
 	var names := PackedStringArray()
 	for field in fields: names.append(field.name)
 	for name in payload:
-		if name not in names: result.append(Diagnostic.create("UNKNOWN_PROPERTY", "信号内容含未登记字段：" + str(name), id, path))
+		if name not in names: result.append(Diagnostic.create("UNKNOWN_PROPERTY", "信号内容含未登记字段：" + str(name), id, path + "." + str(name)))
 	for field in fields:
 		if not payload.has(field.name):
 			result.append(Diagnostic.create("MISSING_PROPERTY", "信号内容缺少字段：" + field.name, id, path + "." + field.name))

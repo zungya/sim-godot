@@ -331,7 +331,7 @@ def _check_phase_two_fixed(scenario, messages, events):
         for message in terminal:
             assert message['time'] == 120
             final = message['world']['events']
-            assert [e['kind'] for e in final] == ['action', 'action', 'eliminated', 'drop', 'eliminated', 'drop', 'exit', 'event_trigger', 'event', 'notice']
+            assert [e['kind'] for e in final] == ['action', 'action', 'eliminated', 'drop', 'eliminated', 'drop', 'exit', 'rule', 'notice']
             assert [e['actor'] for e in final if e['kind'] == 'eliminated'] == ['character', 'character_2']
             assert [(e['actor'], e['source']) for e in final if e['kind'] == 'drop'] == [('character', 'object'), ('character_2', 'object_2')]
             assert all(e['actor'] == 'character' for e in final[6:])

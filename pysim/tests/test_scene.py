@@ -39,7 +39,7 @@ def reject(scene, code, path):
 
 
 @pytest.mark.parametrize('key,value,code,path', [
-    ('version', 5, 'UPDATE_REQUIRED', 'version'), ('version', True, 'UPDATE_REQUIRED', 'version'),
+    ('version', 6, 'UPDATE_REQUIRED', 'version'), ('version', True, 'UPDATE_REQUIRED', 'version'),
     ('format', 'other', 'UPDATE_REQUIRED', 'format'), ('uid', '11111111-1111-1111-8111-111111111111', 'SCENE_UID', 'uid'),
     ('uid', 'FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF', 'SCENE_UID', 'uid'), ('name', '\x01\t ', 'PROPERTY_RANGE', 'name'),
     ('name', 'a\nb', 'PROPERTY_RANGE', 'name'), ('name', 'a\rb', 'PROPERTY_RANGE', 'name'),
@@ -143,8 +143,8 @@ def test_requires_and_no_default_filling(scene):
     terrain['properties']['collision_layer'] = 0
     reject(scene, 'UPDATE_REQUIRED', 'nodes[1].properties.collision_layer')
     terrain.update(node('terrain', kind='wall_preset', cells=[[1, 0]], collision_layer=0))
-    del terrain['properties']['destroy_event_trigger']
-    reject(scene, 'MISSING_PROPERTY', 'nodes[1].properties.destroy_event_trigger')
+    del terrain['properties']['destroy_quota_cost']
+    reject(scene, 'MISSING_PROPERTY', 'nodes[1].properties.destroy_quota_cost')
 
 
 @pytest.mark.parametrize('cells,code,path', [([[1, 0], [0, 0]], 'CELLS_ORDER', '[1]'), ([[0, 0], [0, 0]], 'PROPERTY_RANGE', '[1]'), ([[2, 0]], 'CELL_RANGE', '[0]'), ([[0, -1]], 'PROPERTY_RANGE', '[0][1]'), ([[0.0, 0]], 'PROPERTY_TYPE', '[0][0]'), ([[0, 0, 0]], 'PROPERTY_RANGE', '[0]')])
@@ -178,21 +178,15 @@ def test_references_count_unique_exact_targets(scene):
     reject(scene, 'REQUIRED_REFERENCE', 'nodes[0].properties.behavior')
 
 
-@pytest.mark.parametrize('events,code,path', [([''], 'NODE_IDENTITY', '[0]'), (['event', 'event'], 'PROPERTY_RANGE', '[1]'), (['character'], 'NODE_REFERENCE', '[0]'), (['missing'], 'NODE_REFERENCE', '[0]')])
-def test_reference_lists(scene, events, code, path):
-    scene['nodes'].append(node('eventTrigger', events=events))
-    reject(scene, code, 'nodes[1].properties.events' + path)
-
-
 def test_signal_payloads(scene):
-    scene['nodes'] += [node('noticeCli'), node('signalEvent', signals=[{'target': 'noticeCli', 'payload': {'message': '告警😀\x01'}}])]
+    scene['nodes'] += [node('noticeCli'), node('rule', 'rule_1', actions=[{'type': 'signal', 'target': 'noticeCli', 'payload': {'message': '告警😀\x01'}}])]
     assert Scene(scene)
-    p = scene['nodes'][2]['properties']['signals'][0]['payload']
+    p = scene['nodes'][2]['properties']['actions'][0]['payload']
     p['future'] = 1
-    reject(scene, 'UPDATE_REQUIRED', 'nodes[2].properties.signals[0].payload.future')
+    reject(scene, 'UPDATE_REQUIRED', 'nodes[2].properties.actions[0].payload.future')
     del p['future']
     p['message'] = 'a\nb'
-    reject(scene, 'PROPERTY_RANGE', 'nodes[2].properties.signals[0].payload.message')
+    reject(scene, 'PROPERTY_RANGE', 'nodes[2].properties.actions[0].payload.message')
 
 
 @pytest.mark.parametrize('key,value,code,path', [('\u3000a', '', 'PROPERTY_RANGE', 'key'), ('a\u00a0', '', 'PROPERTY_RANGE', 'key'), ('a', 'a\nb', 'PROPERTY_RANGE', 'value'), ('a', None, 'PROPERTY_TYPE', 'value'), ('', '', 'PROPERTY_RANGE', 'key')])
@@ -312,12 +306,12 @@ def test_character_count_limit_even_without_occupancy(scene):
     reject(scene, 'NODE_COUNT', 'nodes[10].type')
 
 
-@pytest.mark.parametrize('kind,field', [('timer', 'events'), ('eventTrigger', 'events'), ('object', 'custom_properties'), ('character', 'route'), ('camera', 'detection_action'), ('signalEvent', 'signals')])
+@pytest.mark.parametrize('kind,field', [('rule', 'when'), ('rule', 'conditions'), ('rule', 'actions'), ('object', 'custom_properties'), ('character', 'route'), ('camera', 'detection_action')])
 def test_compound_count_limits(scene, kind, field):
     target = node(kind, 'large', name='large', **({field: []} if field != 'detection_action' else {field: [{'ticks': 1, 'cells': []}]}))
     if kind == 'character':
         target['properties'].update(position=[1, 0], action_priority=2)
-    row = {'events': 'event', 'custom_properties': {'key': 'a', 'value': ''}, 'route': {'cell': [0, 0], 'wait': 0}, 'detection_action': {'ticks': 1, 'cells': []}, 'signals': {'target': 'noticeCli', 'payload': {'message': 'a'}}}[field]
+    row = {'when': {'type': 'every', 'ticks': 1}, 'conditions': {'type': 'actor_faction', 'faction': 'red'}, 'actions': {'type': 'open', 'terrain': 'gate'}, 'custom_properties': {'key': 'a', 'value': ''}, 'route': {'cell': [0, 0], 'wait': 0}, 'detection_action': {'ticks': 1, 'cells': []}, 'signals': {'target': 'noticeCli', 'payload': {'message': 'a'}}}[field]
     target['properties'][field] = [deepcopy(row) for _ in range(101)]
     scene['nodes'].append(target)
     reject(scene, 'PROPERTY_RANGE', 'nodes[1].properties.' + field)

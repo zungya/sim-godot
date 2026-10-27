@@ -52,9 +52,9 @@ def test_runtime_changes_respect_level_and_visible_updates(example_scene, device
     own.update(position=[0, 0], observation_level=level, vision_range=1, awareness_range=0, independent_occupy=True)
     enemy = next(n['properties'] for n in raw['nodes'] if n['id'] == 'character_2')
     enemy.update(position=[4, 4], controller='formatInput', behavior='')
-    raw['nodes'] += [node('passEvent', 'open'), node('eventTrigger', 'open_trigger', events=['open']),
-                     node('terrain', 'wall', kind='wall_preset', cells=[[3, 3]], collision_layer=2, pass_event='open'),
-                     node('object', 'key', position=[4, 4], pickup_event_trigger='open_trigger')]
+    raw['nodes'] += [node('rule', 'opening', name='opening', when=[{'type': 'picked_up', 'object': 'key'}], actions=[{'type': 'open', 'terrain': 'wall'}]),
+                     node('terrain', 'wall', kind='wall_preset', cells=[[3, 3]], collision_layer=2),
+                     node('object', 'key', position=[4, 4])]
     scene = Scene(raw)
     peers = [Session(scene), Session(scene)]
     for peer in peers: peer.start(True)
@@ -94,3 +94,24 @@ def test_fixed_actions_masks_costs_and_snapshot_independence(example_scene, devi
     encoded.action_mask.zero_()
     assert encoder.encode(observation).grid[CHANNELS.index('home')].sum() == 1
     assert encoder.encode(observation).action_mask[ACTION_INDEX['attack']]
+
+
+def test_global_channel_reblocks_after_rule_close(example_scene, device):
+    from pysim.rl import ACTION_INDEX, BatchEnv
+    raw = example_scene.export()
+    own = next(n['properties'] for n in raw['nodes'] if n['id'] == 'character')
+    own.update(position=[0, 0], observation_level='global', vision_range=1, awareness_range=0, independent_occupy=True)
+    enemy = next(n['properties'] for n in raw['nodes'] if n['id'] == 'character_2')
+    enemy.update(position=[4, 4], controller='directInput', behavior='')
+    raw['nodes'] += [node('terrain', 'wall', kind='wall_preset', cells=[[3, 3]], collision_layer=2),
+                     node('rule', 'opening', name='opening', when=[{'type': 'every', 'ticks': 1}], max_runs=1, actions=[{'type': 'open', 'terrain': 'wall'}]),
+                     node('rule', 'closing', name='closing', when=[{'type': 'every', 'ticks': 2}], actions=[{'type': 'close', 'terrain': 'wall'}])]
+    env = BatchEnv(Scene(raw), device=device, auto_reset=False)
+    channel = CHANNELS.index('global_terrain_blocked')
+    assert env.observe().grid[0, 0, channel, 3, 3] == 1
+    actions = torch.tensor([[ACTION_INDEX['wait']]], dtype=torch.int64, device=device)
+    assert env.step(actions).observation.grid[0, 0, channel, 3, 3] == 0
+    result = env.step(actions)
+    assert result.observation.grid[0, 0, channel, 3, 3] == 1
+    assert result.infos[0]['world']['state']['terrain']['open'] == []
+    env.close()

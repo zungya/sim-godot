@@ -36,10 +36,16 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 `pysim/` 读取导出文件，复刻 Godot 仿真，与命令行运行器逐字节一致。以后添加任何功能，都先判断是否影响 Python 仿真。凡改变以下任一项，必须在同一任务中同步修改 pysim 与测试、扩展对拍场景，并通过 `./tools/verify.sh`：
 
 - 导出格式或 schema。
-- 仿真语义：调度、动作、占位、视野、检测、事件、timer、行为树、交互规则。
+- 仿真语义：调度、动作、占位、视野、检测、事件、规则定时、行为树、交互规则。
 - 观测、世界事件或协议。
 
 纯编辑器界面或工具改动，在计划中注明不涉及 Python 仿真。计划的验收标准必须包含同步核对项，验收时检查代码、对拍覆盖和实际结果。当前 pysim 已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供张量与批量环境。影响策略输入时同步 rl 通道 / 特征 / 掩码和 torch_tests；torch 测试按文档单独运行。使用方式与模块对应见 [Python 仿真](docs/python_sim.md)。
+
+## 新增逻辑规则类型
+
+时机 / 条件 / 动作在 `editor/core/logic/types/` 添加可信 LogicType 模块，声明 id、category、中文 label、PropertySpec 参数及 matches / accepts / execute 钩子，再加入 LogicTypes.MODULES。参数的 targets、required、loaded 明确引用约束，通道字段在 NodeTypes.signal_payload 登记。NodeTypes、logic_rows、SceneRules 和 schema 共用登记，UI 不复制类型名单。
+
+新增时机同步 Simulation 的分派钩子，规定与动作、出局、掉落、检测及 every 的顺序；本版动作不连锁，未来引发新时机时另行规定链路与上限。同一任务同步 pysim、schema 副本、默认真实对拍与定点顺序断言，并更新场景格式 / 协议 / 开发文档；影响观测时补 torch 测试。验证规则行的完整路径、必填 / 可空引用、payload、深度冻结、字节稳定及失败后的模型 / 历史不变。
 
 ## 状态与模块边界
 

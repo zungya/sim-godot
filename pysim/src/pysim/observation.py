@@ -24,7 +24,7 @@ def _terrain_changes(kernel):
             row = {'terrain': node['id'], 'cell': list(cell)}
             if cell not in node['properties']['cells']:
                 result['destroyed'].append(row)
-            elif kernel.terrain_was_opened(node['id']):
+            elif kernel.terrain_is_opened(node['id']):
                 result['open'].append(row)
     return result
 
@@ -106,11 +106,8 @@ def world_events(kernel, since):
         elif 'rule_fields' in record:
             row.update(record['rule_fields'])
         else:
-            if record['kind'] != 'timer':
-                row['actor'] = record['actor_id']
+            row['actor'] = record['actor_id']
             row['source'] = record['source_id']
-            if record['kind'] == 'notice':
-                row['event'], row['message'] = record['event'], record['text']
         result.append(row)
     return result
 

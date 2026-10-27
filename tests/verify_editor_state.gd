@@ -696,7 +696,7 @@ func _placement_and_deletion() -> void:
 	context.edit("Areas", func(tx: SceneTransaction) -> void:
 		tx.add_node("staticEntity", &"terrain")
 		tx.add_node("semantic", &"detection")
-		tx.add_node("trigger", &"eventTrigger")
+		tx.add_node("rule", &"rule")
 		tx.set_value("terrain", "cells", {Vector2i(7, 5): true})
 		tx.set_value("detection", "cells", {Vector2i(7, 5): true}))
 	var state := session.history.state_id()
@@ -728,13 +728,12 @@ func _placement_and_deletion() -> void:
 	check(not session.document.has("jump"), "Deleting the selected object uses a single transaction")
 	context.undo()
 	check(is_same(jump, session.document.node("jump")) and session.history.state_id() == state, "One undo restores deleted object identity and history")
-	context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value("detection", "enemy_enter_event_trigger", "eventTrigger"))
-	context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value("detection", "enemy_exit_event_trigger", "eventTrigger"))
-	context.select("eventTrigger")
+	context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value("rule_1", "when", [{"type": "enemy_enter", "detector": "detection"}]))
+	context.select("detection")
 	var event := context.selected_node()
 	state = session.history.state_id()
 	context.delete_selected()
-	check(is_same(event, session.document.node("eventTrigger")) and session.history.state_id() == state, "Referenced deletion is atomic")
+	check(is_same(event, session.document.node("detection")) and session.history.state_id() == state, "Rule-referenced deletion is atomic")
 	for cancel in [func(): context.set_tool(context.tool), func(): context.select("grid"), func(): context.activate(other)]:
 		context.activate(session)
 		context.begin_placement("semantic", &"jump")
@@ -749,61 +748,21 @@ func _placement_and_deletion() -> void:
 	check(context.placement == null and context.documents.is_empty(), "Closing clears pending placement state")
 	context.free()
 
-func _event_references() -> void:
-	var session := _session("Event references")
-	var context := _context([session])
-	context.edit("Event graph", func(tx: SceneTransaction) -> void:
-		tx.add_node("event", &"passEvent")
-		tx.add_node("event", &"signalEvent")
-		tx.add_node("trigger", &"eventTrigger")
-		tx.add_node("signal", &"noticeCli")
-		tx.set_value("eventTrigger", "events", ["passEvent", "signalEvent"]))
-	context.select("eventTrigger")
-	var original := context.selected_node()
-	var state := session.history.state_id()
-	var duplicate := context.edit("Duplicate event", func(tx: SceneTransaction) -> void: tx.set_value("eventTrigger", "events", ["passEvent", "passEvent"]))
-	check(not duplicate.is_empty() and duplicate[0].field == "properties.events[1]" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Invalid event list edit is atomic in editor state")
-	var draft := NodeCodec.encode(original)
-	draft.properties.events = ["passEvent", "noticeCli"]
-	_draft(session, "eventTrigger", draft)
-	var text := session.drafts.text("eventTrigger")
-	var errors := context.apply_drafts(session)
-	check(errors.size() == 1 and errors[0].code == "NODE_REFERENCE" and errors[0].field == "properties.events[1]" and errors[0].line == StrictJson.parse(text).lines["properties.events[1]"] and is_same(original, context.selected_node()) and session.history.state_id() == state and session.drafts.text("eventTrigger") == text, "Bad list reference draft retains exact text, identity and history with an item line")
-	session.drafts.clear()
-	context.edit("Reorder events", func(tx: SceneTransaction) -> void: tx.set_value("eventTrigger", "events", ["signalEvent", "passEvent"]))
-	context.undo()
-	check(is_same(original, context.selected_node()) and session.history.state_id() == state, "Reference reorder undo restores the original frozen list")
-	context.redo()
-	check(context.selected_node().props.events == ["signalEvent", "passEvent"], "Reference reorder redo restores order")
-	var seen := {"notice": "", "log": "", "field": ""}
-	context.notice.connect(func(message: String) -> void: seen.notice = message)
-	context.log_message.connect(func(message: String, _severity: StringName) -> void: seen.log = message)
-	context.edit_rejected.connect(func(items: Array[Diagnostic]) -> void: seen.field = items[0].field)
-	context.select("passEvent")
-	original = context.selected_node()
-	state = session.history.state_id()
-	context.delete_selected()
-	check(seen.notice == "不能删除「passEvent」：对象「eventTrigger」仍引用它。" and seen.log == seen.notice and seen.field == "properties.events[1]" and is_same(original, context.selected_node()) and session.history.state_id() == state, "List-target deletion propagates the same named reason and preserves editor state")
-	context.free()
-
 func _object_signals() -> void:
 	var session := _session("Object signals")
 	var context := _context([session])
 	context.edit("New model fixture", func(tx: SceneTransaction) -> void:
 		tx.add_node("staticEntity", &"object")
 		tx.add_node("signal", &"noticeCli")
-		tx.add_node("event", &"signalEvent")
-		tx.add_node("event", &"passEvent")
-		tx.add_node("trigger", &"timer")
-		tx.set_value("timer", "events", ["passEvent"]))
-	for id in ["object", "signalEvent"]:
+		tx.add_node("rule", &"rule"))
+	for id in ["object", "rule_1"]:
 		context.select(id)
 		var original := context.selected_node()
 		var state := session.history.state_id()
 		var draft := NodeCodec.encode(original)
-		var field := "properties.custom_properties[1].key" if id == "object" else "properties.signals[0].payload.message"
+		var field := "properties.custom_properties[1].key" if id == "object" else "properties.actions[0].payload.message"
 		if id == "object": draft.properties.custom_properties = [{"key": "a", "value": ""}, {"key": "a", "value": ""}]
-		else: draft.properties.signals = [{"target": "noticeCli", "payload": {"message": "   "}}]
+		else: draft.properties.actions = [{"type": "signal", "target": "noticeCli", "payload": {"message": "   "}}]
 		_draft(session, id, draft)
 		var text := session.drafts.text(id)
 		var errors := context.apply_drafts(session)
@@ -814,24 +773,24 @@ func _object_signals() -> void:
 	var errors := context.edit("Second output", func(tx: SceneTransaction) -> void: tx.add_node("signal", &"noticeCli"))
 	check(_has(errors, "NODE_COUNT") and session.document.ids() == ids and session.history.state_id() == state, "Second output cannot enter editor history")
 	context.edit("Ordered signal payloads", func(tx: SceneTransaction) -> void:
-		tx.set_value("signalEvent", "signals", [{"target": "noticeCli", "payload": {"message": "first"}}, {"target": "noticeCli", "payload": {"message": "second"}}])
+		tx.set_value("rule_1", "actions", [{"type": "signal", "target": "noticeCli", "payload": {"message": "first"}}, {"type": "signal", "target": "noticeCli", "payload": {"message": "second"}}])
 		tx.set_value("object", "custom_properties", [{"key": "kind", "value": " medkit "}]))
-	var signal_node := session.document.node("signalEvent")
+	var signal_node := session.document.node("rule_1")
 	var object_node := session.document.node("object")
 	context.undo()
-	check(session.document.node("signalEvent").props.signals.is_empty() and session.document.node("object").props.custom_properties.is_empty(), "One undo restores both lists in a multi-node transaction")
+	check(session.document.node("rule_1").props.actions.is_empty() and session.document.node("object").props.custom_properties.is_empty(), "One undo restores both lists in a multi-node transaction")
 	context.redo()
-	check(is_same(signal_node, session.document.node("signalEvent")) and is_same(object_node, session.document.node("object")), "List redo restores exact deeply frozen nodes")
+	check(is_same(signal_node, session.document.node("rule_1")) and is_same(object_node, session.document.node("object")), "List redo restores exact deeply frozen nodes")
 	var seen := {"notice": "", "field": ""}
 	context.notice.connect(func(message: String) -> void: seen.notice = message)
 	context.edit_rejected.connect(func(items: Array[Diagnostic]) -> void: seen.field = items[0].field)
-	for pair in [["noticeCli", "signalEvent", "properties.signals[0].target"], ["passEvent", "timer", "properties.events[0]"]]:
-		context.select(pair[0])
-		var original := context.selected_node()
-		state = session.history.state_id()
-		context.delete_selected()
-		check(seen.notice == "不能删除「%s」：对象「%s」仍引用它。" % [pair[0], pair[1]] and seen.field == pair[2] and is_same(original, context.selected_node()) and session.history.state_id() == state, "New list target deletion retains named reason and nested field: " + pair[0])
+	context.select("noticeCli")
+	var original := context.selected_node()
+	state = session.history.state_id()
+	context.delete_selected()
+	check(seen.notice == "不能删除「noticeCli」：规则「rule」仍引用它。" and seen.field == "properties.actions[0].target" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Rule channel deletion retains the named nested diagnostic")
 	context.free()
+
 
 func _character() -> void:
 	var session := _session("Character state")
@@ -899,7 +858,6 @@ func _run() -> void:
 	_reveal()
 	_merge_history()
 	_placement_and_deletion()
-	_event_references()
 	_object_signals()
 	_character()
 	await _actions()

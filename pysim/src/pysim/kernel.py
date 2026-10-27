@@ -3,6 +3,7 @@ from copy import deepcopy
 from .cells import MOVES, add, bits, contains, vision
 from .behavior import Behavior
 from .rules import create_rule
+from .logic import dispatch
 
 
 class Kernel:
@@ -16,6 +17,7 @@ class Kernel:
         self.waiting, self.world_events = [], []
         self._turns = {id: {'due': 0, 'action': '', 'events': [], 'carried': [], 'target': {}, 'last_action': {}, 'elimination': {}} for id in self.actors}
         self._removed, self._opened = set(), set()
+        self.logic_runs = {id: 0 for id, n in self.nodes.items() if n['type'] == 'rule'}
         self._initial_terrain, self._camera_frames, self._detected, self._vision_cache = {}, {}, {}, {}
         for node in self.nodes.values():
             p, kind, id = node['properties'], node['type'], node['id']
@@ -29,7 +31,7 @@ class Kernel:
                 for frame in p['detection_action']:
                     frame['cells'] = set(map(tuple, frame['cells']))
                 self._camera_frames[id] = 0
-            if kind in ('camera', 'detection'):
+            if kind in ('camera', 'detection', 'area'):
                 self._detected[id] = set()
             if kind == 'jump':
                 p['start'], p['end'] = tuple(p['start']), tuple(p['end'])
@@ -83,6 +85,7 @@ class Kernel:
         if actor in self._behaviors:
             self._behaviors[actor].running_path.clear()
         self.record_rule_event('eliminated', actor, {'actor': actor, 'by': by, 'cause': cause}, message)
+        dispatch(self, 'eliminated', actor, actor)
         for item in turn['carried']:
             self._removed.remove(item)
             self.properties(item)['position'] = self.properties(actor)['position']
@@ -97,7 +100,7 @@ class Kernel:
     def camera_frame(self, id):
         return self._camera_frames[id]
 
-    def terrain_was_opened(self, id):
+    def terrain_is_opened(self, id):
         return id in self._opened
 
     def display_cells(self, id):
@@ -183,7 +186,7 @@ class Kernel:
             if self.time % 60 == 0:
                 self._switch_camera_frames()
                 self._update_detection()
-                self._run_timers()
+                dispatch(self, 'every')
             for id in self.actors:
                 if self.exists(id) and self._turns[id]['due'] == self.time:
                     self._complete(id)
@@ -216,7 +219,7 @@ class Kernel:
     def _complete(self, id):
         turn, p = self._turns[id], self.properties(id)
         action, target = turn['action'], turn['target']
-        success, details, trigger = True, {}, ''
+        success, details, timing = True, {}, ''
         destination = p['position']
         if action in MOVES:
             p['facing'] = action
@@ -247,14 +250,14 @@ class Kernel:
             elif action == 'pick':
                 self._removed.add(target['id'])
                 turn['carried'].append(target['id'])
-                trigger = obj['pickup_event_trigger']
+                timing = 'picked_up'
             else:
                 if kind == 'terrain':
                     obj['cells'].remove(target['cell'])
                 else:
                     self._removed.add(target['id'])
                     self._detected.pop(target['id'], None)
-                trigger = obj['destroy_event_trigger']
+                timing = 'destroyed'
         elif action != 'wait':
             details = self.rule.complete_action(self, id, action, target)
             success = details.pop('success')
@@ -267,8 +270,8 @@ class Kernel:
         turn['last_action'] = record
         self.world_events.append(record.copy())
         turn['action'] = ''
-        if trigger:
-            self._execute_trigger(trigger, id)
+        if timing:
+            dispatch(self, timing, target['id'], id)
         self.rule.after_action(self, id, action, destination)
 
     def _switch_camera_frames(self):
@@ -286,54 +289,57 @@ class Kernel:
 
     def _update_detection(self):
         for node in self.nodes.values():
-            if node['type'] not in ('camera', 'detection') or not self.exists(node['id']):
+            kind, source, p = node['type'], node['id'], node['properties']
+            if kind not in ('camera', 'detection', 'area') or not self.exists(source):
                 continue
-            p, id = node['properties'], node['id']
-            cells = self.display_cells(id)
+            cells = self.display_cells(source)
             for actor in self.actors:
-                if self.properties(actor)['faction'] == p['faction']:
+                if kind != 'area' and self.properties(actor)['faction'] == p['faction']:
                     continue
                 inside = self.exists(actor) and self.properties(actor)['position'] in cells
-                if inside == (actor in self._detected[id]):
+                if inside == (actor in self._detected[source]):
                     continue
                 if inside:
-                    self._detected[id].add(actor)
+                    self._detected[source].add(actor)
                 else:
-                    self._detected[id].remove(actor)
-                self._log('enter' if inside else 'exit', actor, id)
-                self._execute_trigger(p['enemy_enter_event_trigger' if inside else 'enemy_exit_event_trigger'], actor)
+                    self._detected[source].remove(actor)
+                event = ('area_enter' if inside else 'area_exit') if kind == 'area' else ('enemy_enter' if inside else 'enemy_exit')
+                if kind == 'area':
+                    self.record_rule_event(event, actor, {'actor': actor, 'source': source}, '')
+                else:
+                    self._log('enter' if inside else 'exit', actor, source)
+                dispatch(self, event, source, actor)
 
-    def _run_timers(self):
-        tick = self.time // 60
-        for node in self.nodes.values():
-            if node['type'] != 'timer' or tick % node['properties']['interval'] != 0:
-                continue
-            self._log('timer', '', node['id'])
-            for event in node['properties']['events']:
-                self._execute_event(event)
-
-    def _execute_trigger(self, id, actor=''):
-        if not id:
+    def open_terrain(self, id, actor, rule_id):
+        p = self.properties(id)
+        if not p['independent_occupy']:
             return
-        self._log('event_trigger', actor, id)
-        for event in self.properties(id)['events']:
-            self._execute_event(event, actor)
+        p['independent_occupy'] = False
+        self._opened.add(id)
+        self.record_rule_event('open', actor, {'actor': actor, 'source': id, 'rule': rule_id}, '')
 
-    def _execute_event(self, id, actor=''):
-        node = self.nodes[id]
-        self._log('event', actor, id)
-        if node['type'] == 'passEvent':
-            for terrain in self.nodes.values():
-                if terrain['type'] != 'terrain' or not terrain['properties']['kind']:
-                    continue
-                p = terrain['properties']
-                if p['pass_event'] == id and p['independent_occupy']:
-                    p['independent_occupy'] = False
-                    self._opened.add(terrain['id'])
-                    self._log('open', actor, terrain['id'])
+    def close_terrain(self, id, actor, rule_id):
+        if id not in self._opened:
+            return
+        p = self.properties(id)
+        for node in self.nodes.values():
+            q = node['properties']
+            if node['type'] not in ('character', 'camera') or not self.exists(node['id']) or q['position'] not in p['cells']:
+                continue
+            if not p['collision_layer'] & bits(q):
+                continue
+            self.record_rule_event('close', actor, {'actor': actor, 'source': id, 'rule': rule_id, 'success': False, 'by': node['id']}, '')
+            return
+        p['independent_occupy'] = True
+        self._opened.remove(id)
+        self.record_rule_event('close', actor, {'actor': actor, 'source': id, 'rule': rule_id, 'success': True}, '')
+
+    def send_signal(self, target, payload, actor, rule_id):
+        fields = {'actor': actor, 'source': target, 'rule': rule_id}
+        if self.nodes[target]['type'] == 'noticeCli':
+            self.record_rule_event('notice', actor, {**fields, 'message': payload['message']}, '')
         else:
-            for row in node['properties']['signals']:
-                self._log('notice', actor, row['target'], {'event': id, 'text': row['payload']['message']})
+            self.record_rule_event('signal', actor, {**fields, 'name': payload['name'], 'fields': payload['fields']}, '')
 
     def _log(self, kind, actor='', source='', fields=None):
         record = {'time': self.time, 'kind': kind, 'actor_id': actor, 'source_id': source, **(fields or {})}

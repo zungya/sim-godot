@@ -4,8 +4,8 @@ const ACTION_NAMES := ["up", "down", "left", "right", "wait", "pick", "destroy",
 const RUNTIME_TYPES := {&"bool": TYPE_BOOL, &"int": TYPE_INT, &"float": TYPE_FLOAT, &"string": TYPE_STRING,
 	&"enum": TYPE_STRING, &"vec2": TYPE_VECTOR2, &"size": TYPE_VECTOR2I, &"cell": TYPE_VECTOR2I, &"color": TYPE_COLOR,
 	&"bitmask32": TYPE_INT, &"cells": TYPE_DICTIONARY, &"node_ref": TYPE_STRING,
-	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"node_refs": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"signal_list": TYPE_ARRAY, &"action_list": TYPE_ARRAY,
-	&"route": TYPE_ARRAY, &"behavior_tree": TYPE_DICTIONARY}
+	&"asset_path": TYPE_STRING, &"cell_frames": TYPE_ARRAY, &"key_values": TYPE_ARRAY, &"action_list": TYPE_ARRAY,
+	&"logic_rows": TYPE_ARRAY, &"signal_payload": TYPE_DICTIONARY, &"route": TYPE_ARRAY, &"behavior_tree": TYPE_DICTIONARY}
 static var _edge_space := RegEx.create_from_string("(*UCP)(^\\s|\\s$)")
 static var _asset_pattern := RegEx.create_from_string("^assets/[0-9a-f]{64}\\.(png|jpg|webp|bmp|avif|heif)$")
 
@@ -22,6 +22,9 @@ var max_value := INF
 var exclusive_min := false
 var options := PackedStringArray()
 var targets := PackedStringArray()
+var category := ""
+var required := false
+var loaded := false
 var requires := ""
 var rule := ""
 var sim := true
@@ -41,6 +44,10 @@ func _init(p_name := "", p_kind: StringName = &"", p_default: Variant = null) ->
 func decode(json_value: Variant) -> Variant:
 	var value: Variant = json_value
 	match kind:
+		&"logic_rows":
+			var issue := _logic_error(value, true)
+			if issue != null: return issue
+			return _logic_ordered(value, false, true)
 		&"behavior_tree":
 			var issue := BehaviorTreeData.check(value, true)
 			if not issue.is_empty(): return _error(issue.code, issue.message, issue.path)
@@ -99,10 +106,12 @@ func decode(json_value: Variant) -> Variant:
 			return cells
 	var error := _runtime_error(value)
 	if error != null: return error
-	return encode(value) if kind == &"action_list" else value
+	return encode(value) if kind in [&"action_list", &"signal_payload"] else value
 
 func encode(value: Variant) -> Variant:
 	match kind:
+		&"logic_rows": return _logic_ordered(value, true)
+		&"signal_payload": return _payload_ordered(value)
 		&"behavior_tree": return BehaviorTreeData.ordered(value, true)
 		&"route":
 			var result: Array = []
@@ -117,16 +126,6 @@ func encode(value: Variant) -> Variant:
 			var result: Array = []
 			for row in value: result.append({"key": row.key, "value": row.value})
 			return result
-		&"signal_list":
-			var result: Array = []
-			for row in value:
-				var payload := {}
-				var fields: Array = row.payload.keys()
-				fields.sort()
-				for field in fields: payload[field] = row.payload[field]
-				result.append({"target": row.target, "payload": payload})
-			return result
-		&"node_refs": return value.duplicate()
 		&"vec2": return [_component(value.x), _component(value.y)]
 		&"size", &"cell": return [value.x, value.y]
 		&"color": return [_component(value.r), _component(value.g), _component(value.b)]
@@ -164,6 +163,7 @@ func check_error(value: Variant) -> DecodeError:
 func _runtime_error(value: Variant) -> DecodeError:
 	if typeof(value) != RUNTIME_TYPES[kind]: return _error("PROPERTY_TYPE", "属性类型应为：" + String(kind))
 	match kind:
+		&"logic_rows": return _logic_error(value, false)
 		&"behavior_tree":
 			var issue := BehaviorTreeData.check(value)
 			if not issue.is_empty(): return _error(issue.code, issue.message, issue.path)
@@ -223,28 +223,6 @@ func _runtime_error(value: Variant) -> DecodeError:
 				if typeof(row.value) != TYPE_STRING: return _error("PROPERTY_TYPE", "自定义属性值必须为文本", path + ".value")
 				if row.value.length() > 256 or row.value.contains("\n") or row.value.contains("\r"):
 					return _error("PROPERTY_RANGE", "属性值必须为不超过 256 个码位的单行文本，可以为空", path + ".value")
-		&"signal_list":
-			if value.size() > 100: return _error("PROPERTY_RANGE", "信号列表不能超过 100 行", "[100].target")
-			for index in value.size():
-				var row: Variant = value[index]
-				var path := "[%d]" % index
-				if not row is Dictionary: return _error("PROPERTY_TYPE", "信号行必须为对象", path + ".target")
-				if not row.has("target"): return _error("MISSING_PROPERTY", "缺少信号目标 target", path + ".target")
-				if not row.has("payload"): return _error("MISSING_PROPERTY", "缺少信号内容 payload", path + ".payload")
-				if row.size() != 2: return _error("UNKNOWN_PROPERTY", "信号行只能包含 target 和 payload", path + ".payload")
-				if typeof(row.target) != TYPE_STRING: return _error("PROPERTY_TYPE", "信号目标必须为节点 id", path + ".target")
-				if not NodeTypes.is_valid_id(row.target): return _error("PROPERTY_RANGE", "信号目标须为非空的合法节点 id", path + ".target")
-				if not row.payload is Dictionary: return _error("PROPERTY_TYPE", "信号内容 payload 必须为对象", path + ".payload")
-		&"node_refs":
-			if value.size() > 100: return _error("PROPERTY_RANGE", "事件列表不能超过 100 项", "[100]")
-			var seen := {}
-			for index in value.size():
-				var target: Variant = value[index]
-				var path := "[%d]" % index
-				if typeof(target) != TYPE_STRING: return _error("PROPERTY_TYPE", "引用必须为节点 id 字符串", path)
-				if not NodeTypes.is_valid_id(target): return _error("PROPERTY_RANGE", "节点 id 格式无效", path)
-				if seen.has(target): return _error("PROPERTY_RANGE", "事件列表不能重复引用同一个节点", path)
-				seen[target] = true
 		&"cell_frames":
 			if value.size() < 1 or value.size() > 100: return _error("PROPERTY_RANGE", "动画必须包含 1～100 帧")
 			var cells_spec := PropertySpec.new("cells", &"cells")
@@ -267,7 +245,8 @@ func _runtime_error(value: Variant) -> DecodeError:
 
 func canonical(value: Variant) -> Variant:
 	if kind == &"behavior_tree": return BehaviorTreeData.ordered(value, false)
-	if kind == &"action_list": return encode(value)
+	if kind == &"logic_rows": return _logic_ordered(value)
+	if kind in [&"action_list", &"signal_payload"]: return encode(value)
 	return value.duplicate(true) if value is Array or value is Dictionary else value
 
 func _route_error(value: Variant, json: bool) -> DecodeError:
@@ -303,3 +282,47 @@ func _error(code: String, message: String, path := "") -> DecodeError:
 	result.message = message
 	result.path = path
 	return result
+
+func _logic_error(value: Variant, json: bool) -> DecodeError:
+	if not value is Array: return _error("PROPERTY_TYPE", "规则列表必须为数组")
+	if value.size() > 100: return _error("PROPERTY_RANGE", "规则列表最多 100 行", "[100]")
+	for index in value.size():
+		var row: Variant = value[index]
+		var path := "[%d]" % index
+		if not row is Dictionary: return _error("PROPERTY_TYPE", "规则行必须为对象", path)
+		if not row.has("type"): return _error("MISSING_PROPERTY", "规则行缺少 type", path + ".type")
+		if typeof(row.type) != TYPE_STRING: return _error("PROPERTY_TYPE", "规则类型必须为文本", path + ".type")
+		var entry := LogicTypes.find(category, row.type)
+		if entry == null: return _error("PROPERTY_RANGE", "未知的规则类型：" + row.type, path + ".type")
+		var names := ["type"]
+		for parameter in entry.parameters():
+			names.append(parameter.name)
+			if not row.has(parameter.name): return _error("MISSING_PROPERTY", "规则行缺少 " + parameter.name, path + "." + parameter.name)
+			var issue: DecodeError
+			if json:
+				var decoded: Variant = parameter.decode(row[parameter.name])
+				if decoded is DecodeError: issue = decoded
+			else: issue = parameter.check_error(row[parameter.name])
+			if issue != null: return _error(issue.code, issue.message, path + "." + parameter.name + issue.path)
+		for field in row:
+			if field not in names: return _error("UNKNOWN_PROPERTY", "规则行含未知字段：" + str(field), path + "." + str(field))
+	return null
+
+func _logic_ordered(value: Array, encoding := false, json := false) -> Array:
+	var result: Array = []
+	for row in value:
+		var ordered := {"type": row.type}
+		for parameter in LogicTypes.find(category, row.type).parameters():
+			ordered[parameter.name] = parameter.encode(row[parameter.name]) if encoding else (parameter.decode(row[parameter.name]) if json else parameter.canonical(row[parameter.name]))
+		result.append(ordered)
+	return result
+
+static func _payload_ordered(value: Variant) -> Variant:
+	if value is Array: return value.map(_payload_ordered)
+	if value is Dictionary:
+		var result := {}
+		var keys: Array = value.keys()
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+		for key in keys: result[key] = _payload_ordered(value[key])
+		return result
+	return value

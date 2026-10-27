@@ -9,7 +9,7 @@ func _run() -> void:
 	var first := f.context.active
 	var children := PackedStringArray()
 	for child in f.row("map").get_children(): children.append(child.get_metadata(0))
-	check(children == PackedStringArray(["image", "grid", "entity", "semantic", "trigger", "event", "signal", "behavior"])
+	check(children == PackedStringArray(["image", "grid", "entity", "semantic", "rule", "signal", "behavior"])
 		and f.row("image").get_text(0) == "底图" and f.row("grid").get_text(0) == "Grid (32 × 24)", "Fixed hierarchy, titles and calibrated Grid dimensions preserve the authored UI")
 	var policy := true
 	for id in document.ids(): policy = policy and ((f.row(id).get_button_by_id(0, 0) >= 0) == document.supports_visibility(id))
@@ -39,7 +39,7 @@ func _run() -> void:
 	var object := f.add_node(&"object")
 	var character := f.add_node(&"character")
 	var area := f.add_node(&"area")
-	var event := f.add_node(&"eventTrigger")
+	var event := f.add_node(&"rule")
 	check(f.row(object).get_button_by_id(0, 0) >= 0 and f.row(event).get_button_by_id(0, 0) < 0, "Object rows inherit their property eye policy")
 	await f.tree_click(object, MOUSE_BUTTON_LEFT, 0)
 	await f.tree_click("entity", MOUSE_BUTTON_LEFT, 0)

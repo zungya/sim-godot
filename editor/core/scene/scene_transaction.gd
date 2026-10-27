@@ -41,7 +41,7 @@ func add_node(parent: String, type: StringName) -> SceneNode:
 		if NodeTypes.has_prop(item.type, "name"): used_names[item.props.name.to_lower()] = true
 	var base := String(type)
 	var id := base
-	var number := 2
+	var number := 1 if NodeTypes.is_reserved_id(base) else 2
 	while NodeTypes.is_reserved_id(id) or used_ids.has(id.to_lower()):
 		id = base + "_%d" % number
 		number += 1
@@ -108,10 +108,13 @@ func validate() -> Array[Diagnostic]:
 		var field := diagnostic.field.trim_prefix("properties.")
 		var bracket := field.find("[")
 		var property := field if bracket < 0 else field.left(bracket)
-		var reference: Variant = source.props[property] if bracket < 0 else source.props[property][field.substr(bracket + 1, field.find("]") - bracket - 1).to_int()]
-		var target: String = reference.target if field.ends_with(".target") else reference
+		var target := ""
+		if bracket < 0: target = source.props[property]
+		else:
+			var row: Dictionary = source.props[property][field.substr(bracket + 1, field.find("]") - bracket - 1).to_int()]
+			target = row[field.substr(field.find("]") + 2)]
 		if target in _removed:
-			diagnostic.message = "不能删除「%s」：对象「%s」仍引用它。" % [_document.node(target).props.name, source.props.name]
+			diagnostic.message = "不能删除「%s」：%s「%s」仍引用它。" % [_document.node(target).props.name, "规则" if source.type == &"rule" else "对象", source.props.name]
 	return result
 
 func commit() -> SceneEdit:

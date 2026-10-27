@@ -1,7 +1,7 @@
 class_name SceneExport extends RefCounted
 
 const FORMAT := "sim-scene"
-const VERSION := 6
+const VERSION := 7
 
 static func encode(doc: SceneDocument) -> Dictionary:
 	var nodes: Array = []
@@ -42,7 +42,7 @@ static func schema() -> Dictionary:
 		if NodeTypes.max_count(type) > 0: types[String(type)]["max_count"] = NodeTypes.max_count(type)
 		if type in NodeTypes.signal_types(): types[String(type)]["signal_payload"] = _schema_properties(NodeTypes.signal_payload(type))
 	return {"format": "sim-schema", "node_version": NodeCodec.VERSION, "export_version": VERSION,
-		"fixed_nodes": fixed_nodes, "types": types}
+		"fixed_nodes": fixed_nodes, "types": types, "logic": _logic_schema()}
 
 static func _properties(node: SceneNode) -> Dictionary:
 	var properties := {}
@@ -55,6 +55,10 @@ static func _schema_properties(specs: Array[PropertySpec]) -> Array:
 	var properties: Array = []
 	for spec in specs:
 		var property := {"name": spec.name, "kind": String(spec.kind), "default": spec.encode(spec.default), "sim": spec.sim}
+		if not spec.label.is_empty(): property["label"] = spec.label
+		if not spec.category.is_empty(): property["category"] = spec.category
+		if spec.required: property["required"] = true
+		if spec.loaded: property["loaded"] = true
 		if is_finite(spec.min_value): property["min"] = int(spec.min_value) if spec.kind == &"int" else spec.min_value
 		if is_finite(spec.max_value): property["max"] = int(spec.max_value) if spec.kind == &"int" else spec.max_value
 		if spec.unique: property["unique"] = true
@@ -65,3 +69,12 @@ static func _schema_properties(specs: Array[PropertySpec]) -> Array:
 		if not spec.rule.is_empty(): property["rule"] = spec.rule
 		properties.append(property)
 	return properties
+
+static func _logic_schema() -> Dictionary:
+	var result := {}
+	for category in ["when", "conditions", "actions"]:
+		var entries: Array = []
+		for entry in LogicTypes.entries(category):
+			entries.append({"type": entry.id, "label": entry.label, "parameters": _schema_properties(entry.parameters())})
+		result[category] = entries
+	return result

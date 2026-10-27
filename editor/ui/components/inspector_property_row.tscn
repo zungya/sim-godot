@@ -3,9 +3,7 @@
 [ext_resource type="PackedScene" path="res://editor/ui/components/rgb_color_editor.tscn" id="color"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/collision_mask_editor.tscn" id="mask"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/cell_frames_editor.tscn" id="frames"]
-[ext_resource type="PackedScene" path="res://editor/ui/components/node_refs_editor.tscn" id="references"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/key_values_editor.tscn" id="key_values"]
-[ext_resource type="PackedScene" path="res://editor/ui/components/signal_list_editor.tscn" id="signals"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/action_list_editor.tscn" id="actions"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/behavior_tree_editor.tscn" id="behavior"]
 [ext_resource type="PackedScene" path="res://editor/ui/components/route_editor.tscn" id="route"]
@@ -82,12 +80,7 @@ theme_override_font_sizes/font_size = 12
 [node name="Frames" parent="." instance=ExtResource("frames")]
 visible = false
 
-[node name="References" parent="." instance=ExtResource("references")]
-visible = false
-
 [node name="KeyValues" parent="." instance=ExtResource("key_values")]
-visible = false
-[node name="Signals" parent="." instance=ExtResource("signals")]
 visible = false
 [node name="Integer" type="HBoxContainer" parent="."]
 visible = false
@@ -103,3 +96,8 @@ visible = false
 
 [node name="Route" parent="." instance=ExtResource("route")]
 visible = false
+
+[node name="Logic" type="Label" parent="."]
+visible = false
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3

@@ -31,22 +31,22 @@ func _changes() -> void:
 		tx.set_value("character", "facing", "right")
 		tx.set_value("character", "awareness_range", 0)
 		tx.set_value("character_2", "facing", "down")
-		var pass_event := SimulationFixture.node(tx, &"passEvent")
+		var open_action := {"type": "open", "terrain": "terrain"}
+		var second_open := {"type": "open", "terrain": "terrain_2"}
 		for position in [Vector2i(4, 1), Vector2i(7, 8)]:
 			var id := SimulationFixture.terrain(tx, "entrance_preset", {position: true})
-			tx.set_value(id, "pass_event", pass_event)
 		var wall := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(2, 1): true, Vector2i(8, 8): true})
 		tx.set_value(wall, "destroy_quota_cost", 1)
 		var item := SimulationFixture.node(tx, &"object")
 		tx.set_value(item, "position", Vector2i.ONE)
-		tx.set_value(item, "pickup_event_trigger", SimulationFixture.trigger(tx, [pass_event, SimulationFixture.signal_event(tx, "秘密警报 Ω")] ))
+		SimulationFixture.listen(tx, SimulationFixture.logic(tx, [], [open_action, second_open, SimulationFixture.notice(tx, "秘密警报 Ω")] ), {"type": "picked_up", "object": item})
 		var camera := SimulationFixture.node(tx, &"camera")
 		tx.set_value(camera, "position", Vector2i(2, 1))
 		tx.set_value(camera, "can_be_destroyed", true)
 		tx.set_value(camera, "destroy_quota_cost", 1)
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i.ONE: true}}])
-		var timer := SimulationFixture.node(tx, &"timer")
-		tx.set_value(timer, "events", [SimulationFixture.signal_event(tx, "定时")])
+		var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
+		tx.set_value(timer, "actions", [SimulationFixture.notice(tx, "定时")])
 		var jump := SimulationFixture.node(tx, &"jump")
 		tx.set_value(jump, "start", Vector2i.ONE)
 		tx.set_value(jump, "end", Vector2i(10, 10))
@@ -66,7 +66,7 @@ func _changes() -> void:
 	check(observation.global.terrain == world.terrain and observation.global.cameras.is_empty() and observation.global.objects.is_empty(), "Global carries full terrain changes outside FOV and omits removed objects/cameras")
 	check(world.objects == [{"id": "object", "exists": false, "position": [1, 1]}] and not world.cameras[0].exists and world.terrain.destroyed.size() == 2 and world.terrain.open.size() == 2, "Full world state retains removed identities and terrain changes outside the actor's FOV")
 	var events := SimulationObservation.world_events(kernel, 0)
-	check(events.any(func(event: Dictionary) -> bool: return event.kind == "notice" and event.message == "秘密警报 Ω" and event.event == "signalEvent" and event.source == "noticeCli") and events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_2" and event.cell == [8, 8]), "World events retain original notice text, signal identity and precise destroyed cell")
+	check(events.any(func(event: Dictionary) -> bool: return event.kind == "notice" and event.message == "秘密警报 Ω" and event.rule == "rule_1" and event.source == "noticeCli") and events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_2" and event.cell == [8, 8]), "World events retain original notice text, signal identity and precise destroyed cell")
 	var before := [world, kernel.world_events.duplicate(true), kernel.events("character"), kernel.waiting.duplicate()]
 	check(SimulationObservation.encode(kernel, "character", cursor) == observation and before == [SimulationObservation.world_state(kernel), kernel.world_events, kernel.events("character"), kernel.waiting] and SceneExport.text(doc) == initial, "Repeated observation is pure and does not consume cursor events or alter source data")
 

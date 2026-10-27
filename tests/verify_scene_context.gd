@@ -13,7 +13,7 @@ func _run() -> void:
 	await f.start()
 	var menu := f.workspace.tree_panel.context_menu
 	var valid := true
-	for parent in ["staticEntity", "dynamicEntity", "semantic", "trigger", "event", "signal"]:
+	for parent in ["staticEntity", "dynamicEntity", "semantic", "rule", "signal"]:
 		await f.tree_click(parent, MOUSE_BUTTON_RIGHT)
 		var types := NodeTypes.item_types_for(parent)
 		valid = valid and menu.visible and _actions(menu) == types

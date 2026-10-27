@@ -6,7 +6,7 @@
 
 ## 对象放置与专用属性
 
-camera 的单格放置 / 移动、检测帧与两个事件引用、jump 的 S / E 放置 / 移动、detection 选区，以及基于 Layer / IndependentOccupy 的通用占位已实现。object 的单格物品放置 / 移动、自定义文本属性，area 六种选区工具，timer 间隔与事件列表，以及 signalEvent 多条信号 / noticeCli 输出格式已实现。门作为 terrain 的 entrance 预设，通过 pass_event、eventTrigger.events、Event 与 Signal 的链路保存和导出；运行时由仿真内核处理。
+camera / object / character 的放置与移动、camera 检测帧、jump 两端点、detection / area 选区及通用占位已实现。规则阶段 1 已实现 when / conditions / actions 登记格式、区域进出、开关门、出局时机、终端与自定义信号，Godot 与 pysim 同步。Inspector 显示摘要并用 Script 编辑；完整行编辑、实体引用组、模板与转到留待阶段 2。
 
 character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上限、单格放置 / 移动、含地形遮挡的视野计算与画布高亮已实现；camera 和 detection 同样保存阵营。拾取、定时、触发、信号及 camera 检测帧的运行语义已接入仿真。剩余对象工作：area 的其他专用细节、物品种类 / 图标区分、可视化事件图、关门语义和更多信号输出目标。
 
@@ -14,7 +14,7 @@ character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上�
 
 ## 编辑器内仿真与外部控制
 
-编辑器内运行、独立命令行运行器、TCP 外部控制和 Python 示例客户端已实现。仿真状态与编辑文档隔离，控制与观测规则见[协议 v3](sim_protocol.md)。训练、评估、策略决策在外部。
+编辑器内运行、独立命令行运行器、TCP 外部控制和 Python 示例客户端已实现。仿真状态与编辑文档隔离，控制与观测规则见[协议 v4](sim_protocol.md)。训练、评估、策略决策在外部。
 
 - 开始运行时用 SceneExport.encode 获得初始场景，仿真状态是独立数据，不修改冻结的 SceneDocument；停止后丢弃运行状态。
 - 编辑器内仿真与外部读取方使用同一导出结构，新增模拟属性登记 sim=true，同时进入双方输入。
@@ -22,7 +22,7 @@ character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上�
 - 仿真规则放在不依赖 UI 的 core 模块，便于 headless 批量运行。
 - 场景时间按整数 tick 计，角色耗时按 Quota 计。占位、单格地形摧毁、事件触发和现有对象行为由内核统一处理。
 
-行为树阶段 1–3 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v3，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；Inspector 支持中文树形编辑、四种模板与路线点列表，画布支持路线添加 / 拖动和编号连线，运行页签查看节点路径与记忆；Script 可编辑完整数据，详见[行为树格式](behavior_tree.md)。交互规则阶段 1–2 已实现地图规则登记、追逃抓捕、fps 攻击 / health、出局 / 掉落、协议 v3 与自动结束，见[交互规则](interaction_rules.md)。角色 Action 栏同步显示共享只读 attack，运行页签可查看所选 / 待输入角色的 health 和出局原因；捕获和攻击不再列为未实现内核。
+行为树阶段 1–3 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v4，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；Inspector 支持中文树形编辑、四种模板与路线点列表，画布支持路线添加 / 拖动和编号连线，运行页签查看节点路径与记忆；Script 可编辑完整数据，详见[行为树格式](behavior_tree.md)。交互规则阶段 1–2 已实现地图规则登记、追逃抓捕、fps 攻击 / health、出局 / 掉落、协议 v4 与自动结束，见[交互规则](interaction_rules.md)。角色 Action 栏同步显示共享只读 attack，运行页签可查看所选 / 待输入角色的 health 和出局原因；捕获和攻击不再列为未实现内核。
 
 Python 原生仿真阶段 1–3 已提供 uv 工程、严格导出加载、完整内核、行为树、none / capture / fps 规则与协议接口，默认验证含 120 份随机场景与 26 份定点场景的真实 Godot 对拍；可选 PyTorch 张量 / 批量环境、奖励回调与示例训练已实现，附 CPU / MPS 验证和性能记录，见 [Python 仿真](python_sim.md)。影响导出或仿真的功能必须在同一任务同步 pysim。
 

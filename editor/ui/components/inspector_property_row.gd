@@ -18,9 +18,7 @@ signal input_rejected(code: String, message: String, path: String)
 @onready var cells_list: ItemList = $Cells/List
 @onready var key_values_editor: KeyValuesEditor = $KeyValues
 @onready var actions_editor: ActionListEditor = $Actions
-@onready var signals_editor: SignalListEditor = $Signals
 @onready var integer_edit: LineEdit = $Integer/Edit
-@onready var references_editor: NodeRefsEditor = $References
 @onready var frames_editor: CellFramesEditor = $Frames
 @onready var reference_button: Button = $Reference
 @onready var reference_menu: PopupMenu = $Reference/Menu
@@ -36,12 +34,11 @@ func _ready() -> void:
 	behavior_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	route_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 	route_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
-	for editor in [key_values_editor, signals_editor, actions_editor]:
+	for editor in [key_values_editor, actions_editor]:
 		editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 		editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	integer_edit.text_submitted.connect(func(_text: String) -> void: _submit_integer())
 	integer_edit.focus_exited.connect(_submit_integer)
-	references_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 	text_edit.text_submitted.connect(func(_text: String) -> void: _submit_text())
 	text_edit.focus_exited.connect(_submit_text)
 	check_box.toggled.connect(func(value: bool) -> void: _emit(value))
@@ -76,11 +73,11 @@ func configure(property: PropertySpec) -> void:
 	spec = property
 	_binding = true
 	$Title.text = property.label
-	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $References, $KeyValues, $Signals, $Actions, $Integer, $Readonly, $BehaviorTree, $Route]: control.hide()
+	for control in [$String, $Bool, $Number, $Enum, $Color, $Mask, $Vector, $Cell, $Cells, $Frames, $Reference, $KeyValues, $Actions, $Integer, $Readonly, $BehaviorTree, $Route, $Logic]: control.hide()
 	var kind: StringName = &"unique" if property.unique else property.editor if property.editor in [&"readonly", &"integer"] else property.kind
-	var controls := {&"unique": $Enum, &"action_list": $Actions, &"key_values": $KeyValues, &"signal_list": $Signals, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
+	var controls := {&"logic_rows": $Logic, &"unique": $Enum, &"action_list": $Actions, &"key_values": $KeyValues, &"integer": $Integer, &"string": $String, &"bool": $Bool, &"int": $Number, &"float": $Number,
 		&"enum": $Enum, &"color": $Color, &"bitmask32": $Mask, &"vec2": $Vector, &"cell": $Cell,
-		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"node_refs": $References, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly,
+		&"cells": $Cells, &"cell_frames": $Frames, &"node_ref": $Reference, &"asset_path": $Readonly, &"size": $Readonly, &"readonly": $Readonly,
 		&"behavior_tree": $BehaviorTree, &"route": $Route}
 	controls[kind].show()
 	$Integer/Unit.text = property.suffix
@@ -114,6 +111,7 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 	for control in [x_edit, y_edit, cell_x, cell_y]: control.editable = enabled
 	reference_button.disabled = not enabled
 	match spec.kind:
+		&"logic_rows": $Logic.text = LogicPresentation.summary(value, spec.category, document)
 		&"behavior_tree": behavior_editor.bind_value(node, spec, enabled)
 		&"route": route_editor.bind_value(node, spec, enabled)
 		&"string": text_edit.text = value
@@ -138,8 +136,6 @@ func bind_value(node: SceneNode, document: SceneDocument, writable := true) -> v
 			if cells_button.button_pressed: _fill_cells()
 		&"action_list": actions_editor.bind_value(node, document, spec, enabled)
 		&"key_values": key_values_editor.bind_value(node, spec, enabled)
-		&"signal_list": signals_editor.bind_value(node, document, spec, enabled)
-		&"node_refs": references_editor.bind_value(node, document, spec, enabled)
 		&"cell_frames": pass
 		_: $Readonly.text = str(value)
 	if spec.editor == &"readonly": $Readonly.text = str(value)
@@ -150,7 +146,6 @@ func commit() -> void:
 	elif spec.kind == &"route": route_editor.commit()
 	elif spec.kind == &"action_list": actions_editor.commit()
 	elif spec.kind == &"key_values": key_values_editor.commit()
-	elif spec.kind == &"signal_list": signals_editor.commit()
 	elif spec.editor == &"integer":
 		if integer_edit.has_focus(): _submit_integer()
 		return
@@ -169,9 +164,7 @@ func clear_binding() -> void:
 	route_editor.clear_binding()
 	actions_editor.clear_binding()
 	key_values_editor.clear_binding()
-	signals_editor.clear_binding()
 	integer_edit.editable = false
-	references_editor.clear_binding()
 	frames_editor.clear_binding()
 	_node = null
 	text_edit.editable = false
@@ -216,8 +209,6 @@ func close_popups() -> void:
 	behavior_editor.close_popups()
 	actions_editor.menu.hide()
 	options.get_popup().hide()
-	signals_editor.menu.hide()
-	references_editor.menu.hide()
 	reference_menu.hide()
 	reference_menu.clear()
 	color_editor.popup.hide()

@@ -1,6 +1,6 @@
 # 地图交互规则
 
-[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v3](sim_protocol.md) · [行为树](behavior_tree.md)
+[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v4](sim_protocol.md) · [行为树](behavior_tree.md)
 
 每张地图选择一种交互规则：无（none，默认）、追逃碰撞抓捕（capture）或 fps。规则属于内核，与角色使用 directInput、formatInput 或行为树独立；同一场景的角色共用规则设置。规则模块来自仓库的可信登记表，不加载用户脚本。无规则时保留原有占位、移动、事件和行为树语义，角色之间不产生对抗。
 
@@ -16,9 +16,9 @@
 | fps_attack_quota | int 1–100 | 1 | fps / attack 耗时（quota） | fps |
 | fps_attack_damage | int 1–100 | 1 | fps / attack 伤害（health） | fps |
 
-整数使用严格文本输入，小数、布尔值、缺失的 Script 属性或范围外值拒绝；失败恢复显示，模型与历史不变。节点 / 项目仍为 v7：当前磁盘 Map 缺少新属性时按登记默认值补齐，每项报 PROPERTY_DEFAULTED，场景视为已修改。Script 草稿必须包含全部属性。
+整数使用严格文本输入，小数、布尔值、缺失的 Script 属性或范围外值拒绝；失败恢复显示，模型与历史不变。节点 / 项目为 v8：当前磁盘 Map 缺少新属性时按登记默认值补齐，每项报 PROPERTY_DEFAULTED，场景视为已修改。Script 草稿必须包含全部属性。
 
-sim-scene 仍为 v6，在 grid 后、nodes 前增加 rule，字段先 type，再按上表的设置顺序去掉规则前缀：
+sim-scene 为 v7，在 grid 后、nodes 前增加 rule，字段先 type，再按上表的设置顺序去掉规则前缀：
 
 ```json
 {"type": "none"}
@@ -34,7 +34,7 @@ rule 是公共信息，所有观测等级的策略都可以使用，与网格和
 
 动作名仍是字符串，提交只锁定意图、目标和耗时，不立即改变世界。每 tick 60 单位，角色 Quota 为每 tick 1–5 次机会，耗时为 `动作 quota × 60 / 角色 Quota`，可产生分数 tick。每个时刻按如下顺序执行：
 
-1. 整数时刻切全部 camera 帧并更新检测，再执行 timer。
+1. 整数时刻切全部 camera 帧并更新检测，再执行 every 规则。
 2. 按角色 Priority 逐个完成到期动作；记录动作结果并执行原有交互触发。移动类动作随后判定 capture；attack 在动作结算时扣 health。每个动作后照常更新检测。
 3. fps 按 Priority 统一移除 health 为 0 的角色，记录出局及掉落；全部移除后更新检测。
 4. 如果所有原始 formatInput 角色都已出局，在该时刻结束回合；否则请求全部到期的在场角色。同刻的自动决策都读取同一份已结算世界，之后再统一提交。
@@ -76,7 +76,7 @@ Priority 决定动作结算和 fps 出局顺序；涉及最近目标、同格多
 {"time": 60, "kind": "drop", "actor": "character_2", "source": "object"}
 ```
 
-cause 为 capture 或 health。先 eliminated，再按原拾取顺序逐个 drop。物品重新在场，position 改为出局角色最后所在格，角色 carried 清空；物品其他属性、稳定 id 与拾取触发保持不变。掉落物品不新增占位，仍可被拾取或摧毁；再次拾取照常执行 pickup_event_trigger。
+cause 为 capture 或 health。先 eliminated，执行匹配的出局规则及动作，再按原拾取顺序逐个 drop。物品重新在场，position 改为出局角色最后所在格，角色 carried 清空；物品其他属性、稳定 id 与规则引用保持不变。掉落物品不新增占位，仍可被拾取或摧毁；再次拾取照常分派 picked_up 时机。
 
 检测把已出局角色视作离开全部 camera / detection 范围，产生原有 exit 与对应触发链。capture 的每次出局在掉落后立即检测；fps 的同刻全部出局和掉落之后统一检测。角色观测 events 始终只含自己的 action、enter、exit，不加入 eliminated、drop 或其他规则事件；完整规则事件进入 world.events 和 Output。
 
@@ -99,3 +99,5 @@ world 紧随 reason，events 包含自上一次 request 之后全部世界事件
 fps 场景中，角色 Inspector 的 Action 栏末尾显示只读 attack 行，耗时和伤害直接读取 Map 的 fps 设置；修改设置、切换规则、撤销 / 重做后，已打开的角色 Inspector 立即同步。共享动作不进入角色 actions，也不提供单独添加、删除或编辑入口；提示在地图的 fps 设置中修改，非 fps 场景隐藏该行。
 
 「运行」页签优先显示所选角色；未选中角色时显示当前待输入角色。fps 的 health 随攻击更新，出局后仍显示 0；所有规则的出局者都显示「已出局」、抓捕或击倒原因、造成出局的角色名称及精确 tick。出局者没有动作按钮，其他非当前输入角色的按钮禁用；选回当前 directInput 角色后提交动作。Output 记录攻击 / 抓捕 / 出局，画布隐藏出局角色，外部角色全部出局时自动结束。重新运行或外部 reset 重建初始 health 和在场状态。运行不会修改文档、撤销历史、草稿或磁盘，停止后恢复编辑初始值。
+
+出局的规则时机在 eliminated 之后、掉落之前，actor_carries 仍可读取携带物；随后按物品顺序掉落，capture 立即检测、fps 同刻全部出局后统一检测，区域离开也遵守这一顺序。规则格式见[规则与通道](scene_format.md#规则与通道)。

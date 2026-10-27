@@ -229,15 +229,16 @@ func _delete(f: UIFixture) -> void:
 	f.context.delete_selected()
 	check(is_same(original, doc.node(id)) and f.context.active.history.state_id() == state and f.context.active.drafts.has(id), "Pending draft refuses deletion and preserves the draft, node and history")
 	f.context.active.drafts.clear()
-	var trigger := f.add_node(&"eventTrigger")
-	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(id, "enemy_enter_event_trigger", trigger))
-	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(id, "enemy_exit_event_trigger", trigger))
-	original = doc.node(trigger)
+	var trigger := f.add_node(&"rule")
+	f.context.edit("Reference", func(tx: SceneTransaction) -> void: tx.set_value(trigger, "when", [{"type": "enemy_enter", "detector": id}]))
+	f.context.edit("Reference", func(tx: SceneTransaction) -> void: SimulationFixture.listen(tx, trigger, {"type": "enemy_exit", "detector": id}))
+	f.context.select(id)
+	original = doc.node(id)
 	state = f.context.active.history.state_id()
 	f.context.delete_selected()
-	check(is_same(original, doc.node(trigger)) and f.context.active.history.state_id() == state and f.workspace.bottom_dock.current_index == f.workspace.bottom_dock.get_page_index(f.workspace.viewport_workspace.output_panel), "Referenced target refuses deletion and reveals Output")
-	check(f.workspace.viewport_workspace.output_label.get_parsed_text().contains("仍引用") and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(doc.node(id).props.name), "Delete failure names the referring object in Output")
-	var reason := "不能删除「%s」：对象「%s」仍引用它。" % [doc.node(trigger).props.name, doc.node(id).props.name]
+	check(is_same(original, doc.node(id)) and f.context.active.history.state_id() == state and f.workspace.bottom_dock.current_index == f.workspace.bottom_dock.get_page_index(f.workspace.viewport_workspace.output_panel), "Referenced target refuses deletion and reveals Output")
+	check(f.workspace.viewport_workspace.output_label.get_parsed_text().contains("仍引用") and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(doc.node(trigger).props.name), "Delete failure names the referring object in Output")
+	var reason := "不能删除「%s」：规则「%s」仍引用它。" % [doc.node(id).props.name, doc.node(trigger).props.name]
 	check(f.workspace.status_bar.msg_lbl.text == reason and f.workspace.map_view.navigation_hint.text == reason
 		and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(reason), "Reference refusal uses the same named reason in status, canvas and Output")
 	f.context.select("grid")
