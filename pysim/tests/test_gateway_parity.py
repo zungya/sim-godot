@@ -18,9 +18,9 @@ FIXED_CASES = 9 + len(LOGIC_FIXED) + len(PHASE_TWO_FIXED)
 
 
 class Runner:
-    def __init__(self, godot, case):
+    def __init__(self, godot, case, label='gateway-backend'):
         self.port = free_port()
-        self.stderr_path = Path(case['project']) / 'gateway-backend.stderr'
+        self.stderr_path = Path(case['project']) / f'{label}.stderr'
         self.stderr = self.stderr_path.open('w')
         self.process = subprocess.Popen([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', case['project'], case['uid'], '--port', str(self.port)], stdout=subprocess.PIPE, stderr=self.stderr)
         try:
@@ -159,3 +159,50 @@ def test_both_gateway_sources_match_direct_cli(godot, generated, hosts, gateway_
         if through: through.close()
         direct.close()
         if backend: backend.close()
+
+
+@pytest.mark.parametrize('kind', ['close', 'end', 'observe'])
+def test_godot_half_close_matches_direct_reply(godot, generated, hosts, kind):
+    case = generated[1][0]
+    direct, backend = Runner(godot, case, 'half-close-direct'), None
+    try:
+        backend = Runner(godot, case, 'half-close-godot')
+        host = hosts(Source(port=backend.port))
+        with socket.create_connection(('127.0.0.1', direct.port), timeout=10) as sock, host.client() as (via, incoming):
+            with sock.makefile('rb') as stream:
+                assert stream.readline() == incoming.readline()
+                start = encode({'type': 'start', 'world_state': True}).encode()
+                sock.sendall(start); via.sendall(start)
+                assert stream.readline() == incoming.readline()
+                message = {'type': kind, **({'characters': []} if kind == 'observe' else {})}
+                raw = encode(message).encode()
+                sock.sendall(raw); sock.shutdown(socket.SHUT_WR)
+                via.sendall(raw); via.shutdown(socket.SHUT_WR)
+                expected, actual = stream.read(), incoming.read()
+                assert expected == actual and expected
+                assert json.loads(actual)['type'] == ('observation' if kind == 'observe' else 'ended')
+        assert direct.process.wait(timeout=10) == backend.process.wait(timeout=10) == 0
+        assert 'ERROR:' not in direct.stderr_path.read_text() + backend.stderr_path.read_text()
+        host.idle()
+        assert not any(row['kind'] == 'io_error' for row in host.gateway.journal.snapshot()['records'])
+    finally:
+        direct.close()
+        if backend: backend.close()
+
+
+def test_godot_full_close_after_close_exits_without_connection_io(godot, generated, hosts):
+    backend = Runner(godot, generated[1][0], 'full-close-godot')
+    try:
+        host = hosts(Source(port=backend.port))
+        with host.client() as (sock, stream):
+            assert json.loads(stream.readline())['type'] == 'hello'
+            sock.sendall(encode({'type': 'start', 'world_state': False}).encode())
+            assert json.loads(stream.readline())['type'] == 'request'
+            sock.sendall(encode({'type': 'close'}).encode())
+        assert backend.process.wait(timeout=10) == 0
+        host.idle()
+        records = host.gateway.journal.snapshot()['records']
+        assert not any(row['kind'] == 'io_error' for row in records)
+        assert records[-1]['kind'] == 'disconnected' and records[-1]['view']['level'] == 'info'
+        assert 'ERROR:' not in backend.stderr_path.read_text()
+    finally: backend.close()

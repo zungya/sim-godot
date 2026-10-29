@@ -44,7 +44,7 @@ python3 tools/sim_client_example.py --port 5578 --steps 10
 
 没有外部连接时，可在面板选择 Godot 端口或 Python 导出文件并点「应用来源」，下一连接生效；有连接时控件禁用，接口同时返回 SOURCE_BUSY。Python 来源在启动 / 切换时校验文件，并在每次外部连接时重新读取，因此重新导出无需重启。文件后来损坏、不存在或不含 formatInput 时，该连接直接关闭，面板保留稳定代码、文件、JSON 路径（根为 $）与原因；有效文件恢复后可重新连接。只读面板可以切换来源、保存和打开记录，不提供 actions / start / reset 等仿真控制入口。
 
-Godot 来源立即原样转发两端的字节，不修改、注入、重新编码或校验协议。后端不可达时直接关闭外部连接，显示 BACKEND_UNAVAILABLE，不伪造协议回复；任一端断开就关闭另一端。Godot 命令行运行器结束连接后退出，需另行重新启动；编辑器宿主需再次点「运行」，暂停、每秒 4 tick 和编辑器结束行为全部照常转发。Python 来源常驻，每连接建立新 Session，directInput 原地 wait；第二连接收到与 Godot 相同的 busy 后关闭。按 LF 缓存分片，一次读取内先把全部完整行交给 receive_line，再统一 advance；close 的全部回复发完才断开。UTF-8、JSON 与协议判定仍由现有后端负责。
+Godot 来源立即原样转发两端的字节，不修改、注入、重新编码或校验协议。后端不可达时直接关闭外部连接，显示 BACKEND_UNAVAILABLE，不伪造协议回复；客户端只关闭写方向（shutdown(SHUT_WR)）时，向 Godot 传递 EOF，并继续转发 Godot 回复，等 Godot 关闭后再关闭外部连接；Godot 关闭或客户端连接重置时清理两端。客户端发 close 后完全关闭 socket 同样正常清理，不将向已关闭 socket 写入视为 CONNECTION_IO。Godot 命令行运行器结束连接后退出，需另行重新启动；编辑器宿主需再次点「运行」，暂停、每秒 4 tick 和编辑器结束行为全部照常转发。Python 来源常驻，每连接建立新 Session，directInput 原地 wait；第二连接收到与 Godot 相同的 busy 后关闭。按 LF 缓存分片，一次读取内先把全部完整行交给 receive_line，再统一 advance；close 的全部回复发完才断开。UTF-8、JSON 与协议判定仍由现有后端负责。
 
 面板提供消息时间线（方向、类型、摘要、完整 JSON）、方向 / 类型筛选、搜索与自动滚动开关；角色最新观测与回复动作；世界事件；按通道分表的对外信号。通道名与列顺序取自 hello.scene 的实例声明，空字段通道同样显示，角色 / 规则等名称由 Python 映射稳定 id。error、busy、无法解析的行、后端不可用与意外断开高亮。场景、协议版本、回合和精确 tick 在顶部显示；会话选择可查看先前连接。浏览器只渲染 Python 的展示结果。打开离线文件后停用来源设置，实时转发继续进行；「返回实时」恢复实时记录。回放用于离线浏览，不向后端重新发送消息。
 

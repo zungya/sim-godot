@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import select
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -134,6 +135,7 @@ def test_reload_each_connection_and_recover(hosts, exported, failure, code):
     snapshot = json.loads(host.http()[1])
     issue = next(row for row in snapshot['records'] if row['kind'] == 'scene_error')
     assert issue['code'] == code and issue['file'] == str(exported) and issue['path'] and issue['message']
+    assert issue['view']['level'] == 'error' and code in issue['view']['summary']
     updated = example(); updated['name'] = '重新导出😀'; exported.write_text(json.dumps(updated))
     with host.client() as (sock, stream):
         assert json.loads(stream.readline())['scene']['name'] == '重新导出😀'
@@ -150,7 +152,9 @@ def test_unavailable_backend_sends_no_fabricated_message_and_switch_guard(hosts,
     with host.client() as (_, stream): assert stream.read() == b''
     host.idle()
     snapshot = json.loads(host.http()[1])
-    assert any(row['kind'] == 'backend_unavailable' and row['code'] == 'BACKEND_UNAVAILABLE' for row in snapshot['records'])
+    issue = next(row for row in snapshot['records'] if row['kind'] == 'backend_unavailable')
+    assert issue['code'] == 'BACKEND_UNAVAILABLE'
+    assert issue['view']['level'] == 'error' and 'BACKEND_UNAVAILABLE' in issue['view']['summary']
     assert not any(row['kind'] == 'line' for row in snapshot['records'])
     assert host.http('/api/source', {'kind': 'godot', 'port': host.gateway.port})[0] == 400
     assert host.http('/api/source', {'kind': 'python', 'scene': str(exported)})[0] == 200
@@ -225,15 +229,78 @@ def test_client_disconnect_closes_upstream(hosts):
         server.close(); host.call(server.wait_closed())
 
 
+def test_relay_half_close_delivers_reply_sent_after_eof(hosts):
+    host = hosts(Source())
+    payload = b'{"type":"close"}\r\n'
+    reply = b'{"type":"ended","episode":1,"time":0,"reason":"client"}\r\n' + b'x' * 150000 + b'\xff\n'
+    received = []
+    async def backend(reader, writer):
+        received.append(await reader.read())
+        writer.write(reply); await writer.drain(); writer.close(); await writer.wait_closed()
+    async def start(): return await asyncio.start_server(backend, '127.0.0.1', 0)
+    server = host.call(start())
+    try:
+        host.call(host.gateway.set_source({'kind': 'godot', 'port': server.sockets[0].getsockname()[1]}))
+        with host.client() as (sock, stream):
+            sock.sendall(payload)
+            sock.shutdown(socket.SHUT_WR)
+            assert stream.read() == reply
+        host.idle()
+        assert received == [payload]
+        records = host.gateway.journal.snapshot()['records']
+        assert b''.join(b64decode(row['raw_b64']) for row in records if row['kind'] == 'line' and row['direction'] == 'server') == reply
+        assert not any(row['kind'] == 'io_error' for row in records)
+        assert records[-1]['kind'] == 'disconnected' and records[-1]['view']['level'] == 'info'
+    finally:
+        server.close(); host.call(server.wait_closed())
+
+
+@pytest.mark.parametrize('reset', [False, True], ids=['fin', 'rst'])
+def test_relay_full_close_cleans_up_without_connection_io(hosts, reset):
+    host = hosts(Source())
+    accepted, release, finished = threading.Event(), threading.Event(), threading.Event()
+    async def backend(reader, writer):
+        try:
+            assert await reader.readline() == b'{"type":"close"}\n'
+            accepted.set()
+            await reader.read()
+            await asyncio.to_thread(release.wait, 5)
+            writer.write(b'{"type":"ended"}\n' * 100000)
+            await writer.drain()
+        except ConnectionError:
+            pass
+        finally:
+            writer.close()
+            try: await writer.wait_closed()
+            except ConnectionError: pass
+            finished.set()
+    async def start(): return await asyncio.start_server(backend, '127.0.0.1', 0)
+    server = host.call(start())
+    try:
+        host.call(host.gateway.set_source({'kind': 'godot', 'port': server.sockets[0].getsockname()[1]}))
+        with host.client() as (sock, _):
+            sock.sendall(b'{"type":"close"}\n')
+            assert accepted.wait(5)
+            if reset: sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+        release.set()
+        assert finished.wait(5)
+        host.idle()
+        records = host.gateway.journal.snapshot()['records']
+        assert not any(row['kind'] == 'io_error' for row in records)
+        assert records[-1]['kind'] == 'disconnected' and records[-1]['view']['level'] == 'info'
+    finally:
+        release.set(); server.close(); host.call(server.wait_closed())
+
+
 def test_record_projection_replay_and_bounded_download_prefix(tmp_path):
     source, connection = {'kind': 'python', 'scene': '/scene'}, 'session-1'
     journal = Journal(tmp_path / 'records.jsonl', limit=4)
-    scene = example(); scene['nodes'] += [node('signalFormatOut', name='目标😀', fields=[{'key': 'z', 'value': ''}, {'key': '中文', 'value': ''}]), node('rule', 'rule_1', name='得分')]
+    scene = example(); scene['nodes'] += [node('signalFormatOut', name='目标😀', fields=[{'key': 'z', 'value': ''}, {'key': 'a', 'value': ''}, {'key': '中文', 'value': ''}]), node('rule', 'rule_1', name='得分')]
     session = Session(Scene(scene))
     try:
         journal.event(connection, source, 'connected', message='已连接')
         journal.traffic(connection, source, 'server', session.hello_line().encode())
-        message = {'type': 'request', 'episode': 1, 'time': 12, 'world': {'events': [{'kind': 'signal', 'time': 12, 'source': 'signalFormatOut', 'actor': 'character', 'rule': 'rule_1', 'name': '不采用事件显示名', 'fields': [{'key': 'z', 'value': '中文😀\x01'}, {'key': '中文', 'value': ''}]}]}, 'agents': [{'character': 'character', 'observation': {'time': 12}}]}
+        message = {'type': 'request', 'episode': 1, 'time': 12, 'world': {'events': [{'kind': 'signal', 'time': 12, 'source': 'signalFormatOut', 'actor': 'character', 'rule': 'rule_1', 'name': '不采用事件显示名', 'fields': [{'key': 'z', 'value': '中文😀\x01'}, {'key': 'a', 'value': '第二字段'}, {'key': '中文', 'value': ''}]}]}, 'agents': [{'character': 'character', 'observation': {'time': 12}}]}
         journal.traffic(connection, source, 'server', encode(message).encode())
         journal.traffic(connection, source, 'client', b'{"type":"actions","actions":{"character":"wait"}}\r\n')
         journal.traffic(connection, source, 'client', b'\xff\n')
@@ -243,8 +310,8 @@ def test_record_projection_replay_and_bounded_download_prefix(tmp_path):
         context = snapshot['connections'][0]
         assert context['tick'] == '1/5' and context['scene'] == scene['name'] and context['protocol'] == '5'
         assert context['replies'][0]['name'] == 'character' and context['agents']['character']['observation']['time'] == 12
-        assert context['signals'][0]['name'] == '目标😀' and context['signals'][0]['fields'] == ['z', '中文']
-        assert context['signals'][0]['rows'][0]['values'] == ['中文😀\x01', '']
+        assert context['signals'][0]['name'] == '目标😀' and context['signals'][0]['fields'] == ['z', 'a', '中文']
+        assert context['signals'][0]['rows'][0]['values'] == ['中文😀\x01', '第二字段', '']
         assert context['events'][0]['labels']['rule'] == '得分'
         exported = journal.export()
         rebuilt = replay(exported)
@@ -259,6 +326,52 @@ def test_record_projection_replay_and_bounded_download_prefix(tmp_path):
     journal = Journal(tmp_path / 'records.jsonl')
     journal.event('session-2', source, 'connected', message='新会话'); journal.close()
     assert len((tmp_path / 'records.jsonl').read_text().splitlines()) == 7
+
+
+@pytest.mark.parametrize('raw,level,kind,summary', [
+    (encode(error('busy', '已有客户端连接。')).encode(), 'warning', 'error', 'busy'),
+    (b'{bad\n', 'error', 'unparseable', '无法解析的行'),
+    (b'\xff\n', 'error', 'unparseable', '无法解析的行'),
+    (encode(error('unknown_type', '未知消息类型。')).encode(), 'error', 'error', 'unknown_type'),
+], ids=['busy', 'invalid-json', 'invalid-utf8', 'protocol-error'])
+def test_projection_line_highlight_classes(raw, level, kind, summary):
+    journal = Journal()
+    try:
+        journal.event('one', {}, 'connected')
+        journal.traffic('one', {}, 'server', raw)
+        journal.flush()
+        view = next(row['view'] for row in journal.snapshot()['records'] if row['kind'] == 'line')
+        assert (view['level'], view['type']) == (level, kind)
+        assert summary in view['summary'] and view['json']
+    finally: journal.close()
+
+
+@pytest.mark.parametrize('direction,message', [
+    ('client', {'type': 'close'}),
+    ('server', {'type': 'ended', 'episode': 1, 'time': 0, 'reason': 'client'}),
+    ('server', error('busy', '已有客户端连接。')),
+], ids=['close', 'ended', 'busy'])
+def test_projection_expected_disconnect_is_not_warning(direction, message):
+    journal = Journal()
+    try:
+        journal.event('one', {}, 'connected')
+        journal.traffic('one', {}, direction, encode(message).encode())
+        journal.finish('one', {}, '连接已关闭'); journal.flush()
+        record = journal.snapshot()['records'][-1]
+        assert record['kind'] == 'disconnected'
+        assert record['view']['level'] == 'info' and '意外断开' not in record['view']['summary']
+    finally: journal.close()
+
+
+def test_projection_unexpected_disconnect_is_warning():
+    journal = Journal()
+    try:
+        journal.event('one', {}, 'connected')
+        journal.finish('one', {}, '客户端断开'); journal.flush()
+        record = journal.snapshot()['records'][-1]
+        assert record['kind'] == 'disconnected'
+        assert record['view']['level'] == 'warning' and '意外断开' in record['view']['summary']
+    finally: journal.close()
 
 
 def test_record_cursor_only_advances_with_published_rows(monkeypatch, tmp_path):

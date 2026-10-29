@@ -166,16 +166,30 @@ class Gateway:
             return 'Godot 后端不可用'
 
         async def pump(incoming, outgoing, direction):
-            while chunk := await incoming.read(65536):
-                outgoing.write(chunk)
-                self.journal.traffic(id, config, direction, chunk)
-                await outgoing.drain()
-            return '客户端断开' if direction == 'client' else 'Godot 后端断开'
+            try:
+                while chunk := await incoming.read(65536):
+                    outgoing.write(chunk)
+                    self.journal.traffic(id, config, direction, chunk)
+                    await outgoing.drain()
+            except ConnectionError:
+                return False
+            return True
 
         tasks = [asyncio.create_task(pump(reader, downstream, 'client')), asyncio.create_task(pump(upstream, writer, 'server'))]
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            return next(iter(done)).result()
+            if tasks[1] in done:
+                tasks[1].result()
+                return 'Godot 后端断开'
+            if tasks[0].result():
+                # Client EOF closes only its write direction; drain the backend reply.
+                try:
+                    downstream.write_eof()
+                    await downstream.drain()
+                except ConnectionError:
+                    pass
+                await tasks[1]
+            return '客户端断开'
         finally:
             for task in tasks: task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
