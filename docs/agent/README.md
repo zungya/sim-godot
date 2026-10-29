@@ -22,7 +22,7 @@
 | interaction-rules：交互规则插件（追逃碰撞抓捕与 fps） | [阶段 2 验收单](2026-10-20/001-interaction-rules-phase-2-review.md)（[阶段 1 验收单](2026-10-19/003-interaction-rules-phase-1-review.md)、[计划](2026-10-19/001-interaction-rules-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | python-sim：Python 原生仿真（pysim） | [阶段 3 验收单](2026-10-21/001-python-sim-phase-3-review.md)（[阶段 2 复审](2026-10-20/010-python-sim-phase-2-review.md)、[阶段 1 复审](2026-10-20/006-python-sim-phase-1-review.md)、[计划](2026-10-20/002-python-sim-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
 | logic-rules：规则化的事件与信号（当 / 如果 / 执行） | [阶段 2 验收单](2026-10-28/005-logic-rules-phase-2-review.md)（[阶段 1 复审](2026-10-28/003-logic-rules-phase-1-review.md)、[计划](2026-10-27/001-logic-rules-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
-| signal-gateway：对外信号 signalFormatOut 与监控中间件 | [阶段 2 执行汇报](2026-10-29/005-signal-gateway-phase-2-execution.md)（[阶段 1 验收单](2026-10-29/003-signal-gateway-phase-1-review.md)、[文档 R1 修复](2026-10-29/004-signal-gateway-claude-fix.md)、[计划](2026-10-29/001-signal-gateway-plan.md)） | 阶段 2 实现与验证完成，待 Claude Code 验收；阶段 1 已验收通过 |
+| signal-gateway：对外信号 signalFormatOut 与监控中间件 | [阶段 2 返工计划](2026-10-29/006-signal-gateway-phase-2-rework-plan.md)（[阶段 2 执行汇报](2026-10-29/005-signal-gateway-phase-2-execution.md)、[阶段 1 验收单](2026-10-29/003-signal-gateway-phase-1-review.md)、[文档 R1 修复](2026-10-29/004-signal-gateway-claude-fix.md)、[计划](2026-10-29/001-signal-gateway-plan.md)） | 阶段 2 验收：R1（Godot 来源半关闭丢回复）、R2（展示语义测试）待 Codex 返工；阶段 1 已验收通过 |
 
 ## 历史任务：refactor
 
@@ -59,4 +59,4 @@
 | [2026-10-21](2026-10-21/) | python-sim 阶段 3 验收 |
 | [2026-10-27](2026-10-27/) | logic-rules 计划与阶段 1 执行 |
 | [2026-10-28](2026-10-28/) | logic-rules 阶段 1 的验收、返工与复审，阶段 2 执行与验收 |
-| [2026-10-29](2026-10-29/) | signal-gateway 计划、阶段 1 执行与验收、文档残留修复、阶段 2 执行 |
+| [2026-10-29](2026-10-29/) | signal-gateway 计划、阶段 1 执行与验收、文档残留修复、阶段 2 执行与验收（返工） |
