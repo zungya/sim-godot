@@ -8,7 +8,7 @@ func _scene(quotas: Array = []) -> Dictionary:
 		tx.set_value("character", "observation_level", "global")
 		tx.set_value("character_2", "observation_level", "map")
 		tx.set_value("character_2", "facing", "left")
-		var signal_event := SimulationFixture.notice(tx, "原文 Ω\\n保留")
+		var signal_event := SimulationFixture.signal_text(tx, "原文 Ω\\n保留")
 		var enter := SimulationFixture.logic(tx, [], [signal_event])
 		var camera := SimulationFixture.node(tx, &"camera")
 		tx.set_value(camera, "position", Vector2i(2, 2))
@@ -38,7 +38,7 @@ func _errors() -> void:
 	var client := SimulationClientFixture.new(self, server)
 	await client.connect_to(server.port())
 	var hello := await client.read()
-	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 4 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
+	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 5 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
 	# TCP fragments are held until newline, then parsed as exactly one message.
 	client.send_text("{\"type\":\"sta")
 	await client.pump()
@@ -156,7 +156,7 @@ func _trace(scene: Dictionary) -> Array[String]:
 			var request := await client.read()
 			trace.append(client.last_line.replace('"episode":2', '"episode":1'))
 			for event: Dictionary in request.world.events: kinds[event.kind] = true
-		check(["action", "enter", "exit", "rule", "open", "notice"].all(func(kind: String) -> bool: return kinds.has(kind)), "TCP world events cover every specified kind")
+		check(["action", "enter", "exit", "rule", "open", "signal"].all(func(kind: String) -> bool: return kinds.has(kind)), "TCP world events cover every specified kind")
 		episodes.append(trace)
 		client.send({"type": "end"})
 		await client.read()
@@ -260,7 +260,7 @@ func _run() -> void:
 	control_messages.append_array(control_protocol.receive('{"type":"start","world_state":true}'))
 	control_protocol.receive('{"type":"actions","actions":{"character":"wait"}}')
 	control_messages.append_array(control_protocol.advance())
-	check(control_messages.back().world.events.any(func(event: Dictionary) -> bool: return event.kind == "notice" and event.message == JsonControlFixture.text()), "Control-bearing notice reaches real protocol world events")
+	check(control_messages.back().world.events.any(func(event: Dictionary) -> bool: return event.kind == "signal" and event.fields[0].value == JsonControlFixture.text()), "Control-bearing notice reaches real protocol world events")
 	for message in control_messages:
 		var decoded := StrictJson.parse(SimulationProtocol.encode(message))
 		check(decoded.ok and decoded.value == message, "Protocol hello / request with controls parses without splitting or invalid escapes")

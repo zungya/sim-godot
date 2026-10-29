@@ -1,8 +1,8 @@
-# 仿真外部协议 v4
+# 仿真外部协议 v5
 
 [文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
 
-协议名称 `sim-protocol`，版本 `4`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 8、sim-node / 8、sim-scene / 7，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+协议名称 `sim-protocol`，版本 `5`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 9、sim-node / 9、sim-scene / 8，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
 
 Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进程内调用同一协议的字典 / JSON 行接口，无需 TCP 或 Godot。已支持行为树和 none / capture / fps 全部规则；错误代码、中文消息和全部服务端字段均由真实命令行对拍核对。
 
@@ -23,7 +23,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput 角色在命令行中原地 wait，启动时向 stderr 提示一次；behaviorTree 角色由内核在请求阶段自动评估并行动，无占位提示，动作照常进入 world.events。
 
-消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，noticeCli 原文不会被拆成额外消息。
+消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，信号字段不会被拆成额外消息。
 
 ### 编辑器宿主
 
@@ -120,10 +120,11 @@ world 先 events，start 指定 world_state=true 时再 state。世界事件每�
 | rule | actor、source（规则）、cause（匹配的时机 type） |
 | open | actor、source（地形）、rule |
 | close | actor、source（地形）、rule、success；失败时追加 by（挡住的占位者） |
-| notice | actor、source（noticeCli）、rule、message（payload.message 原文） |
-| signal | actor、source（signalCli）、rule、name、fields（按行顺序的 key / value 数组） |
+| signal | actor、source（signalFormatOut）、rule、name（通道名称）、fields（按通道声明顺序的 key / value 数组） |
 | eliminated | actor（出局者）、by（致其出局的角色）、cause（capture / health） |
 | drop | actor（出局者）、source（掉落物品） |
+
+每个 signal 的 fields 恰好符合 hello.scene 中该通道的字段声明（key 与顺序一致）；动作只提供每个字段的文本值，通道改名后 name 跟随名称，身份仍取 source。字段为空时 fields=[]。这些事件只进入 world.events，角色观测保持自己的 action / enter / exit；协议不添加中文 message。
 
 无角色的 every 规则使用空字符串 actor。世界 action 的 target 仍保留成功交互的稳定目标 id；目标消失失败时只出现一次 target。角色 action 不含全局目标详情，失败所需 target / by 除外。规则动作先于该动作结算后的检测，日志顺序就是实际执行顺序。
 
@@ -163,7 +164,7 @@ world.state 按 characters、objects、cameras、terrain 排列：
 <!-- protocol-example -->
 
 ```json
-{"type":"hello","protocol":"sim-protocol","version":4,"units_per_tick":60,"scene":{"format":"sim-scene","version":7,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"rule":{"type":"none"},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"observation_level":"local","action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput","behavior":"","route":[],"route_mode":"loop"}}]},"controlled":["character"]}
+{"type":"hello","protocol":"sim-protocol","version":5,"units_per_tick":60,"scene":{"format":"sim-scene","version":8,"uid":"11111111-1111-4111-8111-111111111111","name":"Interface","grid":{"columns":2,"rows":1,"cell_m":1.0},"rule":{"type":"none"},"nodes":[{"id":"character","type":"character","parent":"dynamicEntity","properties":{"name":"character","position":[0,0],"faction":"red","collision_layer":2,"collision_mask":0,"independent_occupy":true,"facing":"right","vision_range":5,"vision_angle":90,"awareness_range":0,"observation_level":"local","action_priority":1,"actions":[{"name":"wait","quota":1}],"quota":1,"controller":"formatInput","behavior":"","route":[],"route_mode":"loop"}}]},"controlled":["character"]}
 {"type":"start","world_state":false}
 {"type":"request","episode":1,"time":0,"world":{"events":[]},"agents":[{"character":"character","elapsed":0,"observation":{"time":0,"self":{"id":"character","faction":"red","position":[0,0],"facing":"right","quota":1,"carried":[],"last_action":{}},"visible_cells":[[0,0],[1,0]],"seen":{"characters":[],"objects":[],"cameras":[],"terrain":[]},"actions":[{"name":"wait","cost":1,"enabled":true}],"events":[]}}]}
 {"type":"actions","actions":{"character":"wait"}}

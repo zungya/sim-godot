@@ -23,20 +23,24 @@ func _run() -> void:
 	await f.type_text(inspector.row_for("max_runs").integer_edit, "1.5", true)
 	check(is_same(original, f.context.selected_node()) and f.context.active.history.state_id() == state and inspector.row_for("max_runs").integer_edit.text == "0", "Invalid count restores the form and preserves model/history")
 	await f.tree_click("signal", MOUSE_BUTTON_RIGHT)
-	check(menu.item_count == 2 and menu.get_item_text(1) == "自定义信号", "Signal menu exposes terminal and custom channels")
+	check(menu.item_count == 1 and menu.get_item_text(0) == "对外信号", "Signal menu exposes only the declared output channel")
 	await f.menu_pick(menu, 0)
 	await f.tree_click("signal", MOUSE_BUTTON_RIGHT)
-	check(menu.is_item_disabled(0) and not menu.is_item_disabled(1), "Existing noticeCli disables only creation of another terminal")
-	await f.menu_pick(menu, 1)
+	check(not menu.is_item_disabled(0), "Output channels have no count limit")
+	await f.menu_pick(menu, 0)
 	var channel := f.context.selected_id()
 	var door := f.add_node(&"terrain", "entrance_preset")
-	f.context.edit("Door", func(tx: SceneTransaction) -> void: tx.set_value(door, "cells", {Vector2i(12, 10): true}))
+	f.context.edit("Door and channels", func(tx: SceneTransaction) -> void:
+		tx.set_value(door, "cells", {Vector2i(12, 10): true})
+		tx.set_value(channel, "name", "目标")
+		tx.set_value(channel, "fields", [{"key": "队伍", "value": "默认"}])
+		tx.set_value("signalFormatOut", "fields", [{"key": "text", "value": ""}]))
 	f.context.reveal(f.context.active.uid, id)
 	await frames()
 	var panel := f.workspace.viewport_workspace.script_panel
 	var raw := NodeCodec.encode(f.context.selected_node())
 	raw.properties.when = [{"type": "every", "ticks": 1}]
-	raw.properties.actions = [{"type": "open", "terrain": door}, {"type": "signal", "target": channel, "payload": {"name": "目标", "fields": [{"key": "队伍", "value": "红方"}]}}, {"type": "signal", "target": "noticeCli", "payload": {"message": "开门通知"}}]
+	raw.properties.actions = [{"type": "open", "terrain": door}, {"type": "signal", "target": channel, "payload": {"fields": [{"key": "队伍", "value": "红方"}]}}, {"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "text", "value": "开门通知"}]}}]
 	await f.type_text(panel.editor, NodeCodec.write(raw))
 	await f.click(panel.apply_button)
 	check(f.context.selected_node().props.actions.size() == 3 and inspector.row_for("actions").logic_editor.row_at(0).get_node("Summary").text.contains("打开地形") and inspector.row_for("actions").logic_editor.row_at(1).get_node("Summary").text.contains("目标"), "Real Script apply updates the ordered row editors")

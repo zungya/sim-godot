@@ -83,27 +83,25 @@ func _append(type: String, overrides := {}) -> void:
 	_pending_type = ""
 
 func _parameter(path: PackedStringArray, value: Variant, continuous: bool, index: int) -> void:
+	if path == PackedStringArray(["target"]) and _context.active.document.node(_id).props[_spec.name][index].has("payload"):
+		_context.edit("切换信号通道", SceneOps.set_signal_target.bind(_id, _spec.name, index, value))
+		return
 	var candidate: Array = _context.active.document.node(_id).props[_spec.name].duplicate(true)
 	var parent: Dictionary = candidate[index]
 	for key in path.slice(0, -1): parent = parent[key]
 	parent[path[-1]] = value
-	if path == PackedStringArray(["target"]) and candidate[index].has("payload"):
-		var before: String = _context.active.document.node(_id).props[_spec.name][index].target
-		if _context.active.document.node(before).type != _context.active.document.node(value).type:
-			candidate[index].payload = LogicPresentation.payload(_context.active.document.node(value).type)
 	_submit(candidate, "%s[%d].%s" % [_spec.name, index, ".".join(path)] if continuous else "")
 
 func _create_channel(type: StringName, index: int) -> void:
-	var errors := _context.edit("新建通道并引用", func(tx: SceneTransaction) -> void:
-		var channel := tx.add_node(NodeTypes.item_parent(type), type)
-		if channel == null: return
-		var candidate: Array = tx.node(_id).props[_spec.name].duplicate(true)
-		if index < 0: candidate.append(LogicPresentation.create(LogicTypes.find(_spec.category, _pending_type), tx.preview(), {"target": channel.id}))
-		else:
-			var previous_type := tx.preview().node(candidate[index].target).type
-			candidate[index].target = channel.id
-			if previous_type != type: candidate[index].payload = LogicPresentation.payload(type)
-		tx.set_value(_id, _spec.name, candidate))
+	var build := SceneOps.create_signal_target.bind(_id, _spec.name, index, type)
+	if index < 0:
+		build = func(tx: SceneTransaction) -> void:
+			var channel := tx.add_node(NodeTypes.item_parent(type), type)
+			if channel == null: return
+			var candidate: Array = tx.node(_id).props[_spec.name].duplicate(true)
+			candidate.append(LogicPresentation.create(LogicTypes.find(_spec.category, _pending_type), tx.preview(), {"target": channel.id}))
+			tx.set_value(_id, _spec.name, candidate)
+	var errors := _context.edit("新建通道并引用", build)
 	if errors.is_empty():
 		pending_reference.hide()
 		_pending_type = ""

@@ -753,16 +753,16 @@ func _object_signals() -> void:
 	var context := _context([session])
 	context.edit("New model fixture", func(tx: SceneTransaction) -> void:
 		tx.add_node("staticEntity", &"object")
-		tx.add_node("signal", &"noticeCli")
+		tx.add_node("signal", &"signalFormatOut")
 		tx.add_node("rule", &"rule"))
 	for id in ["object", "rule_1"]:
 		context.select(id)
 		var original := context.selected_node()
 		var state := session.history.state_id()
 		var draft := NodeCodec.encode(original)
-		var field := "properties.custom_properties[1].key" if id == "object" else "properties.actions[0].payload.message"
+		var field := "properties.custom_properties[1].key" if id == "object" else "properties.actions[0].payload.fields[0].key"
 		if id == "object": draft.properties.custom_properties = [{"key": "a", "value": ""}, {"key": "a", "value": ""}]
-		else: draft.properties.actions = [{"type": "signal", "target": "noticeCli", "payload": {"message": "   "}}]
+		else: draft.properties.actions = [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "unexpected", "value": ""}]}}]
 		_draft(session, id, draft)
 		var text := session.drafts.text(id)
 		var errors := context.apply_drafts(session)
@@ -770,10 +770,10 @@ func _object_signals() -> void:
 		session.drafts.clear()
 	var state := session.history.state_id()
 	var ids := session.document.ids()
-	var errors := context.edit("Second output", func(tx: SceneTransaction) -> void: tx.add_node("signal", &"noticeCli"))
-	check(_has(errors, "NODE_COUNT") and session.document.ids() == ids and session.history.state_id() == state, "Second output cannot enter editor history")
+	var errors := context.edit("Second output", func(tx: SceneTransaction) -> void: tx.add_node("signal", &"signalFormatOut"))
+	check(errors.is_empty() and session.document.ids().size() == ids.size() + 1 and session.history.state_id() != state, "Multiple output channels are available in editor history")
 	context.edit("Ordered signal payloads", func(tx: SceneTransaction) -> void:
-		tx.set_value("rule_1", "actions", [{"type": "signal", "target": "noticeCli", "payload": {"message": "first"}}, {"type": "signal", "target": "noticeCli", "payload": {"message": "second"}}])
+		tx.set_value("rule_1", "actions", [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": []}}, {"type": "signal", "target": "signalFormatOut", "payload": {"fields": []}}])
 		tx.set_value("object", "custom_properties", [{"key": "kind", "value": " medkit "}]))
 	var signal_node := session.document.node("rule_1")
 	var object_node := session.document.node("object")
@@ -784,11 +784,11 @@ func _object_signals() -> void:
 	var seen := {"notice": "", "field": ""}
 	context.notice.connect(func(message: String) -> void: seen.notice = message)
 	context.edit_rejected.connect(func(items: Array[Diagnostic]) -> void: seen.field = items[0].field)
-	context.select("noticeCli")
+	context.select("signalFormatOut")
 	var original := context.selected_node()
 	state = session.history.state_id()
 	context.delete_selected()
-	check(seen.notice == "不能删除「noticeCli」：规则「rule」仍引用它。" and seen.field == "properties.actions[0].target" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Rule channel deletion retains the named nested diagnostic")
+	check(seen.notice == "不能删除「signalFormatOut」：规则「rule」仍引用它。" and seen.field == "properties.actions[0].target" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Rule channel deletion retains the named nested diagnostic")
 	context.free()
 
 

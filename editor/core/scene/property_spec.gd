@@ -23,6 +23,7 @@ var exclusive_min := false
 var options := PackedStringArray()
 var targets := PackedStringArray()
 var category := ""
+var keys_from := ""
 var required := false
 var loaded := false
 var requires := ""

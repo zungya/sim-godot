@@ -44,7 +44,7 @@ func _refresh() -> void:
 	status_label.tooltip_text = status_label.text
 	var messages := PackedStringArray()
 	for record: Dictionary in session.kernel.world_events:
-		if record.kind in ["rule", "open", "close", "notice", "signal", "area_enter", "area_exit"]:
+		if record.kind in ["rule", "open", "close", "signal", "area_enter", "area_exit"]:
 			messages.append("tick %s · %s" % [Simulation.format_time(record.time), record.message])
 	logic_label.text = "规则记录：\n" + "\n".join(messages.slice(maxi(0, messages.size() - 12)))
 	_refresh_behavior()

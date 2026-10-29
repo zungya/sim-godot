@@ -1,7 +1,7 @@
 ## Model references and text controls; only a submitted candidate is copied.
 class_name KeyValuesEditor extends VBoxContainer
 
-signal value_changed(value: Array)
+signal value_changed(value: Array, origins: PackedInt32Array)
 signal input_rejected(code: String, message: String, path: String)
 const ROW := preload("res://editor/ui/components/key_values_row.tscn")
 var _read: Callable
@@ -16,13 +16,15 @@ func _ready() -> void:
 		while key in keys:
 			key = "property_%d" % number
 			number += 1
+		var origins := _origins()
+		origins.append(-1)
 		candidate.append({"key": key, "value": ""})
-		_emit(candidate))
+		_emit(candidate, origins))
 
 func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
 	bind_source(func() -> Array: return node.props[spec.name], spec, enabled)
 
-func bind_source(read: Callable, spec: PropertySpec, enabled: bool) -> void:
+func bind_source(read: Callable, spec: PropertySpec, enabled: bool, fixed_keys := false) -> void:
 	_read = read
 	_spec = spec
 	var values: Array = read.call()
@@ -39,17 +41,22 @@ func bind_source(read: Callable, spec: PropertySpec, enabled: bool) -> void:
 			row.get_node("Header/Down").pressed.connect(func() -> void: _move(index, index + 1))
 			row.get_node("Header/Remove").pressed.connect(func() -> void:
 				var candidate: Array = _read.call().duplicate(true)
+				var origins := _origins()
+				origins.remove_at(index)
 				candidate.remove_at(index)
-				_emit(candidate))
+				_emit(candidate, origins))
 	for index in values.size():
 		var row := $Rows.get_child(index)
 		for field in ["key", "value"]:
 			var control := _control(row, field)
 			control.text = values[index][field]
-			control.editable = enabled
+			control.editable = enabled and (not fixed_keys or field == "value")
+			control.placeholder_text = ("字段名" if spec.name == "fields" else "属性名") if field == "key" else ("字段值（可以为空）" if fixed_keys else ("默认值（可以为空）" if spec.name == "fields" else "文本值（可以为空）"))
+		for button in ["Up", "Down", "Remove"]: row.get_node("Header/" + button).visible = not fixed_keys
 		row.get_node("Header/Up").disabled = not enabled or index == 0
 		row.get_node("Header/Down").disabled = not enabled or index == values.size() - 1
 		row.get_node("Header/Remove").disabled = not enabled
+	$Add.visible = not fixed_keys
 	$Add.disabled = not enabled or values.size() == 100
 
 func commit() -> void:
@@ -75,19 +82,28 @@ func _control(row: Node, field: String) -> LineEdit:
 	return row.get_node("Header/Key" if field == "key" else "Value")
 
 func _submit(index: int, field: String) -> void:
-	var text := _control($Rows.get_child(index), field).text
+	var control := _control($Rows.get_child(index), field)
+	if not control.editable: return
+	var text := control.text
 	if text == _read.call()[index][field]: return
 	var candidate: Array = _read.call().duplicate(true)
 	candidate[index][field] = text
-	_emit(candidate)
+	_emit(candidate, _origins())
 
 func _move(index: int, destination: int) -> void:
 	var candidate: Array = _read.call().duplicate(true)
 	var row: Dictionary = candidate.pop_at(index)
 	candidate.insert(destination, row)
-	_emit(candidate)
+	var origins := _origins()
+	var origin := origins[index]
+	origins.remove_at(index)
+	origins.insert(destination, origin)
+	_emit(candidate, origins)
 
-func _emit(candidate: Array) -> void:
+func _origins() -> PackedInt32Array:
+	return PackedInt32Array(range(_read.call().size()))
+
+func _emit(candidate: Array, origins: PackedInt32Array) -> void:
 	var error := _spec.check_error(candidate)
 	if error != null: input_rejected.emit(error.code, error.message, error.path)
-	else: value_changed.emit(candidate)
+	else: value_changed.emit(candidate, origins)

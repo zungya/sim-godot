@@ -1,8 +1,8 @@
-"""Rule boundaries, ordering oracles and real protocol-v4 CLI parity."""
+"""Rule boundaries, ordering oracles and real protocol-v5 CLI parity."""
 from copy import deepcopy
 import json
 import pytest
-from conftest import LOGIC_FIXED, ROOT, assert_logic_coverage
+from conftest import LOGIC_FIXED, ROOT, assert_logic_coverage, signal_coverage
 from test_scene import node, reject
 from test_parity import Peer
 from pysim import Scene, Session
@@ -41,14 +41,14 @@ def test_runtime_coverage_requirements_follow_schema(monkeypatch, category):
 
 
 def test_coverage_records_execution_instead_of_rule_presence(scene, logic_coverage):
-    scene['nodes'] += [node('object', position=[1, 0]), node('terrain', 'gate', kind='wall_preset'), node('noticeCli')]
+    scene['nodes'] += [node('object', position=[1, 0]), node('terrain', 'gate', kind='wall_preset'), node('signalFormatOut')]
     idle = node('rule', 'idle', name='idle', conditions=[{'type': 'actor_faction', 'faction': 'red'}],
                 actions=[{'type': 'open', 'terrain': 'gate'}])
     blocked = node('rule', 'blocked', name='blocked', when=[{'type': 'every', 'ticks': 1}],
                    conditions=[{'type': 'actor_is', 'character': 'character'}, {'type': 'actor_carries', 'object': 'object'}],
                    actions=[{'type': 'close', 'terrain': 'gate'}])
     running = node('rule', 'running', name='running', when=[{'type': 'every', 'ticks': 1}],
-                   actions=[{'type': 'signal', 'target': 'noticeCli', 'payload': {'message': '已执行'}}])
+                   actions=[{'type': 'signal', 'target': 'signalFormatOut', 'payload': {'fields': []}}])
     scene['nodes'] += [idle, blocked, running]
     session = Session(Scene(scene))
     session.start(True)
@@ -80,15 +80,14 @@ def test_rule_boundaries(scene, category, row, code, tail):
 
 
 @pytest.mark.parametrize('payload,code,tail', [
-    ({'name': '任务', 'fields': [{'key': 'x', 'value': 1}]}, 'PROPERTY_TYPE', 'fields[0].value'),
-    ({'name': '任务', 'fields': [{'key': 'x', 'value': ''}, {'key': 'x', 'value': ''}]}, 'PROPERTY_RANGE', 'fields[1].key'),
-    ({'name': '任务', 'fields': [{'key': ' x', 'value': ''}]}, 'PROPERTY_RANGE', 'fields[0].key'),
-    ({'name': 'a\nb', 'fields': []}, 'PROPERTY_RANGE', 'name'),
-    ({'name': '任务', 'fields': [], 'future': 1}, 'UPDATE_REQUIRED', 'future'),
-    ({'name': '任务'}, 'MISSING_PROPERTY', 'fields'),
+    ({'fields': [{'key': 'x', 'value': 1}]}, 'PROPERTY_TYPE', 'fields[0].value'),
+    ({'fields': [{'key': 'x', 'value': ''}, {'key': 'x', 'value': ''}]}, 'PROPERTY_RANGE', 'fields[1].key'),
+    ({'fields': [{'key': ' x', 'value': ''}]}, 'PROPERTY_RANGE', 'fields[0].key'),
+    ({'fields': [], 'future': 1}, 'UPDATE_REQUIRED', 'future'),
+    ({}, 'MISSING_PROPERTY', 'fields'),
 ])
 def test_custom_signal_payload(scene, payload, code, tail):
-    scene['nodes'] += [node('signalCli'), node('rule', 'rule_1', actions=[{'type': 'signal', 'target': 'signalCli', 'payload': payload}])]
+    scene['nodes'] += [node('signalFormatOut'), node('rule', 'rule_1', actions=[{'type': 'signal', 'target': 'signalFormatOut', 'payload': payload}])]
     reject(scene, code, f'nodes[2].properties.actions[0].payload.{tail}')
 
 
@@ -106,15 +105,23 @@ def _assert_trace(scenario, messages):
     for event in events:
         if event['kind'] == 'rule': assert list(event) == ['time', 'kind', 'actor', 'source', 'cause']
         elif event['kind'] == 'signal': assert list(event) == ['time', 'kind', 'actor', 'source', 'rule', 'name', 'fields']
-        elif event['kind'] == 'notice': assert list(event) == ['time', 'kind', 'actor', 'source', 'rule', 'message']
         elif event['kind'] == 'open': assert list(event) == ['time', 'kind', 'actor', 'source', 'rule']
         elif event['kind'] == 'close': assert list(event) == ['time', 'kind', 'actor', 'source', 'rule', 'success', *([] if event['success'] else ['by'])]
         elif event['kind'].startswith('area_'): assert list(event) == ['time', 'kind', 'actor', 'source']
     if scenario == 'logic_pick':
-        assert [e['kind'] for e in events[:7]] == ['action', 'rule', 'notice', 'open', 'signal', 'rule', 'notice']
-        assert [e['message'] for e in of('notice')] == ['第一条', '第二条']
-        assert len(of('rule')) == 2 and of('signal')[0]['name'] == '任务😀\x01'
-        assert of('signal')[0]['fields'] == [{'key': '阵营', 'value': '红方😀\x0b'}, {'key': 'empty', 'value': ''}]
+        assert [e['kind'] for e in events[:7]] == ['action', 'rule', 'signal', 'open', 'signal', 'rule', 'signal']
+        assert [e['fields'][0]['value'] for e in of('signal') if e['fields'][0]['key'] == 'text'] == ['第一条', '第二条']
+        assert len(of('rule')) == 2 and of('signal')[1]['name'] == '任务😀\x01'
+        assert of('signal')[1]['fields'] == [{'key': '阵营😀\x01', 'value': '红方😀\x0b'}, {'key': 'empty', 'value': ''}]
+    elif scenario == 'signal_fields':
+        signals = of('signal')
+        assert len(signals) == 6 and len({e['source'] for e in signals}) == 3
+        assert [len(e['fields']) for e in signals] == [2, 0, 3, 2, 0, 3]
+        assert all(e['rule'] == 'rule_1' for e in signals)
+        assert signals[0]['name'] == '任务😀\x01'
+        assert signals[0]['fields'] == [{'key': '阵营😀\x01', 'value': '红方😀\x0b'}, {'key': 'empty', 'value': ''}]
+        assert signals[1]['name'] == '无字段😀' and signals[1]['fields'] == []
+        assert signals[2]['name'] == '得分😀' and signals[2]['fields'] == [{'key': 'team', 'value': 'blue'}, {'key': 'points', 'value': '10'}, {'key': 'note', 'value': '中文😀\x07'}]
     elif scenario == 'logic_destroy':
         assert len(of('rule')) == len(of('signal')) == 4
         assert [e['target'] for e in of('action') if e['action'] == 'destroy'] == ['camera', 'object', 'terrain', 'terrain']
@@ -177,6 +184,8 @@ def test_logic_cli_parity(godot, generated, scenario, logic_coverage):
         target = ROOT / '.godot/pysim-parity/results' / folder.name
         target.mkdir(parents=True, exist_ok=True)
         metrics.update(logic_coverage())
+        transcript = [json.loads(row['server_godot']) for row in peer.records if 'server_godot' in row]
+        metrics.update(signal_coverage(transcript))
         (target / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert not peer.stderr_path.read_text()
     finally:

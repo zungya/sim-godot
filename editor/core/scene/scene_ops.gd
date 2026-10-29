@@ -114,3 +114,26 @@ static func add_rule(tx: SceneTransaction, base_name: String, property: String, 
 	tx.set_value(rule.id, "name", name)
 	tx.set_value(rule.id, property, [row])
 	return rule.id
+
+static func set_signal_fields(tx: SceneTransaction, id: String, fields: Array, origins: PackedInt32Array) -> void:
+	if not tx.set_value(id, "fields", fields): return
+	var view := tx.preview()
+	for source in view.ids():
+		var node := view.node(source)
+		if node.type != &"rule": continue
+		for spec in NodeTypes.props(node.type):
+			if spec.kind != &"logic_rows": continue
+			var candidate: Array = node.props[spec.name].duplicate(true)
+			for row: Dictionary in candidate:
+				if row.has("payload") and row.target == id: row.payload = SignalFields.synchronize(fields, row.payload.fields, origins)
+			if candidate != node.props[spec.name]: tx.set_value(source, spec.name, candidate)
+
+static func set_signal_target(tx: SceneTransaction, id: String, property: String, index: int, target: String) -> void:
+	var candidate: Array = tx.node(id).props[property].duplicate(true)
+	candidate[index].payload = SignalFields.payload(tx.node(target).props.fields, candidate[index].payload.fields)
+	candidate[index].target = target
+	tx.set_value(id, property, candidate)
+
+static func create_signal_target(tx: SceneTransaction, id: String, property: String, index: int, type: StringName) -> void:
+	var channel := tx.add_node(NodeTypes.item_parent(type), type)
+	if channel != null: set_signal_target(tx, id, property, index, channel.id)

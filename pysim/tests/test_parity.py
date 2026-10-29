@@ -10,7 +10,7 @@ import struct
 import subprocess
 import time
 import pytest
-from conftest import ROOT, PARITY_COUNT, PHASE_TWO_FIXED
+from conftest import signal_coverage, ROOT, PARITY_COUNT, PHASE_TWO_FIXED
 from pysim import EXPORT_VERSION, PROTOCOL_VERSION, UNITS_PER_TICK, Session, load_scene
 from pysim.json_text import dumps, loads
 from pysim.protocol import encode
@@ -193,6 +193,7 @@ def test_cli_parity(godot, generated, index, logic_coverage):
                    'fractional_time': any(row.get('time', 0) % 60 != 0 for row in messages)}
         metrics['logic_causes'] = sorted({row['cause'] for row in events if row['kind'] == 'rule'})
         metrics.update(logic_coverage())
+        metrics.update(signal_coverage(messages))
         (summary / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
     finally:
@@ -304,6 +305,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         result.mkdir(parents=True, exist_ok=True)
         metrics['logic_causes'] = sorted({e['cause'] for e in events if e['kind'] == 'rule'})
         metrics.update(logic_coverage())
+        metrics.update(signal_coverage(messages))
         (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
         assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
     finally:
@@ -335,11 +337,11 @@ def _check_phase_two_fixed(scenario, messages, events):
         for message in terminal:
             assert message['time'] == 120
             final = message['world']['events']
-            assert [e['kind'] for e in final] == ['action', 'action', 'eliminated', 'drop', 'eliminated', 'drop', 'exit', 'rule', 'notice']
+            assert [e['kind'] for e in final] == ['action', 'action', 'eliminated', 'drop', 'eliminated', 'drop', 'exit', 'rule', 'signal']
             assert [e['actor'] for e in final if e['kind'] == 'eliminated'] == ['character', 'character_2']
             assert [(e['actor'], e['source']) for e in final if e['kind'] == 'drop'] == [('character', 'object'), ('character_2', 'object_2')]
             assert all(e['actor'] == 'character' for e in final[6:])
-            assert final[6]['source'] == 'detection' and final[-1]['message'] == '统一退出😀'
+            assert final[6]['source'] == 'detection' and final[-1]['fields'][0]['value'] == '统一退出😀'
     elif scenario == 'mutual_fps':
         assert [m['time'] for m in messages if m['type'] == 'ended'] == [60, 60]
         assert [e['actor'] for e in eliminated[:2]] == ['character', 'character_2']
@@ -352,7 +354,7 @@ def _check_phase_two_fixed(scenario, messages, events):
         assert [e['kind'] for e in ended['world']['events']] == ['action', 'eliminated', 'action']
     elif scenario in ('drop_pick', 'drop_destroy'):
         assert any(e['kind'] == 'drop' and e['source'] == 'object' for e in events)
-        assert sum(e['kind'] == 'notice' and e['message'] == '重拾触发😀' for e in events) >= 4
+        assert sum(e['kind'] == 'signal' and e['fields'][0]['value'] == '重拾触发😀' for e in events) >= 4
         assert any(e['kind'] == 'exit' and e['actor'] == 'character' for e in events)
     elif scenario == 'auto_fraction':
         assert [m['time'] for m in messages if m['type'] == 'ended'] == [12, 12]

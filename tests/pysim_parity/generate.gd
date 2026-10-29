@@ -91,7 +91,7 @@ func _case(folder: String, source: String, seed: int, scenario: String, phase_tw
 		tx.set_value(id, "actions", actions)
 		quotas.append((seed + index) % 5 + 1)
 	var open_action := {"type": "open", "terrain": "terrain"}
-	var signal_event := SimulationFixture.notice(tx, JsonControlFixture.text())
+	var signal_event := SimulationFixture.signal_text(tx, JsonControlFixture.text())
 	var trigger := SimulationFixture.logic(tx, [], [signal_event, open_action] if seed % 2 == 0 else [signal_event])
 	var door := SimulationFixture.terrain(tx, "entrance_preset", {Vector2i(4, 1): true})
 	tx.set_value(door, "can_be_destroyed", true)

@@ -1,6 +1,6 @@
 # 地图交互规则
 
-[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v4](sim_protocol.md) · [行为树](behavior_tree.md)
+[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v5](sim_protocol.md) · [行为树](behavior_tree.md)
 
 每张地图选择一种交互规则：无（none，默认）、追逃碰撞抓捕（capture）或 fps。规则属于内核，与角色使用 directInput、formatInput 或行为树独立；同一场景的角色共用规则设置。规则模块来自仓库的可信登记表，不加载用户脚本。无规则时保留原有占位、移动、事件和行为树语义，角色之间不产生对抗。
 

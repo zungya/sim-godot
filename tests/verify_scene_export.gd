@@ -56,7 +56,7 @@ func _document(path: String) -> SceneDocument:
 func _structure(doc: SceneDocument) -> void:
 	var encoded := SceneExport.encode(doc)
 	check(encoded.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and encoded.format == "sim-scene"
-		and encoded.version == 7 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
+		and encoded.version == 8 and encoded.uid == doc.uid and encoded.name == doc.display_name(), "Export identity and top-level contract")
 	check(encoded.grid == {"columns": 8, "rows": 6, "cell_m": 2.0}, "Grid contains simulation data only")
 	var expected_ids := PackedStringArray()
 	for id in doc.ids():
@@ -286,6 +286,6 @@ func _interaction_rules() -> void:
 		_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("map", "interaction_rule", rule))
 		var exported := SceneExport.encode(doc)
 		var expected: Dictionary = {"none": {"type": "none"}, "capture": {"type": "capture", "catcher": "blue"}, "fps": {"type": "fps", "health": 7, "attack_quota": 3, "attack_damage": 2}}[rule]
-		check(exported.version == 7 and exported.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and JSON.stringify(exported.rule, "", false) == JSON.stringify(expected, "", false) and doc.node("map").props.capture_catcher == "blue" and doc.node("map").props.fps_health == 7, "Export includes only selected rule settings in canonical order while dormant settings remain in the model: " + rule)
+		check(exported.version == 8 and exported.keys() == ["format", "version", "uid", "name", "grid", "rule", "nodes"] and JSON.stringify(exported.rule, "", false) == JSON.stringify(expected, "", false) and doc.node("map").props.capture_catcher == "blue" and doc.node("map").props.fps_health == 7, "Export includes only selected rule settings in canonical order while dormant settings remain in the model: " + rule)
 	var map: Array = SceneExport.schema().types.Map.properties
 	check(map[3].rule == "capture" and map.slice(4).all(func(spec: Dictionary) -> bool: return spec.rule == "fps"), "Schema records the rule ownership of every exclusive setting")

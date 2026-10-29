@@ -23,7 +23,7 @@ func _doc(positions: Array, build: Callable, quotas: Array = [], priorities: Arr
 	return doc
 
 func _signal(tx: SceneTransaction, message: String) -> Dictionary:
-	return SimulationFixture.notice(tx, message)
+	return SimulationFixture.signal_text(tx, message)
 
 func _trigger(tx: SceneTransaction, actions: Array) -> String:
 	return SimulationFixture.logic(tx, [], actions)
@@ -79,7 +79,7 @@ func _detection() -> void:
 		_act(sim, {"character": action})
 		collected.append_array(sim.drain_logs())
 	check(_kind(collected, "enter").map(func(e: Dictionary) -> Array: return [e.time, e.source_id]) == [[12, "camera"], [12, "detection"], [36, "camera"], [36, "detection"]], "Quota 5 crossing and reentry trigger both sources immediately in document order")
-	check(_kind(collected, "exit").map(func(e: Dictionary) -> int: return e.time) == [24, 24, 60, 60] and _kind(collected, "notice").size() == 8, "Leaving and reentering retrigger, while staying inside does not repeat")
+	check(_kind(collected, "exit").map(func(e: Dictionary) -> int: return e.time) == [24, 24, 60, 60] and _kind(collected, "signal").size() == 8, "Leaving and reentering retrigger, while staying inside does not repeat")
 	var initial := Simulation.new(SceneExport.encode(_doc([Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character_3", "faction", "blue")
 		for type in [&"camera", &"detection"]:
@@ -112,7 +112,7 @@ func _event_order() -> void:
 	check(not sim.vision_cells("character").has(Vector2i(3, 1)), "Closed door blocks runtime vision")
 	_act(sim, {"character": "right"})
 	var entries := sim.drain_logs()
-	check(_kind(entries, "notice").map(func(e: Dictionary) -> String: return e.message.get_slice("：", 1)) == ["enter-A", "enter-B", "timer-1", "timer-2", "exit"] and entries.all(func(e: Dictionary) -> bool: return e.time == 60), "Integer ordering is frame/detection/trigger/events, timers in document order, then action/detection")
+	check(_kind(entries, "signal").map(func(e: Dictionary) -> String: return e.rule_fields.fields[0].value) == ["enter-A", "enter-B", "timer-1", "timer-2", "exit"] and entries.all(func(e: Dictionary) -> bool: return e.time == 60), "Integer ordering is frame/detection/trigger/events, timers in document order, then action/detection")
 	check(sim.properties("character").position == Vector2i(2, 1) and sim.last_action("character").success and not sim.properties("terrain").independent_occupy and sim.is_open_terrain("terrain") and sim.vision_cells("character").has(Vector2i(3, 1)), "Immediate rule opening affects the same-time movement and visibility")
 	check(_kind(sim.events("character"), "action").size() == 1 and sim.events("character")[0].kind == "enter" and sim.events("character").back().kind == "exit" and SceneExport.text(doc) == before, "Related events stay in the actor history without replacing last action or changing the document")
 	var boundary := Simulation.new(SceneExport.encode(_doc([Vector2i(1, 1)], func(tx: SceneTransaction) -> void:
@@ -144,7 +144,7 @@ func _pick() -> void:
 	sim.advance_to(59)
 	check(sim.exists("object_2") and sim.carried("character").is_empty(), "Pending pick has no effect before its full duration")
 	sim.advance_to(60)
-	check(not sim.exists("object_2") and sim.carried("character") == ["object_2"] and sim.exists("object") and sim.exists("object_3") and sim.last_action("character").action == "pick" and _kind(sim.drain_logs(), "notice").size() == 1, "Pick removes one object, retains its carried identity and fires its trigger immediately")
+	check(not sim.exists("object_2") and sim.carried("character") == ["object_2"] and sim.exists("object") and sim.exists("object_3") and sim.last_action("character").action == "pick" and _kind(sim.drain_logs(), "signal").size() == 1, "Pick removes one object, retains its carried identity and fires its trigger immediately")
 	_act(sim, {"character": "pick"})
 	check(sim.carried("character") == ["object_2", "object_3"] and not _action(sim, "pick").enabled and not sim.submit("character", "pick"), "Inventory is ordered and pick disables when no eligible target remains")
 	var race := Simulation.new(SceneExport.encode(_doc([Vector2i.ONE, Vector2i.ONE], func(tx: SceneTransaction) -> void:
@@ -201,7 +201,7 @@ func _destroy() -> void:
 	race.drain_logs()
 	_act(race, {"character": "destroy", "character_2": "destroy"})
 	var logs := race.drain_logs()
-	check(not race.exists("camera") and race.last_action("character_2").success and not race.last_action("character").success and race.last_action("character").time == 120 and _kind(logs, "notice").size() == 1 and _kind(logs, "exit").is_empty(), "Destroy ignores faction; losing locked target fails with full cost; destroyed camera emits no exit")
+	check(not race.exists("camera") and race.last_action("character_2").success and not race.last_action("character").success and race.last_action("character").time == 120 and _kind(logs, "signal").size() == 1 and _kind(logs, "exit").is_empty(), "Destroy ignores faction; losing locked target fails with full cost; destroyed camera emits no exit")
 	_act(race, {})
 	check(race.drain_logs().is_empty() and not _action(race, "destroy").enabled, "Removed camera stops all later detection; characters are never destroy targets")
 	var vision := Simulation.new(SceneExport.encode(_doc([Vector2i.ONE], func(tx: SceneTransaction) -> void:

@@ -23,7 +23,7 @@ func _ready() -> void:
 	reference.value_changed.connect(func(id: String) -> void: value_changed.emit(id, false))
 	reference.reference_requested.connect(func(id: String) -> void: reference_requested.emit(id))
 	reference.create_requested.connect(func(type: StringName) -> void: create_requested.emit(type))
-	key_values.value_changed.connect(func(value: Array) -> void: value_changed.emit(value, false))
+	key_values.value_changed.connect(func(value: Array, _origins: PackedInt32Array) -> void: value_changed.emit(value, false))
 	key_values.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	for direction in [-1, 1]:
 		var button: Button = $Integer/Down if direction < 0 else $Integer/Up
@@ -69,7 +69,7 @@ func bind_source(read: Callable, spec: PropertySpec, document: SceneDocument, en
 			text_edit.editable = enabled
 		&"key_values":
 			key_values.show()
-			key_values.bind_source(read, spec, enabled)
+			key_values.bind_source(read, spec, enabled, not spec.keys_from.is_empty())
 	if not enabled:
 		_finish_step()
 		close_popups()

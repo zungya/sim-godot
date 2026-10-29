@@ -1,7 +1,7 @@
 class_name SceneExport extends RefCounted
 
 const FORMAT := "sim-scene"
-const VERSION := 7
+const VERSION := 8
 
 static func encode(doc: SceneDocument) -> Dictionary:
 	var nodes: Array = []
@@ -56,6 +56,7 @@ static func _schema_properties(specs: Array[PropertySpec]) -> Array:
 	for spec in specs:
 		var property := {"name": spec.name, "kind": String(spec.kind), "default": spec.encode(spec.default), "sim": spec.sim}
 		if not spec.label.is_empty(): property["label"] = spec.label
+		if not spec.keys_from.is_empty(): property["keys_from"] = spec.keys_from
 		if not spec.category.is_empty(): property["category"] = spec.category
 		if spec.required: property["required"] = true
 		if spec.loaded: property["loaded"] = true

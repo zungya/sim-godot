@@ -24,11 +24,6 @@ static func summary(rows: Array, category: String, doc: SceneDocument) -> String
 	var empty := {"when": "没有触发时机，规则不会执行。", "conditions": "无条件", "actions": "无动作"}
 	return empty[category] if parts.is_empty() else "；".join(parts)
 
-static func payload(type: StringName) -> Dictionary:
-	var result := {}
-	for field in NodeTypes.signal_payload(type): result[field.name] = field.canonical(field.default)
-	return result
-
 static func create(entry: LogicType, doc: SceneDocument, overrides := {}) -> Dictionary:
 	var result := {"type": entry.id}
 	for parameter in entry.parameters():
@@ -37,7 +32,7 @@ static func create(entry: LogicType, doc: SceneDocument, overrides := {}) -> Dic
 			var targets := NodeReferenceEditor.targets(doc, parameter)
 			if targets.is_empty(): return {}
 			value = targets[0]
-		elif parameter.kind == &"signal_payload": value = payload(doc.node(result.target).type)
+		elif parameter.kind == &"signal_payload": value = SignalFields.payload(doc.node(result.target).props.fields)
 		result[parameter.name] = parameter.canonical(value)
 	return result
 

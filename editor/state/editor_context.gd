@@ -354,7 +354,9 @@ func _draft_transaction(session: DocumentSession) -> DraftValidation:
 	for issue in result.diagnostics:
 		issue.scene_uid = session.uid
 		issue.file = _source_file(session, issue.node_id)
-		if not issue.field.is_empty() and lines.has(issue.node_id): issue.line = NodeCodec.field_line(lines[issue.node_id], issue.field)
+		if not issue.field.is_empty():
+			if not lines.has(issue.node_id) and session.document.has(issue.node_id): lines[issue.node_id] = StrictJson.parse(session.source_text(issue.node_id)).lines
+			if lines.has(issue.node_id): issue.line = NodeCodec.field_line(lines[issue.node_id], issue.field)
 	return result
 
 func _decode_repair(session: DocumentSession) -> NodeCodec.SceneDecodeResult:

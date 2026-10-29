@@ -1,7 +1,7 @@
 ## Deterministic, valid projects used by both runtime assertions and real CLI parity.
 class_name LogicCases extends RefCounted
 
-const CASES := ["logic_pick", "logic_destroy", "logic_detection", "logic_close", "logic_fps", "logic_capture", "logic_every", "logic_nochange"]
+const CASES := ["logic_pick", "logic_destroy", "logic_detection", "logic_close", "logic_fps", "logic_capture", "logic_every", "logic_nochange", "signal_fields"]
 
 static func create(scenario: String) -> SceneDocument:
 	var positions: Array = [Vector2i.ONE]
@@ -18,17 +18,27 @@ static func create(scenario: String) -> SceneDocument:
 			tx.set_value(actor, "observation_level", "global")
 			tx.set_value(actor, "facing", "right" if index == 0 else "left")
 			tx.set_value(actor, "independent_occupy", false)
-		var channel := SimulationFixture.node(tx, &"signalCli")
-		var custom := {"type": "signal", "target": channel, "payload": {"name": "任务😀" + String.chr(1), "fields": [{"key": "阵营", "value": "红方😀" + String.chr(11)}, {"key": "empty", "value": ""}]}}
+		var channel := SimulationFixture.node(tx, &"signalFormatOut")
+		tx.set_value(channel, "name", "任务😀" + String.chr(1))
+		tx.set_value(channel, "fields", [{"key": "阵营😀" + String.chr(1), "value": "默认"}, {"key": "empty", "value": ""}])
+		var custom := {"type": "signal", "target": channel, "payload": {"fields": [{"key": "阵营😀" + String.chr(1), "value": "红方😀" + String.chr(11)}, {"key": "empty", "value": ""}]}}
 		match scenario:
+			"signal_fields":
+				var empty := SimulationFixture.node(tx, &"signalFormatOut")
+				tx.set_value(empty, "name", "无字段😀")
+				var ordered := SimulationFixture.node(tx, &"signalFormatOut")
+				tx.set_value(ordered, "name", "得分😀")
+				tx.set_value(ordered, "fields", [{"key": "team", "value": "red"}, {"key": "points", "value": "0"}, {"key": "note", "value": ""}])
+				var values := [{"key": "team", "value": "blue"}, {"key": "points", "value": "10"}, {"key": "note", "value": "中文😀" + String.chr(7)}]
+				SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [custom, {"type": "signal", "target": empty, "payload": {"fields": []}}, {"type": "signal", "target": ordered, "payload": {"fields": values}}], [], 2)
 			"logic_pick":
 				var item := SimulationFixture.node(tx, &"object")
 				tx.set_value(item, "position", Vector2i.ONE)
 				var door := SimulationFixture.terrain(tx, "entrance_preset", {Vector2i(2, 1): true})
 				var when := [{"type": "picked_up", "object": item}, {"type": "picked_up", "object": item}]
-				SimulationFixture.logic(tx, when, [SimulationFixture.notice(tx, "第一条"), {"type": "open", "terrain": door}, custom], [{"type": "actor_faction", "faction": "red"}, {"type": "actor_is", "character": "character"}, {"type": "actor_carries", "object": item}], 1)
-				SimulationFixture.logic(tx, when, [SimulationFixture.notice(tx, "第二条")])
-				SimulationFixture.logic(tx, when, [SimulationFixture.notice(tx, "不应执行")], [{"type": "actor_faction", "faction": "blue"}])
+				SimulationFixture.logic(tx, when, [SimulationFixture.signal_text(tx, "第一条"), {"type": "open", "terrain": door}, custom], [{"type": "actor_faction", "faction": "red"}, {"type": "actor_is", "character": "character"}, {"type": "actor_carries", "object": item}], 1)
+				SimulationFixture.logic(tx, when, [SimulationFixture.signal_text(tx, "第二条")])
+				SimulationFixture.logic(tx, when, [SimulationFixture.signal_text(tx, "不应执行")], [{"type": "actor_faction", "faction": "blue"}])
 				var other_item := SimulationFixture.node(tx, &"object")
 				tx.set_value(other_item, "position", Vector2i(5, 6))
 				SimulationFixture.logic(tx, when, [custom], [{"type": "actor_is", "character": "character_2"}])
@@ -87,7 +97,7 @@ static func create(scenario: String) -> SceneDocument:
 			"logic_every":
 				SimulationFixture.logic(tx, [{"type": "every", "ticks": 2}, {"type": "every", "ticks": 3}, {"type": "every", "ticks": 2}], [custom], [], 3)
 				SimulationFixture.logic(tx, [{"type": "every", "ticks": 2}], [custom])
-				SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [SimulationFixture.notice(tx, "不应执行")], [{"type": "actor_is", "character": "character"}])
+				SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [SimulationFixture.signal_text(tx, "不应执行")], [{"type": "actor_is", "character": "character"}])
 				SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [custom], [{"type": "actor_faction", "faction": "red"}])
 				var item := SimulationFixture.node(tx, &"object")
 				SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [custom], [{"type": "actor_carries", "object": item}])

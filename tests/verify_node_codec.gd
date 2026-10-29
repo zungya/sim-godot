@@ -182,16 +182,16 @@ func _init() -> void:
 	var value := NodeCodec.encode(doc.node("map"))
 	value.extra = true
 	_reject(value, "NODE_SCHEMA", "Unknown outer field rejected")
-	for version in [7, 9, 8.0, "8", null]:
+	for version in [8, 10, 9.0, "9", null]:
 		value = NodeCodec.encode(doc.node("map"))
 		value.version = version
 		_reject(value, "VERSION", "Unsupported version rejected")
 	var unsupported := NodeCodec.encode(doc.node("grid"))
-	unsupported.version = 7
+	unsupported.version = 8
 	unsupported.properties.columns = 10000
 	unsupported.properties.rows = 2
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 8", "Version seven produces only the exact version diagnostic before invalid grid rules")
+	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 9", "Version eight produces only the exact version diagnostic before invalid grid rules")
 	value = NodeCodec.encode(doc.node("map"))
 	value.format = "other"
 	_reject(value, "FORMAT", "Wrong format rejected")
@@ -317,20 +317,20 @@ func _init() -> void:
 	var new_sources := _sources(doc)
 	var decoded_new := NodeCodec.decode_scene(doc.uid, new_sources, files).document
 	check(decoded_new.node("object").props.custom_properties[0].is_read_only() and decoded_new.node("rule_1").props.actions[2].payload.is_read_only(), "Disk decoding freezes nested custom and signal fields")
-	for id in ["object", "rule_1"]:
+	for id in ["object", "rule_1", "signalFormatOut"]:
 		var candidate := NodeCodec.encode(doc.node(id))
-		var property := "custom_properties" if id == "object" else "actions"
+		var property := "custom_properties" if id == "object" else ("fields" if id == "signalFormatOut" else "actions")
 		candidate.properties.erase(property)
 		var defaulted := NodeCodec.parse_node(NodeCodec.write(candidate), "current-missing.json", true)
 		check(defaulted.node != null and defaulted.warnings.size() == 1 and defaulted.node.props[property] == [], "Missing new current-version container receives an individual default warning")
 		defaulted.node.props[property].append({})
 		check(NodeTypes.spec(defaulted.node.type, property).default.is_empty(), "New container defaults are independent writable candidates")
-	var extra_output := NodeCodec.encode(doc.node("noticeCli"))
-	extra_output.id = "noticeCli_2"
+	var extra_output := NodeCodec.encode(doc.node("signalFormatOut"))
+	extra_output.id = "signalFormatOut_2"
 	extra_output.properties.name = "second output"
 	var counted := new_sources.duplicate()
-	counted.noticeCli_2 = NodeCodec.write(extra_output)
-	check(_has(NodeCodec.decode_scene(doc.uid, counted, files).diagnostics, "NODE_COUNT"), "A second output in disk sources is rejected without a replacement model")
+	counted.signalFormatOut_2 = NodeCodec.write(extra_output)
+	check(NodeCodec.decode_scene(doc.uid, counted, files).document != null, "Multiple declared output channels roundtrip without a count limit")
 	# Action ordering and nested diagnostics retain the original source item index.
 	var action_cases := [
 		[[{"name": "wait", "quota": 1}, {"name": "unknown"}], "properties.actions[1].name"],
@@ -375,11 +375,11 @@ func _init() -> void:
 func _interaction_rules() -> void:
 	var doc := _document()
 	var encoded := NodeCodec.encode(doc.node("map"))
-	check(encoded.version == 8 and NodeCodec.parse_node(NodeCodec.write(encoded)).node.props == doc.node("map").props, "Nondefault selected and unselected rule settings roundtrip in v8 node text")
+	check(encoded.version == 9 and NodeCodec.parse_node(NodeCodec.write(encoded)).node.props == doc.node("map").props, "Nondefault selected and unselected rule settings roundtrip in v9 node text")
 	for field in ["interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"]: encoded.properties.erase(field)
 	var text := NodeCodec.write(encoded)
 	var parsed := NodeCodec.parse_node(text, "map.json", true)
-	check(parsed.node != null and parsed.warnings.size() == 5 and parsed.node.props.interaction_rule == "none" and parsed.node.props.fps_health == 4, "A current v8 disk Map fills all five rule settings and reports individual warnings")
+	check(parsed.node != null and parsed.warnings.size() == 5 and parsed.node.props.interaction_rule == "none" and parsed.node.props.fps_health == 4, "A current v9 disk Map fills all five rule settings and reports individual warnings")
 	check(parsed.warnings.all(func(issue: Diagnostic) -> bool: return issue.code == "PROPERTY_DEFAULTED" and issue.file == "map.json" and issue.field.begins_with("properties.") and issue.line == NodeCodec.field_line(StrictJson.parse(text).lines, "properties")) and NodeCodec.parse_node(text).diagnostics.size() == 5, "Disk default warnings have exact paths/lines while ordinary Script still refuses missing fields")
 	encoded = NodeCodec.encode(doc.node("map"))
 	encoded.properties.fps_attack_damage = 101

@@ -92,7 +92,7 @@ def test_cli_check_run_and_precise_error_path(tmp_path):
     file.write_text(dumps(raw))
     command = [sys.executable, '-m', 'pysim']
     result = subprocess.run([*command, 'check', str(file)], capture_output=True, text=True)
-    assert result.returncode == 0 and 'sim-scene 7' in result.stdout and '1 nodes' in result.stdout
+    assert result.returncode == 0 and 'sim-scene 8' in result.stdout and '1 nodes' in result.stdout
     result = subprocess.run([*command, 'run', str(file), '--steps', '4', '--seed', '19'], capture_output=True, text=True)
     assert result.returncode == 0 and '4 decisions, tick 4, reason=client' in result.stdout
     raw['nodes'][0]['properties']['quota'] = 1.0

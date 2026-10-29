@@ -1,8 +1,8 @@
 # Python 原生仿真 pysim
 
-[文档导航](README.md) · [场景格式](scene_format.md#外部读取与校验) · [协议 v4](sim_protocol.md) · [开发与验证](development.md)
+[文档导航](README.md) · [场景格式](scene_format.md#外部读取与校验) · [协议 v5](sim_protocol.md) · [开发与验证](development.md)
 
-pysim 在 Python 进程内读取编辑器导出的 sim-scene 7 文件，使用与 Godot 命令行相同的 sim-protocol 4 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本为 8；每 tick 60 整数单位。
+pysim 在 Python 进程内读取编辑器导出的 sim-scene 8 文件，使用与 Godot 命令行相同的 sim-protocol 5 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本为 9；每 tick 60 整数单位。
 
 当前完成阶段 1–3：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、定时规则、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。可选 pysim.rl 提供张量编码、批量环境、奖励回调和训练示例；核心仍只依赖标准库。
 
@@ -72,7 +72,7 @@ JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转
 
 编码保留插入顺序与 Unicode；标准控制字符使用 `\b \f \n \r \t`，其余用小写 `\u00xx`。浮点使用与 Godot 4.7 相同的 Grisu2 数字和科学计数阈值，例如 `1e+15`、`1e-05`，负零输出 `0.0`。算法来源与许可证在 [第三方说明](../pysim/THIRD_PARTY_NOTICES)。
 
-Godot 4.7 的既有字符串解码把合法转义 `\u0000` 映射为 U+FFFD（�），pysim 为保持协议逐字节一致而复现这一点；严格 JSON 文件读取仍拒绝原始未转义 NUL，行接口则先经过上文的传输解码。编码器对 Python 字符串中的 NUL 输出标准 `\u0000`；读回时遵循上述 Godot 字符串行为。其他 ASCII 控制字符可往返，名称和 notice 的 CR / LF 仍按名称规则拒绝。这不是新增的 Godot 解析修订。
+Godot 4.7 的既有字符串解码把合法转义 `\u0000` 映射为 U+FFFD（�），pysim 为保持协议逐字节一致而复现这一点；严格 JSON 文件读取仍拒绝原始未转义 NUL，行接口则先经过上文的传输解码。编码器对 Python 字符串中的 NUL 输出标准 `\u0000`；读回时遵循上述 Godot 字符串行为。其他 ASCII 控制字符可往返，名称和信号字段的 CR / LF 仍按名称规则拒绝。这不是新增的 Godot 解析修订。
 
 SceneError 含 code、path、message。主要代码如下：
 
@@ -98,7 +98,7 @@ uv run --project pysim --locked pytest
 PYSIM_PARITY_CASES=180 ./tools/verify.sh pysim
 ```
 
-默认 120 个随机会话，另有 34 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
+默认 120 个随机会话，另有 35 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot，缺少 uv 时也直接失败。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
 
 Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / 定时规则、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。新增八个规则定点逐字节覆盖所有时机 / 条件 / 动作、重复时机只执行一次、文档 / Priority 顺序、多个 every 间隔与次数上限、关门成功 / 冲突 / 无变化、capture / fps 出局前携带、区域开局进入与出局离开，以及中文 / emoji / 控制字符信号。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / 定时规则、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻；另有逃方进入多个捕方同格时只被文档顺序首个捕方抓捕，以及 fps 同刻多人出局 / 掉落全部完成后才执行检测退出与触发链。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
 
@@ -106,7 +106,7 @@ Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效
 
 Python 启动真实 tools/run_sim.gd，用同一串 JSON 行与 pysim 会话交换，从 hello 开始比较全部服务端字节。还覆盖命令行中可达的协议错误（包含 eliminated；busy 属于 TCP 连接层）、不推进的批量接收、observe 非受控角色、end / reset / close 和多回合。文档的完整协议示例逐字节检查；schema.json 与 dump_schema.gd 的副本逐字节比对；导出 / 协议版本号和浮点位模式也单独核对。
 
-规则类型另核对 pysim.logic.IMPLEMENTED_TYPES 与 schema.logic 逐类相等；只更新 schema、尚未实现语义的类型在加载时以 UPDATE_REQUIRED 拒绝，提示「pysim 需要更新」，路径到该行的 type。完整对拍的覆盖要求从 schema 推导：每种时机实际出现在 rule.cause，每种条件实际完成判定，每种动作实际调用执行钩子；仅在场景中出现的行不算运行覆盖。统计写入 logic_causes、logic_conditions、logic_actions。
+规则类型另核对 pysim.logic.IMPLEMENTED_TYPES 与 schema.logic 逐类相等；只更新 schema、尚未实现语义的类型在加载时以 UPDATE_REQUIRED 拒绝，提示「pysim 需要更新」，路径到该行的 type。完整对拍的覆盖要求从 schema 推导：每种时机实际出现在 rule.cause，每种条件实际完成判定，每种动作实际调用执行钩子；仅在场景中出现的行不算运行覆盖。统计写入 logic_causes、logic_conditions、logic_actions。信号对拍逐个检查事件 name 与通道名称、key 序列与实例声明，并汇总 signal_features / signal_field_counts；完整运行要求空 / 多字段、多通道、同一规则多目标及中文 / emoji / 控制字符实际覆盖。
 
 互操作测试通过编辑器的 Mod+E 和导出对话框生成文件，再用 export_scene.gd 导出同一项目，核对两份文件字节并由 pysim 加载；编辑器导出还会实际建立会话，运行 check / run 命令。
 
@@ -291,4 +291,4 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 
 以后改导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，必须在同一任务中同步 pysim 和测试、扩展对拍并通过 verify.sh；纯编辑器改动在计划中注明不涉及。正式约定见 [AGENTS.md](../AGENTS.md#python-仿真同步)。
 
-规则加载从 schema.logic 读取类别、行类型与参数描述，并核对 pysim 已实现类型；未知或尚未实现的类型报需要更新。规则和信号字段限制、世界事件顺序见[规则与通道](scene_format.md#规则与通道)及[协议 v4](sim_protocol.md)。PyTorch 的通道布局和角色观测格式保持不变，附带 fps 导出已重新生成。
+规则加载从 schema.logic 读取类别、行类型与参数描述，并核对 pysim 已实现类型；未知或尚未实现的类型报需要更新。signalFormatOut 导出 name 与 fields 声明；payload.fields 的 key 与顺序必须按 schema 的 keys_from 与目标通道实例比较。缺少、多出、改名未同步或顺序错报 SIGNAL_FIELDS，路径到第一个不一致的 key；字段值仍为文本。signal 事件的 name 取通道名称，字段顺序按声明，空字段也发送。默认真实对拍包含 signal_fields 定点，同一规则向多个通道发送，覆盖空 / 多字段、顺序、中文、emoji 和控制字符。规则和信号字段限制、世界事件顺序见[规则与通道](scene_format.md#规则与通道)及[协议 v5](sim_protocol.md)。PyTorch 的通道布局和角色观测格式保持不变，附带 fps 导出已重新生成。

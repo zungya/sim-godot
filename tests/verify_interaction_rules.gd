@@ -107,7 +107,7 @@ func _fps() -> void:
 func _drops() -> void:
 	var doc := InteractionFixture.create("capture", [Vector2i.ONE, Vector2i(2, 1), Vector2i(4, 1)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character_3", "faction", "red")
-		var pickup := SimulationFixture.logic(tx, [], [SimulationFixture.notice(tx, "拾取触发")])
+		var pickup := SimulationFixture.logic(tx, [], [SimulationFixture.signal_text(tx, "拾取触发")])
 		for index in 2:
 			var item := SimulationFixture.node(tx, &"object")
 			tx.set_value(item, "position", Vector2i(2, 1))
@@ -117,7 +117,7 @@ func _drops() -> void:
 		var detector := SimulationFixture.node(tx, &"detection")
 		tx.set_value(detector, "faction", "red")
 		tx.set_value(detector, "cells", {Vector2i(2, 1): true})
-		SimulationFixture.listen(tx, SimulationFixture.logic(tx, [], [SimulationFixture.notice(tx, "离开触发")]), {"type": "enemy_exit", "detector": detector}))
+		SimulationFixture.listen(tx, SimulationFixture.logic(tx, [], [SimulationFixture.signal_text(tx, "离开触发")]), {"type": "enemy_exit", "detector": detector}))
 	var original := SceneExport.text(doc)
 	var kernel := Simulation.new(SceneExport.encode(doc))
 	InteractionFixture.act(kernel, {"character_2": "pick"}, 60)
@@ -128,7 +128,7 @@ func _drops() -> void:
 	var start := -1
 	for index in events.size():
 		if events[index].kind == "eliminated": start = index
-	check(events.slice(start, start + 4).map(func(row: Dictionary) -> String: return row.kind) == ["eliminated", "drop", "drop", "exit"] and events[start + 1].source == "object" and events[start + 2].source == "object_2" and events.any(func(row: Dictionary) -> bool: return row.kind == "notice" and row.message == "离开触发"), "Elimination precedes ordered drops, then detector exit and its trigger")
+	check(events.slice(start, start + 4).map(func(row: Dictionary) -> String: return row.kind) == ["eliminated", "drop", "drop", "exit"] and events[start + 1].source == "object" and events[start + 2].source == "object_2" and events.any(func(row: Dictionary) -> bool: return row.kind == "signal" and row.fields[0].value == "离开触发"), "Elimination precedes ordered drops, then detector exit and its trigger")
 	check(kernel.exists("object") and kernel.exists("object_2") and kernel.properties("object").position == Vector2i(2, 1) and kernel.properties("object_2").position == Vector2i(2, 1) and kernel.carried("character_2").is_empty() and kernel.occupant("character", Vector2i(2, 1)).is_empty(), "Dropped objects reappear at the victim's last cell and the victim no longer blocks it")
 	var observation := SimulationObservation.encode(kernel, "character")
 	var world := SimulationObservation.world_state(kernel)
@@ -136,7 +136,7 @@ func _drops() -> void:
 	InteractionFixture.act(kernel, {"character_3": "left"}, 240)
 	InteractionFixture.act(kernel, {"character_3": "pick"}, 300)
 	InteractionFixture.act(kernel, {"character_3": "pick"}, 360)
-	check(kernel.carried("character_3") == ["object", "object_2"] and InteractionFixture.events(kernel, "notice").filter(func(row: Dictionary) -> bool: return row.message == "拾取触发").size() == 4 and SceneExport.text(doc) == original, "Objects can be picked again in order, retrigger pickups and never mutate the editing document")
+	check(kernel.carried("character_3") == ["object", "object_2"] and InteractionFixture.events(kernel, "signal").filter(func(row: Dictionary) -> bool: return row.fields[0].value == "拾取触发").size() == 4 and SceneExport.text(doc) == original, "Objects can be picked again in order, retrigger pickups and never mutate the editing document")
 	var destroy := Simulation.new(SceneExport.encode(doc))
 	InteractionFixture.act(destroy, {"character_2": "pick"}, 60)
 	InteractionFixture.act(destroy, {"character": "right"}, 120)

@@ -1,6 +1,6 @@
-"""sim-front's native Python simulation (sim-scene 6 / sim-protocol 3)."""
-EXPORT_VERSION = 7
-PROTOCOL_VERSION = 4
+"""sim-front's native Python simulation (sim-scene 8 / sim-protocol 5)."""
+EXPORT_VERSION = 8
+PROTOCOL_VERSION = 5
 UNITS_PER_TICK = 60
 
 from .scene import Scene, SceneError, load_scene, parse_scene

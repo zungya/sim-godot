@@ -111,7 +111,7 @@ static func _random(tx: SceneTransaction, rng: RandomNumberGenerator, seed: int,
 	# Deliberately separate document and scheduling order.
 	for actor in actors: SceneOps.set_unique_value(tx, actor, "action_priority", rng.randi_range(1, actors.size()))
 	var open_actions: Array = []
-	var signal_event := SimulationFixture.notice(tx, JsonControlFixture.text())
+	var signal_event := SimulationFixture.signal_text(tx, JsonControlFixture.text())
 	var trigger := SimulationFixture.logic(tx, [], [signal_event])
 	for index in rng.randi_range(3, 5):
 		var cells := {}
@@ -177,7 +177,7 @@ static func _fixed(tx: SceneTransaction, scenario: String) -> void:
 			for actor: String in [a, b]:
 				var item := SimulationFixture.node(tx, &"object")
 				tx.set_value(item, "position", tx.preview().node(actor).props.position)
-			var event := SimulationFixture.notice(tx, "统一退出😀")
+			var event := SimulationFixture.signal_text(tx, "统一退出😀")
 			var trigger := SimulationFixture.logic(tx, [], [event])
 			var detector := SimulationFixture.node(tx, &"detection")
 			# The first eliminated actor must already be inside enemy detection.
@@ -198,7 +198,7 @@ static func _fixed(tx: SceneTransaction, scenario: String) -> void:
 			tx.set_value(b, "faction", "red")
 			var spare := _actor(tx, Vector2i(0, 1), "blue")
 			tx.set_value(spare, "facing", "right")
-			var event := SimulationFixture.notice(tx, "重拾触发😀")
+			var event := SimulationFixture.signal_text(tx, "重拾触发😀")
 			var trigger := SimulationFixture.logic(tx, [], [event])
 			var item := SimulationFixture.node(tx, &"object")
 			tx.set_value(item, "position", Vector2i.ONE)

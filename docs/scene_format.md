@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [开发与验证](development.md)
 
-节点与清单是编辑器私有格式：sim-node / 8、sim-project / 8。外部程序读取 sim-scene / 7 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 的 logic 段按类别描述每个规则类型的 type、中文 label 与参数 PropertySpec；参数含 required / loaded 等引用约束。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
+节点与清单是编辑器私有格式：sim-node / 9、sim-project / 9。外部程序读取 sim-scene / 8 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 的 logic 段按类别描述每个规则类型的 type、中文 label 与参数 PropertySpec；参数含 required / loaded 等引用约束。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
 
 ## 通用 JSON 与属性 kind
 
@@ -28,7 +28,7 @@
 | action_list | 动作数组；每项 name 只能是 up、down、left、right、wait、pick、destroy、jump，各最多一次且必须有 wait。destroy 和 jump 只含 name，其他动作恰含 name / quota，quota 为 1–100 的整数。读取接受任意顺序，运行时与保存按上述固定顺序，数组及行冻结；诊断到 properties.<name>[i].name / .quota |
 | key_values | 有序数组 [{"key":"type","value":"medkit"}]；0–100 项，每项恰含 key、value。key 为单行 1–64 码位，首尾无 Godot PCRE2 UCP 判定的空白（含 U+180E，完整字符集见 [Python 仿真](python_sim.md#严格加载编码与错误)），且区分大小写不重复；value 为单行 0–256 码位，可以为空，原样保留空格。诊断到 properties.<name>[i].key / .value |
 | logic_rows | 规则行数组，0–100 项；category 为 when / conditions / actions；每行恰含 type 和登记参数，按登记顺序输出，详见[规则与通道](#规则与通道) |
-| signal_payload | 对象，恰含目标通道登记字段；作为 signal 动作的 payload 参数使用，格式字段支持 string 和 key_values |
+| signal_payload | 对象，恰含 fields:key_values；作为 signal 动作的 payload 参数使用，key 序列由目标通道实例的 fields 声明 |
 | route | 有序路线点数组，每点恰含 cell（两个整数）与 wait（0–10000 tick）；0–100 点，坐标必须在网格内，缩小网格越界整次拒绝；路径到 [i].cell / .wait |
 | behavior_tree | 严格嵌套节点对象，最多 200 节点、16 层；字段顺序为 type、参数、children；完整格式见 [行为树](behavior_tree.md) |
 | asset_path | 项目相对路径 assets/<64 位小写 SHA-256>.<扩展名>；扩展名为 png / jpg / webp / bmp / avif / heif |
@@ -44,7 +44,7 @@
 ```json
 {
 	"format": "sim-node",
-	"version": 8,
+	"version": 9,
 	"id": "terrain",
 	"type": "terrain",
 	"parent": "staticEntity",
@@ -118,10 +118,9 @@ PropertySpec.rule / schema 的 rule 标记专属设置，Inspector 只显示所�
 | behaviorTree | behavior | name、root（behavior_tree） |
 | detection | semantic | name、visible、cells、faction、opacity、color、collision_mask |
 | rule | rule | name、max_runs、when、conditions、actions |
-| signalCli | signal | name |
-| noticeCli | signal | name |
+| signalFormatOut | signal | name、fields |
 
-对象节点无其他子层级。terrain、object、camera、area、detection、jump 以及事件链的专用属性见下文。noticeCli 只保存名称，每个场景最多一个。
+对象节点无其他子层级。terrain、object、camera、area、detection、jump 以及事件链的专用属性见下文。signalFormatOut 保存名称和字段声明，数量不限。
 
 terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset、entrance_preset。空字符串表示未加载种类；cells 始终保留且在当前网格内。以下属性直接属于该节点，不按种类保存多份；全部设置 requires=kind。开门 / 关门由规则动作直接引用地形。
 
@@ -215,7 +214,7 @@ Controller 的显示文本依次为 directInput、FormatInput(resp)、行为树�
 - 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
 - 同一时刻的完整顺序是：整数时刻先切换全部 camera 帧并更新检测，再执行到期 every 规则，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。分数时刻同样在每次动作结算后更新检测，不能等到整数 tick 才判断。动作触发的事件当下执行，随后才更新检测。
 - 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
-- directInput 在编辑器中按 Priority 逐个请求一个动作；formatInput 在编辑器与命令行中均由外部协议托管，同一时刻合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后才恢复时间。behaviorTree 在所有宿主的请求阶段自动评估并提交动作，各角色基于同一份已结算世界；评估、复位、记忆与寻路规则见[行为树](behavior_tree.md#执行与复位)。命令行中的 directInput 原地 wait 并提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v4](sim_protocol.md)。
+- directInput 在编辑器中按 Priority 逐个请求一个动作；formatInput 在编辑器与命令行中均由外部协议托管，同一时刻合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后才恢复时间。behaviorTree 在所有宿主的请求阶段自动评估并提交动作，各角色基于同一份已结算世界；评估、复位、记忆与寻路规则见[行为树](behavior_tree.md#执行与复位)。命令行中的 directInput 原地 wait 并提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v5](sim_protocol.md)。
 - 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器显隐只控制显示，隐藏角色、地形照常参与调度、占位与视线判断。Mask 和 area 暂无运行语义。
 
 运行前提交当前表单、只应用当前地图的草稿，要求当前地图未损坏且无 error 诊断。其他地图的草稿、冲突诊断与修改标记保持原样，其错误不阻止当前地图运行。运行输入是当前内存文档经 SceneExport.encode 得到的独立数据，包含未保存修改。运行期间 Inspector / 树显示只读初始值，Script 只读，拒绝编辑、历史、增删节点、网格与地图变更；保存 / 导出仍写编辑文档，不保存运行状态。切地图、关闭项目先停止；结束丢弃运行数据并恢复编辑画布，模型、历史和磁盘不会因动作改变。
@@ -236,9 +235,9 @@ camera 循环读取 detection_action 的绝对格子；detection 使用 cells。
 - destroy 在按决策时朝向的面前一格有可摧毁目标时可选，不区分阵营。先按 camera、object、已加载 terrain 格子的类型顺序，再按同类型文档顺序取第一个 can_be_destroyed=true 的目标。决策时锁定对象 id、地形格坐标与目标的 destroy_quota_cost。完成时对象 / 格子仍在，则移除并分派 destroyed 时机；terrain 只移除该格，群中其他格子保留。目标已消失时失败，不重新选目标。未加载地形和 character 不参与目标选择。
 - jump 在角色位于某个 jump 的 start（S）时可选，同一 S 有多个 jump 时取文档顺序第一个。决策时锁定该 jump 的 id、end（E）与 quota_cost，E 当时被占也不禁用。完成时按移动相同的占位规则判断 E；可通行则直接移入，朝向不变，否则失败。S 与 E 相同时不与角色自身冲突。
 
-以上动作在完成前不改变世界；失败也消耗全部锁定耗时并保留失败原因。被拾取 / 摧毁的对象不再参与显示、交互、占位和检测；内部可保留 id / 名称元数据以说明已锁定目标的失败和携带物品，不重新使用这些 id。角色各自保存动作结果与相关检测 / 事件记录；「上一个动作」独立保存，后续 notice 或检测不会覆盖动作结果。
+以上动作在完成前不改变世界；失败也消耗全部锁定耗时并保留失败原因。被拾取 / 摧毁的对象不再参与显示、交互、占位和检测；内部可保留 id / 名称元数据以说明已锁定目标的失败和携带物品，不重新使用这些 id。角色各自保存动作结果与相关检测 / 事件记录；「上一个动作」独立保存，后续 signal 或检测不会覆盖动作结果。
 
-运行画布按编辑器显隐显示所有未移除 camera 的当前帧，与选中状态无关；移除的对象 / 格子不显示。打开的地形群使用较淡填充和绿色轮廓，区别于关闭状态。颜色、opacity、visible 仍只来自编辑文档，不进入运行输入。Output 按实际执行顺序记录检测 / 区域进出、规则执行、开 / 关门及失败原因、拾取、摧毁、jump、终端文字与自定义信号，带精确 tick；例如 `[tick 1/5] 规则「警报」→「noticeCli」：发现敌人`，整数与约分分数格式与运行页签一致。
+运行画布按编辑器显隐显示所有未移除 camera 的当前帧，与选中状态无关；移除的对象 / 格子不显示。打开的地形群使用较淡填充和绿色轮廓，区别于关闭状态。颜色、opacity、visible 仍只来自编辑文档，不进入运行输入。Output 按实际执行顺序记录检测 / 区域进出、规则执行、开 / 关门及失败原因、拾取、摧毁、jump、对外信号，带精确 tick；例如 `[tick 1/5] 规则「警报」→「目标」：text=发现敌人`，整数与约分分数格式与运行页签一致。
 
 destroy_quota_cost 和 jump.quota_cost 为 1–100 quota，默认 5 / 1，Inspector 标签为 QuotaCost。整数输入拒绝非法文本、小数及越界，恢复原值并提示属性标签。
 
@@ -292,13 +291,12 @@ jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内
 
 ### 规则与通道
 
-固定分类 rule 位于 semantic 与 signal 之间，标题 Rule。rule 是保留 id，规则只能建在该分类，自动 id 为 rule_1、rule_2……；类型名为保留 id 时通用编号从 _1 起。signal 下有 noticeCli 与 signalCli。规则及通道没有 visible，也不在画布绘制。
+固定分类 rule 位于 semantic 与 signal 之间，标题 Rule。rule 是保留 id，规则只能建在该分类，自动 id 为 rule_1、rule_2……；类型名为保留 id 时通用编号从 _1 起。signal 下只提供 signalFormatOut（对外信号）。规则及通道没有 visible，也不在画布绘制。
 
 | 类型 | 属性（按顺序） | 默认值 / 范围 |
 | --- | --- | --- |
 | rule | name、max_runs、when、conditions、actions | rule、0、[]、[]、[]；全部 sim=true |
-| noticeCli | name | noticeCli；sim=true；每场景最多一个 |
-| signalCli | name | signalCli；sim=true；数量不限 |
+| signalFormatOut | name、fields | 名称默认 signalFormatOut；字段为 key_values，默认 []；两项 sim=true，数量不限 |
 
 max_runs 是 0–2147483647 的整数，0 不限、1 只执行一次；start / reset 重新计数。when、conditions、actions 均为各 0–100 行的 logic_rows，可以为空。when 为空时永不执行，Inspector 显示提示但可保存。行字段恰为 type 加该类别登记参数，未知类型、缺失 / 未知字段、错误参数全部拒绝。引用用稳定 id；除了 eliminated.character 可以为空，其余引用必填、存在且类型符合。三个列表的类别由 PropertySpec.category 与 schema.logic 决定。
 
@@ -323,9 +321,13 @@ max_runs 是 0–2147483647 的整数，0 不限、1 只执行一次；start / r
 | --- | --- | --- |
 | open | terrain → 已加载 terrain | 仅当前 IndependentOccupy=true 时打开；否则无变化、无事件 |
 | close | terrain → 已加载 terrain | 仅关闭曾由规则打开且当前仍打开的地形；恢复占位前检查剩余 cells 上共享 Layer 的在场占位 character / camera，有冲突则保持打开，记录 success=false 和文档顺序第一个 by；成功记录 success=true。没有打开则无变化、无事件 |
-| signal | target → noticeCli / signalCli、payload | payload 恰含目标通道登记字段，noticeCli 记录 notice，signalCli 记录 signal |
+| signal | target → signalFormatOut、payload | payload 恰为 fields；字段 key 序列与目标通道实例一致，记录 signal |
 
-noticeCli 的格式为 message:string（默认「测试信号」，标签「文字」）；节点存在即启用终端输出。signalCli 格式为 name:string（默认「信号」，标签「信号名」）与 fields:key_values（默认 []，标签「字段」）。string 和 key_values 沿用本节前面的完整限制，字段值都是文本。节点本身仅保存名称，具体发送内容在规则动作里。
+signalFormatOut 的 fields 是有序声明：每行 key 为字段名，value 为新动作的默认值，沿用 key_values 的完整限制（0–100 行、key 为 1–64 码位的非重复单行文本且首尾无空白、value 为 0–256 码位单行文本）。规则的 payload 恰为 {"fields": [...]}，key 序列必须与目标通道的 fields 完全相同，包含顺序；值由每个动作分别填写。信号事件的 name 取通道名称，动作没有单独的信号名。
+
+Inspector 的通道字段编辑在一个事务内同步所有引用动作：新增按位置补默认值、删除移除值、改名与排序保留相应行的已填值，只改默认值不改已有动作。Script 编辑必须同时提供一致的规则；未同步时整体拒绝，SIGNAL_FIELDS 定位到第一个缺少、多出、错误名称或错误顺序的 key（如 properties.actions[1].payload.fields[0].key），消息带通道名称。发送行的字段名固定，只能改值；切换目标按同名字段保留值，其他取新默认值，并按新通道排序，一个撤销步骤。
+
+例如目标通道声明为 {"name":"目标","fields":[{"key":"team","value":"red"},{"key":"points","value":"0"}]}，规则可发送：
 
 ```json
 {
@@ -335,12 +337,12 @@ noticeCli 的格式为 message:string（默认「测试信号」，标签「文�
   "conditions": [{"type": "actor_faction", "faction": "red"}],
   "actions": [
     {"type": "open", "terrain": "terrain"},
-    {"type": "signal", "target": "noticeCli", "payload": {"message": "警报！"}}
+    {"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "team", "value": "blue"}, {"key": "points", "value": "10"}]}}
   ]
 }
 ```
 
-运行只修改私有副本。terrain.open 表示当前打开的格子，成功关门后列表缩小，占位、视线、全局观测、行为树地图知识和画布同时恢复。日志顺序如 pick → rule → open / notice，eliminated → rule → 动作 → drop → 检测离开。自定义信号与完整字段进入世界事件，不进入角色观测；[协议 v4](sim_protocol.md) 给出字段顺序。
+运行只修改私有副本。terrain.open 表示当前打开的格子，成功关门后列表缩小，占位、视线、全局观测、行为树地图知识和画布同时恢复。日志顺序如 pick → rule → open / signal，eliminated → rule → 动作 → drop → 检测离开。对外信号与完整字段进入世界事件，不进入角色观测；[协议 v5](sim_protocol.md) 给出字段顺序。
 
 删除被规则行引用的目标会拒绝，提示 `不能删除「X」：规则「Y」仍引用它。`，诊断定位到参数，例如 properties.actions[1].terrain；重命名不改变引用。名称 / max_runs 和三个列表均可在 Inspector 编辑，也可在 Script 编辑完整规则。登记菜单生成参数与通道格式字段，引用支持转到；实体末尾的「规则」组提供反向引用和预填模板。行排序、模板创建及通道快速新建均走事务，非法输入恢复原值；展开状态不保存。
 
@@ -358,7 +360,7 @@ noticeCli 的格式为 message:string（默认「测试信号」，标签「文�
 ```json
 {
 	"format": "sim-project",
-	"version": 8,
+	"version": 9,
 	"revision": "saved-revision",
 	"current_scene": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"scenes": [
@@ -386,7 +388,7 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 ```json
 {
 	"format": "sim-scene",
-	"version": 7,
+	"version": 8,
 	"uid": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"name": "example",
 	"grid": {
@@ -420,17 +422,17 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 ### 外部读取与校验
 
-七个顶层字段必需，顺序为 format、version、uid、name、grid、rule、nodes。rule 先 type（none / capture / fps），再按登记顺序仅含所选规则设置并去掉规则前缀：capture 的 catcher，fps 的 health / attack_quota / attack_damage；类型、范围与 Map 设置相同。无规则为 {"type":"none"}，不允许缺失所选规则的必需设置。当前导出版本为 7；同版本只增字段时读取方可忽略未知字段。uid 是小写 UUID v4；name 遵守 string 名称规则。grid 是 Grid 的 sim=true 属性，当前为 columns / rows / cell_m，类型与限制见固定结构。nodes 是对象数组，顺序与文档一致，不含固定节点或 Basemap；每项必需 id、type、parent、properties。没有纹理、文件路径、视图相机、visible、opacity 或 color。
+七个顶层字段必需，顺序为 format、version、uid、name、grid、rule、nodes。rule 先 type（none / capture / fps），再按登记顺序仅含所选规则设置并去掉规则前缀：capture 的 catcher，fps 的 health / attack_quota / attack_damage；类型、范围与 Map 设置相同。无规则为 {"type":"none"}，不允许缺失所选规则的必需设置。当前导出版本为 8；同版本只增字段时读取方可忽略未知字段。uid 是小写 UUID v4；name 遵守 string 名称规则。grid 是 Grid 的 sim=true 属性，当前为 columns / rows / cell_m，类型与限制见固定结构。nodes 是对象数组，顺序与文档一致，不含固定节点或 Basemap；每项必需 id、type、parent、properties。没有纹理、文件路径、视图相机、visible、opacity 或 color。
 
 每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，不能把缺失的必要模拟属性当成默认值。
 
-当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、detection_action。rule 导出 name、max_runs、when、conditions、actions；noticeCli 与 signalCli 仅导出 name。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、can_be_picked、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
+当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、detection_action。rule 导出 name、max_runs、when、conditions、actions；signalFormatOut 导出 name、fields。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、can_be_picked、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 
 behaviorTree 导出 name、root；root 必须按[行为树格式](behavior_tree.md#树节点)校验节点结构、参数、节点数与深度限制。
 
 坐标 [x, y] 从 0 开始，x 向右对应列，y 向下对应行；每个格子满足 0 ≤ x < columns、0 ≤ y < rows。cell_m 是格子边长的米数；格子 (x, y) 覆盖以 (x × cell_m, y × cell_m) 为左上角的正方形。cells 不重复、最多 10000 项，并按 y、x 排序；读取与校验不依赖数组下标作为身份。character.route 的每个点与 behaviorTree.root 中 target=cell 的每个 cell 参数也必须在当前网格内，越界时拒绝，不裁剪或替换。
 
-先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串通常合法，但 character.controller 为 behaviorTree 时 behavior 必须非空，否则报 REQUIRED_REFERENCE（properties.behavior）；behavior 的非空引用必须指向 behaviorTree。规则行引用按 schema.logic 参数验证 required / targets / loaded，signal 的 payload 恰好符合目标通道的 signal_payload；每场景 noticeCli 不超过一个、character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 尚无运行语义，area 已参与规则进出检测。
+先建立所有 id → 对象的索引，再验证引用：node_ref 的空字符串通常合法，但 character.controller 为 behaviorTree 时 behavior 必须非空，否则报 REQUIRED_REFERENCE（properties.behavior）；behavior 的非空引用必须指向 behaviorTree。规则行引用按 schema.logic 参数验证 required / targets / loaded，signal 的 payload 恰好符合目标通道的 signal_payload，fields 的 key 序列与通道实例 fields 完全一致；character 不超过 10 个，并检查同类型 unique 属性唯一。非空引用必须精确指向当前导出文件内存在且 type 属于 targets 的对象。最后对已加载 terrain、camera 与 character 中 independent_occupy=true 的对象检查同格子的 collision_layer 位交集（只计 cells / position，不计检测帧）；不能因隐藏或颜色状态豁免占位。检测、事件与交互按上面的运行规则执行，Mask 尚无运行语义，area 已参与规则进出检测。
 
 同版本新增字段允许读取方忽略未知字段；已认识的字段仍严格校验，未支持的版本明确拒绝。新增类型需要读取方明确决定支持、跳过或报不支持，不能按另一已知类型解释。版本演进规则见下节。
 
@@ -448,9 +450,9 @@ export_scene 的项目目录和输出文件必须是绝对路径；相对路径�
 
 编辑器菜单 / Mod+E 导出内存中的有效场景，包括尚未保存的修改；先提交字段和应用当前场景草稿，草稿失败不写文件。CLI 只读取磁盘项目。编辑器导出首次定位项目上一级，之后记住所选目录。导出使用同目录临时文件后重命名，失败不替换旧目标，不标记项目已保存。
 
-schema 的 format 为 sim-schema，含 node_version=7、export_version=6、fixed_nodes 数组与 types 对象。PropertySpec 的 rule 字段同步到对应 schema 属性（公共属性省略），用于识别规则专属设置；fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
+schema 的 format 为 sim-schema，含 node_version=9、export_version=8、fixed_nodes 数组与 types 对象。PropertySpec 的 rule 字段同步到对应 schema 属性（公共属性省略），用于识别规则专属设置；fixed_nodes 给出固定节点 id / type / parent；types 包含全部固定节点类型与对象类型，固定类型的 parent 为空字符串，对象类型的 parent 是唯一分类。
 
-有数量上限的类型额外给出 max_count（noticeCli 为 1、character 为 10）；信号目标类型给出 signal_payload 有序字段数组，使用与 properties 相同的描述结构。signal 动作的 target 参数自动收集这些类型，当前为 [noticeCli, signalCli]。schema.logic 按 when / conditions / actions 列出 type、label、parameters；logic_rows 属性另含 category，参数引用含 required / loaded。
+有数量上限的类型额外给出 max_count（character 为 10）；信号目标类型给出 signal_payload 有序字段数组，使用与 properties 相同的描述结构。signalFormatOut 的描述为一个 name=fields、kind=key_values、default=[]、keys_from=fields 的字段；keys_from 指向目标通道实例的同名属性，读取方必须比较 payload 对应数组的 key 序列与该属性，不能只验证类型。signal 动作的 target 参数自动收集这些类型，当前为 [signalFormatOut]。schema.logic 按 when / conditions / actions 列出 type、label、parameters；logic_rows 属性另含 category，参数引用含 required / loaded。
 
 每个类型的 properties 是有序数组，每项含 name、kind、default（JSON 编码值）、sim，以及有值的 min、max、exclusive_min、options、targets、requires、unique。unique=true 表示同一类型的节点间该属性值唯一，当前为 character.action_priority；读取 / Script 不自动交换或修正。int 的 min / max 是整数；exclusive_min 缺省为 false，缺省 min / max 仍受 kind 固有规则约束。requires 是同节点属性名，指向属性为非空时才启用 / 导出。default 是新建节点默认值，导出为完整模拟数据，读取方不能依靠它补齐损坏的导出；加载 terrain 种类还会覆盖预设值。
 
@@ -460,9 +462,9 @@ schema 的 format 为 sim-schema，含 node_version=7、export_version=6、fixed
 
 新增登记属性不增加节点版本。读取磁盘缺失属性时使用登记默认值，每项生成 PROPERTY_DEFAULTED warning（含节点、字段、文件和行），文档标记已修改；保存补齐后 warning 清除。正常 Script 草稿缺失属性报 MISSING_PROPERTY，未知属性始终报 UNKNOWN_PROPERTY。
 
-当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 8」，不将旧项目打开成一组损坏场景。v7 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 8、sim-project 8、sim-scene 7。
+当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 9」，不将旧项目打开成一组损坏场景。v8 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 9、sim-project 9、sim-scene 8。
 
-导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v8。
+导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v9。
 
 ## 诊断与事务
 

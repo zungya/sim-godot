@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PARITY_COUNT = int(os.environ.get('PYSIM_PARITY_CASES', '120'))
 if PARITY_COUNT < 120:
     raise ValueError('PYSIM_PARITY_CASES must be at least 120')
-LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange')
+LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange', 'signal_fields')
 PHASE_TWO_FIXED = ('runner_into_catchers', 'fps_detection_order', 'mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
 
 
@@ -23,6 +23,27 @@ def assert_logic_coverage(result):
         expected = {row['type'] for row in SCHEMA['logic'][category]}
         actual = set(result[field])
         assert actual == expected, f'logic {category} runtime coverage: missing={sorted(expected - actual)}, unknown={sorted(actual - expected)}'
+
+
+def signal_coverage(messages):
+    channels = {node['id']: node['properties'] for node in messages[0]['scene']['nodes'] if node['type'] == 'signalFormatOut'}
+    signals = [event for message in messages for event in message.get('world', {}).get('events', []) if event['kind'] == 'signal']
+    for event in signals:
+        channel = channels[event['source']]
+        assert event['name'] == channel['name']
+        assert [field['key'] for field in event['fields']] == [field['key'] for field in channel['fields']]
+    keys = ''.join(field['key'] for event in signals for field in event['fields'])
+    values = ''.join(field['value'] for event in signals for field in event['fields'])
+    features = set()
+    if any(not event['fields'] for event in signals): features.add('empty_fields')
+    if any(len(event['fields']) > 1 for event in signals): features.add('multiple_fields')
+    if len({event['source'] for event in signals}) > 1: features.add('multiple_channels')
+    if any(len({event['source'] for event in signals if event['rule'] == rule}) > 1 for rule in {event['rule'] for event in signals}): features.add('multi_target_rule')
+    for label, text in [('keys', keys), ('values', values)]:
+        if any(0x4e00 <= ord(char) <= 0x9fff for char in text): features.add('chinese_' + label)
+        if any(ord(char) > 0xffff for char in text): features.add('emoji_' + label)
+        if any(ord(char) < 32 for char in text): features.add('control_' + label)
+    return {'signal_features': sorted(features), 'signal_field_counts': sorted({len(event['fields']) for event in signals})}
 
 
 @pytest.fixture
@@ -86,7 +107,7 @@ def generated(godot):
             result = {'random_sessions': sum(row['scenario'] == 'random' for row in rows), 'fixed_sessions': sum(row['scenario'] != 'random' for row in rows), 'server_messages': sum(row['messages'] for row in rows), 'episodes': sum(row['episodes'] for row in rows), 'matched': all(row['matched'] for row in rows)}
             for key in ('errors', 'event_kinds', 'actions', 'action_failures', 'levels', 'quotas', 'controllers'):
                 result[key] = sorted({item for row in rows for item in row[key]})
-            for key in ('logic_causes', 'logic_conditions', 'logic_actions'):
+            for key in ('logic_causes', 'logic_conditions', 'logic_actions', 'signal_features', 'signal_field_counts'):
                 result[key] = sorted({item for row in rows for item in row[key]})
             result['close_outcomes'] = sorted({item for row in rows for item in row.get('close_outcomes', [])})
             result['fractional_sessions'] = sum(row['fractional_time'] for row in rows)
@@ -103,6 +124,8 @@ def generated(godot):
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
                 assert_logic_coverage(result)
+                assert result['signal_features'] == ['chinese_keys', 'chinese_values', 'control_keys', 'control_values', 'emoji_keys', 'emoji_values', 'empty_fields', 'multi_target_rule', 'multiple_channels', 'multiple_fields']
+                assert {0, 2, 3} <= set(result['signal_field_counts'])
                 assert result['close_outcomes'] == ['blocked', 'success', 'unchanged']
                 assert min(result['random_rules'].values()) >= PARITY_COUNT // 3
                 assert set(result['random_rules']) == {'none', 'capture', 'fps'}

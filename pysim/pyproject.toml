@@ -1,7 +1,7 @@
 [project]
 name = "pysim"
 version = "0.1.0"
-description = "Native Python implementation of sim-front's exported scene and sim-protocol v3"
+description = "Native Python implementation of sim-front's exported scene and sim-protocol v5"
 requires-python = ">=3.12"
 dependencies = []
 

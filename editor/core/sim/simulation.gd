@@ -404,10 +404,11 @@ func close_terrain(id: String, actor: String, rule_id: String) -> void:
 	record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": true}, "规则「%s」关闭「%s」" % [properties(rule_id).name, props.name])
 
 func send_signal(target: String, payload: Dictionary, actor: String, rule_id: String) -> void:
-	if nodes[target].type == "noticeCli":
-		record_rule_event("notice", actor, {"actor": actor, "source": target, "rule": rule_id, "message": payload.message}, "规则「%s」→「%s」：%s" % [properties(rule_id).name, properties(target).name, payload.message])
-	else:
-		record_rule_event("signal", actor, {"actor": actor, "source": target, "rule": rule_id, "name": payload.name, "fields": payload.fields}, "规则「%s」→「%s」信号「%s」：%s" % [properties(rule_id).name, properties(target).name, payload.name, StrictJson.stringify(payload.fields)])
+	var pairs := PackedStringArray()
+	for field in payload.fields: pairs.append(field.key + "=" + field.value)
+	var message := "规则「%s」→「%s」" % [properties(rule_id).name, properties(target).name]
+	if not pairs.is_empty(): message += "：" + ", ".join(pairs)
+	record_rule_event("signal", actor, {"actor": actor, "source": target, "rule": rule_id, "name": properties(target).name, "fields": payload.fields}, message)
 
 func _log(kind: String, message: String, actor := "", source := "", fields: Dictionary = {}) -> void:
 	var record := {"time": time, "kind": kind, "message": message, "actor_id": actor, "source_id": source}

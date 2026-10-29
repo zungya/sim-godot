@@ -7,6 +7,7 @@ func _init() -> void:
 
 func parameters() -> Array[PropertySpec]:
 	var ticks := PropertySpec.new("ticks", &"int", 1)
+	ticks.label = "间隔 tick"
 	ticks.min_value = 1
 	ticks.max_value = 2147483647
 	return [ticks]

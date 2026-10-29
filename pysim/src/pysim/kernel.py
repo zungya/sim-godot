@@ -336,10 +336,7 @@ class Kernel:
 
     def send_signal(self, target, payload, actor, rule_id):
         fields = {'actor': actor, 'source': target, 'rule': rule_id}
-        if self.nodes[target]['type'] == 'noticeCli':
-            self.record_rule_event('notice', actor, {**fields, 'message': payload['message']}, '')
-        else:
-            self.record_rule_event('signal', actor, {**fields, 'name': payload['name'], 'fields': payload['fields']}, '')
+        self.record_rule_event('signal', actor, {**fields, 'name': self.nodes[target]['properties']['name'], 'fields': payload['fields']}, '')
 
     def _log(self, kind, actor='', source='', fields=None):
         record = {'time': self.time, 'kind': kind, 'actor_id': actor, 'source_id': source, **(fields or {})}

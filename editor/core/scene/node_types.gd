@@ -21,8 +21,7 @@ static var ITEM_TYPES := {
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
 	&"detection": {"parent": "semantic", "properties": _detection_props()},
 	&"rule": {"label": "规则", "parent": "rule", "properties": _rule_props()},
-	&"noticeCli": {"parent": "signal", "properties": _named(&"noticeCli", false), "max_count": 1, "signal_payload": _notice_payload()},
-	&"signalCli": {"label": "自定义信号", "parent": "signal", "properties": _named(&"signalCli", false), "signal_payload": _custom_payload()}}
+	&"signalFormatOut": {"label": "对外信号", "parent": "signal", "properties": _signal_props(), "signal_payload": _signal_payload()}}
 static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _registry := _build()
 
@@ -248,17 +247,18 @@ static func _rule_props() -> Array[PropertySpec]:
 		properties.append(rows)
 	return properties
 
-static func _custom_payload() -> Array[PropertySpec]:
-	var name := PropertySpec.new("name", &"string", "信号")
-	name.label = "信号名"
+static func _signal_props() -> Array[PropertySpec]:
+	var properties := _named(&"signalFormatOut", false)
 	var fields := PropertySpec.new("fields", &"key_values", [])
 	fields.label = "字段"
-	return [name, fields]
+	properties.append(fields)
+	return properties
 
-static func _notice_payload() -> Array[PropertySpec]:
-	var message := PropertySpec.new("message", &"string", "测试信号")
-	message.label = "文字"
-	return [message]
+static func _signal_payload() -> Array[PropertySpec]:
+	var fields := PropertySpec.new("fields", &"key_values", [])
+	fields.label = "字段值"
+	fields.keys_from = "fields"
+	return [fields]
 
 static func _object_props() -> Array[PropertySpec]:
 	var properties := _named(&"object", false)

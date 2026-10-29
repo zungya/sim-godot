@@ -8,9 +8,9 @@ func _init() -> void:
 
 func _format() -> void:
 	var doc := LogicCases.create("logic_pick")
-	check(NodeCodec.VERSION == 8 and ProjectStorage.VERSION == 8 and SceneExport.VERSION == 7 and SimulationProtocol.VERSION == 4, "Independent format versions advance together")
+	check(NodeCodec.VERSION == 9 and ProjectStorage.VERSION == 9 and SceneExport.VERSION == 8 and SimulationProtocol.VERSION == 5, "Independent format versions advance together")
 	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "rule", "signal", "behavior"]) and NodeTypes.is_reserved_id("rule") and not NodeTypes.is_reserved_id("trigger"), "Rule category and reserved identities follow the new structure")
-	check(NodeTypes.item_types_for("rule") == PackedStringArray(["rule"]) and doc.node("rule_1").parent == "rule" and NodeTypes.item_types_for("signal") == PackedStringArray(["noticeCli", "signalCli"]), "Rule numbering starts at one and channels stay under Signal")
+	check(NodeTypes.item_types_for("rule") == PackedStringArray(["rule"]) and doc.node("rule_1").parent == "rule" and NodeTypes.item_types_for("signal") == PackedStringArray(["signalFormatOut"]), "Rule numbering starts at one and channels stay under Signal")
 	var schema := SceneExport.schema()
 	check(schema.logic.when.size() == 8 and schema.logic.conditions.size() == 3 and schema.logic.actions.size() == 3 and schema.types.rule.properties.map(func(p: Dictionary) -> String: return p.name) == ["name", "max_runs", "when", "conditions", "actions"], "Schema derives all lists and parameter descriptions from trusted modules")
 	var sources := {}
@@ -36,11 +36,11 @@ func _format() -> void:
 		["conditions", [{"type": "actor_is", "character": ""}], "properties.conditions[0].character"],
 		["actions", [{"type": "signal", "target": "", "payload": {}}], "properties.actions[0].target"],
 		["actions", [{"type": "close", "terrain": "object"}], "properties.actions[0].terrain"],
-		["actions", [{"type": "signal", "target": "noticeCli", "payload": {}}], "properties.actions[0].payload.message"],
-		["actions", [{"type": "signal", "target": "noticeCli", "payload": {"message": "ok", "extra": "x"}}], "properties.actions[0].payload.extra"],
-		["actions", [{"type": "signal", "target": "signalCli", "payload": {"name": "任务", "fields": [{"key": "a", "value": 1}]}}], "properties.actions[0].payload.fields[0].value"],
-		["actions", [{"type": "signal", "target": "signalCli", "payload": {"name": " ", "fields": []}}], "properties.actions[0].payload.name"],
-		["actions", [{"type": "signal", "target": "signalCli", "payload": {"name": "任务", "fields": [{"key": "x", "value": ""}, {"key": "x", "value": ""}]}}], "properties.actions[0].payload.fields[1].key"]]
+		["actions", [{"type": "signal", "target": "signalFormatOut", "payload": {}}], "properties.actions[0].payload.fields"],
+		["actions", [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": [], "extra": "x"}}], "properties.actions[0].payload.extra"],
+		["actions", [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "a", "value": 1}]}}], "properties.actions[0].payload.fields[0].value"],
+		["actions", [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": []}}], "properties.actions[0].payload.fields[0].key"],
+		["actions", [{"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "x", "value": ""}, {"key": "x", "value": ""}]}}], "properties.actions[0].payload.fields[1].key"]]
 	for candidate in cases:
 		var raw := NodeCodec.encode(rule)
 		raw.properties[candidate[0]] = candidate[1]
@@ -66,7 +66,7 @@ func _format() -> void:
 	valid.set_value(rule.id, "max_runs", 2147483647)
 	valid.set_value(rule.id, "when", [{"type": "eliminated", "character": ""}])
 	check(valid.validate().is_empty(), "Maximum int32 count and optional elimination actor are valid")
-	for target in ["object", "terrain", "noticeCli", "signalCli", "character"]:
+	for target in ["object", "terrain", "signalFormatOut", "signalFormatOut_2", "character"]:
 		var tx := SceneTransaction.new(doc, "Reject deletion")
 		tx.remove_node(target)
 		var errors := tx.validate()
@@ -87,12 +87,12 @@ func _runtime() -> void:
 			var sim := Simulation.new(SceneExport.encode(doc), ["formatInput"])
 			for choices in LogicCases.trace(scenario): SimulationFixture.act(sim, choices)
 			var events := SimulationObservation.world_events(sim, 0)
-			check(events.all(func(e: Dictionary) -> bool: return e.kind in ["action", "enter", "exit", "eliminated", "drop", "area_enter", "area_exit", "rule", "open", "close", "notice", "signal"]), "Only protocol-v4 world kinds are emitted: " + scenario)
+			check(events.all(func(e: Dictionary) -> bool: return e.kind in ["action", "enter", "exit", "eliminated", "drop", "area_enter", "area_exit", "rule", "open", "close", "signal"]), "Only protocol-v5 world kinds are emitted: " + scenario)
 			for actor in sim.actors:
 				check(sim.events(actor).all(func(e: Dictionary) -> bool: return e.kind in ["action", "enter", "exit"]), "Logic events never enter actor observations")
 			match scenario:
 				"logic_pick":
-					check(events.slice(0, 7).map(func(e: Dictionary) -> String: return e.kind) == ["action", "rule", "notice", "open", "signal", "rule", "notice"] and _events(sim, "rule").size() == 2 and sim.carried("character") == ["object"], "Pickup precedes conditions, duplicate timing runs once, ordered actions and rules stay ordered")
+					check(events.slice(0, 7).map(func(e: Dictionary) -> String: return e.kind) == ["action", "rule", "signal", "open", "signal", "rule", "signal"] and _events(sim, "rule").size() == 2 and sim.carried("character") == ["object"], "Pickup precedes conditions, duplicate timing runs once, ordered actions and rules stay ordered")
 				"logic_destroy":
 					check(_events(sim, "rule").size() == 4 and _events(sim, "signal").size() == 4 and sim.properties("terrain").cells.is_empty(), "Destruction fires for camera, item and every terrain cell")
 				"logic_close":

@@ -1,6 +1,6 @@
 {
 	"format": "sim-scene",
-	"version": 7,
+	"version": 8,
 	"uid": "ca800000-0000-4000-8000-000000000001",
 	"name": "PyTorch 射击练习",
 	"grid": {

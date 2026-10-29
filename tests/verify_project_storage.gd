@@ -169,7 +169,7 @@ func _schema(project: String, original: String) -> void:
 	var value := valid.duplicate(true)
 	value["unknown"] = true
 	_manifest_reject(project, value)
-	for version in [7, 9, 8.0, "8", null]:
+	for version in [8, 10, 9.0, "9", null]:
 		value = valid.duplicate(true)
 		value.version = version
 		_manifest_reject(project, value, "PROJECT_VERSION")
@@ -228,7 +228,7 @@ func _failures(source: String, original: ProjectSnapshot) -> void:
 	var empty := temp_dir("storage_empty_save")
 	var saved := ProjectStorage.save_project(empty, [], "", ProjectStorage.fingerprint(empty))
 	var loaded := ProjectStorage.load_project(empty)
-	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v8 manifests")
+	check(saved.ok and loaded.manifest_ok and loaded.scenes.is_empty() and loaded.current_scene.is_empty() and saved.fingerprint == loaded.fingerprint, "Empty projects have valid v9 manifests")
 	var stale := loaded.fingerprint
 	_text(empty.path_join(ProjectStorage.MANIFEST), "{}")
 	refused = ProjectStorage.save_project(empty, [], "", stale)

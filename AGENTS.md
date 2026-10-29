@@ -43,7 +43,7 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 
 ## 新增逻辑规则类型
 
-时机 / 条件 / 动作在 `editor/core/logic/types/` 添加可信 LogicType 模块，声明 id、category、中文 label、PropertySpec 参数及 matches / accepts / execute 钩子，再加入 LogicTypes.MODULES。参数的 targets、required、loaded 明确引用约束，通道字段在 NodeTypes.signal_payload 登记。NodeTypes、logic_rows、SceneRules 和 schema 共用登记，UI 不复制类型名单。
+时机 / 条件 / 动作在 `editor/core/logic/types/` 添加可信 LogicType 模块，声明 id、category、中文 label、PropertySpec 参数及 matches / accepts / execute 钩子，再加入 LogicTypes.MODULES。参数的 targets、required、loaded 明确引用约束，对外通道 signalFormatOut 在实例 fields 声明字段名与默认值；NodeTypes.signal_payload 的 fields 使用 keys_from=fields 指向该声明。payload 的 key 与顺序必须一致。Inspector 字段编辑经 SceneOps 同一事务同步所有引用动作，改名 / 排序保留值，只改默认值不改已有动作；Script 未同步时整体拒绝，诊断定位到引用规则的具体 key。切换目标按同名字段保留值，新增字段取新通道默认值并按声明排序。NodeTypes、logic_rows、SceneRules 和 schema 共用登记，UI 不复制类型名单。
 
 新增时机同步 Simulation 的分派钩子，规定与动作、出局、掉落、检测及 every 的顺序；本版动作不连锁，未来引发新时机时另行规定链路与上限。同一任务同步 pysim、schema 副本、默认真实对拍与定点顺序断言，并更新场景格式 / 协议 / 开发文档；影响观测时补 torch 测试。验证规则行的完整路径、必填 / 可空引用、payload、深度冻结、字节稳定及失败后的模型 / 历史不变。
 

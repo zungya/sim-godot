@@ -10,7 +10,7 @@ func _node(tx: SceneTransaction, type: StringName) -> String:
 
 func _signal(tx: SceneTransaction, messages: Array) -> Array:
 	var result: Array = []
-	for message in messages: result.append(SimulationFixture.notice(tx, message))
+	for message in messages: result.append(SimulationFixture.signal_text(tx, message))
 	return result
 
 func _trigger(tx: SceneTransaction, messages: Array) -> String:
@@ -50,7 +50,6 @@ func _run() -> void:
 		tx.set_value(actor, "vision_range", 3)
 		tx.set_value(actor, "awareness_range", 0)
 		tx.set_value(actor, "actions", ACTIONS)
-		_node(tx, &"noticeCli")
 		var item := _node(tx, &"object")
 		tx.set_value(item, "name", "钥匙")
 		tx.set_value(item, "position", Vector2i(10, 10))
@@ -112,7 +111,7 @@ func _run() -> void:
 	_pixel(f, Vector2i(9, 7), BASE, "The next camera frame is not drawn early")
 	await _act(f, "pick", 12)
 	check(sim.carried("character") == ["object"] and view.scene.marker_at(Vector2i(10, 10), "object").is_empty() and panel.carried_label.text.contains("钥匙") and panel.result_label.text.contains("pick") and panel.result_label.text.contains("拾取「钥匙」") and panel.action_button("pick").disabled, "Pickup removes the marker and shows the item name and action result after its notice")
-	check(w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("[tick 1/5] 规则「rule」→「noticeCli」：拾取完成"), "Output includes the exact fractional tick and event/target names")
+	check(w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("[tick 1/5] 规则「rule」→「signalFormatOut」：text=拾取完成"), "Output includes the exact fractional tick and event/target names")
 	await _act(f, "destroy", 36)
 	check(not sim.exists("camera") and view.scene.marker_at(Vector2i(11, 10), "camera").is_empty() and not view.scene.marker_at(Vector2i(11, 10), "object_2").is_empty() and panel.action_button("destroy").text.contains("1/5 tick"), "Destroy hides the camera and next targets the object with its own cost")
 	_pixel(f, Vector2i(8, 8), BASE, "Destroyed camera no longer draws its detection frame")

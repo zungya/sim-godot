@@ -7,6 +7,7 @@ func _init() -> void:
 
 func parameters() -> Array[PropertySpec]:
 	var faction := PropertySpec.new("faction", &"enum", "red")
+	faction.label = "阵营"
 	faction.options = ["red", "blue"]
 	faction.option_labels = NodeTypes.spec(&"character", "faction").option_labels
 	return [faction]

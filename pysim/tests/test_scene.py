@@ -39,7 +39,7 @@ def reject(scene, code, path):
 
 
 @pytest.mark.parametrize('key,value,code,path', [
-    ('version', 6, 'UPDATE_REQUIRED', 'version'), ('version', True, 'UPDATE_REQUIRED', 'version'),
+    ('version', 7, 'UPDATE_REQUIRED', 'version'), ('version', True, 'UPDATE_REQUIRED', 'version'),
     ('format', 'other', 'UPDATE_REQUIRED', 'format'), ('uid', '11111111-1111-1111-8111-111111111111', 'SCENE_UID', 'uid'),
     ('uid', 'FFFFFFFF-FFFF-4FFF-8FFF-FFFFFFFFFFFF', 'SCENE_UID', 'uid'), ('name', '\x01\t ', 'PROPERTY_RANGE', 'name'),
     ('name', 'a\nb', 'PROPERTY_RANGE', 'name'), ('name', 'a\rb', 'PROPERTY_RANGE', 'name'),
@@ -89,8 +89,8 @@ def test_names_ids_unique_and_count(scene):
     second['properties']['action_priority'] = 1
     reject(scene, 'UNIQUE_VALUE', 'nodes[1].properties.action_priority')
     scene = example()
-    scene['nodes'] += [node('noticeCli', 'a', name='one'), node('noticeCli', 'b', name='two')]
-    reject(scene, 'NODE_COUNT', 'nodes[2].type')
+    scene['nodes'] += [node('signalFormatOut', 'a', name='one'), node('signalFormatOut', 'b', name='two')]
+    assert Scene(scene)
 
 
 @pytest.mark.parametrize('field,value,code', [('quota', True, 'PROPERTY_TYPE'), ('quota', 1.0, 'PROPERTY_TYPE'), ('quota', 6, 'PROPERTY_RANGE'), ('faction', 'future', 'PROPERTY_RANGE'), ('faction', None, 'PROPERTY_TYPE'), ('collision_layer', -1, 'PROPERTY_RANGE'), ('collision_layer', 4294967296, 'PROPERTY_RANGE'), ('independent_occupy', 1, 'PROPERTY_TYPE'), ('name', None, 'PROPERTY_TYPE'), ('position', [0, True], 'PROPERTY_TYPE'), ('position', [0], 'PROPERTY_RANGE'), ('position', [2, 0], 'CELL_RANGE')])
@@ -179,14 +179,14 @@ def test_references_count_unique_exact_targets(scene):
 
 
 def test_signal_payloads(scene):
-    scene['nodes'] += [node('noticeCli'), node('rule', 'rule_1', actions=[{'type': 'signal', 'target': 'noticeCli', 'payload': {'message': '告警😀\x01'}}])]
+    scene['nodes'] += [node('signalFormatOut', fields=[{'key': 'text', 'value': ''}]), node('rule', 'rule_1', actions=[{'type': 'signal', 'target': 'signalFormatOut', 'payload': {'fields': [{'key': 'text', 'value': '告警😀\x01'}]}}])]
     assert Scene(scene)
     p = scene['nodes'][2]['properties']['actions'][0]['payload']
     p['future'] = 1
     reject(scene, 'UPDATE_REQUIRED', 'nodes[2].properties.actions[0].payload.future')
     del p['future']
-    p['message'] = 'a\nb'
-    reject(scene, 'PROPERTY_RANGE', 'nodes[2].properties.actions[0].payload.message')
+    p['fields'][0]['value'] = 'a\nb'
+    reject(scene, 'PROPERTY_RANGE', 'nodes[2].properties.actions[0].payload.fields[0].value')
 
 
 @pytest.mark.parametrize('key,value,code,path', [('\u3000a', '', 'PROPERTY_RANGE', 'key'), ('a\u00a0', '', 'PROPERTY_RANGE', 'key'), ('a', 'a\nb', 'PROPERTY_RANGE', 'value'), ('a', None, 'PROPERTY_TYPE', 'value'), ('', '', 'PROPERTY_RANGE', 'key')])
@@ -311,7 +311,7 @@ def test_compound_count_limits(scene, kind, field):
     target = node(kind, 'large', name='large', **({field: []} if field != 'detection_action' else {field: [{'ticks': 1, 'cells': []}]}))
     if kind == 'character':
         target['properties'].update(position=[1, 0], action_priority=2)
-    row = {'when': {'type': 'every', 'ticks': 1}, 'conditions': {'type': 'actor_faction', 'faction': 'red'}, 'actions': {'type': 'open', 'terrain': 'gate'}, 'custom_properties': {'key': 'a', 'value': ''}, 'route': {'cell': [0, 0], 'wait': 0}, 'detection_action': {'ticks': 1, 'cells': []}, 'signals': {'target': 'noticeCli', 'payload': {'message': 'a'}}}[field]
+    row = {'when': {'type': 'every', 'ticks': 1}, 'conditions': {'type': 'actor_faction', 'faction': 'red'}, 'actions': {'type': 'open', 'terrain': 'gate'}, 'custom_properties': {'key': 'a', 'value': ''}, 'route': {'cell': [0, 0], 'wait': 0}, 'detection_action': {'ticks': 1, 'cells': []}}[field]
     target['properties'][field] = [deepcopy(row) for _ in range(101)]
     scene['nodes'].append(target)
     reject(scene, 'PROPERTY_RANGE', 'nodes[1].properties.' + field)

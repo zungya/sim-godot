@@ -11,7 +11,7 @@ func _deterministic(scene: Dictionary) -> String:
 	var records := SimulationProtocol.encode(protocol.hello())
 	var request: Dictionary = protocol.receive('{"type":"start","world_state":true}')[0]
 	records += SimulationProtocol.encode(request)
-	check(request.agents[0].observation.self.keys() == ["id", "faction", "position", "facing", "quota", "health", "carried", "last_action"] and request.agents[0].observation.seen.characters[0].keys() == ["id", "faction", "position", "facing", "health", "blocked"] and request.agents[0].observation.global.characters[0].keys() == ["id", "faction", "position", "facing", "carried", "health", "blocked"] and request.world.state.characters[0].keys() == ["id", "exists", "position", "facing", "carried", "health"], "v4 health and existence fields have exact positions in self/seen/global/world projections")
+	check(request.agents[0].observation.self.keys() == ["id", "faction", "position", "facing", "quota", "health", "carried", "last_action"] and request.agents[0].observation.seen.characters[0].keys() == ["id", "faction", "position", "facing", "health", "blocked"] and request.agents[0].observation.global.characters[0].keys() == ["id", "faction", "position", "facing", "carried", "health", "blocked"] and request.world.state.characters[0].keys() == ["id", "exists", "position", "facing", "carried", "health"], "v5 health and existence fields have exact positions in self/seen/global/world projections")
 	check(protocol.receive('{"type":"actions","actions":{"character":"attack","character_2":"wait","character_3":"wait"}}').is_empty(), "Rule attack is accepted by the same atomic protocol action path")
 	request = protocol.advance()[0]
 	records += SimulationProtocol.encode(request)
@@ -61,7 +61,7 @@ func _tcp() -> void:
 	var client := SimulationClientFixture.new(self, server)
 	await client.connect_to(server.port())
 	var hello := await client.read()
-	check(hello.version == 4 and hello.scene.rule == {"type": "fps", "health": 1, "attack_quota": 1, "attack_damage": 1}, "TCP hello carries protocol v4 and the selected public rule settings")
+	check(hello.version == 5 and hello.scene.rule == {"type": "fps", "health": 1, "attack_quota": 1, "attack_damage": 1}, "TCP hello carries protocol v5 and the selected public rule settings")
 	client.send({"type": "start", "world_state": true})
 	await client.read()
 	client.send({"type": "actions", "actions": {"character": "attack", "character_2": "attack"}})
@@ -77,7 +77,7 @@ func _tcp() -> void:
 func _run() -> void:
 	var scene := _scene()
 	var first := _deterministic(scene)
-	check(first == _deterministic(scene), "Same fps scene and actions produce byte-identical v4 messages through automatic end")
+	check(first == _deterministic(scene), "Same fps scene and actions produce byte-identical v5 messages through automatic end")
 	_minimal()
 	await _tcp()
 	finish("Interaction protocol")

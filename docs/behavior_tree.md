@@ -1,6 +1,6 @@
 # 行为树与巡逻路线格式
 
-[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v4](sim_protocol.md)
+[文档导航](README.md) · [场景格式](scene_format.md) · [协议 v5](sim_protocol.md)
 
 当前已实现格式、校验、观测等级、协议、四个模板及确定性的行为树执行。behaviorTree 角色在编辑器、编辑器外部协议与命令行中均由内核自动决策。Inspector 提供树形编辑器与路线点列表，画布提供「路线」工具；运行时显示进行中的节点路径、记忆和路线，编辑入口只读。Script 仍可编辑完整数据。
 
@@ -46,7 +46,7 @@ route 为 0–100 个点的有序数组，每项恰含 cell、wait，例如：
 
 cell 为两个整数且必须在网格内，wait 为 0–10000 的整数 tick。参数缺失、未知字段、小数 / 越界都拒绝，定位 properties.route[i].cell / .wait；缩小网格不裁剪路线，任一点越界拒绝整次操作。数组与每行字典冻结；规范键顺序为 cell、wait，点顺序保留。route_mode 为 loop（循环，默认）或 pingpong（往返），两项均在 patrol 组，标签「路线」「路线模式」，均导出。
 
-三个观测等级对 formatInput 与行为树一致：local 只有自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体观测字段和阻挡语义见[协议 v4](sim_protocol.md)。
+三个观测等级对 formatInput 与行为树一致：local 只有自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体观测字段和阻挡语义见[协议 v5](sim_protocol.md)。
 
 ## 编辑与运行查看
 
@@ -143,4 +143,4 @@ flee 的相邻候选必须在网格内、方向在 Action 栏内且不是上述�
 ]}
 ```
 
-格式版本为 sim-node 8、sim-project 8、sim-scene 7，协议为 sim-protocol 4。旧版本明确拒绝，不迁移；当前版本缺少登记属性的磁盘补默认值规则仍适用，正常 Script 草稿缺属性仍拒绝。
+格式版本为 sim-node 9、sim-project 9、sim-scene 8，协议为 sim-protocol 5。旧版本明确拒绝，不迁移；当前版本缺少登记属性的磁盘补默认值规则仍适用，正常 Script 草稿缺属性仍拒绝。

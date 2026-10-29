@@ -2,6 +2,7 @@
 class_name InspectorPropertyRow extends VBoxContainer
 
 signal value_changed(value: Variant, continuous: bool)
+signal key_values_changed(value: Array, origins: PackedInt32Array)
 signal reference_requested(id: String)
 signal editing_finished
 signal input_rejected(code: String, message: String, path: String)
@@ -37,7 +38,9 @@ func _ready() -> void:
 	behavior_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	route_editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 	route_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
-	for editor in [key_values_editor, actions_editor]:
+	key_values_editor.value_changed.connect(func(value: Array, origins: PackedInt32Array) -> void: key_values_changed.emit(value, origins))
+	key_values_editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
+	for editor in [actions_editor]:
 		editor.value_changed.connect(func(value: Array) -> void: _emit(value))
 		editor.input_rejected.connect(func(code: String, message: String, path: String) -> void: input_rejected.emit(code, message, path))
 	integer_edit.text_submitted.connect(func(_text: String) -> void: _submit_integer())

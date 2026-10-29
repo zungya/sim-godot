@@ -20,6 +20,7 @@ func execute(_sim, _row: Dictionary, _actor: String, _rule_id: String) -> void:
 
 static func node_parameter(name: String, targets: PackedStringArray, required := true, loaded := false) -> PropertySpec:
 	var spec := PropertySpec.new(name, &"node_ref", "")
+	spec.label = {"object": "物品", "target": "目标", "detector": "检测源", "area": "区域", "character": "角色", "terrain": "地形"}.get(name, name)
 	spec.targets = targets
 	spec.required = required
 	spec.loaded = loaded

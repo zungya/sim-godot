@@ -1,7 +1,7 @@
 class_name NodeCodec extends RefCounted
 
 const FORMAT := "sim-node"
-const VERSION := 8
+const VERSION := 9
 const FIELDS := ["format", "version", "id", "type", "parent", "properties"]
 
 class NodeParseResult extends RefCounted:

@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v8，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v9，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -58,7 +58,7 @@ Rule 固定分类位于 Semantic 与 Signal 之间，不绘制、不提供眼睛
 
 跨模块只调用公共接口。面板 bind(context)，监听 document_edited 等信号，根据 changed_ids / structural 刷新；不得用集中刷新补状态副本。日志 / 短提示 / 诊断定位通过 context 信号与 reveal。
 
-新增通道在 NodeTypes 登记 signal_payload（有序 PropertySpec，字段支持 string / key_values）；signal 动作的 target 从通道登记自动获取。数量限制登记 max_count，SceneRules 验证并同步创建菜单禁用原因，schema 输出格式元数据。logic_rows、payload 与字段列表均深度冻结，复制隔离，并保留完整嵌套诊断路径。
+对外通道 signalFormatOut 在节点的 fields 声明有序字段，signal_payload 登记 fields:key_values 并指定 keys_from=fields；signal 动作的 target 从通道登记自动获取。数量限制登记 max_count，SceneRules 验证并同步创建菜单禁用原因，schema 输出格式元数据。logic_rows、payload 与字段列表均深度冻结，复制隔离，并保留完整嵌套诊断路径。
 
 列表中的文本在 Enter、失焦、节点 / 地图切换、应用 / 保存前提交；拒绝后重新绑定模型恢复输入。行移除前断开提交回调。信号展开状态仅属于 Inspector，排序跟随该行，不写文件。CellMarkers 的 shape 登记同时服务绘制和放置预览，避免按标签文字分支。
 
@@ -148,7 +148,7 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 8 / 8 / 7 / 4；F5 使用 user://workspace_preview_v8。版本拒绝测试仅保留节点 / 项目 7、9、8.0、字符串 8、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
+节点 / 项目 / 导出 / 协议当前为 9 / 9 / 8 / 5；F5 使用 user://workspace_preview_v9。版本拒绝测试仅保留节点 / 项目 8、10、9.0、字符串 9、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
@@ -158,7 +158,7 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、规则与定时顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`。
 
-外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；notice 原文仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，编辑器与命令行都只监听 127.0.0.1。
+外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；signal 的通道名称和字段值仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，编辑器与命令行都只监听 127.0.0.1。
 
 CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。只有没有收到数据且队列排空时休眠 1 ms，等待连接 / 动作不空转。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
 
@@ -180,13 +180,13 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 内核在动作后与时刻末各提供一个钩子，规则通过 available_actions 统一提供动作，行为树与协议不复制规则动作名单。使用 eliminate 执行共同出局流程，capture 立即检测，fps 批量完成后统一检测；record_rule_event 复制有序字段供 world.events 与日志使用，角色事件仍只含 action / enter / exit。停止和 reset 不把规则状态写回文档。编辑器自动结束前先 flush 日志并发送终局事件，服务端排空后断开。
 
-局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。interaction_rules_phase_2_ui 覆盖共享只读 attack、Map 修改 / 切规则 / 撤销实时同步、标准动作保存隔离、所选 / 待输入角色的 health、击倒 / 抓捕原因、重开 / 外部 reset、大小窗口与原生 health 文本像素。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v4 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。
+局部运行 `./tools/verify.sh --native interaction_rules interaction_protocol interaction_rules_ui interaction_rules_phase_2_ui sim_protocol sim_runner`。interaction_rules 覆盖两方发起 / 阻挡 / jump 抓捕、同刻攻击 / 时刻末出局、最近与锁定目标、掉落 / 重拾 / 摧毁和检测退出；interaction_protocol 覆盖 health 字段顺序、终局游标 / 可选 state、observe 错误、reset、TCP 与逐字节确定性；interaction_rules_ui 用真实地图表单、严格拒绝与隐藏分组、attack 按钮、原生消失像素、Output 与自动结束验证编辑态隔离。interaction_rules_phase_2_ui 覆盖共享只读 attack、Map 修改 / 切规则 / 撤销实时同步、标准动作保存隔离、所选 / 待输入角色的 health、击倒 / 抓捕原因、重开 / 外部 reset、大小窗口与原生 health 文本像素。scene_model / node_codec / project_storage / scene_export 的夹具含所选与未选规则非默认值，覆盖缺省 warning、往返、第二次保存稳定与仅选中规则导出。sim_runner 启动真实 CLI 并运行 Python v5 示例的自然出局 / reset / close 回合。交付运行全套 `--native`。
 
 ## Python 仿真开发与验证
 
 新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
 
-使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 34 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 35 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
 
 可选测试用 `uv run --project pysim --extra torch --locked pytest pysim/torch_tests`，本机覆盖 CPU / MPS；训练与基准命令、完整张量布局见 [Python 仿真](python_sim.md#pytorch-适配与批量环境)。根 pytest.ini 与 pysim 的配置让默认 pytest 只收集核心 tests，verify.sh 也显式选择核心目录，未安装 torch 的日常验证不受影响。
 
@@ -198,8 +198,8 @@ StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准�
 
 新时机在 Simulation 的相应公共流程分派，明确与动作、出局、掉落、检测及 every 的先后；会引发新时机的动作需另行规定连锁顺序与上限。同步 pysim.logic 的语义与 IMPLEMENTED_TYPES、schema / 校验和真实对拍场景；默认测试核对实现清单与 schema 一致，并从 schema 推导时机原因、实际条件判定和动作执行的覆盖要求。补规则运行、边界、冻结、第二次保存与失败不改历史检查，并更新格式和协议文档。当前版本没有规则连锁。
 
-LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按参数声明生成 LogicParameterEditor，通道的 string / key_values 字段来自 NodeTypes.signal_payload。控件通过只读 getter 读取当前冻结节点，提交时才复制候选；通道种类切换时同一事务替换 payload。数字长按加减按节点 / 列表 / 行参数合并，松开、失焦或解绑封口；文本提交严格解码，拒绝由 Inspector 重新绑定恢复。展开状态只保存在控件，不进入模型。NodeReferenceEditor 共用类型 / loaded 筛选与「转到」，信号目标额外按通道登记提供快速新建并检查 creation_error；没有通道时先选 / 建通道再提交整行，不向文档写入无效中间态。NodeRulesGroup 从当前规则遍历反向引用和用途，并从登记生成实体模板，模板创建经 SceneOps.add_rule 的一个事务完成。编辑、撤销 / 重做、文档与选择变更按上下文信号刷新，运行时只保留浏览与跳转。
+LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按参数声明生成 LogicParameterEditor，发送字段来自 NodeTypes.signal_payload 的 keys_from 所指通道实例声明。控件通过只读 getter 读取当前冻结节点，提交时才复制候选；通道切换时同一事务按键名保留值并按新声明补默认值 / 排序。数字长按加减按节点 / 列表 / 行参数合并，松开、失焦或解绑封口；文本提交严格解码，拒绝由 Inspector 重新绑定恢复。展开状态只保存在控件，不进入模型。NodeReferenceEditor 共用类型 / loaded 筛选与「转到」，信号目标额外按通道登记提供快速新建并检查 creation_error；没有通道时先选 / 建通道再提交整行，不向文档写入无效中间态。NodeRulesGroup 从当前规则遍历反向引用和用途，并从登记生成实体模板，模板创建经 SceneOps.add_rule 的一个事务完成。编辑、撤销 / 重做、文档与选择变更按上下文信号刷新，运行时只保留浏览与跳转。
 
-本阶段仅增加编辑器与创建操作，不修改 schema、导出、运行语义、观测或协议，不涉及 Python 仿真及张量布局；最终全量仍运行默认真实对拍。
+通道字段编辑经 SceneOps.set_signal_fields，同步所有规则动作并保留明确的原行对应关系；不能凭新旧 key 或位置猜测改名。只改默认值不动已有动作。KeyValuesEditor 用固定字段模式编辑发送值，结构按钮隐藏、key 只读。Script 未同步时返回跨节点 SIGNAL_FIELDS，EditorContext 为未编辑的引用规则同样生成精确行号。signal_gateway / signal_gateway_ui 覆盖该格式、事务与真实用户流程。Godot / pysim 当前同步导出 8、协议 5，对拍有多通道 / 空字段 / 多字段 / 中文与控制字符专用定点；torch 示例也按新格式生成。
 
-局部运行 `./tools/verify.sh --native logic_rules logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
+局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

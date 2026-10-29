@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standard-library sim-protocol v4 client; --editor ends after one episode."""
+"""Standard-library sim-protocol v5 client; --editor ends after one episode."""
 
 import argparse
 from fractions import Fraction
@@ -58,7 +58,7 @@ def main():
         parser.error("port must be 1..65535 and steps must be positive")
     with socket.create_connection(("127.0.0.1", args.port)) as connection, connection.makefile("rwb") as stream:
         hello = receive(stream)
-        if hello["type"] != "hello" or hello["protocol"] != "sim-protocol" or hello["version"] != 4:
+        if hello["type"] != "hello" or hello["protocol"] != "sim-protocol" or hello["version"] != 5:
             raise ValueError("Unsupported protocol")
         print(f"connected: {hello['scene']['name']}, controlled={','.join(hello['controlled'])}")
         send(stream, {"type": "start", "world_state": not args.no_world_state})

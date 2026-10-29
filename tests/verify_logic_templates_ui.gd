@@ -75,55 +75,43 @@ func _run() -> void:
 	actions = await _add(f, "actions", "signal")
 	check(c.selected_node().props.actions.is_empty() and actions.pending_reference.menu.visible, "Adding a signal without a channel asks for a target before changing the model")
 	before = c.selected_node()
-	await f.menu_pick(actions.pending_reference.menu, _creation_index(actions.pending_reference.menu, &"noticeCli"))
-	var notice: String = c.selected_node().props.actions[0].target
+	await f.menu_pick(actions.pending_reference.menu, _creation_index(actions.pending_reference.menu, &"signalFormatOut"))
+	var channel: String = c.selected_node().props.actions[0].target
 	var complete := c.selected_node()
-	check(c.active.document.node(notice).type == &"noticeCli" and complete.props.actions[0].payload == {"message": "测试信号"} and c.selected_id() == alert, "Quick creation inserts a valid channel, payload and reference while retaining rule selection")
+	check(c.active.document.node(channel).type == &"signalFormatOut" and complete.props.actions[0].payload == {"fields": []} and c.selected_id() == alert, "Quick creation inserts a valid output channel and reference while retaining rule selection")
 	c.undo()
-	check(not c.active.document.has(notice) and is_same(before, c.selected_node()), "One undo removes both quick-created channel and action")
+	check(not c.active.document.has(channel) and is_same(before, c.selected_node()), "One undo removes both quick-created channel and action")
 	c.redo()
-	check(c.active.document.has(notice) and is_same(complete, c.selected_node()), "One redo restores channel and rule together")
-	await f.type_text(actions.row_at(0).parameter_for("payload.message").text_edit, "警报！", true)
-	check(c.selected_node().props.actions[0].payload.message == "警报！", "Camera alert workflow edits the terminal text in place")
-	reference = actions.row_at(0).parameter_for("target").reference
-	await f.click(reference.button)
-	var notice_index := _creation_index(reference.menu, &"noticeCli")
-	check(reference.menu.is_item_disabled(notice_index) and not reference.menu.get_item_tooltip(notice_index).is_empty(), "Quick-create menu disables the existing unique terminal and explains why")
-	before = c.selected_node()
-	var state := c.active.history.state_id()
-	await f.menu_pick(reference.menu, notice_index)
-	check(is_same(before, c.selected_node()) and state == c.active.history.state_id() and reference.menu.visible, "Clicking disabled terminal creation preserves model and history")
-	await f.menu_pick(reference.menu, _creation_index(reference.menu, &"signalCli"))
-	var custom: String = c.selected_node().props.actions[0].target
-	complete = c.selected_node()
-	check(c.active.document.node(custom).type == &"signalCli" and complete.props.actions[0].payload == {"name": "信号", "fields": []}, "Changing channel type atomically replaces its format fields")
-	c.undo()
-	check(not c.active.document.has(custom) and is_same(before, c.selected_node()) and actions.row_at(0).parameter_for("payload.message").text_edit.text == "警报！", "Undo of channel creation restores the previous format and exact payload")
-	c.redo()
-	await f.type_text(actions.row_at(0).parameter_for("payload.name").text_edit, "objective", true)
+	check(c.active.document.has(channel) and is_same(complete, c.selected_node()), "One redo restores channel and rule together")
+	c.edit("Declare signal field", SceneOps.set_signal_fields.bind(channel, [{"key": "team", "value": "red"}], PackedInt32Array([-1])))
 	var fields := actions.row_at(0).parameter_for("payload.fields").key_values
-	await f.click(fields.get_node("Add"))
-	await f.type_text(fields.get_node("Rows").get_child(0).get_node("Header/Key"), "team", true)
-	await f.type_text(fields.get_node("Rows").get_child(0).get_node("Value"), "red", true)
-	check(c.selected_node().props.actions[0].payload == {"name": "objective", "fields": [{"key": "team", "value": "red"}]}, "Custom signal workflow authors the name and ordered text fields")
+	await f.type_text(fields.get_node("Rows").get_child(0).get_node("Value"), "blue", true)
 	reference = actions.row_at(0).parameter_for("target").reference
 	before = c.selected_node()
 	await f.click(reference.button)
-	await f.menu_pick(reference.menu, _creation_index(reference.menu, &"signalCli"))
-	var another: String = c.selected_node().props.actions[0].target
-	check(another != custom and c.selected_node().props.actions[0].payload == before.props.actions[0].payload, "Quick creation of the same channel type preserves authored payload values")
+	var create_index := _creation_index(reference.menu, &"signalFormatOut")
+	check(create_index >= 0 and not reference.menu.is_item_disabled(create_index), "Quick creation remains available when an output channel already exists")
+	await f.menu_pick(reference.menu, create_index)
+	var added: String = c.selected_node().props.actions[0].target
+	check(added != channel and c.selected_node().props.actions[0].payload.fields.is_empty(), "New empty channel uses its own declaration")
 	c.undo()
-	check(not c.active.document.has(another) and is_same(before, c.selected_node()), "Undo of same-format channel creation restores the original target atomically")
+	check(not c.active.document.has(added) and is_same(before, c.selected_node()), "One undo restores both channel reference and all authored values")
+	var custom := f.add_node(&"signalFormatOut")
+	c.edit("Second channel declaration", SceneOps.set_signal_fields.bind(custom, [{"key": "team", "value": "green"}, {"key": "points", "value": "0"}], PackedInt32Array([-1, -1])))
+	c.select(alert)
+	actions = inspector.row_for("actions").logic_editor
 	reference = actions.row_at(0).parameter_for("target").reference
+	before = c.selected_node()
 	await f.click(reference.button)
 	var index := -1
 	for item in reference.menu.item_count:
 		var value: Dictionary = reference.menu.get_item_metadata(item)
-		if value.has("id") and value.id == notice: index = item
+		if value.has("id") and value.id == custom: index = item
 	await f.menu_pick(reference.menu, index)
-	check(c.selected_node().props.actions[0] == {"type": "signal", "target": notice, "payload": {"message": "测试信号"}}, "Selecting an existing different channel also resets the format atomically")
+	check(c.selected_node().props.actions[0] == {"type": "signal", "target": custom, "payload": {"fields": [{"key": "team", "value": "blue"}, {"key": "points", "value": "0"}]}}, "Switching channels preserves matching keys and supplies new defaults in declaration order")
 	c.undo()
-	check(is_same(before, c.selected_node()), "One undo restores all custom format values")
+	check(is_same(before, c.selected_node()), "One undo restores the original channel and complete values")
+	c.redo()
 	await f.tree_click("rule", MOUSE_BUTTON_RIGHT)
 	await f.menu_pick(f.workspace.tree_panel.context_menu, 0)
 	var timer := c.selected_id()
@@ -142,7 +130,7 @@ func _run() -> void:
 	check(group.reference_buttons().is_empty(), "Reverse references disappear immediately after an external rule edit")
 	c.undo()
 	check(group.reference_buttons().size() == 1, "Undo restores the removed reverse reference")
-	var expected_templates := {key: ["picked_up", "destroyed"], camera: ["destroyed", "enemy_enter", "enemy_exit"], detection: ["enemy_enter", "enemy_exit"], area: ["area_enter", "area_exit"], actor: ["eliminated"], door: ["destroyed", "open", "close"], notice: ["signal"], custom: ["signal"]}
+	var expected_templates := {key: ["picked_up", "destroyed"], camera: ["destroyed", "enemy_enter", "enemy_exit"], detection: ["enemy_enter", "enemy_exit"], area: ["area_enter", "area_exit"], actor: ["eliminated"], door: ["destroyed", "open", "close"], channel: ["signal"], custom: ["signal"]}
 	for source: String in expected_templates:
 		var templates := LogicPresentation.templates(c.active.document.node(source))
 		check(templates.map(func(template: Dictionary) -> String: return template.type) == expected_templates[source], "Template list matches the plan for " + c.active.document.node(source).type)
@@ -168,10 +156,10 @@ func _run() -> void:
 		await frames()
 		check(inspector.get_combined_minimum_size().x <= inspector.size.x and inspector.rules_group.size.x <= inspector.size.x, "Template and reverse-reference group fits: " + str(dimensions))
 	c.select(alert)
-	var edited_field := inspector.row_for("actions").logic_editor.row_at(0).parameter_for("payload.name").text_edit
+	var edited_field := inspector.row_for("actions").logic_editor.row_at(0).parameter_for("payload.fields").key_values.get_node("Rows").get_child(0).get_node("Value")
 	await f.type_text(edited_field, "pending value")
 	c.select(door)
-	check(c.active.document.node(alert).props.actions[0].payload.name == "pending value", "Changing selection commits a focused nested input before rebinding")
+	check(c.active.document.node(alert).props.actions[0].payload.fields[0].value == "pending value", "Changing selection commits a focused nested input before rebinding")
 	c.select(actor)
 	c.edit("Manual runtime", func(tx: SceneTransaction) -> void: tx.set_value(actor, "controller", ""))
 	await f.click(f.workspace.menu_bar.run_button)

@@ -281,7 +281,7 @@ class _Validator:
         if raw['format'] != 'sim-scene':
             _fail('UPDATE_REQUIRED', 'format', '仅支持 sim-scene；pysim 需要更新')
         if type(raw['version']) is not int or raw['version'] != EXPORT_VERSION:
-            _fail('UPDATE_REQUIRED', 'version', '仅支持 sim-scene 7；pysim 需要更新')
+            _fail('UPDATE_REQUIRED', 'version', '仅支持 sim-scene 8；pysim 需要更新')
         if type(raw['uid']) is not str or not _UID.fullmatch(raw['uid']):
             _fail('SCENE_UID', 'uid', '场景 uid 必须为小写 UUID v4')
         scene_name = _name(raw['name'], 'name')
@@ -372,6 +372,14 @@ class _Validator:
                                 payload_specs = SCHEMA['types'][by_id[target]['type']]['signal_payload']
                                 _fields(row['payload'], [s['name'] for s in payload_specs], here + '.payload')
                                 row['payload'] = {s['name']: self.property(s, row['payload'][s['name']], here + '.payload.' + s['name']) for s in sorted(payload_specs, key=lambda s: s['name'])}
+                                channel = by_id[target]['properties']
+                                for field in payload_specs:
+                                    if 'keys_from' not in field:
+                                        continue
+                                    expected, actual = channel[field['keys_from']], row['payload'][field['name']]
+                                    for index in range(max(len(expected), len(actual))):
+                                        if index >= len(actual) or index >= len(expected) or expected[index]['key'] != actual[index]['key']:
+                                            _fail('SIGNAL_FIELDS', f"{here}.payload.{field['name']}[{index}].key", f"通道「{channel['name']}」的字段缺少、多出或顺序不一致")
 
     def occupancy(self, nodes):
         occupied = {}

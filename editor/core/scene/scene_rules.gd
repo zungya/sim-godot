@@ -73,7 +73,7 @@ static func check_scene(doc: SceneDocument) -> Array[Diagnostic]:
 						if parameter.kind != &"node_ref": continue
 						var target: String = row[parameter.name]
 						if _reference(doc, node, parameter, target, path + "." + parameter.name, result) and row.has("payload") and parameter.name == "target":
-							_check_payload(doc.node(target).type, row.payload, id, path + ".payload", result)
+							_check_payload(doc.node(target), row.payload, id, path + ".payload", result)
 		if grid != null and grid.type == &"Grid":
 			var size := Vector2i(grid.props.columns, grid.props.rows)
 			for property in NodeTypes.props(node.type):
@@ -127,8 +127,8 @@ static func _with_uid(items: Array[Diagnostic], uid: String) -> Array[Diagnostic
 	for item in items: item.scene_uid = uid
 	return items
 
-static func _check_payload(type: StringName, payload: Dictionary, id: String, path: String, result: Array[Diagnostic]) -> void:
-	var fields := NodeTypes.signal_payload(type)
+static func _check_payload(channel: SceneNode, payload: Dictionary, id: String, path: String, result: Array[Diagnostic]) -> void:
+	var fields := NodeTypes.signal_payload(channel.type)
 	var names := PackedStringArray()
 	for field in fields: names.append(field.name)
 	for name in payload:
@@ -138,7 +138,12 @@ static func _check_payload(type: StringName, payload: Dictionary, id: String, pa
 			result.append(Diagnostic.create("MISSING_PROPERTY", "信号内容缺少字段：" + field.name, id, path + "." + field.name))
 			continue
 		var error := field.check_error(payload[field.name])
-		if error != null: result.append(Diagnostic.create(error.code, error.message, id, path + "." + field.name + error.path))
+		if error != null:
+			result.append(Diagnostic.create(error.code, error.message, id, path + "." + field.name + error.path))
+			continue
+		if not field.keys_from.is_empty():
+			var mismatch := SignalFields.mismatch(channel.props[field.keys_from], payload[field.name])
+			if not mismatch.is_empty(): result.append(Diagnostic.create("SIGNAL_FIELDS", "通道「%s」：%s" % [channel.props.name, mismatch.message], id, path + "." + field.name + mismatch.path))
 
 static func creation_error(doc: SceneDocument, type: StringName) -> String:
 	var limit := NodeTypes.max_count(type)

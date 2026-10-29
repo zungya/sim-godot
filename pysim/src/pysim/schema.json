@@ -1,7 +1,7 @@
 {
 	"format": "sim-schema",
-	"node_version": 8,
-	"export_version": 7,
+	"node_version": 9,
+	"export_version": 8,
 	"fixed_nodes": [
 		{
 			"id": "map",
@@ -998,46 +998,15 @@
 				}
 			]
 		},
-		"noticeCli": {
+		"signalFormatOut": {
 			"parent": "signal",
 			"properties": [
 				{
 					"name": "name",
 					"kind": "string",
-					"default": "noticeCli",
+					"default": "signalFormatOut",
 					"sim": true,
 					"label": "名称"
-				}
-			],
-			"max_count": 1,
-			"signal_payload": [
-				{
-					"name": "message",
-					"kind": "string",
-					"default": "测试信号",
-					"sim": true,
-					"label": "文字"
-				}
-			]
-		},
-		"signalCli": {
-			"parent": "signal",
-			"properties": [
-				{
-					"name": "name",
-					"kind": "string",
-					"default": "signalCli",
-					"sim": true,
-					"label": "名称"
-				}
-			],
-			"signal_payload": [
-				{
-					"name": "name",
-					"kind": "string",
-					"default": "信号",
-					"sim": true,
-					"label": "信号名"
 				},
 				{
 					"name": "fields",
@@ -1045,6 +1014,16 @@
 					"default": [],
 					"sim": true,
 					"label": "字段"
+				}
+			],
+			"signal_payload": [
+				{
+					"name": "fields",
+					"kind": "key_values",
+					"default": [],
+					"sim": true,
+					"label": "字段值",
+					"keys_from": "fields"
 				}
 			]
 		}
@@ -1060,7 +1039,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "object",
+						"label": "物品",
 						"required": true,
 						"targets": [
 							"object"
@@ -1077,7 +1056,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "target",
+						"label": "目标",
 						"required": true,
 						"targets": [
 							"object",
@@ -1096,7 +1075,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "detector",
+						"label": "检测源",
 						"required": true,
 						"targets": [
 							"camera",
@@ -1114,7 +1093,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "detector",
+						"label": "检测源",
 						"required": true,
 						"targets": [
 							"camera",
@@ -1132,7 +1111,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "area",
+						"label": "区域",
 						"required": true,
 						"targets": [
 							"area"
@@ -1149,7 +1128,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "area",
+						"label": "区域",
 						"required": true,
 						"targets": [
 							"area"
@@ -1166,7 +1145,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "character",
+						"label": "角色",
 						"targets": [
 							"character"
 						]
@@ -1182,7 +1161,7 @@
 						"kind": "int",
 						"default": 1,
 						"sim": true,
-						"label": "ticks",
+						"label": "间隔 tick",
 						"min": 1,
 						"max": 2147483647
 					}
@@ -1199,7 +1178,7 @@
 						"kind": "enum",
 						"default": "red",
 						"sim": true,
-						"label": "faction",
+						"label": "阵营",
 						"options": [
 							"red",
 							"blue"
@@ -1216,7 +1195,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "character",
+						"label": "角色",
 						"required": true,
 						"targets": [
 							"character"
@@ -1233,7 +1212,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "object",
+						"label": "物品",
 						"required": true,
 						"targets": [
 							"object"
@@ -1252,7 +1231,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "terrain",
+						"label": "地形",
 						"required": true,
 						"loaded": true,
 						"targets": [
@@ -1270,7 +1249,7 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "terrain",
+						"label": "地形",
 						"required": true,
 						"loaded": true,
 						"targets": [
@@ -1288,11 +1267,10 @@
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "target",
+						"label": "通道",
 						"required": true,
 						"targets": [
-							"noticeCli",
-							"signalCli"
+							"signalFormatOut"
 						]
 					},
 					{
@@ -1300,7 +1278,7 @@
 						"kind": "signal_payload",
 						"default": {},
 						"sim": true,
-						"label": "payload"
+						"label": "信号内容"
 					}
 				]
 			}

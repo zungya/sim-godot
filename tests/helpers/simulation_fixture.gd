@@ -30,9 +30,18 @@ static func terrain(tx: SceneTransaction, kind: String, cells: Dictionary) -> St
 	tx.set_value(id, "cells", cells)
 	return id
 
-static func notice(tx: SceneTransaction, text: String) -> Dictionary:
-	if not tx.preview().has("noticeCli"): node(tx, &"noticeCli")
-	return {"type": "signal", "target": "noticeCli", "payload": {"message": text}}
+static func signal_text(tx: SceneTransaction, text: String) -> Dictionary:
+	var channel := ""
+	var view := tx.preview()
+	for id in view.ids():
+		var item := view.node(id)
+		if item.type == &"signalFormatOut" and item.props.fields == [{"key": "text", "value": ""}]:
+			channel = id
+			break
+	if channel.is_empty():
+		channel = node(tx, &"signalFormatOut")
+		tx.set_value(channel, "fields", [{"key": "text", "value": ""}])
+	return {"type": "signal", "target": channel, "payload": {"fields": [{"key": "text", "value": text}]}}
 
 static func logic(tx: SceneTransaction, when: Array, actions: Array, conditions: Array = [], max_runs := 0) -> String:
 	var id := node(tx, &"rule")

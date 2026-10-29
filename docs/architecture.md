@@ -146,9 +146,9 @@ GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 Ma
 
 PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树上选择含 cell 属性的类型时先请求 2D，object / camera / character 单点或 jump 的 S / E 全部确定后以一个事务创建。点击任何工具按钮、切选择 / 地图、Script、编辑、撤销 / 重做、关闭项目都清除待创建。CellMoveTool 对单格对象接受任意目标格的点击或拖动，对多端点对象要求命中标记；只预览位置，松开更新单个属性，不移动帧格子；同格 S / E 依各自图标区域分别命中。对象树菜单和 Delete / Backspace 键共用 node.delete，文本焦点与模态阻断沿用 EditorActions；草稿与引用拒绝通过既有事务规则处理并显示 Output。
 
-rule 是 semantic 与 signal 之间的固定 LogicLayer，规则节点同名但编号从 rule_1 起。LogicTypes 登记可信时机 / 条件 / 动作模块，模块声明 id、category、label、PropertySpec 参数与运行钩子。PropertySpec.logic_rows 从登记表校验、规范编码；SceneRules 验证行内引用与通道 payload。schema.logic 导出同一登记结构。noticeCli 与 signalCli 的格式在 NodeTypes.signal_payload 登记，分别支持终端文字和 name / fields。检测源 detection 与 area 位于 semantic。
+rule 是 semantic 与 signal 之间的固定 LogicLayer，规则节点同名但编号从 rule_1 起。LogicTypes 登记可信时机 / 条件 / 动作模块，模块声明 id、category、label、PropertySpec 参数与运行钩子。PropertySpec.logic_rows 从登记表校验、规范编码；SceneRules 验证行内引用与通道 payload。schema.logic 导出同一登记结构。signalFormatOut 在通道实例声明 fields，NodeTypes.signal_payload 的 fields 描述通过 keys_from 指向该实例属性；SceneRules / SignalFields 验证动作 payload 的键与顺序。检测源 detection 与 area 位于 semantic。
 
-KeyValuesEditor 使用静态行模板和只读 getter 编辑物品或信号中的文本键值。规则名称 / max_runs 使用通用属性行，LogicRowsEditor / LogicRowEditor / LogicParameterEditor 按 LogicTypes 参数与通道格式声明生成三个列表；LogicPresentation 提供默认值、模板和句子摘要。NodeRulesGroup 从当前文档派生反向引用与用途，模板经 SceneOps.add_rule 创建并选中；NodeReferenceEditor 共用引用筛选、转到与通道快速新建。创建通道与修改规则在同一事务中提交，切换通道种类同时替换格式字段；失败保持文档与历史。嵌套候选仅在提交时复制，控件只保存绑定与展开等视图状态，数字连续操作合并并在结束时封口；编辑 / 撤销 / 重做实时刷新。Script 继续编辑相同数据。
+KeyValuesEditor 使用静态行模板和只读 getter 编辑物品或信号中的文本键值。规则名称 / max_runs 使用通用属性行，LogicRowsEditor / LogicRowEditor / LogicParameterEditor 按 LogicTypes 参数与通道格式声明生成三个列表；LogicPresentation 提供默认值、模板和句子摘要。NodeRulesGroup 从当前文档派生反向引用与用途，模板经 SceneOps.add_rule 创建并选中；NodeReferenceEditor 共用引用筛选、转到与通道快速新建。创建通道与修改规则在同一事务中提交；SceneOps.set_signal_fields 按表单操作的原行对应关系同步全部引用动作，改名 / 排序保留值，只改默认值不动已有动作。切换通道按同名字段保留值，新增字段取默认值；失败保持文档与历史。KeyValuesEditor 的固定字段模式用于发送行，只能修改值。嵌套候选仅在提交时复制，控件只保存绑定与展开等视图状态，数字连续操作合并并在结束时封口；编辑 / 撤销 / 重做实时刷新。Script 继续编辑相同数据。
 
 ActionListEditor 用静态行模板按 PropertySpec.ACTION_NAMES 显示固定动作顺序，不提供重排；wait 禁删，destroy / jump 不持有本地耗时。fps 的共享 attack 使用独立静态只读行，直接从 Map 读取耗时 / 伤害；Map 编辑及撤销 / 重做通知会刷新已打开的角色 Inspector，不写入 action_list。PropertySpec 在解析与事务边界规范化 action_list，行字典及数组深度冻结。PropertySpec.unique 登记同类型属性唯一性，SceneRules 在每个冲突节点报告诊断，SceneTransaction.add_node 在登记范围分配最小空闲整数；Inspector 的 Priority 下拉值通过 SceneOps.set_unique_value 同事务交换两个节点。schema 输出 unique 与 max_count；文本重复只拒绝，不自动交换。
 
@@ -160,23 +160,23 @@ MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网�
 
 EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 只在 2D、script 只在 Script，global 通用；文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
-ProjectStorage 管理 sim-project / 8 私有项目目录，节点为 sim-node / 8。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
+ProjectStorage 管理 sim-project / 9 私有项目目录，节点为 sim-node / 9。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 
-SceneExport 以 sim-scene / 7 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
+SceneExport 以 sim-scene / 8 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
 
 ## 编辑器内仿真
 
 behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 的 BehaviorTreeEditor / RouteEditor 直接绑定冻结节点，只有提交表单时复制候选并通过 PropertySpec 与事务校验；每次操作提交完整 root / route，一个撤销步骤。BehaviorTreePresentation 共享中文名称与参数摘要，默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
 
-角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 的角色新增 exists，fps 追加 health。协议为 v4，场景导出为 v7，节点 / 项目为 v8。
+角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 的角色新增 exists，fps 追加 health。协议为 v5，场景导出为 v7，节点 / 项目为 v8。
 
 [BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照，SimulationPanel 只负责中文呈现，不访问内核私有状态，也不改变协议。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
 
 [Simulation](../editor/core/sim/simulation.gd) 属于 core，只接收 SceneExport.encode 的有效导出结果，复制成独立的运行节点与角色时间线，不读取 SceneDocument、state 或 UI。每 tick 60 个整数单位精确覆盖固定的 Quota 1–5；整数时刻切全部 camera 帧并更新检测，再执行 every 规则，随后按 Priority 逐个完成动作并更新检测，最后交出同一时刻的 waiting 列表。submit 锁定意图、目标和耗时，advance_to 到决策边界停下。运行视野调用 CharacterVision.compute 的纯数值接口，占位复用 CellOccupancy.occupancy_bits / shared_bits。输入控制方式由宿主选择，默认 directInput；命令行协议托管 formatInput，directInput 在命令行 wait，behaviorTree 始终由内核自动决策。
 
-内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。时机沿规则文档顺序分派，匹配去重后检查全部条件与执行次数，再记录 rule 并依序执行动作。区域与敌方检测共用来源 / Priority 顺序；出局规则在 eliminated 之后、drop 之前。关门检查当前剩余地形格上的共享 Layer 占位者，保持当前 open 状态供观测、地图知识与画布读取。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 notice 覆盖最后动作结果。elimination 返回独立的出局时间 / by / cause / message 快照，运行页签无需扫描事件历史；reset 随内核重建。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
+内核持有 camera 帧索引、每个检测源对角色的进入状态、移除标记、打开地形与携带物品 id。时机沿规则文档顺序分派，匹配去重后检查全部条件与执行次数，再记录 rule 并依序执行动作。区域与敌方检测共用来源 / Priority 顺序；出局规则在 eliminated 之后、drop 之前。关门检查当前剩余地形格上的共享 Layer 占位者，保持当前 open 状态供观测、地图知识与画布读取。移除对象保留 id / 名称元数据，供已锁定意图的失败结果和携带列表使用；exists 判断当前是否仍在地图。各角色的事件与 last_action 分开保存，避免检测和 signal 覆盖最后动作结果。elimination 返回独立的出局时间 / by / cause / message 快照，运行页签无需扫描事件历史；reset 随内核重建。drain_logs 交出按执行顺序生成的日志，不依赖 Output。
 
-[SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和稳定代码的世界事件；初始 terrain 格子与打开标记用于计算变化，不从 UI 或日志文字推断状态。角色观测过滤 notice，仅保留自己的 action / enter / exit。中文 message 继续供编辑器使用，协议不解析中文。
+[SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和稳定代码的世界事件；初始 terrain 格子与打开标记用于计算变化，不从 UI 或日志文字推断状态。角色观测不包含 signal，仅保留自己的 action / enter / exit。中文 message 继续供编辑器使用，协议不解析中文。
 
 观测仅为 global 等级计算全图投影与地形变化；当前视野地形按较小的视野 / 地形集合求交，再按 y、x、文档顺序输出。该计算对行为树和 formatInput 共用，保持相同权限与字段顺序。内核请求阶段先生成同刻行为树的观测并决策，全部完成后才通过 submit 安排意图。
 
