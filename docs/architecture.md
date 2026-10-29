@@ -168,7 +168,7 @@ SceneExport 以 sim-scene / 8 输出，只接收正常 SceneDocument，经 sim /
 
 behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该分类。BehaviorTemplates 提供四个模板；BehaviorTreeData 仅承担树结构边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。PropertySpec 登记 behavior_tree / route；SceneRules 校验树 / 路线的网格边界与角色的必选引用。Inspector 的 BehaviorTreeEditor / RouteEditor 直接绑定冻结节点，只有提交表单时复制候选并通过 PropertySpec 与事务校验；每次操作提交完整 root / route，一个撤销步骤。BehaviorTreePresentation 共享中文名称与参数摘要，默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
 
-角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 的角色新增 exists，fps 追加 health。协议为 v5，场景导出为 v7，节点 / 项目为 v8。
+角色 observation_level 在 SimulationObservation 中投影：local / map 的瞬时数据只含 seen，map 的初始知识由 hello.scene 去除其他角色得到；global 额外投影全图其他角色、现存物品 / camera 和地形变化。seen.terrain 是当前已加载格列表，角色 / camera / 地形各有相对于观察者的 blocked。world.state 的角色新增 exists，fps 追加 health。协议为 v5，场景导出为 v8，节点 / 项目为 v9。
 
 [BehaviorRuntime](../editor/core/sim/behavior_runtime.gd) 按角色持有节点临时状态、冷却 / 巡逻持久状态、last_enemy 和记忆中的阻挡格。它只接收自己的静态属性、树、网格、获准使用的初始地形及 SimulationObservation 观测，不持有 Simulation、SceneDocument 或 UI。每角色事件游标由内核独立持有；reset 随内核重建。共用树不共用状态。BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照，SimulationPanel 只负责中文呈现，不访问内核私有状态，也不改变协议。[BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 对角色地图知识与感知占位做四向 BFS，失败时退回仅地形；flee 用反向多源 BFS 计算候选到最近敌人的距离。执行、复位与平局规则见[行为树](behavior_tree.md#执行与复位)。
 

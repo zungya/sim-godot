@@ -202,4 +202,4 @@ LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按�
 
 通道字段编辑经 SceneOps.set_signal_fields，同步所有规则动作并保留明确的原行对应关系；不能凭新旧 key 或位置猜测改名。只改默认值不动已有动作。KeyValuesEditor 用固定字段模式编辑发送值，结构按钮隐藏、key 只读。Script 未同步时返回跨节点 SIGNAL_FIELDS，EditorContext 为未编辑的引用规则同样生成精确行号。signal_gateway / signal_gateway_ui 覆盖该格式、事务与真实用户流程。Godot / pysim 当前同步导出 8、协议 5，对拍有多通道 / 空字段 / 多字段 / 中文与控制字符专用定点；torch 示例也按新格式生成。
 
-局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含八个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带与自定义信号。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
+局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含九个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带，以及对外信号的多通道、空 / 多字段与字段顺序。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

@@ -103,7 +103,7 @@ cell_px = cell_m / meters_per_pixel
 
 Map 在 name、visible 后依次登记 interaction_rule（enum none / capture / fps，默认 none）、capture_catcher（enum red / blue，默认 red）、fps_health（int 1–100，默认 4）、fps_attack_quota（int 1–100，默认 1）、fps_attack_damage（int 1–100，默认 1）。五项 sim=true，后三项所属规则 fps，capture_catcher 所属规则 capture，选择器为公共设置。完整标签与规则见[交互规则](interaction_rules.md#设置保存与导出)。
 
-PropertySpec.rule / schema 的 rule 标记专属设置，Inspector 只显示所选规则的分组；未选规则的设置仍在节点文本中保留，切回恢复。v8 磁盘缺失时补默认值并逐项报 PROPERTY_DEFAULTED，文档标记已修改；普通 Script 必须包含全部字段。运行 health 不写入节点；角色 actions 不保存 attack，只有行为树 act 可引用规则动作。
+PropertySpec.rule / schema 的 rule 标记专属设置，Inspector 只显示所选规则的分组；未选规则的设置仍在节点文本中保留，切回恢复。当前版本 v9 的磁盘节点缺失时补默认值并逐项报 PROPERTY_DEFAULTED，文档标记已修改；普通 Script 必须包含全部字段。运行 health 不写入节点；角色 actions 不保存 attack，只有行为树 act 可引用规则动作。
 
 ### 对象属性
 

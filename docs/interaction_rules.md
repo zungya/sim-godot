@@ -16,9 +16,9 @@
 | fps_attack_quota | int 1–100 | 1 | fps / attack 耗时（quota） | fps |
 | fps_attack_damage | int 1–100 | 1 | fps / attack 伤害（health） | fps |
 
-整数使用严格文本输入，小数、布尔值、缺失的 Script 属性或范围外值拒绝；失败恢复显示，模型与历史不变。节点 / 项目为 v8：当前磁盘 Map 缺少新属性时按登记默认值补齐，每项报 PROPERTY_DEFAULTED，场景视为已修改。Script 草稿必须包含全部属性。
+整数使用严格文本输入，小数、布尔值、缺失的 Script 属性或范围外值拒绝；失败恢复显示，模型与历史不变。节点 / 项目为 v9：当前磁盘 Map 缺少新属性时按登记默认值补齐，每项报 PROPERTY_DEFAULTED，场景视为已修改。Script 草稿必须包含全部属性。
 
-sim-scene 为 v7，在 grid 后、nodes 前增加 rule，字段先 type，再按上表的设置顺序去掉规则前缀：
+sim-scene 为 v8，在 grid 后、nodes 前包含 rule，字段先 type，再按上表的设置顺序去掉规则前缀：
 
 ```json
 {"type": "none"}

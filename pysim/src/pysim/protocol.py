@@ -1,4 +1,4 @@
-"""sim-protocol v3 state machine and in-process unlimited-speed host."""
+"""sim-protocol v5 state machine and in-process unlimited-speed host."""
 from copy import deepcopy
 from . import PROTOCOL_VERSION, UNITS_PER_TICK
 from . import json_text, observation
