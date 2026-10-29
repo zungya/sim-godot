@@ -87,7 +87,7 @@ func _errors() -> void:
 	check((await client.read()).code == "not_waiting", "A query pipelined after an accepted batch sees no outstanding request")
 	request = await client.read()
 	check(request.time == 60 and request.agents[1].observation.self.last_action == {"action": "left", "success": false, "reason": "blocked", "by": "character"} and request.agents[1].observation.self.facing == "left" and request.agents[1].elapsed == 60, "Same-time conflict consumes the full duration and reports blocked/by in the next observation instead of error")
-	check(request.world.events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_3") and not JSON.stringify(request.agents).contains("原文"), "World includes uncontrolled wait actions while role observations omit notice text")
+	check(request.world.events.any(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character_3") and not JSON.stringify(request.agents).contains("原文"), "World includes uncontrolled wait actions while role observations omit output signal text")
 	check(initial_events + request.world.events == SimulationObservation.world_events(server.protocol.kernel, 0), "World request cursors deliver the complete chronological event stream once")
 	client.send({"type": "observe", "characters": ["character_3"]})
 	observed = await client.read()
@@ -260,7 +260,7 @@ func _run() -> void:
 	control_messages.append_array(control_protocol.receive('{"type":"start","world_state":true}'))
 	control_protocol.receive('{"type":"actions","actions":{"character":"wait"}}')
 	control_messages.append_array(control_protocol.advance())
-	check(control_messages.back().world.events.any(func(event: Dictionary) -> bool: return event.kind == "signal" and event.fields[0].value == JsonControlFixture.text()), "Control-bearing notice reaches real protocol world events")
+	check(control_messages.back().world.events.any(func(event: Dictionary) -> bool: return event.kind == "signal" and event.fields[0].value == JsonControlFixture.text()), "Control-bearing output signal reaches real protocol world events")
 	for message in control_messages:
 		var decoded := StrictJson.parse(SimulationProtocol.encode(message))
 		check(decoded.ok and decoded.value == message, "Protocol hello / request with controls parses without splitting or invalid escapes")

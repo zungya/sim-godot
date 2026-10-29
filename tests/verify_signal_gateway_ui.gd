@@ -43,6 +43,7 @@ func _run() -> void:
 	check(c.selected_node().props == {"name": "signalFormatOut", "fields": []}, "New channel starts with its complete registered defaults")
 	await f.type_text(inspector.name_edit, "目标", true)
 	var declarations := inspector.row_for("fields").key_values_editor
+	check(declarations.get_node("Add").text == "+ 添加字段", "Registered channel declarations offer Add field")
 	for entry in [["team", "red"], ["points", "0"]]:
 		await f.click(declarations.get_node("Add"))
 		var index: int = c.selected_node().props.fields.size() - 1
@@ -50,7 +51,7 @@ func _run() -> void:
 		await f.type_text(_field(declarations, index, "value"), entry[1], true)
 	check(c.selected_node().props.fields == [{"key": "team", "value": "red"}, {"key": "points", "value": "0"}], "Real channel inputs declare ordered keys and defaults")
 	var alternate := f.add_node(&"signalFormatOut")
-	c.edit("Alternate declaration", SceneOps.set_signal_fields.bind(alternate, [{"key": "score", "value": "100"}, {"key": "note", "value": "fresh"}, {"key": "team", "value": "green"}], PackedInt32Array([-1, -1, -1])))
+	c.edit("Alternate declaration", SceneOps.set_signal_fields.bind(alternate, "fields", [{"key": "score", "value": "100"}, {"key": "note", "value": "fresh"}, {"key": "team", "value": "green"}], PackedInt32Array([-1, -1, -1])))
 	await f.tree_click("rule", MOUSE_BUTTON_RIGHT)
 	await f.menu_pick(menu, 0)
 	var rule := c.selected_id()
@@ -69,7 +70,22 @@ func _run() -> void:
 		tx.set_value(other_rule, "actions", [{"type": "signal", "target": channel, "payload": {"fields": [{"key": "team", "value": "black"}, {"key": "points", "value": "30"}]}}, {"type": "signal", "target": channel, "payload": {"fields": [{"key": "team", "value": "gold"}, {"key": "points", "value": "20"}]}}]))
 	await f.click(inspector.row_for("actions").logic_editor.row_at(0).parameter_for("target").reference.go_button)
 	check(c.selected_id() == channel and inspector.rules_group.reference_buttons().size() == 3, "Go-to and reverse references cover every referring action")
+	var custom_item := f.add_node(&"object")
+	await frames()
+	var custom := inspector.row_for("custom_properties").key_values_editor
+	check(custom.get_node("Add").text == "+ 添加属性", "Object custom properties retain Add property wording")
+	var channel_before := c.active.document.node(channel)
+	var rule_before := c.active.document.node(rule)
+	var other_before := c.active.document.node(other_rule)
+	await f.click(custom.get_node("Add"))
+	check(custom.get_node("Rows").get_child_count() == 1, "Real Add property input creates an editable row")
+	await f.type_text(_field(custom, 0, "key"), "tag", true)
+	await f.type_text(_field(custom, 0, "value"), "medkit", true)
+	check(c.active.document.node(custom_item).props.custom_properties == [{"key": "tag", "value": "medkit"}] and is_same(channel_before, c.active.document.node(channel)) and is_same(rule_before, c.active.document.node(rule)) and is_same(other_before, c.active.document.node(other_rule)) and _field(custom, 0, "key").placeholder_text == "属性名" and _field(custom, 0, "value").placeholder_text == "文本值（可以为空）", "Editing custom properties uses the ordinary transaction and preserves channel and rule identities")
+	c.select(channel)
+	await frames()
 	declarations = inspector.row_for("fields").key_values_editor
+	check(_field(declarations, 0, "key").placeholder_text == "字段名" and _field(declarations, 0, "value").placeholder_text == "默认值（可以为空）", "Declaration placeholders follow the registered field source")
 	var before := _snapshot(c.active.document)
 	await f.type_text(_field(declarations, 1, "key"), "score", true)
 	check(c.active.document.node(rule).props.actions[0].payload.fields == [{"key": "team", "value": "blue"}, {"key": "score", "value": "10"}] and c.active.document.node(other_rule).props.actions[0].payload.fields[1].value == "30" and c.active.document.node(other_rule).props.actions[1].payload.fields[1].value == "20", "Renaming a channel key preserves all three independent action values")

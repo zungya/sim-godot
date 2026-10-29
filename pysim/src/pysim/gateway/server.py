@@ -11,13 +11,13 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 from .. import SceneError, Session, load_scene
 from ..protocol import encode, error
-from .recording import Journal, json_line, replay
+from .recording import Journal, error_summary, json_line, replay
 
 
 class GatewayError(ValueError):
     def __init__(self, code, path, message):
         self.code, self.path, self.message = code, path, message
-        super().__init__(f'{code} · {path} · {message}')
+        super().__init__(error_summary(code, message, path=path))
 
 
 @dataclass(frozen=True)
@@ -58,13 +58,22 @@ class Gateway:
     async def start(self, port=5578, panel_port=8765):
         if self.source.kind == 'python': self.source.session()
         self._loop = asyncio.get_running_loop()
-        self.journal = Journal(self.record, self.memory_limit)
         try:
-            self._server = await asyncio.start_server(self._accept, '127.0.0.1', port)
+            self.journal = Journal(self.record, self.memory_limit)
+        except OSError as issue:
+            raise OSError(f'无法打开记录文件 {self.record}：{issue}') from issue
+        try:
+            try:
+                self._server = await asyncio.start_server(self._accept, '127.0.0.1', port)
+            except OSError as issue:
+                raise OSError(f'无法监听 127.0.0.1:{port}（外部端口）：{issue}') from issue
             self.port = self._server.sockets[0].getsockname()[1]
             if self.source.kind == 'godot' and self.source.port == self.port:
                 raise GatewayError('SOURCE_LOOP', 'port', 'Godot 来源端口不能与中间件外部端口相同。')
-            self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
+            try:
+                self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
+            except OSError as issue:
+                raise OSError(f'无法监听 127.0.0.1:{panel_port}（面板端口）：{issue}') from issue
             self._http.daemon_threads = True
             self._http.gateway = self
             self.panel_port = self._http.server_address[1]
@@ -121,7 +130,9 @@ class Gateway:
                     reason = '导出文件无法建立会话'
                 else:
                     reason = await self._python(id, config, session, reader, writer)
-        except (OSError, ConnectionError) as issue:
+        except ConnectionError:
+            reason = '客户端断开'
+        except OSError as issue:
             self.journal.event(id, config, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
             reason = '连接 IO 失败'
         except asyncio.CancelledError:
@@ -166,22 +177,25 @@ class Gateway:
             return 'Godot 后端不可用'
 
         async def pump(incoming, outgoing, direction):
-            try:
-                while chunk := await incoming.read(65536):
+            origin = '客户端断开' if direction == 'client' else 'Godot 后端断开'
+            destination = 'Godot 后端断开' if direction == 'client' else '客户端断开'
+            while True:
+                try:
+                    chunk = await incoming.read(65536)
+                except ConnectionError:
+                    return direction, origin, False
+                if not chunk: return direction, origin, True
+                try:
                     outgoing.write(chunk)
                     self.journal.traffic(id, config, direction, chunk)
                     await outgoing.drain()
-            except ConnectionError:
-                return False
-            return True
+                except ConnectionError:
+                    return direction, destination, False
 
         tasks = [asyncio.create_task(pump(reader, downstream, 'client')), asyncio.create_task(pump(upstream, writer, 'server'))]
         try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            if tasks[1] in done:
-                tasks[1].result()
-                return 'Godot 后端断开'
-            if tasks[0].result():
+            direction, reason, eof = await next(asyncio.as_completed(tasks))
+            if direction == 'client' and eof:
                 # Client EOF closes only its write direction; drain the backend reply.
                 try:
                     downstream.write_eof()
@@ -189,7 +203,7 @@ class Gateway:
                 except ConnectionError:
                     pass
                 await tasks[1]
-            return '客户端断开'
+            return reason
         finally:
             for task in tasks: task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -275,7 +289,7 @@ class _Handler(BaseHTTPRequestHandler):
         gateway = self.server.gateway
         try:
             origin = self.headers.get('Origin')
-            if origin and origin != f'http://127.0.0.1:{gateway.panel_port}':
+            if origin and origin not in (f'http://127.0.0.1:{gateway.panel_port}', f'http://localhost:{gateway.panel_port}'):
                 raise GatewayError('ORIGIN', 'Origin', '请求必须来自本地面板。')
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 64 * 1024 * 1024: raise GatewayError('INPUT_SIZE', 'body', '输入必须为 1 字节至 64 MiB。')
@@ -290,6 +304,7 @@ class _Handler(BaseHTTPRequestHandler):
             else:
                 self._reply(404, json_line({'message': '找不到接口。'}))
         except (GatewayError, SceneError) as issue:
-            self._reply(409 if issue.code == 'SOURCE_BUSY' else 400, json_line({'code': issue.code, 'path': issue.path, 'message': issue.message}))
+            path = issue.path or ('$' if isinstance(issue, SceneError) else '')
+            self._reply(409 if issue.code == 'SOURCE_BUSY' else 400, json_line({'code': issue.code, 'path': path, 'message': issue.message}))
         except (ValueError, UnicodeError, TimeoutError, RecursionError) as issue:
             self._reply(400, json_line({'code': 'INPUT_INVALID', 'path': 'body', 'message': str(issue)}))

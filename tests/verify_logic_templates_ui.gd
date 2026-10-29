@@ -83,7 +83,7 @@ func _run() -> void:
 	check(not c.active.document.has(channel) and is_same(before, c.selected_node()), "One undo removes both quick-created channel and action")
 	c.redo()
 	check(c.active.document.has(channel) and is_same(complete, c.selected_node()), "One redo restores channel and rule together")
-	c.edit("Declare signal field", SceneOps.set_signal_fields.bind(channel, [{"key": "team", "value": "red"}], PackedInt32Array([-1])))
+	c.edit("Declare signal field", SceneOps.set_signal_fields.bind(channel, "fields", [{"key": "team", "value": "red"}], PackedInt32Array([-1])))
 	var fields := actions.row_at(0).parameter_for("payload.fields").key_values
 	await f.type_text(fields.get_node("Rows").get_child(0).get_node("Value"), "blue", true)
 	reference = actions.row_at(0).parameter_for("target").reference
@@ -97,7 +97,7 @@ func _run() -> void:
 	c.undo()
 	check(not c.active.document.has(added) and is_same(before, c.selected_node()), "One undo restores both channel reference and all authored values")
 	var custom := f.add_node(&"signalFormatOut")
-	c.edit("Second channel declaration", SceneOps.set_signal_fields.bind(custom, [{"key": "team", "value": "green"}, {"key": "points", "value": "0"}], PackedInt32Array([-1, -1])))
+	c.edit("Second channel declaration", SceneOps.set_signal_fields.bind(custom, "fields", [{"key": "team", "value": "green"}, {"key": "points", "value": "0"}], PackedInt32Array([-1, -1])))
 	c.select(alert)
 	actions = inspector.row_for("actions").logic_editor
 	reference = actions.row_at(0).parameter_for("target").reference

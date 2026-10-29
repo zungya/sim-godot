@@ -32,7 +32,11 @@ static func create(entry: LogicType, doc: SceneDocument, overrides := {}) -> Dic
 			var targets := NodeReferenceEditor.targets(doc, parameter)
 			if targets.is_empty(): return {}
 			value = targets[0]
-		elif parameter.kind == &"signal_payload": value = SignalFields.payload(doc.node(result.target).props.fields)
+		elif parameter.kind == &"signal_payload":
+			value = {}
+			var channel := doc.node(result.target)
+			for field in NodeTypes.signal_payload(channel.type):
+				value.merge(SignalFields.payload(field.name, channel.props[field.keys_from]))
 		result[parameter.name] = parameter.canonical(value)
 	return result
 

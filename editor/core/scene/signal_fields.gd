@@ -10,15 +10,15 @@ static func mismatch(declarations: Array, values: Array) -> Dictionary:
 			return {"path": path, "message": "此处应为字段「%s」，实际为「%s」（字段名或顺序不一致）。" % [declarations[index].key, values[index].key]}
 	return {}
 
-static func payload(declarations: Array, previous: Array = []) -> Dictionary:
+static func payload(name: String, declarations: Array, previous: Array = []) -> Dictionary:
 	var values := {}
 	for field in previous: values[field.key] = field.value
 	var fields: Array = []
 	for field in declarations: fields.append({"key": field.key, "value": values[field.key] if values.has(field.key) else field.value})
-	return {"fields": fields}
+	return {name: fields}
 
-static func synchronize(declarations: Array, previous: Array, origins: PackedInt32Array) -> Dictionary:
+static func synchronize(name: String, declarations: Array, previous: Array, origins: PackedInt32Array) -> Dictionary:
 	var fields: Array = []
 	for index in declarations.size():
 		fields.append({"key": declarations[index].key, "value": previous[origins[index]].value if origins[index] >= 0 else declarations[index].value})
-	return {"fields": fields}
+	return {name: fields}

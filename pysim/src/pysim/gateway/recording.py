@@ -18,6 +18,10 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec='microseconds')
 
 
+def error_summary(code, message, *, file='', path=''):
+    return ' · '.join(part for part in (code, file, path, message) if part)
+
+
 def parse_message(raw):
     """Inspect JSON only; protocol acceptance remains entirely with the backend."""
     try:
@@ -45,7 +49,7 @@ class Projection:
         if row['kind'] == 'connected':
             context['prefix'].append(row)
         elif row['kind'] in ('scene_error', 'backend_unavailable', 'record_error', 'io_error'):
-            view.update(level='error', summary=f"{row['code']} · {row.get('file', '')} · {row.get('path', '')} · {row['message']}")
+            view.update(level='error', summary=error_summary(row['code'], row['message'], file=row.get('file', ''), path=row.get('path', '')))
         elif row['kind'] == 'disconnected':
             context['state_rows']['status'] = row
             context['active'] = False

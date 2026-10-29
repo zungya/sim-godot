@@ -110,7 +110,7 @@ func _build_rows() -> void:
 
 func _connect_row(row: InspectorPropertyRow) -> void:
 	row.key_values_changed.connect(func(value: Array, origins: PackedInt32Array) -> void:
-		if _node.type == &"signalFormatOut" and row.spec.name == "fields": _context.edit("修改通道字段", SceneOps.set_signal_fields.bind(_node.id, value, origins))
+		if NodeTypes.signal_declaration(_node.type, row.spec.name) != null: _context.edit("修改通道字段", SceneOps.set_signal_fields.bind(_node.id, row.spec.name, value, origins))
 		else: _edit(row.spec.name, value, false))
 	row.value_changed.connect(func(value: Variant, continuous: bool) -> void: _edit(row.spec.name, value, continuous))
 	row.editing_finished.connect(_seal)

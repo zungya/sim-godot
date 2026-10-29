@@ -51,6 +51,12 @@ static func signal_types() -> PackedStringArray:
 static func signal_payload(type: StringName) -> Array[PropertySpec]:
 	return ITEM_TYPES[type].signal_payload
 
+static func signal_declaration(type: StringName, property: String) -> PropertySpec:
+	if type not in signal_types(): return null
+	for field in signal_payload(type):
+		if not field.keys_from.is_empty() and field.keys_from == property: return field
+	return null
+
 static func item_types_for(parent_id: String) -> PackedStringArray:
 	var result := PackedStringArray()
 	for type in ITEM_TYPES:

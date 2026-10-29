@@ -198,9 +198,11 @@ StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准�
 
 Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL 写入。慢浏览器、慢解析或记录写盘不让 TCP 等待。发布游标与记录同一锁内更新，写盘未完成时不发布空游标；时间线裁剪后另保留当前展示所需的真实源记录，下载回放仍还原相同观测、动作与事件。格式、内存窗口与 64 MiB 导入限制见 [记录文件](python_sim.md#记录文件)。
 
-局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
+局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_polish.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
 
-本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，两个新 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
+本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，网关 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
+
+连接关闭原因按实际读 / 写失败端归因，不能将向客户端写失败记成上游断开；两种来源的客户端 RST 统一为客户端断开，普通 OSError 仍报 CONNECTION_IO。Godot 转发保留客户端半关闭后排空回复的行为。test_gateway_polish 覆盖错误摘要、两种本地 Origin、来源切换拒绝、SOURCE_LOOP、只有版本错误的完整记录、事件 / 回复快照所有权及发送中 RST；不添加立即转发的计时断言。
 
 ## 规则与信号开发
 
@@ -210,6 +212,6 @@ Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL �
 
 LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按参数声明生成 LogicParameterEditor，发送字段来自 NodeTypes.signal_payload 的 keys_from 所指通道实例声明。控件通过只读 getter 读取当前冻结节点，提交时才复制候选；通道切换时同一事务按键名保留值并按新声明补默认值 / 排序。数字长按加减按节点 / 列表 / 行参数合并，松开、失焦或解绑封口；文本提交严格解码，拒绝由 Inspector 重新绑定恢复。展开状态只保存在控件，不进入模型。NodeReferenceEditor 共用类型 / loaded 筛选与「转到」，信号目标额外按通道登记提供快速新建并检查 creation_error；没有通道时先选 / 建通道再提交整行，不向文档写入无效中间态。NodeRulesGroup 从当前规则遍历反向引用和用途，并从登记生成实体模板，模板创建经 SceneOps.add_rule 的一个事务完成。编辑、撤销 / 重做、文档与选择变更按上下文信号刷新，运行时只保留浏览与跳转。
 
-通道字段编辑经 SceneOps.set_signal_fields，同步所有规则动作并保留明确的原行对应关系；不能凭新旧 key 或位置猜测改名。只改默认值不动已有动作。KeyValuesEditor 用固定字段模式编辑发送值，结构按钮隐藏、key 只读。Script 未同步时返回跨节点 SIGNAL_FIELDS，EditorContext 为未编辑的引用规则同样生成精确行号。signal_gateway / signal_gateway_ui 覆盖该格式、事务与真实用户流程。Godot / pysim 当前同步导出 8、协议 5，对拍有多通道 / 空字段 / 多字段 / 中文与控制字符专用定点；torch 示例也按新格式生成。
+NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明。Inspector 的同步入口、KeyValuesEditor 的字段名 / 默认值占位与「+ 添加字段」均复用它；物品自定义属性保留「+ 添加属性」与普通事务。SceneOps.set_signal_fields 接收声明属性名，并从同一登记取得声明 / payload 字段名；目标切换与默认 payload 同样使用登记。通道字段编辑同步所有规则动作并保留明确的原行对应关系；不能凭新旧 key 或位置猜测改名。只改默认值不动已有动作。KeyValuesEditor 用固定字段模式编辑发送值，结构按钮隐藏、key 只读。Script 未同步时返回跨节点 SIGNAL_FIELDS，EditorContext 为未编辑的引用规则同样生成精确行号。signal_gateway / signal_gateway_ui 覆盖该格式、事务与真实用户流程。Godot / pysim 当前同步导出 8、协议 5，对拍有多通道 / 空字段 / 多字段 / 中文与控制字符专用定点；torch 示例也按新格式生成。
 
 局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含九个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带，以及对外信号的多通道、空 / 多字段与字段顺序。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。

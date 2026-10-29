@@ -64,9 +64,9 @@ class Host:
             time.sleep(0.01)
         self.gateway.journal.flush()
 
-    def http(self, path='/api/state', value=None, content_type='application/json'):
+    def http(self, path='/api/state', value=None, content_type='application/json', headers=None):
         raw = (json.dumps(value) if content_type == 'application/json' else value).encode() if value is not None else None
-        request = Request(f'http://127.0.0.1:{self.gateway.panel_port}{path}', raw, {'Content-Type': content_type})
+        request = Request(f'http://127.0.0.1:{self.gateway.panel_port}{path}', raw, {'Content-Type': content_type, **(headers or {})})
         try:
             with urlopen(request, timeout=10) as response: return response.status, response.read()
         except HTTPError as issue:
@@ -183,6 +183,7 @@ def test_relay_arbitrary_bytes_both_directions_and_partial_record(hosts, tmp_pat
             assert b''.join(b64decode(row['raw_b64']) for row in rows if row['kind'] == 'line' and row['direction'] == direction) == expected
             assert any(row['partial'] for row in rows if row['kind'] == 'line' and row['direction'] == direction)
         assert any(row['view']['level'] == 'warning' and '意外断开' in row['view']['summary'] for row in host.gateway.journal.snapshot()['records'])
+        assert host.gateway.journal.snapshot()['records'][-1]['message'] == 'Godot 后端断开'
     finally:
         server.close(); host.call(server.wait_closed())
 
@@ -483,3 +484,5 @@ def test_cli_occupied_port(blocked):
         arguments = {'listen': free_port(), 'panel': free_port()}; arguments[blocked] = listener.getsockname()[1]
         result = subprocess.run([sys.executable, '-m', 'pysim.gateway', '--listen', str(arguments['listen']), '--panel', str(arguments['panel'])], capture_output=True, timeout=10)
         assert result.returncode != 0 and result.stderr and not result.stdout
+        role = '外部端口' if blocked == 'listen' else '面板端口'
+        assert result.stderr.decode().startswith(f'无法监听 127.0.0.1:{arguments[blocked]}（{role}）：')

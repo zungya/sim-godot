@@ -31,7 +31,7 @@ func _run() -> void:
 	f.add_node(&"detection")
 	f.add_node(&"area")
 	var channel := f.add_node(&"signalFormatOut")
-	c.edit("Declared fields", SceneOps.set_signal_fields.bind(channel, [{"key": "team", "value": "red"}, {"key": "score", "value": "0"}], PackedInt32Array([-1, -1])))
+	c.edit("Declared fields", SceneOps.set_signal_fields.bind(channel, "fields", [{"key": "team", "value": "red"}, {"key": "score", "value": "0"}], PackedInt32Array([-1, -1])))
 	var rule := f.add_node(&"rule")
 	var when := inspector.row_for("when").logic_editor
 	var conditions := inspector.row_for("conditions").logic_editor
