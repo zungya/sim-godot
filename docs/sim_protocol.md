@@ -37,6 +37,21 @@ hello / start / request / actions / observe 使用下方相同字段与错误代
 
 以下回合表和完整交换示例以命令行宿主为准；编辑器结束与断线行为按本节执行。Python 示例默认演示同一连接内 end / reset，适用于命令行；`python3 tools/sim_client_example.py --editor --port 5577 --steps 10` 只执行一回合，end 后等待编辑器断开。有 directInput 时需同时在界面提交本地动作。
 
+### 经中间件连接
+
+外部程序可统一连接 `127.0.0.1:5578`；[中间件与监控面板](python_sim.md#中间件与监控面板)可选择 Godot 或 Python 来源：
+
+```sh
+uv run --project pysim python -m pysim.gateway --godot 5577
+# 或以导出文件承载 Python 会话
+uv run --project pysim python -m pysim.gateway --scene /absolute/scene.simscene.json
+python3 tools/sim_client_example.py --port 5578 --steps 10
+```
+
+Godot 来源先启动命令行运行器或编辑器宿主；转发字节原样，busy、暂停、结束与重连语义均由 Godot 决定，连接断开或后端不可用时不添加协议消息。Python 来源每个连接重新读取导出并建立全新的命令行式 Session；busy、LF / CRLF、分片、同次读取的多行先 receive 再 advance，以及 close 后发完再断开，与真实命令行运行器逐字节对拍。中间件常驻，Python 的下一连接得到新会话；Godot 来源仍需按宿主生命周期重新运行。编辑器示例经中间件同样加 `--editor`。
+
+面板默认在 `http://127.0.0.1:8765/`，只读消息、观测、世界事件与信号；空闲时可切换下次连接的来源。`--listen`、`--panel`、`--record` 与离线 JSONL 浏览见上述文档。节点 / 项目 / 导出 / 协议版本仍为 9 / 9 / 8 / 5。
+
 ## 时间、顺序与事件游标
 
 所有 time、elapsed 都是整数单位，每 tick **60** 份。time 从本回合开始计，顶层 request.time 与每个 observation.time 相同。Quota 固定 1–5；角色在自己的决策时刻经过的机会数为 `time × quota ÷ 60`，总是整数。elapsed 是该角色距上一条请求经过的时间，首次为 0。

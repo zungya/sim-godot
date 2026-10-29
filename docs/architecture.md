@@ -201,3 +201,5 @@ InteractionRule 固定钩子包括 setup、actions、complete_action、after_act
 可选 rl.encoding 只用角色允许的自身属性、初始地图与 observation 构造固定张量；rl.environment 管理独立 Session 的固定 Priority 槽位、掩码、精确时限与 reset。世界事件 / 状态提供给外部奖励或 critic，策略编码器不读取 world。CPU 处理仿真，张量和网络可放 CPU / MPS / CUDA；核心不导入 torch。
 
 Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出，Python 测试启动 run_sim.gd 比较全部服务端消息字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。
+
+`pysim.gateway` 在内核之外提供统一 TCP 与本地监控：server 转发 Godot 原始字节，或按 Session 的 receive / advance 边界承载 Python 连接；每次连接重读文件。recording 用独立线程保存精确行字节和连接事件，生成实时 / 离线共用的只读展示投影。HTTP 线程服务静态页面、事件流、记录与空闲来源切换，不参与仿真推进；页面不解析协议业务或发送仿真命令。格式和生命周期见 [中间件](python_sim.md#中间件与监控面板)。

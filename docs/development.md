@@ -192,6 +192,16 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。
 
+## 中间件开发与验证
+
+`pysim.gateway.server` 用 asyncio 承载两种 TCP 来源；Godot 为纯字节转发，Python 复用 Session.receive_line / advance 的宿主边界。场景文件由 load_scene / Session 在 IO 与文本边界校验。HTTP 面板在独立线程，只提供展示、空闲来源切换、记录下载与离线解析接口；没有仿真消息发送接口。静态 HTML / CSS / JS 随包发布，解析、摘要、id 名称和信号列在 recording.Projection 生成。
+
+Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL 写入。慢浏览器、慢解析或记录写盘不让 TCP 等待。发布游标与记录同一锁内更新，写盘未完成时不发布空游标；时间线裁剪后另保留当前展示所需的真实源记录，下载回放仍还原相同观测、动作与事件。格式、内存窗口与 64 MiB 导入限制见 [记录文件](python_sim.md#记录文件)。
+
+局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
+
+本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，两个新 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
+
 ## 规则与信号开发
 
 新增时机 / 条件 / 动作在 editor/core/logic/types/ 添加可信 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 对应钩子，再登记到 LogicTypes.MODULES。需要从实体快速创建时声明 template_label，模板来源从 when / actions 的引用参数 targets 推导；枚举的中文选项写在参数 option_labels。引用参数声明 targets、required，开关门目标再声明 loaded；信号 payload 的字段由目标类型登记。PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支。

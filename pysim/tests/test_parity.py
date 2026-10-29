@@ -200,7 +200,7 @@ def test_cli_parity(godot, generated, index, logic_coverage):
         peer.close()
 
 
-def _phase_two_choices(request, rng, scenario):
+def phase_two_choices(request, rng, scenario):
     time = request['time']
     fixed = {
         'mutual_fps': {'character': 'attack', 'character_2': 'attack'},
@@ -260,7 +260,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
                     dead = [id for id in peer.session.kernel.actors if not peer.session.kernel.exists(id)]
                     if dead:
                         assert peer.send({'type': 'observe', 'characters': dead[:1]})[0]['code'] == 'eliminated'
-                choices = _phase_two_choices(request, rng, case['scenario'])
+                choices = phase_two_choices(request, rng, case['scenario'])
                 if step == 5:
                     reply = peer.batch([encode({'type': 'actions', 'actions': choices}), encode({'type': 'observe', 'characters': []})])
                     assert reply[0]['code'] == 'not_waiting'
@@ -280,7 +280,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         peer.send({'type': 'close'})
         messages = [json.loads(row['server_godot']) for row in peer.records if 'server_godot' in row]
         events = [event for message in messages if 'world' in message for event in message['world']['events']]
-        _check_phase_two_fixed(case['scenario'], messages, events)
+        check_phase_two_fixed(case['scenario'], messages, events)
         scene = peer.session.hello()['scene']
         actors = [n['properties'] for n in scene['nodes'] if n['type'] == 'character']
         trees = {n['id']: n['properties']['root'] for n in scene['nodes'] if n['type'] == 'behaviorTree'}
@@ -318,7 +318,7 @@ def _tree_kinds(root):
         yield from _tree_kinds(child)
 
 
-def _check_phase_two_fixed(scenario, messages, events):
+def check_phase_two_fixed(scenario, messages, events):
     first = [e for e in events if e['time'] <= 60]
     eliminated = [e for e in first if e['kind'] == 'eliminated']
     if scenario == 'runner_into_catchers':

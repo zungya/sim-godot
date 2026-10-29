@@ -99,7 +99,7 @@ def test_optional_elimination_and_loaded_reference(scene):
     reject(scene, 'NODE_REFERENCE', 'nodes[1].properties.actions[0].terrain')
 
 
-def _assert_trace(scenario, messages):
+def assert_trace(scenario, messages):
     events = [e for m in messages for e in m.get('world', {}).get('events', [])]
     of = lambda kind: [e for e in events if e['kind'] == kind]
     for event in events:
@@ -167,7 +167,7 @@ def test_logic_cli_parity(godot, generated, scenario, logic_coverage):
                 choices = {a['character']: forced.get(a['character'], 'wait') for a in request['agents']}
                 request = peer.send({'type': 'actions', 'actions': choices})[0]
                 messages.append(request)
-            _assert_trace(scenario, messages)
+            assert_trace(scenario, messages)
             all_messages.extend(messages)
             if episode == 0:
                 reset = peer.send({'type': 'reset'})[0]

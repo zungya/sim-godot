@@ -109,6 +109,16 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 运行器就绪后打印一行 JSON；连接后先接收 hello，再发送 start。命令行的 end 结束当前回合并保留连接，reset 从初始场景开始新回合，close 或断开连接退出运行器。Python 示例只用标准库，默认演示随机可用动作、结束与重置；加 `--editor` 只运行一回合，后续回合需重新点「运行」并连接。命令行中的 directInput 原地等待并向 stderr 提示；behaviorTree 由内核自动执行，动作进入世界事件。
 
+外部程序也可统一连接中间件的 `127.0.0.1:5578`，在 `http://127.0.0.1:8765/` 查看双向消息、角色观测 / 回复动作、世界事件和按通道分表的信号，并保存 / 打开 JSONL 记录。来源可选已运行的 Godot 或直接读取导出的 Python，会话空闲时可在面板切换：
+
+```sh
+uv run --project pysim python -m pysim.gateway --godot 5577
+# 或：uv run --project pysim python -m pysim.gateway --scene /absolute/scene.simscene.json
+python3 tools/sim_client_example.py --port 5578 --steps 10
+```
+
+Godot 来源需先启动宿主；连接编辑器时示例加 `--editor`。Python 来源每次连接重读导出，中间件可持续使用。面板不发送仿真消息，来源切换不改变当前会话。端口、启动就绪信息、持续记录与生命周期见 [中间件与监控面板](docs/python_sim.md#中间件与监控面板)。
+
 ## 物品、区域、camera、detection、jump 与删除对象
 
 在 staticEntity 的右键菜单选择 object，点击单元格后建立物品，一个撤销步骤。选中后工具栏提供选择和移动，操作方式与 camera 相同。物品显示金色图标，使用自己的颜色和不透明度；没有 IndependentOccupy，可以与墙、camera 或其他物品同格。Inspector 含 Visibility、Collision、destory、pickup、property；canBePicked 默认勾选。

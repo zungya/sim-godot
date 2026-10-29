@@ -24,7 +24,9 @@ character 的属性、阵营、Action 栏、唯一 Priority 交换、数量上�
 
 行为树阶段 1–3 已实现固定 behavior 分类、共享 behaviorTree、角色路线与观测属性、严格格式校验、四个模板、协议 v5，以及确定性评估、寻路和记忆。behaviorTree 在所有宿主由内核自动执行；Inspector 支持中文树形编辑、四种模板与路线点列表，画布支持路线添加 / 拖动和编号连线，运行页签查看节点路径与记忆；Script 可编辑完整数据，详见[行为树格式](behavior_tree.md)。交互规则阶段 1–2 已实现地图规则登记、追逃抓捕、fps 攻击 / health、出局 / 掉落、协议 v5 与自动结束，见[交互规则](interaction_rules.md)。角色 Action 栏同步显示共享只读 attack，运行页签可查看所选 / 待输入角色的 health 和出局原因；捕获和攻击不再列为未实现内核。
 
-Python 原生仿真阶段 1–3 已提供 uv 工程、严格导出加载、完整内核、行为树、none / capture / fps 规则与协议接口，默认验证含 120 份随机场景与 26 份定点场景的真实 Godot 对拍；可选 PyTorch 张量 / 批量环境、奖励回调与示例训练已实现，附 CPU / MPS 验证和性能记录，见 [Python 仿真](python_sim.md)。影响导出或仿真的功能必须在同一任务同步 pysim。
+Python 原生仿真阶段 1–3 已提供 uv 工程、严格导出加载、完整内核、行为树、none / capture / fps 规则与协议接口，默认验证含 120 份随机场景与 35 份定点场景的真实 Godot 对拍；可选 PyTorch 张量 / 批量环境、奖励回调与示例训练已实现，附 CPU / MPS 验证和性能记录，见 [Python 仿真](python_sim.md)。影响导出或仿真的功能必须在同一任务同步 pysim。
+
+signal-gateway 阶段 1–2 已实现对外通道固定字段、Godot / Python 可选来源中间件与本地只读监控面板，支持双向原始记录、离线浏览和空闲切换来源；外部客户端统一连 5578。默认另有两种来源各 20 个随机 + 35 个定点的真实 Godot TCP 对拍，见 [中间件](python_sim.md#中间件与监控面板)。
 
 ## 文件工作流
 

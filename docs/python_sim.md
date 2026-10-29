@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [场景格式](scene_format.md#外部读取与校验) · [协议 v5](sim_protocol.md) · [开发与验证](development.md)
 
-pysim 在 Python 进程内读取编辑器导出的 sim-scene 8 文件，使用与 Godot 命令行相同的 sim-protocol 5 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Godot 仅用于开发时的自动对拍。节点 / 项目版本为 9；每 tick 60 整数单位。
+pysim 在 Python 进程内读取编辑器导出的 sim-scene 8 文件，使用与 Godot 命令行相同的 sim-protocol 5 消息。核心仅依赖 Python 标准库，不启动 Godot、不写项目、不计算奖励。Python 内核不依赖 Godot；中间件也可转发到已启动的 Godot 宿主。节点 / 项目版本为 9；每 tick 60 整数单位。
 
 当前完成阶段 1–3：严格加载校验、完整调度与标准动作、占位、视野、检测、事件、定时规则、开门、拾取、摧毁、jump、行为树、none / capture / fps 规则、观测与消息接口。directInput 在 Python 中原地 wait，formatInput 由调用方决策，behaviorTree 自动行动；至少要有一个 formatInput 才能建立会话。可选 pysim.rl 提供张量编码、批量环境、奖励回调和训练示例；核心仍只依赖标准库。
 
@@ -24,7 +24,45 @@ check 校验并概括场景，不建立会话。run 按 seed 随机选择每个�
 godot --headless --no-header --path /absolute/sim-front -s res://tools/export_scene.gd -- /absolute/project scene-uid /absolute/scene.simscene.json
 ```
 
-其他 Python 工程可使用 `uv add --editable /absolute/sim-front/pysim`。pysim 只读取导出文件，不读取编辑器项目目录，也不提供 Python TCP 服务端。
+其他 Python 工程可使用 `uv add --editable /absolute/sim-front/pysim`。pysim 只读取导出文件，不读取编辑器项目目录；进程内接口与下节 TCP 中间件共用 Session。
+
+## 中间件与监控面板
+
+`pysim.gateway` 为外部程序提供统一的 TCP 入口，并在本地网页显示双向消息。两种来源使用同一 sim-protocol 5，外部程序只需改连接端口。仅依赖 Python 标准库，页面资源随 Python 包发布。
+
+```sh
+# Godot 来源：先在编辑器点「运行」，或另行启动 run_sim.gd
+uv run --project pysim python -m pysim.gateway --godot 5577
+# Python 来源：从 Mod+E 得到的导出建立新会话，无需启动 Godot
+uv run --project pysim python -m pysim.gateway --scene /absolute/scene.simscene.json
+# 两种启动方式都可加这些参数
+# --listen 5578 --panel 8765 --record /absolute/session.jsonl
+python3 tools/sim_client_example.py --port 5578 --steps 10
+```
+
+不指定来源时默认 Godot 5577。外部 TCP 默认监听 `127.0.0.1:5578`，监控面板默认 `http://127.0.0.1:8765/`，端口参数为 1–65535；所有监听均固定在 127.0.0.1。启动成功 stdout 只打印一行 JSON，含 type=ready、host、port、panel 与 source；参数、端口占用、初始 Python 文件或受控角色错误向 stderr 说明原因并非零退出。中间件不启动、重启或管理 Godot。Godot 来源端口不能指向中间件自身的外部端口。
+
+没有外部连接时，可在面板选择 Godot 端口或 Python 导出文件并点「应用来源」，下一连接生效；有连接时控件禁用，接口同时返回 SOURCE_BUSY。Python 来源在启动 / 切换时校验文件，并在每次外部连接时重新读取，因此重新导出无需重启。文件后来损坏、不存在或不含 formatInput 时，该连接直接关闭，面板保留稳定代码、文件、JSON 路径（根为 $）与原因；有效文件恢复后可重新连接。只读面板可以切换来源、保存和打开记录，不提供 actions / start / reset 等仿真控制入口。
+
+Godot 来源立即原样转发两端的字节，不修改、注入、重新编码或校验协议。后端不可达时直接关闭外部连接，显示 BACKEND_UNAVAILABLE，不伪造协议回复；任一端断开就关闭另一端。Godot 命令行运行器结束连接后退出，需另行重新启动；编辑器宿主需再次点「运行」，暂停、每秒 4 tick 和编辑器结束行为全部照常转发。Python 来源常驻，每连接建立新 Session，directInput 原地 wait；第二连接收到与 Godot 相同的 busy 后关闭。按 LF 缓存分片，一次读取内先把全部完整行交给 receive_line，再统一 advance；close 的全部回复发完才断开。UTF-8、JSON 与协议判定仍由现有后端负责。
+
+面板提供消息时间线（方向、类型、摘要、完整 JSON）、方向 / 类型筛选、搜索与自动滚动开关；角色最新观测与回复动作；世界事件；按通道分表的对外信号。通道名与列顺序取自 hello.scene 的实例声明，空字段通道同样显示，角色 / 规则等名称由 Python 映射稳定 id。error、busy、无法解析的行、后端不可用与意外断开高亮。场景、协议版本、回合和精确 tick 在顶部显示；会话选择可查看先前连接。浏览器只渲染 Python 的展示结果。打开离线文件后停用来源设置，实时转发继续进行；「返回实时」恢复实时记录。回放用于离线浏览，不向后端重新发送消息。
+
+### 记录文件
+
+内存时间线保留最近 2,000 条记录，展示还保留各会话的最新观测、最近 200 条回复动作、500 个世界事件及每通道 200 个信号。失去时间线记录的已关闭会话会被释放，活动会话保留。「保存当前记录」下载这些当前内容：除最近时间线外，还包含还原当前展示所需的真实 hello / 观测 / 动作 / 事件原始记录，不合成协议消息。`--record` 在后台持续追加完整 JSONL 并逐条 flush，已有文件不覆盖；面板是否打开、处理速度或断线均不阻塞转发。记录 IO 失败以 RECORD_IO 显示并写 stderr，仿真转发继续。
+
+每行 format 为 `sim-gateway-record`，version=1，UTF-8 JSON；浏览器打开文件的上限为 64 MiB，记录错误显示行号与原因，编码或大小错误显示对应原因，保留当前视图。共用字段：
+
+| 字段 | 含义 |
+| --- | --- |
+| seq | 本次中间件进程内递增序号；追加启动后可重新从 1 开始 |
+| timestamp | 捕获时的 UTC ISO 8601 时间，微秒精度 |
+| connection | 本次启动随机前缀 + 连接序号，跨启动不混淆；全局就绪 / 来源事件为空 |
+| source | 捕获时的来源快照：kind、port、scene；Python 使用 scene，Godot 使用 port |
+| kind | line 或连接事件：ready、source_changed、connected、disconnected、busy、backend_unavailable、scene_error、io_error、record_error |
+
+line 另外包含 direction（client 为外部→后端，server 为后端→外部）、raw_b64 和 partial。raw_b64 是精确原始字节的标准 Base64，包含原始 LF / CRLF；无效 UTF-8 也无损保存。断开时剩余的非整行以 partial=true 保留，其余为 false。连接事件包含 message；错误事件还给出 code、path，并按适用情况给出 file。文件不保存派生界面数据，打开时由同一 Python 投影重新解析、映射名称与构造信号表。
 
 ## 进程内消息接口
 
@@ -286,6 +324,7 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 | rules | NoneRule、CaptureRule、FpsRule 的共享动作与结算钩子 |
 | observation | SimulationObservation 的角色与世界投影 |
 | protocol | SimulationProtocol 与命令行宿主的 receive / advance 生命周期 |
+| gateway.server、gateway.recording | Godot 字节转发 / Python TCP 宿主、本地只读监控、原始记录与离线投影 |
 | __main__ | check / run 入口，run 策略对应 sim_client_example.py |
 | rl.encoding、rl.environment | 角色权限内张量、动作掩码与独立 Session 批量调用；奖励由外部回调计算 |
 
