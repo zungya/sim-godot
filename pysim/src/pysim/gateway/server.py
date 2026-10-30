@@ -9,15 +9,33 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
+import zlib
 from .. import SceneError, Session, load_scene
 from ..protocol import encode, error
-from .recording import Journal, error_summary, json_line, replay
+from .recording import Journal, StreamUpdates, error_summary, json_line, replay
 
 
 class GatewayError(ValueError):
     def __init__(self, code, path, message):
         self.code, self.path, self.message = code, path, message
         super().__init__(error_summary(code, message, path=path))
+
+
+def event_chunks(snapshot):
+    """Encode records separately so one large frame does not monopolize the GIL."""
+    def encoded(value):
+        return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf-8', errors='backslashreplace')
+    yield f'id: {snapshot["cursor"]}\ndata: {{'.encode()
+    for index, (key, value) in enumerate(snapshot.items()):
+        yield (b',' if index else b'') + encoded(key) + b':'
+        if key == 'records':
+            yield b'['
+            for number, row in enumerate(value):
+                yield (b',' if number else b'') + encoded(row)
+            yield b']'
+        else:
+            yield encoded(value)
+    yield b'}\n\n'
 
 
 @dataclass(frozen=True)
@@ -268,15 +286,37 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
                 self.send_header('Cache-Control', 'no-store')
                 self.send_header('Connection', 'close')
+                compressed = 'gzip' in [item.strip() for item in self.headers.get('Accept-Encoding', '').split(',')]
+                compressor = zlib.compressobj(1, wbits=31) if compressed else None
+                if compressed: self.send_header('Content-Encoding', 'gzip')
                 self.end_headers()
+                journal = gateway.journal
+                updates, initial, status = StreamUpdates(), True, None
                 while not gateway._stopping.is_set():
-                    gateway.journal.wait(after)
+                    if not initial: journal.wait(after)
                     if gateway._stopping.is_set(): break
-                    time.sleep(0.1)
-                    snapshot = {**gateway.journal.snapshot(after), 'status': gateway.status()}
+                    if not initial: time.sleep(1)
+                    if gateway._stopping.is_set(): break
+                    snapshot = updates.apply(journal.changes(after, all_connections=initial))
+                    current_status = gateway.status()
+                    if initial or current_status != status: snapshot['status'] = current_status
+                    status = current_status
+                    initial = False
                     after = snapshot['cursor']
-                    self.wfile.write(f'id: {after}\ndata: {json_line(snapshot).rstrip()}\n\n'.encode('utf-8'))
+                    if snapshot['records'] or snapshot['connections'] or snapshot['removed'] or snapshot['reset'] or 'status' in snapshot:
+                        chunks = event_chunks(snapshot)
+                    else:
+                        chunks = (b': keepalive\n\n',)
+                    pending = bytearray()
+                    for body in chunks:
+                        pending.extend(body)
+                        if len(pending) >= 65536:
+                            self.wfile.write(compressor.compress(pending) if compressor else pending)
+                            pending.clear()
+                    if pending: self.wfile.write(compressor.compress(pending) if compressor else pending)
+                    if compressor: self.wfile.write(compressor.flush(zlib.Z_SYNC_FLUSH))
                     self.wfile.flush()
+                if compressor: self.wfile.write(compressor.flush())
                 self.close_connection = True
             else:
                 self._reply(404, json_line({'message': '找不到页面。'}))
@@ -300,7 +340,7 @@ class _Handler(BaseHTTPRequestHandler):
                 result = asyncio.run_coroutine_threadsafe(gateway.set_source(value), gateway._loop).result(timeout=10)
                 self._reply(200, json_line(result))
             elif self.path == '/api/replay':
-                self._reply(200, json_line({'replay': replay(raw), 'jsonl': raw}))
+                self._reply(200, json_line({'replay': replay(raw)}))
             else:
                 self._reply(404, json_line({'message': '找不到接口。'}))
         except (GatewayError, SceneError) as issue:

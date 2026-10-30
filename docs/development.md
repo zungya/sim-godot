@@ -198,7 +198,15 @@ StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准�
 
 Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL 写入。慢浏览器、慢解析或记录写盘不让 TCP 等待。发布游标与记录同一锁内更新，写盘未完成时不发布空游标；时间线裁剪后另保留当前展示所需的真实源记录，下载回放仍还原相同观测、动作与事件。格式、内存窗口与 64 MiB 导入限制见 [记录文件](python_sim.md#记录文件)。
 
-局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_polish.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
+实时行只解析一次，将原始字节及解析结果供原 Projection 展示和 busy 记录复用；回放仍通过同一解析器。展示结果、校验行为与原始字节记录不变。
+
+`Journal.changes` 按游标只复制触及的会话，按记录窗口保留删除标记。每个 SSE 订阅的 `StreamUpdates` 比较其持有的快照：标量按字段替换，观测按角色更新，动作 / 事件 / 信号行以 drop + append 更新有界尾部，删除已裁剪会话；新订阅和游标缺口重建会话。相同的会话与状态不重复发送，搜索文本由原有摘要、JSON 和连接 id 原样拼回。`Projection` 的展示结果、完整 `/api/state` 和记录导出不变。
+
+事件流按 1 秒合批；HTTP 按记录分块编码，避免大帧一次 JSON 编码长期占用 GIL，按 64 KiB 缓冲输出，在协商 gzip 时逐块压缩、每帧 flush。UTF-8 编码将孤立 surrogate 保留为 JSON 转义，不中断对任意协议字节的监控。页面仅渲染当前页签，时间线为最近 2,000 条匹配行；复用当前行的 DOM 与类型 / 搜索索引，新消息只增删需要变化的行，点选只更新选中行和详情。离线原文件保留为 File，下载不经过服务端回传或重编码。
+
+局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_polish.py pysim/tests/test_gateway_updates.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
+
+test_gateway_updates 检查增量中的会话 / 角色筛选、有界尾部裁剪、删除与游标重置、快照所有权、压缩 / 普通 HTTP 事件流与重连、Unicode 内容、离线 API 不回传原文且不改变在线导出。机器相关的打开 / 点击 / 搜索 / 吞吐计时放交接探针，默认测试不设时延断言；浏览器另核对增量合并与完整状态、离线投影和原文件字节一致。
 
 本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，网关 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
 

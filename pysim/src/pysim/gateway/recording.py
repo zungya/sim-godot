@@ -36,7 +36,7 @@ class Projection:
     def __init__(self):
         self.connections = {}
 
-    def apply(self, row):
+    def apply(self, row, line=None):
         key = row['connection']
         if key not in self.connections:
             self.connections[key] = {'id': key, 'source': row['source'], 'status': '已连接',
@@ -58,8 +58,11 @@ class Projection:
             if not context['expected_close']:
                 view.update(level='warning', summary='意外断开 · ' + row['message'])
         elif row['kind'] == 'line':
-            raw = b64decode(row['raw_b64'])
-            message, issue = parse_message(raw)
+            if line is None:
+                raw = b64decode(row['raw_b64'])
+                message, issue = parse_message(raw)
+            else:
+                raw, message, issue = line
             view['json'] = raw.decode('utf-8', errors='replace')
             if issue:
                 view.update(type='unparseable', level='error', summary='无法解析的行 · ' + issue)
@@ -143,10 +146,10 @@ class Projection:
             return str(Fraction(value, context['units']))
         return str(value)
 
-    def snapshot(self):
+    def snapshot(self, ids=None):
         result = []
         for context in self.connections.values():
-            if not context['id']: continue
+            if not context['id'] or (ids is not None and context['id'] not in ids): continue
             item = {key: deepcopy(value) for key, value in context.items() if key not in ('names', 'prefix', 'state_rows', 'expected_close', 'active', 'signals', 'events', 'replies')}
             item['events'] = self._visible(context['events'])
             item['replies'] = self._visible(context['replies'])
@@ -170,6 +173,60 @@ class Projection:
             for item in channel['rows']: yield item['_record']
 
 
+class StreamUpdates:
+    """Encode owned snapshots for one subscriber; Projection and /api/state stay full."""
+    def __init__(self):
+        self._connections = {}
+        self._initial = True
+
+    @staticmethod
+    def _tail(before, after):
+        # Bounded lists retain a suffix of their previous contents, in order.
+        for drop in range(len(before) + 1):
+            overlap = len(before) - drop
+            if before[drop:] == after[:overlap]:
+                return {'drop': drop, 'append': after[overlap:]}
+
+    @classmethod
+    def _channel(cls, before, after):
+        if before is None: return {'id': after['id'], 'replace': after}
+        patch = {'id': after['id']}
+        fields = {key: value for key, value in after.items() if key != 'rows' and value != before[key]}
+        if fields: patch['set'] = fields
+        if before['rows'] != after['rows']: patch['rows'] = cls._tail(before['rows'], after['rows'])
+        return patch
+
+    @classmethod
+    def _connection(cls, before, after):
+        if before is None: return {'id': after['id'], 'replace': after}
+        patch = {'id': after['id']}
+        fields = {key: value for key, value in after.items() if key not in ('agents', 'replies', 'events', 'signals') and value != before[key]}
+        if fields: patch['set'] = fields
+        agents = {key: value for key, value in after['agents'].items() if value != before['agents'].get(key)}
+        if agents: patch['agents'] = agents
+        for key in ('replies', 'events'):
+            if before[key] != after[key]: patch[key] = cls._tail(before[key], after[key])
+        channels = {channel['id']: channel for channel in before['signals']}
+        changed = [cls._channel(channels.get(channel['id']), channel) for channel in after['signals'] if channel != channels.get(channel['id'])]
+        if changed: patch['signals'] = changed
+        return patch
+
+    def apply(self, snapshot):
+        replace = self._initial or snapshot['reset']
+        if replace: self._connections.clear()
+        removed = snapshot['removed']
+        for id in removed: self._connections.pop(id, None)
+        patches = []
+        for context in snapshot['connections']:
+            patch = self._connection(self._connections.get(context['id']), context)
+            if len(patch) > 1: patches.append(patch)
+            self._connections[context['id']] = context
+        self._initial = False
+        # Search text is a concatenation of these exact strings, not another parse.
+        records = [{**row, 'view': {key: value for key, value in row['view'].items() if key != 'search'}} for row in snapshot['records']]
+        return {**snapshot, 'records': records, 'connections': patches, 'delta': True, 'replace_connections': replace}
+
+
 class Journal:
     """Only this worker parses traffic or waits for the recording filesystem."""
     def __init__(self, path=None, limit=2000):
@@ -179,6 +236,8 @@ class Journal:
         self._condition = threading.Condition()
         self._rows = deque(maxlen=limit)
         self._projection = Projection()
+        self._revisions = {}
+        self._removed = deque(maxlen=limit)
         self._buffers = {}
         self._seq = 0
         self._thread = threading.Thread(target=self._work, name='signal-journal', daemon=True)
@@ -230,12 +289,12 @@ class Journal:
 
     def _line(self, stamp, connection, source, direction, raw, partial):
         row = {'timestamp': stamp, 'connection': connection, 'source': source, 'kind': 'line', 'direction': direction, 'raw_b64': b64encode(raw).decode('ascii'), 'partial': partial}
-        self._append(row)
-        message, _ = parse_message(raw)
+        message, issue = parse_message(raw)
+        self._append(row, (raw, message, issue))
         if direction == 'server' and isinstance(message, dict) and message.get('type') == 'error' and message.get('code') == 'busy':
             self._append({'timestamp': stamp, 'connection': connection, 'source': source, 'kind': 'busy', 'message': '已有客户端连接。'})
 
-    def _append(self, row):
+    def _append(self, row, line=None):
         number = self._seq + 1
         row = {'format': 'sim-gateway-record', 'version': 1, 'seq': number, **row}
         failure = None
@@ -249,13 +308,17 @@ class Journal:
                 except OSError: pass
                 self._file = None
         with self._condition:
-            view = self._projection.apply(row)
+            view = self._projection.apply(row, line)
             self._seq = number
+            self._revisions[row['connection']] = number
             evicted = self._rows[0]['connection'] if len(self._rows) == self._rows.maxlen else None
             self._rows.append({**row, 'view': view})
             if evicted is not None and evicted != row['connection'] and not any(item['connection'] == evicted for item in self._rows):
                 context = self._projection.connections[evicted]
-                if not context['active']: del self._projection.connections[evicted]
+                if not context['active']:
+                    del self._projection.connections[evicted]
+                    del self._revisions[evicted]
+                    self._removed.append((number, evicted))
             self._condition.notify_all()
         if failure:
             print(f'RECORD_IO · {self.path} · {failure}', file=sys.stderr, flush=True)
@@ -265,6 +328,15 @@ class Journal:
         with self._condition:
             reset = bool(self._rows and after < self._rows[0]['seq'] - 1)
             return {'cursor': self._seq, 'reset': reset, 'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]), 'connections': self._projection.snapshot()}
+
+    def changes(self, after=0, *, all_connections=False):
+        with self._condition:
+            reset = bool(self._rows and after < self._rows[0]['seq'] - 1)
+            ids = None if reset or all_connections else {id for id, revision in self._revisions.items() if revision > after}
+            return {'cursor': self._seq, 'reset': reset,
+                    'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]),
+                    'connections': self._projection.snapshot(ids),
+                    'removed': [id for revision, id in self._removed if revision > after]}
 
     def wait(self, after, timeout=10):
         with self._condition:

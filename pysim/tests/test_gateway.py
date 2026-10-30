@@ -191,9 +191,9 @@ def test_relay_arbitrary_bytes_both_directions_and_partial_record(hosts, tmp_pat
 def test_slow_monitor_does_not_block_forwarding(hosts, monkeypatch):
     host = hosts(Source())
     original = Projection.apply
-    def slow(self, row):
+    def slow(self, row, line=None):
         if row['kind'] == 'line': time.sleep(0.02)
-        return original(self, row)
+        return original(self, row, line)
     monkeypatch.setattr(Projection, 'apply', slow)
     payload = (json_line({'type': 'large', 'text': 'x' * 50000}).encode()) * 40
     async def backend(reader, writer):
