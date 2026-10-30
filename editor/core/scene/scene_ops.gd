@@ -126,7 +126,7 @@ static func set_signal_fields(tx: SceneTransaction, id: String, property: String
 			if spec.kind != &"logic_rows": continue
 			var candidate: Array = node.props[spec.name].duplicate(true)
 			for row: Dictionary in candidate:
-				if row.has("payload") and row.target == id: row.payload = SignalFields.synchronize(payload_field.name, fields, row.payload[payload_field.name], origins)
+				if row.has("payload") and row.target == id: row.payload.merge(SignalFields.synchronize(payload_field.name, fields, row.payload[payload_field.name], origins), true)
 			if candidate != node.props[spec.name]: tx.set_value(source, spec.name, candidate)
 
 static func set_signal_target(tx: SceneTransaction, id: String, property: String, index: int, target: String) -> void:

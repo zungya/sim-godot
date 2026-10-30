@@ -7,6 +7,7 @@ import zlib
 import pytest
 from pysim.gateway import Source
 from pysim.gateway.recording import Journal, StreamUpdates, json_line, replay
+from pysim.gateway.server import monitor_delay
 from test_gateway import Host, hosts, exported
 
 
@@ -32,6 +33,32 @@ class EventStream:
             raw = self.response.read1(65536)
             assert raw, 'event stream ended before its next update'
             self.pending += self.decoder.decompress(raw) if self.decoder else raw
+
+
+def test_monitor_cadence_publishes_sparse_updates_and_batches_bursts():
+    assert monitor_delay(2, 0.25) == 0
+    assert monitor_delay(256, 0.25) == 0.75
+    assert monitor_delay(256, 2) == 0
+
+
+def test_sparse_http_update_does_not_wait_for_a_full_speed_batch(hosts, monkeypatch):
+    host = hosts(Source())
+    waits = []
+    original_sleep = time.sleep
+    def observed(seconds):
+        waits.append(seconds)
+        if seconds <= 0.3: original_sleep(seconds)
+    monkeypatch.setattr(time, 'sleep', observed)
+    monitor = http.client.HTTPConnection('127.0.0.1', host.gateway.panel_port, timeout=5)
+    try:
+        monitor.request('GET', '/api/events')
+        stream = EventStream(monitor.getresponse())
+        initial = stream.read()
+        host.gateway.journal.event('one', {}, 'connected')
+        update = stream.read()
+        assert update['cursor'] > initial['cursor'] and update['connections'][0]['replace']['id'] == 'one'
+        assert all(seconds <= 0.3 for seconds in waits)
+    finally: monitor.close()
 
 
 def test_unchanged_connections_are_not_repeated_and_snapshots_remain_owned():
@@ -173,7 +200,7 @@ def test_shutdown_during_monitor_batch_closes_stream_without_thread_error(monkey
     entered, release = threading.Event(), threading.Event()
     original_sleep = time.sleep
     def paused(seconds):
-        if seconds == 1:
+        if seconds > 0.3:
             entered.set()
             assert release.wait(5)
         else: original_sleep(seconds)
@@ -185,7 +212,7 @@ def test_shutdown_during_monitor_batch_closes_stream_without_thread_error(monkey
         monitor.request('GET', '/api/events')
         response = monitor.getresponse()
         EventStream(response).read()
-        host.gateway.journal.event('one', {}, 'connected')
+        for _ in range(32): host.gateway.journal.event('one', {}, 'connected')
         assert entered.wait(5)
         host.close(); closed = True
         release.set()

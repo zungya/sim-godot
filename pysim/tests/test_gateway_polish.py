@@ -166,6 +166,72 @@ def test_client_reset_is_attributed_to_client_in_both_sources(hosts, exported, m
         if server: server.close(); host.call(server.wait_closed())
 
 
+def test_backend_reset_while_client_sends_is_attributed_to_backend_writer(hosts, monkeypatch):
+    host = hosts(Source())
+    write_failed = asyncio.Event()
+    finished, stop = threading.Event(), threading.Event()
+    original_read, original_drain = asyncio.StreamReader.read, asyncio.StreamWriter.drain
+    async def delayed_read(reader, n=-1):
+        try: return await original_read(reader, n)
+        except ConnectionError:
+            # Do not let the receiver report the reset before the sender fails.
+            await write_failed.wait()
+            raise
+    async def observed_drain(writer):
+        try: return await original_drain(writer)
+        except ConnectionError:
+            write_failed.set()
+            raise
+    monkeypatch.setattr(asyncio.StreamReader, 'read', delayed_read)
+    monkeypatch.setattr(asyncio.StreamWriter, 'drain', observed_drain)
+    async def backend(reader, writer):
+        session = Session(Scene(example()))
+        try:
+            writer.write(session.hello_line().encode()); await writer.drain()
+            for reply in session.exchange_line(await reader.readline()): writer.write(reply.encode())
+            await writer.drain()
+            assert await reader.read(65536)
+            writer.get_extra_info('socket').setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+            writer.transport.abort()
+        finally:
+            writer.close()
+            try: await writer.wait_closed()
+            except ConnectionError: pass
+            finished.set()
+    server = host.call(asyncio.start_server(backend, '127.0.0.1', 0))
+    host.call(host.gateway.set_source({'kind': 'godot', 'port': server.sockets[0].getsockname()[1]}))
+    try:
+        with host.client() as (sock, stream):
+            assert json.loads(stream.readline())['type'] == 'hello'
+            sock.sendall(encode({'type': 'start', 'world_state': True}).encode())
+            assert json.loads(stream.readline())['type'] == 'request'
+            def upload():
+                try:
+                    for _ in range(512):
+                        if stop.is_set(): break
+                        sock.sendall(b'x' * 16384)
+                except OSError: pass
+            sender = threading.Thread(target=upload)
+            sender.start()
+            try:
+                try: assert stream.read() == b''
+                except ConnectionError: pass  # The gateway closes a socket with unread upload bytes.
+            finally:
+                stop.set()
+                try: sock.shutdown(socket.SHUT_RDWR)
+                except OSError: pass
+                sender.join(5)
+            assert not sender.is_alive() and write_failed.is_set()
+        assert finished.wait(5)
+        host.idle()
+        rows = host.gateway.journal.snapshot()['records']
+        assert not any(row['kind'] == 'io_error' for row in rows)
+        assert rows[-1]['kind'] == 'disconnected' and rows[-1]['message'] == 'Godot 后端断开'
+        assert rows[-1]['view']['level'] == 'warning' and rows[-1]['view']['summary'] == '意外断开 · Godot 后端断开'
+    finally:
+        server.close(); host.call(server.wait_closed())
+
+
 @pytest.mark.parametrize('kind', ['python', 'godot'])
 def test_other_io_errors_are_not_hidden(hosts, exported, monkeypatch, kind):
     host = hosts(Source(kind='python', scene=str(exported)) if kind == 'python' else Source())

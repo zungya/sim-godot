@@ -21,6 +21,11 @@ class GatewayError(ValueError):
         super().__init__(error_summary(code, message, path=path))
 
 
+def monitor_delay(records, elapsed):
+    """Sparse updates publish immediately; bursts share a one-second batch window."""
+    return max(0, 1 - elapsed) if records >= 16 else 0
+
+
 def event_chunks(snapshot):
     """Encode records separately so one large frame does not monopolize the GIL."""
     def encoded(value):
@@ -292,10 +297,15 @@ class _Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 journal = gateway.journal
                 updates, initial, status = StreamUpdates(), True, None
+                published = time.monotonic()
                 while not gateway._stopping.is_set():
                     if not initial: journal.wait(after)
                     if gateway._stopping.is_set(): break
-                    if not initial: time.sleep(1)
+                    if not initial:
+                        time.sleep(0.1)
+                        records = journal.wait(after, timeout=0) - after
+                        delay = monitor_delay(records, time.monotonic() - published)
+                        if delay: time.sleep(delay)
                     if gateway._stopping.is_set(): break
                     snapshot = updates.apply(journal.changes(after, all_connections=initial))
                     current_status = gateway.status()
@@ -316,6 +326,7 @@ class _Handler(BaseHTTPRequestHandler):
                     if pending: self.wfile.write(compressor.compress(pending) if compressor else pending)
                     if compressor: self.wfile.write(compressor.flush(zlib.Z_SYNC_FLUSH))
                     self.wfile.flush()
+                    published = time.monotonic()
                 if compressor: self.wfile.write(compressor.flush())
                 self.close_connection = True
             else:

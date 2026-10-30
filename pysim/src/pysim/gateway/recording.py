@@ -341,6 +341,7 @@ class Journal:
     def wait(self, after, timeout=10):
         with self._condition:
             self._condition.wait_for(lambda: self._seq > after, timeout)
+            return self._seq
 
     def export(self):
         with self._condition:

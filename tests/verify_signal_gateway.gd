@@ -83,6 +83,13 @@ func _transactions() -> void:
 	var doc := _document()
 	var history := CommandHistory.new()
 	var before := _snapshot(doc)
+	# Probe a future payload group only in the transaction candidate, without committing it.
+	var grouped := SceneTransaction.new(doc, "Preserve other payload groups")
+	var grouped_actions: Array = doc.node("rule_1").props.actions.duplicate(true)
+	grouped_actions[0].payload["other"] = [{"key": "extension", "value": "保留😀"}]
+	var seeded := grouped.set_value("rule_1", "actions", grouped_actions)
+	SceneOps.set_signal_fields(grouped, "signalFormatOut", "fields", [{"key": "team", "value": "red"}, {"key": "score", "value": "0"}], PackedInt32Array([0, 1]))
+	check(seeded and grouped.node("rule_1").props.actions[0].payload == {"fields": [{"key": "team", "value": "blue"}, {"key": "score", "value": "10"}], "other": [{"key": "extension", "value": "保留😀"}]} and _same(doc, before) and history.state_id() == 0, "Synchronization changes only the declared payload group in the candidate and preserves other keys and the document")
 	_commit(doc, history, SceneOps.set_signal_fields.bind("signalFormatOut", "fields", [{"key": "team", "value": "red"}, {"key": "score", "value": "0"}], PackedInt32Array([0, 1])))
 	var after := _snapshot(doc)
 	check(doc.node("rule_1").props.actions[0].payload.fields == [{"key": "team", "value": "blue"}, {"key": "score", "value": "10"}] and doc.node("rule_1").props.actions[1].payload.fields[1].value == "20" and doc.node("rule_2").props.actions[0].payload.fields[1].value == "30", "Rename preserves every value across all actions and rules")
