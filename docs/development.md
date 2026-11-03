@@ -206,7 +206,7 @@ Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL �
 
 局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_polish.py pysim/tests/test_gateway_updates.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
 
-test_gateway_updates 检查稀疏推送不使用长等待、突发合批与关闭服务，以及增量中的会话 / 角色筛选、有界尾部裁剪、删除与游标重置、快照所有权、压缩 / 普通 HTTP 事件流与重连、Unicode 内容、离线 API 不回传原文且不改变在线导出。机器相关的打开 / 点击 / 搜索 / 吞吐计时放交接探针，默认测试不设时延断言；浏览器另核对增量合并与完整状态、离线投影和原文件字节一致。
+test_gateway_updates 检查稀疏推送不使用长等待、突发合批与关闭服务，以及增量中的会话 / 角色筛选、有界尾部裁剪、删除与游标重置、快照所有权、压缩 / 普通 HTTP 事件流与重连、Unicode 内容、离线 API 不回传原文且不改变在线导出。突发合批的 HTTP 测试只替换 server 模块的时钟引用，在真实 `/api/events` 循环中连续发布三批至少 16 条记录，逐批核对距上次推送的剩余等待时间，再确认少量更新只经过短聚合窗口；不影响 asyncio 或其他线程的计时。机器相关的打开 / 点击 / 搜索 / 吞吐计时放交接探针，默认测试不设机器时延门槛；浏览器另核对增量合并与完整状态、离线投影和原文件字节一致。
 
 本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，网关 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
 

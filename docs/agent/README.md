@@ -25,7 +25,7 @@
 | signal-gateway：对外信号 signalFormatOut 与监控中间件 | [阶段 2 复审验收单](2026-10-29/008-signal-gateway-phase-2-review.md)（[阶段 2 返工计划](2026-10-29/006-signal-gateway-phase-2-rework-plan.md)、[阶段 1 验收单](2026-10-29/003-signal-gateway-phase-1-review.md)、[计划](2026-10-29/001-signal-gateway-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | signal-gateway-polish：signal-gateway 遗留小问题整理 | [阶段 2 验收单](2026-10-30/004-signal-gateway-polish-phase-2-review.md)（[阶段 1 验收单](2026-10-30/002-signal-gateway-polish-phase-1-review.md)、[计划](2026-10-29/009-signal-gateway-polish-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | signal-gateway-polish-2：面板刷新、字段同步与归因测试 | [验收单](2026-11-03/001-signal-gateway-polish-2-review.md)（[执行汇报](2026-10-30/006-signal-gateway-polish-2-execution.md)、[计划](2026-10-30/005-signal-gateway-polish-2-plan.md)） | 验收通过，任务完成 |
-| signal-gateway-polish-3：突发合批的端到端测试 | [计划](2026-11-03/002-signal-gateway-polish-3-plan.md) | 计划已确认，待向 Codex 下达执行指令 |
+| signal-gateway-polish-3：突发合批的端到端测试 | [执行汇报](2026-11-03/003-signal-gateway-polish-3-execution.md)（[计划](2026-11-03/002-signal-gateway-polish-3-plan.md)） | AC1–AC3 实现与验证完成，待 Claude Code 独立验收 |
 
 ## 历史任务：refactor
 
@@ -64,4 +64,4 @@
 | [2026-10-28](2026-10-28/) | logic-rules 阶段 1 的验收、返工与复审，阶段 2 执行与验收 |
 | [2026-10-29](2026-10-29/) | signal-gateway 计划、阶段 1 执行与验收、文档残留修复、阶段 2 执行、验收、R1–R2 返工与复审；signal-gateway-polish 计划 |
 | [2026-10-30](2026-10-30/) | signal-gateway-polish 阶段 1 执行与验收、阶段 2 执行与验收；signal-gateway-polish-2 计划与执行 |
-| [2026-11-03](2026-11-03/) | signal-gateway-polish-2 验收；signal-gateway-polish-3 计划 |
+| [2026-11-03](2026-11-03/) | signal-gateway-polish-2 验收；signal-gateway-polish-3 计划与执行 |

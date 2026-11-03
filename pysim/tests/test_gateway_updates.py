@@ -3,9 +3,11 @@ import http.client
 import json
 import threading
 import time
+from types import SimpleNamespace
 import zlib
 import pytest
 from pysim.gateway import Source
+from pysim.gateway import server
 from pysim.gateway.recording import Journal, StreamUpdates, json_line, replay
 from pysim.gateway.server import monitor_delay
 from test_gateway import Host, hosts, exported
@@ -59,6 +61,53 @@ def test_sparse_http_update_does_not_wait_for_a_full_speed_batch(hosts, monkeypa
         assert update['cursor'] > initial['cursor'] and update['connections'][0]['replace']['id'] == 'one'
         assert all(seconds <= 0.3 for seconds in waits)
     finally: monitor.close()
+
+
+def test_http_bursts_batch_from_each_previous_publication(monkeypatch):
+    now, idle, waits = 100.0, 0.0, []
+    coalescing, release = threading.Event(), threading.Event()
+
+    def sleep(seconds):
+        nonlocal now
+        waits.append(seconds)
+        if seconds == 0.1:
+            # Hold the real HTTP loop until the entire next batch is journaled.
+            coalescing.set()
+            assert release.wait(5)
+            release.clear()
+            now += idle
+        now += seconds
+
+    # Replace this module's reference, leaving asyncio and other threads' time alone.
+    monkeypatch.setattr(server, 'time', SimpleNamespace(monotonic=lambda: now, sleep=sleep))
+    host = Host(Source())
+    monitor = http.client.HTTPConnection('127.0.0.1', host.gateway.panel_port, timeout=5)
+    try:
+        host.gateway.journal.flush()
+        monitor.request('GET', '/api/events')
+        response = monitor.getresponse()
+        assert response.status == 200
+        stream = EventStream(response)
+        cursor = stream.read()['cursor']
+        # The short window plus each idle gap consumes 1/4, 1/2, then 3/8 s.
+        for count, elapsed in [(16, 0.25), (32, 0.5), (24, 0.375), (2, 0.25)]:
+            idle = elapsed - 0.1
+            coalescing.clear()
+            waits.clear()
+            for _ in range(count): host.gateway.journal.event('one', {}, 'connected')
+            host.gateway.journal.flush()
+            assert coalescing.wait(5)
+            release.set()
+            update = stream.read()
+            assert update['cursor'] == cursor + count
+            assert [row['seq'] for row in update['records']] == list(range(cursor + 1, cursor + count + 1))
+            expected = [0.1, 1 - elapsed] if count >= 16 else [0.1]
+            assert waits == pytest.approx(expected), (count, elapsed, waits)
+            cursor = update['cursor']
+    finally:
+        release.set()
+        monitor.close()
+        host.close()
 
 
 def test_unchanged_connections_are_not_repeated_and_snapshots_remain_owned():
