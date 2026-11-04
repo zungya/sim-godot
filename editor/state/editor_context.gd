@@ -20,6 +20,7 @@ signal simulation_changed
 signal simulation_updated
 signal simulation_input_requested
 signal frame_selection_changed
+signal settings_changed(category: StringName, key: StringName)
 
 class Placement extends RefCounted:
 	var parent: String
@@ -32,8 +33,9 @@ class DraftValidation extends RefCounted:
 	var diagnostics: Array[Diagnostic] = []
 
 var simulation: SimulationSession
+## Listening port for the next run; follows the run setting, and tests may use 0 for a free port.
 var simulation_port := 5577
-var simulation_settings_path := SimulationPreferences.PATH
+var settings := LocalSettings.new()
 var _retiring_servers: Array[SimulationServer] = []
 var project_root: String
 var documents: Array[DocumentSession] = []
@@ -535,18 +537,24 @@ func _request_simulation_input() -> void:
 	select(actor)
 	simulation_input_requested.emit()
 
-func load_simulation_settings() -> void:
-	var result := SimulationPreferences.read(simulation_settings_path)
-	if result.ok: simulation_port = result.port
-	else:
-		notice.emit(result.message)
-		log_message.emit(result.message, &"error")
+func load_settings() -> void:
+	for message in settings.load_file():
+		notice.emit(message)
+		log_message.emit(message, &"error")
+	simulation_port = settings.value(&"run", &"external_port")
 
-func set_simulation_port(port: int) -> String:
-	if not can_edit(): return "请先结束运行再设置端口。"
-	var message := SimulationPreferences.write(port, simulation_settings_path)
-	if message.is_empty(): simulation_port = port
-	return message
+## Saves one parsed form value at once; returns the running lock or a write failure, otherwise "".
+func set_setting(category: StringName, key: StringName, value: Variant) -> String:
+	var lock := setting_lock(category, key)
+	if not lock.is_empty(): return lock
+	var message := settings.write(category, key, value)
+	if not message.is_empty(): return message
+	if category == &"run" and key == &"external_port": simulation_port = value
+	settings_changed.emit(category, key)
+	return ""
+
+func setting_lock(category: StringName, key: StringName) -> String:
+	return "运行期间不能修改，请先结束运行。" if LocalSettings.spec(category, key).locked_while_running and not can_edit() else ""
 
 func _flush_simulation_logs() -> void:
 	for entry in simulation.kernel.drain_logs():

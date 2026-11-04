@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://editor/ui/settings/settings_row.gd" id="script"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/folder.svg" id="folder"]
+
+[node name="SettingsRow" type="VBoxContainer"]
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+script = ExtResource("script")
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+theme_type_variation = &"DimLabel"
+autowrap_mode = 3
+
+[node name="Port" type="LineEdit" parent="."]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(140, 0)
+size_flags_horizontal = 0
+
+[node name="Program" type="HBoxContainer" parent="."]
+visible = false
+layout_mode = 2
+
+[node name="Path" type="LineEdit" parent="Program"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "未设置"
+
+[node name="Browse" type="Button" parent="Program"]
+layout_mode = 2
+text = "选择…"
+icon = ExtResource("folder")
+
+[node name="Message" type="Label" parent="."]
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+theme_type_variation = &"DimLabel"
+autowrap_mode = 3

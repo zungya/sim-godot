@@ -4,6 +4,7 @@ extends Control
 
 signal project_opened(project: Dictionary)
 signal quit_requested
+signal settings_requested
 
 @onready var create_dialog: ConfirmationDialog = %CreateDialog
 @onready var name_edit: LineEdit = %ProjectName
@@ -19,6 +20,7 @@ func _ready() -> void:
 	%CreateButton.pressed.connect(show_create_dialog)
 	%OpenButton.pressed.connect(show_open_dialog)
 	%QuitButton.pressed.connect(func() -> void: quit_requested.emit())
+	%SettingsButton.pressed.connect(func() -> void: settings_requested.emit())
 	%BrowseButton.pressed.connect(func() -> void:
 		parent_dialog.current_dir = _parent_path if not _parent_path.is_empty() else _default_directory()
 		parent_dialog.popup_centered_ratio(0.72))

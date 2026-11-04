@@ -26,6 +26,8 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 | 格子目标、范围 / 形状、占位与轮廓 | [cell_target.gd](../editor/core/cells/cell_target.gd)、[cell_shapes.gd](../editor/core/cells/cell_shapes.gd)、[cell_occupancy.gd](../editor/core/cells/cell_occupancy.gd)、[cell_geometry.gd](../editor/core/cells/cell_geometry.gd) |
 | 地形预设与格子绘制登记 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd)、[cell_renderers.gd](../editor/ui/canvas/cell_renderers.gd) |
 | 底图 / 校准与窗口控制 | [new_map_dialog.tscn](../editor/ui/workspace/new_map_dialog.tscn)、[grid_init_window.tscn](../editor/ui/workspace/grid_init_window.tscn)、[grid_calibration.gd](../editor/core/map/grid_calibration.gd)、[window_controller.gd](../editor/ui/window_controller.gd) |
+| 本机设置分类、设置项与窗口 | [local_settings.gd](../editor/core/settings/local_settings.gd)、[setting_spec.gd](../editor/core/settings/setting_spec.gd)、[settings_window.tscn](../editor/ui/settings/settings_window.tscn) |
+| 监控面板中间件的启动与停止 | [gateway_controller.gd](../editor/controllers/gateway_controller.gd)、[child_process.gd](../editor/core/process/child_process.gd) |
 | F5 参数、底图、主题与图标 | [workspace_preview.tscn](../tests/scenes/workspace_preview.tscn)、[editor_theme.tres](../editor/ui/editor_theme.tres)、[editor_style.gd](../editor/ui/editor_style.gd)、ui/icons/ |
 
 ## 扩展节点类型与属性
@@ -122,6 +124,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
+| settings_ui / gateway_launcher_ui | 设置窗口三个入口、登记生成分类、即时保存与拒绝原因、运行锁定、本机存储；监控面板按钮 / 菜单、各类失败、停止 / 关闭项目 / 退出与真实 uv 启动 |
 
 新数据变更验证完整属性往返、第二次保存字节稳定、失败不改节点身份 / 历史、范围 / 引用、补默认值与未知 / 缺失拒绝；UI 修改覆盖真实输入与需要的布局。已有检查通过后，仅因新增变化或未解决问题补跑。
 
@@ -164,13 +167,13 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件用 GDScript TCP 客户端验证完整回合、所有错误、原子批次、busy、独立 elapsed / 游标和消息逐字节确定性；运行器套件启动真实子进程，覆盖参数 / 项目错误、就绪、loopback、非外部角色等待、关闭 / 断连退出与项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
 
-编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询网络、处理 reset / 断线，再按墙钟推进内核并调用 request_due；断线保留已提交意图与待答请求，重连重发不能推进事件游标。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭服务端。端口由静态对话框与 SimulationPreferences 管理；测试替换 settings 路径，不能改用户配置或项目。
+编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询网络、处理 reset / 断线，再按墙钟推进内核并调用 request_due；断线保留已提交意图与待答请求，重连重发不能推进事件游标。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭服务端。端口来自本机设置的 run.external_port，EditorContext.simulation_port 是下一次运行的监听端口；测试先把 context.settings.path 换成临时文件再 load_settings，不能改用户配置或项目，需要临时端口时直接把 simulation_port 设为 0。
 
 图标的中心、尺寸、命中区域与选择高亮来自 CellMarkerLayout，MapScene.marker_entries 在同一入口合并预览并保留原文档顺序。选择与 jump 端点拖动应点击布局后的图标区域；测试用 UIFixture.marker_point 获取真实输入坐标，不能依赖格中心或旧绘制覆盖次序。布局不写入模型、导出或视图快照。
 
 角色朝向三角在选中圆环之后绘制，沿 facing 带深色描边；人形轮廓、颜色与透明度不变。尺寸随图标半径缩放，并受格宽限制。`./tools/verify.sh --native character_indicator character marker_layout` 检查默认 17 像素格宽的四向尺寸、选中高亮、格内 / 同格角落边界、放置预览和运行朝向；自动测试只读像素，人工截图放 .godot/。
 
-局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 表单 / 动作按钮与 TCP 客户端验证端口保存 / 非法拒绝、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
+局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 设置窗口 / 动作按钮与 TCP 客户端验证端口保存与运行锁定、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
 
 行为树编辑局部验证：`./tools/verify.sh --native behavior_tree_ui route_ui behavior_format_ui behavior_runtime`。新增菜单与表单布局放相邻 .tscn，菜单类型分组与中文名称在 UI 的 BehaviorTreePresentation；核心 PARAMETERS 仍是格式的唯一节点字段登记。路线工具在 CanvasTools 注册，复用共享动作分派，拖动只在 release 提交一次；MapScene.route_entries 同时服务绘制与命中，不向模型写入预览。每次交付运行全套 native 验证。
 
@@ -211,6 +214,18 @@ test_gateway_updates 检查稀疏推送不使用长等待、突发合批与关�
 本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，网关 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
 
 连接关闭原因按实际读 / 写失败端归因，不能将向客户端写失败记成上游断开；两种来源的客户端 RST 统一为客户端断开，普通 OSError 仍报 CONNECTION_IO。Godot 转发保留客户端半关闭后排空回复的行为。test_gateway_polish 覆盖错误摘要、两种本地 Origin、来源切换拒绝、SOURCE_LOOP、只有版本错误的完整记录、事件 / 回复快照所有权及两个方向发送中的 RST；Godot 先重置的用例用读 / 写故障信号保证写端先完成，再检查归因与高亮。不添加立即转发的计时断言。
+
+## 本机设置与监控面板启动
+
+[LocalSettings](../editor/core/settings/local_settings.gd) 的 CATEGORIES 是本机设置的唯一登记：每个分类有中文标签和有序的 [SettingSpec](../editor/core/settings/setting_spec.gd)，设置项声明 key、kind、默认值、标签、说明和 locked_while_running。新增分类或设置项只改登记；需要新 kind 时扩展 SettingSpec 的 parse / check 与 [settings_row.tscn](../editor/ui/settings/settings_row.tscn) 的控件映射。当前 kind 为 port（1–65535 整数，StrictJson 解析）和 program（绝对路径，`--version` 输出须以登记的程序名开头，5 秒超时）。
+
+文件为 `user://settings.cfg`，分类即 ConfigFile 分节。load_file 在文件边界只查类型与范围，无效或未登记的项逐条报告并保留默认值；write 只改一项，读入原文件后保存，原文件读不出时拒绝写入，不覆盖。EditorContext 持有 settings：set_setting 先查 setting_lock（运行中锁定登记了 locked_while_running 的项），再写文件并发出 settings_changed；load_settings 的报告进入 Output。表单输入边界是 SettingSpec.parse，窗口和行不复制设置值，拒绝后从 settings 恢复显示。
+
+[SettingsWindow](../editor/ui/settings/settings_window.gd) 由 Application 静态持有、绑定 workspace.context，Project 菜单 / Mod+, / 项目管理页按钮触发 app.settings，Run 菜单「运行设置…」和监控面板的 uv 提示经 Workspace.settings_requested 打开指定分类。窗口不是模态，Enter、失焦、关闭窗口或文件选择即保存；运行开始或结束时各行按 simulation_changed 刷新锁定。
+
+[GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING。启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类；就绪行在文本边界用 StrictJson 校验 type=ready、整数 port 与 `http://127.0.0.1:` 开头的 panel，不符则停止进程。每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB 用于退出原因。停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python；Godot 的 OS.kill 对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。Workspace 在项目关闭时 stop，控制器在离开场景树（退出编辑器）时发出停止并最多等待 3 秒；节点 process_mode 为 ALWAYS，在项目管理页也能收尾。spawn 与 open_url 是可替换的 Callable，UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
+
+局部运行 `./tools/verify.sh --native settings_ui gateway_launcher_ui sim_interface_ui`。settings_ui 用真实菜单、快捷键、项目管理页按钮、输入框与文件选择器验证同一窗口、登记新分类即出现、端口与 uv 路径的即时保存 / 各类拒绝原因 / 恢复原值、运行锁定、本机存储与重开、无效文件报告，以及真实 user://settings.cfg 不被测试改动。gateway_launcher_ui 用替身覆盖启动命令、就绪后打开浏览器、只打开不重复启动、各类失败、意外退出、浏览器失败、停止中状态、端口修改提示与关闭项目停止；再用真实 uv 在空闲端口启动中间件，经其外部端口连到编辑器宿主、从面板 API 确认会话，停止与释放应用（与退出相同的离开场景树）后核对没有残留进程和端口。本任务不涉及仿真语义、导出、schema、协议或观测，pysim 不改。
 
 ## 规则与信号开发
 

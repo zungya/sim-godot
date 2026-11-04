@@ -14,9 +14,11 @@ editor/
 │   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
 │   ├── sim/                      独立运行世界、观测投影、协议状态机与 TCP 收发
 │   ├── terrain/                  地形预设
-│   └── map/                      底图解码与校准计算
+│   ├── map/                      底图解码与校准计算
+│   ├── settings/                 本机设置登记、表单校验与 user://settings.cfg
+│   └── process/                  非阻塞管道的子进程与 SIGTERM 停止
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
-├── controllers/                  ProjectController、ScriptController
+├── controllers/                  ProjectController、ScriptController、GatewayController
 └── ui/
     ├── canvas/                   MapView、MapScene、MapRuler
     │   └── tools/                CanvasTool、登记表及格子选区 / 测量 / 偏移工具
@@ -26,6 +28,7 @@ editor/
     ├── terrain/                  种类库与预设卡片
     ├── scene/                    NodeScriptPanel
     ├── project/                  项目管理页
+    ├── settings/                 设置窗口与按登记生成的设置行
     └── docks/                    左侧、Inspector 与 BottomDock
 ```
 
@@ -75,6 +78,8 @@ SceneOps 在事务上组合显隐、改名、创建对象、地形种类、格�
 | 相机、缩放、坐标显示 | MapView，切地图快照到 session.view |
 | 中心模式 | ViewportWorkspace |
 | 底部页签与折叠 | DockTabs |
+| 本机设置（外部端口、uv 路径） | EditorContext.settings（LocalSettings），经 set_setting 保存 |
+| 监控面板中间件进程与状态 | GatewayController |
 
 修改标记来自历史序号与保存点比较、未应用草稿，以及文档顺序变化。CommandHistory 提供 undo / redo；merge_key 合并同一次连续操作，操作结束、切选择 / 工具、应用或保存后封口。面板只缓存派生的绘图 / 展示数据，不复制上述状态。
 
@@ -95,10 +100,11 @@ EditorApplication
 │       │       │   └── NodeScriptPanel
 │       │       └── BottomDock（Output / Validation / Map overview / 条件 Terrain）
 │       ├── EditorContext / EditorActions
-│       ├── ProjectController / ScriptController
+│       ├── ProjectController / ScriptController / GatewayController
 │       └── NewMapDialog / GridInitWindow / GridSizeDialog / DeleteMapDialog / ExportDialog / InfoDialog
 ├── WindowController
-└── UnsavedDialog / RevertDialog
+├── UnsavedDialog / RevertDialog
+└── SettingsWindow
 ```
 
 Application 切换项目管理页与整个项目区域，处理保存 / 放弃 / 取消。Workspace 设置 controller、绑定面板、注册动作、持有对话框并转接 hover / zoom 等视图信号；不持有文档状态。项目页进入时释放 GUI 焦点。默认 F5 入口为 [WorkspacePreview](../tests/scenes/workspace_preview.gd)，它通过公开项目与创建接口准备开发地图；正常 Application 从项目管理页进入。
@@ -110,6 +116,8 @@ Application 切换项目管理页与整个项目区域，处理保存 / 放弃 /
 ProjectController 负责打开、保存、重新读取、外部变化、新建 / 删除地图及导出，不引用面板。它把 ProjectStorage 结果转换为 DocumentSession、加载底图、写诊断通道，再交给 context；日志、提示与显示 Output 均通过 context 信号。
 
 ScriptController 只协调 NodeScriptPanel：输入写 SourceDrafts，防抖校验交给 context；面板隐藏时不生成节点文本，显示或收到 source_requested 时再绑定。正常文档的全部草稿作为一个事务应用；失败保留有效模型和草稿。同节点模型已变且草稿基线仍是旧文本时报告 SOURCE_CONFLICT。带草稿节点的移除操作，包括 undo / redo，整体拒绝。
+
+GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`，日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
 
 损坏会话的 document 为 null。树用 NodeCodec.outline 读取可识别的文本身份，画布显示修复提示；原文与草稿联合交给 decode_scene，成功后整体替换文档并重置历史，失败不构造替代数据。底图加载失败可保留正常数据模型，纹理由 BasemapCache 按资产哈希和尺寸校验。
 
@@ -184,7 +192,7 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 
 [SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与编辑器连接生命周期。有 formatInput 时持有协议与服务端，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。directInput 与外部批次都提交后才推进；断线保留内核和意图并暂停，重连 start 重发未答请求或继续已接受的动作。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的服务端由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或连接变化，simulation_input_requested 表示新的角色请求。断线提示在状态刷新后发出，避免被同帧状态覆盖。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
 
-InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。Workspace 静态组装 SimulationPortDialog，由 simulation.port 动作打开；端口经表单校验，由 SimulationPreferences 读取 / 写入本机配置，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
+InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。外部端口来自本机设置的「运行」分类，运行期间锁定，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
 
 RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；CellTarget.node_type 是从节点派生的类型信息，不保存到场景。点击追加或拖动已有路线点时只持有临时预览，松开通过 EditorContext.edit 提交，Esc / Script 切换取消。MapScene.route_entries 统一提供编号、绘制中心与命中位置；编辑和运行都从选中角色的静态路线绘制，显隐沿用文档的父层规则。运行期间工具与表单由 can_edit 锁定。
 

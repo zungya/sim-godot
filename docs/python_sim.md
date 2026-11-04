@@ -44,6 +44,8 @@ python3 tools/sim_client_example.py --port 5578 --steps 10
 
 监听失败时 stderr 写明 `127.0.0.1:端口`、外部端口 / 面板端口及系统原因；记录文件打不开时写明文件路径与原因，均保持非零退出且 stdout 为空。面板也可用 `http://localhost:面板端口/` 打开；POST 接受本面板端口的 localhost 与 127.0.0.1 Origin，其他 Origin 拒绝，不带 Origin 的本地请求行为不变。就绪行仍提供 127.0.0.1 地址。
 
+编辑器可一键启动 Godot 来源：在设置窗口的「运行」分类选择 uv 可执行文件后，点菜单栏「监控面板」或 Run 菜单同名项，编辑器运行 `<uv 路径> run --project <编辑器仓库>/pysim python -m pysim.gateway --godot <外部端口> --listen 5578 --panel 8765`。它读取上述 JSON 就绪行，再用系统浏览器打开其中的 `panel` 地址；就绪前退出或就绪后意外退出时，把 stderr 与退出码显示在 Output。已启动时再点只重新打开浏览器，每个编辑器最多一个由它启动的中间件。Run →「停止监控面板」、关闭项目和退出编辑器都向 uv 发送 SIGTERM，uv 转给 Python 进程后以 0 退出并释放两个端口；直接 SIGKILL uv 会留下仍在监听的 Python 子进程，因此不使用。编辑器崩溃时无法停止，需手动结束残留进程。中间件本身、命令行参数、协议与记录格式不因此改变。
+
 没有外部连接时，可在面板选择 Godot 端口或 Python 导出文件并点「应用来源」，下一连接生效；有连接时控件禁用，接口同时返回 SOURCE_BUSY。Python 来源在启动 / 切换时校验文件，并在每次外部连接时重新读取，因此重新导出无需重启。文件后来损坏、不存在或不含 formatInput 时，该连接直接关闭，面板保留稳定代码、文件、JSON 路径（根为 $）与原因；有效文件恢复后可重新连接。只读面板可以切换来源、保存和打开记录，不提供 actions / start / reset 等仿真控制入口。
 
 Godot 来源立即原样转发两端的字节，不修改、注入、重新编码或校验协议。后端不可达时直接关闭外部连接，显示 BACKEND_UNAVAILABLE，不伪造协议回复；客户端只关闭写方向（shutdown(SHUT_WR)）时，向 Godot 传递 EOF，并继续转发 Godot 回复，等 Godot 关闭后再关闭外部连接；Godot 关闭或客户端连接重置时清理两端。客户端发 close 后完全关闭 socket 同样正常清理，不将向已关闭 socket 写入视为 CONNECTION_IO。Godot 命令行运行器结束连接后退出，需另行重新启动；编辑器宿主需再次点「运行」，暂停、每秒 4 tick 和编辑器结束行为全部照常转发。Python 来源常驻，每连接建立新 Session，directInput 原地 wait；第二连接收到与 Godot 相同的 busy 后关闭。按 LF 缓存分片，一次读取内先把全部完整行交给 receive_line，再统一 advance；close 的全部回复发完才断开。UTF-8、JSON 与协议判定仍由现有后端负责。

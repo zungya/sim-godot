@@ -8,6 +8,7 @@ extends Control
 @onready var window_controller: EditorWindowController = %WindowController
 @onready var unsaved_dialog: ConfirmationDialog = $UnsavedDialog
 @onready var revert_dialog: ConfirmationDialog = $RevertDialog
+@onready var settings_window: SettingsWindow = $SettingsWindow
 var current_project := {}
 var _pending_action := ""
 
@@ -16,8 +17,12 @@ func _ready() -> void:
 	actions.add(&"project.close", request_project_manager, null, &"global",
 		func() -> bool: return not workspace.context.project_root.is_empty(), Callable(), false, "Close Project")
 	actions.add(&"app.quit", request_quit, EditorActions.key_shortcut(KEY_Q, true), &"global", Callable(), Callable(), true, "Quit")
+	actions.add(&"app.settings", func() -> void: settings_window.open(), EditorActions.key_shortcut(KEY_COMMA, true), &"global", Callable(), Callable(), true, "设置…")
 	actions.refresh()
+	settings_window.bind(workspace.context)
+	workspace.settings_requested.connect(settings_window.open)
 	project_manager.quit_requested.connect(func() -> void: actions.trigger(&"app.quit"))
+	project_manager.settings_requested.connect(func() -> void: actions.trigger(&"app.settings"))
 	project_manager.project_opened.connect(_enter_project)
 	%BackButton.pressed.connect(func() -> void: actions.trigger(&"project.close"))
 	%SaveButton.pressed.connect(func() -> void: actions.trigger(&"project.save"))

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://editor/ui/window_controller.gd" id="window"]
 [ext_resource type="PackedScene" path="res://editor/ui/project/project_manager.tscn" id="manager"]
 [ext_resource type="PackedScene" path="res://editor/workspace.tscn" id="workspace"]
+[ext_resource type="PackedScene" path="res://editor/ui/settings/settings_window.tscn" id="settings"]
 
 [node name="EditorApplication" type="Control"]
 layout_mode = 3
@@ -96,3 +97,5 @@ size = Vector2i(480, 180)
 min_size = Vector2i(440, 180)
 ok_button_text = "放弃修改并重新读取"
 cancel_button_text = "取消"
+
+[node name="SettingsWindow" parent="." instance=ExtResource("settings")]

@@ -27,7 +27,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --se
 
 ### 编辑器宿主
 
-在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；Run →「外部端口设置…」设置 1–65535 的整数，默认 5577，保存到本机 `user://simulation.cfg`，不进入项目。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
+在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；外部端口在设置窗口的「运行」分类（Run →「运行设置…」）设置 1–65535 的整数，默认 5577，保存到本机 `user://settings.cfg`，不进入项目，运行期间不能修改。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
 
 hello / start / request / actions / observe 使用下方相同字段与错误代码。hello.scene.rule 只含所选规则设置，所有等级均可使用。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。behaviorTree 在同一内核中自动执行，使用角色自己的观测等级、静态属性与独立运行状态，规则见[行为树](behavior_tree.md#执行与复位)。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建所有规则 health / 存在状态、世界和所有行为树状态（记忆、地图知识、节点进度 / 计时、巡逻索引 / 方向）并恢复运行，episode 加 1，time / elapsed 和游标归零。
 
@@ -48,7 +48,7 @@ uv run --project pysim python -m pysim.gateway --scene /absolute/scene.simscene.
 python3 tools/sim_client_example.py --port 5578 --steps 10
 ```
 
-Godot 来源先启动命令行运行器或编辑器宿主；转发字节原样，busy、暂停、结束与重连语义均由 Godot 决定，连接断开或后端不可用时不添加协议消息。Python 来源每个连接重新读取导出并建立全新的命令行式 Session；busy、LF / CRLF、分片、同次读取的多行先 receive 再 advance，以及 close 后发完再断开，与真实命令行运行器逐字节对拍。中间件常驻，Python 的下一连接得到新会话；Godot 来源仍需按宿主生命周期重新运行。编辑器示例经中间件同样加 `--editor`。
+Godot 来源先启动命令行运行器或编辑器宿主；转发字节原样，busy、暂停、结束与重连语义均由 Godot 决定，连接断开或后端不可用时不添加协议消息。Python 来源每个连接重新读取导出并建立全新的命令行式 Session；busy、LF / CRLF、分片、同次读取的多行先 receive 再 advance，以及 close 后发完再断开，与真实命令行运行器逐字节对拍。中间件常驻，Python 的下一连接得到新会话；Godot 来源仍需按宿主生命周期重新运行。编辑器示例经中间件同样加 `--editor`。编辑器的「监控面板」按钮可直接以 Godot 来源启动中间件并指向本编辑器的外部端口，协议与转发行为不变。
 
 面板默认在 `http://127.0.0.1:8765/`，只读消息、观测、世界事件与信号；空闲时可切换下次连接的来源。`--listen`、`--panel`、`--record` 与离线 JSONL 浏览见上述文档。节点 / 项目 / 导出 / 协议版本仍为 9 / 9 / 8 / 5。
 

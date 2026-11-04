@@ -4,6 +4,7 @@ class_name SimulationPanel extends VBoxContainer
 var _context: EditorContext
 var _actor := ""
 @onready var connection_label: Label = $Connection
+@onready var gateway_label: Label = $Gateway
 @onready var status_label: Label = $Status
 @onready var actor_label: Label = $Scroll/Content/Actor
 @onready var health_label: Label = $Scroll/Content/Health
@@ -26,6 +27,11 @@ func bind(context: EditorContext) -> void:
 	context.simulation_input_requested.connect(_refresh)
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	_refresh()
+
+## Workspace forwards the middleware hint so the run page tells external programs which port is recorded.
+func set_gateway_notice(text: String) -> void:
+	gateway_label.text = text
+	gateway_label.visible = not text.is_empty()
 
 func action_button(action: String) -> Button:
 	return $Scroll/Content/Actions.get_node(NodePath(action))

@@ -106,6 +106,13 @@ text = "  /  GRID MAP EDITOR"
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="SettingsButton" type="Button" parent="Layout/Header/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "本机设置（Command/Ctrl+,）"
+theme_type_variation = "DimButton"
+text = "设置"
+
 [node name="QuitButton" type="Button" parent="Layout/Header/Row"]
 unique_name_in_owner = true
 layout_mode = 2

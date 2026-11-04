@@ -2,11 +2,13 @@
 class_name EditorWorkspace extends Control
 
 signal discard_project_requested
+signal settings_requested(category: StringName)
 @export var window_controller_path: NodePath = ^"WindowController"
 @onready var context: EditorContext = $EditorContext
 @onready var actions: EditorActions = $EditorActions
 @onready var project_controller: ProjectController = $ProjectController
 @onready var script_controller: ScriptController = $ScriptController
+@onready var gateway_controller: GatewayController = $GatewayController
 @onready var menu_bar: MenuBarPanel = %TopBar
 @onready var status_bar: StatusBarPanel = %StatusBar
 @onready var left_dock: LeftDock = %LeftDock
@@ -24,7 +26,6 @@ signal discard_project_requested
 @onready var grid_init_window: GridInitWindow = $GridInitWindow
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
-@onready var simulation_port_dialog: SimulationPortDialog = $SimulationPortDialog
 @onready var export_dialog: FileDialog = $ExportDialog
 var _simulation_return_index := 0
 var _simulation_ui_active := false
@@ -35,6 +36,7 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(EditorStyle.WINDOW)
 	context.actions = actions
 	project_controller.setup(context)
+	gateway_controller.setup(context)
 	actions.scope_active = func(scope: StringName) -> bool:
 		return scope == &"global" or (scope == &"script" if viewport_workspace.is_script_active() else scope == &"canvas")
 	actions.blocked = _modal_open
@@ -54,7 +56,7 @@ func _ready() -> void:
 	script_controller.setup(context, viewport_workspace.script_panel)
 	menu_bar.bind(actions)
 	_wire()
-	context.load_simulation_settings()
+	context.load_settings()
 	clear_workspace()
 
 func _wire() -> void:
@@ -62,6 +64,10 @@ func _wire() -> void:
 	context.placement_changed.connect(actions.refresh)
 	context.simulation_changed.connect(actions.refresh)
 	context.simulation_changed.connect(_update_simulation_dock)
+	gateway_controller.state_changed.connect(func() -> void:
+		simulation_panel.set_gateway_notice(gateway_controller.notice())
+		actions.refresh())
+	gateway_controller.settings_requested.connect(settings_requested.emit)
 	context.simulation_input_requested.connect(func() -> void:
 		inspector_dock.set_current_index(inspector_dock.get_page_index(simulation_panel)))
 	viewport_workspace.workspace_mode_changed.connect(func(_script: bool) -> void: actions.refresh())
@@ -105,6 +111,7 @@ func _wire() -> void:
 	get_window().focus_entered.connect(project_controller.check_external_changes)
 
 func _project_changed() -> void:
+	if context.project_root.is_empty(): gateway_controller.stop()
 	if _focus_mode: toggle_focus_mode()
 	new_map_dialog.dismiss()
 	grid_init_window.cancel()
@@ -172,7 +179,9 @@ func _register_actions() -> void:
 	var normal := func() -> bool: return context.active != null and not context.active.is_broken()
 	var editable := func() -> bool: return normal.call() and context.can_edit()
 	var editable_project := func() -> bool: return project.call() and context.can_edit()
-	actions.add(&"simulation.port", func() -> void: simulation_port_dialog.begin(context), null, &"global", context.can_edit, Callable(), false, "外部端口设置…")
+	actions.add(&"simulation.settings", func() -> void: settings_requested.emit(&"run"), null, &"global", Callable(), Callable(), false, "运行设置…")
+	actions.add(&"gateway.open", gateway_controller.open_panel, null, &"global", func() -> bool: return project.call() and gateway_controller.can_open(), Callable(), false, "监控面板")
+	actions.add(&"gateway.stop", gateway_controller.stop, null, &"global", gateway_controller.is_active, Callable(), false, "停止监控面板")
 	actions.add(&"simulation.run", context.start_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
 	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
 	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")

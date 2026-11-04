@@ -17,6 +17,7 @@ const WINDOW_PRESETS := [Vector2i(1280, 720), Vector2i(1440, 900), Vector2i(1024
 @onready var run_button: Button = $HBox/RunBtn
 @onready var pause_button: Button = $HBox/PauseBtn
 @onready var stop_button: Button = $HBox/StopBtn
+@onready var gateway_button: Button = $HBox/GatewayBtn
 var _actions: EditorActions
 var _entries: Array[Dictionary] = []
 
@@ -39,7 +40,7 @@ func _ready() -> void:
 			if id != null: _actions.trigger(id))
 	edit_tab.pressed.connect(func() -> void: _actions.trigger(&"mode.canvas"))
 	script_tab.pressed.connect(func() -> void: _actions.trigger(&"mode.script"))
-	for entry in [[run_button, &"simulation.run"], [pause_button, &"simulation.pause"], [stop_button, &"simulation.stop"]]:
+	for entry in _buttons():
 		entry[0].pressed.connect(func() -> void: _actions.trigger(entry[1]))
 	set_window_mode(get_window().mode)
 
@@ -49,7 +50,7 @@ func bind(actions: EditorActions) -> void:
 	_refresh()
 
 func _refresh() -> void:
-	for entry in [[run_button, &"simulation.run"], [pause_button, &"simulation.pause"], [stop_button, &"simulation.stop"]]:
+	for entry in _buttons():
 		entry[0].disabled = not _actions.is_enabled(entry[1])
 		entry[0].tooltip_text = _actions.title(entry[1])
 	for entry in _entries:
@@ -64,6 +65,9 @@ func _refresh() -> void:
 	edit_tab.set_pressed_no_signal(_actions.is_checked(&"mode.canvas"))
 	script_tab.set_pressed_no_signal(_actions.is_checked(&"mode.script"))
 	script_tab.disabled = not _actions.is_enabled(&"mode.script")
+
+func _buttons() -> Array:
+	return [[run_button, &"simulation.run"], [pause_button, &"simulation.pause"], [stop_button, &"simulation.stop"], [gateway_button, &"gateway.open"]]
 
 func set_window_mode(mode: int) -> void:
 	var fullscreen := mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]

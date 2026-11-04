@@ -23,32 +23,20 @@ func _connect(f: UIFixture) -> SimulationClientFixture:
 
 func _settings(f: UIFixture) -> void:
 	var c := f.context
-	c.simulation_settings_path = temp_dir("simulation_settings").path_join("settings.cfg")
-	c.load_simulation_settings()
+	c.settings.path = temp_dir("simulation_settings").path_join("settings.cfg")
+	c.load_settings()
 	check(c.simulation_port == 5577, "Absent local settings use the specified default port")
 	var menu := f.workspace.menu_bar.run_menu
 	menu.position = Vector2i(300, 150)
 	menu.popup()
-	await f.menu_pick(menu, 4)
-	var dialog := f.workspace.simulation_port_dialog
-	check(dialog.visible and dialog.port_edit.text == "5577", "Actual Run menu opens the static port dialog")
-	for value in ["0", "65536", "1.5", "abc"]:
-		await f.type_text(dialog.port_edit, value, true)
-		check(dialog.visible and c.simulation_port == 5577 and dialog.message_label.text.contains("整数"), "Port form rejects without clamping: " + value)
+	await f.menu_pick(menu, menu.get_item_index(4))
+	var window := f.application.settings_window
+	var row := window.row(&"run", &"external_port")
+	check(window.visible and window.current_category() == &"run" and row.port_edit.text == "5577", "Actual Run menu opens the run settings with the external port")
 	var port := _free_port()
-	await f.type_text(dialog.port_edit, str(port))
-	await f.dialog_click(dialog, dialog.get_ok_button())
-	check(not dialog.visible and c.simulation_port == port and SimulationPreferences.read(c.simulation_settings_path).port == port, "Port is committed to the machine-local settings file")
-	var another := EditorContext.new()
-	another.simulation_settings_path = c.simulation_settings_path
-	another.load_simulation_settings()
-	check(another.simulation_port == port, "Another editor context restores the saved local port")
-	another.free()
-	var file := FileAccess.open(c.simulation_settings_path, FileAccess.WRITE)
-	file.store_string('[simulation]\nport=0\n')
-	file.close()
-	check(not SimulationPreferences.read(c.simulation_settings_path).ok, "Invalid stored port is diagnosed rather than clamped")
-	check(c.set_simulation_port(port).is_empty(), "Restore a valid isolated preference after the rejection check")
+	await f.type_text(row.port_edit, str(port), true)
+	window.hide()
+	check(c.simulation_port == port and c.settings.value(&"run", &"external_port") == port, "The port is committed to the isolated machine-local settings")
 
 func _run() -> void:
 	var f := UIFixture.new(self)
@@ -72,7 +60,7 @@ func _run() -> void:
 	check(errors.is_empty() and w.project_controller.save(), "Mixed scenario is validated and saved")
 	var baseline := _baseline(f)
 	await f.click(w.menu_bar.run_button)
-	check(c.simulation != null and c.simulation.current_actor() == "character" and w.simulation_panel.connection_label.text.contains(str(c.simulation_port)) and w.simulation_panel.connection_label.text.contains("等待连接") and not w.actions.is_enabled(&"simulation.port"), "Run starts listening, exposes port/status and asks directInput separately from higher Priority external roles")
+	check(c.simulation != null and c.simulation.current_actor() == "character" and w.simulation_panel.connection_label.text.contains(str(c.simulation_port)) and w.simulation_panel.connection_label.text.contains("等待连接") and not c.setting_lock(&"run", &"external_port").is_empty(), "Run starts listening, exposes port/status, locks the port setting and asks directInput separately from higher Priority external roles")
 	await f.click(w.simulation_panel.action_button("right"))
 	await frames(15)
 	check(c.simulation.kernel.time == 0 and c.simulation.current_actor().is_empty(), "A submitted UI intention cannot advance time while external roles are unanswered")

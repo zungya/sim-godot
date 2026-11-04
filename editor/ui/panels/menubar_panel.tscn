@@ -21,8 +21,8 @@ layout_mode = 2
 prefer_global_menu = false
 
 [node name="Project" type="PopupMenu" parent="HBox/Menus"]
-metadata/actions = {1: &"project.save", 2: &"project.close", 3: &"project.revert"}
-item_count = 4
+metadata/actions = {1: &"project.save", 2: &"project.close", 3: &"project.revert", 4: &"app.settings"}
+item_count = 6
 item_0/text = "Save Project"
 item_0/id = 1
 item_0/disabled = true
@@ -34,6 +34,11 @@ item_2/disabled = true
 item_3/text = "Revert Project to Saved"
 item_3/id = 3
 item_3/disabled = true
+item_4/id = -1
+item_4/separator = true
+item_5/text = "设置…"
+item_5/id = 4
+item_5/disabled = true
 
 [node name="Scene" type="PopupMenu" parent="HBox/Menus"]
 metadata/actions = {1: &"map.new", 3: &"project.save", 5: &"scene.export", 9: &"app.quit"}
@@ -122,8 +127,8 @@ item_3/text = "21:9   ·   1680 × 720"
 item_3/id = 3
 
 [node name="Run" type="PopupMenu" parent="HBox/Menus"]
-metadata/actions = {1: &"simulation.run", 2: &"simulation.pause", 3: &"simulation.stop", 4: &"simulation.port"}
-item_count = 5
+metadata/actions = {1: &"simulation.run", 2: &"simulation.pause", 3: &"simulation.stop", 5: &"gateway.open", 6: &"gateway.stop", 4: &"simulation.settings"}
+item_count = 8
 item_0/text = "运行 / 继续"
 item_0/id = 1
 item_1/text = "暂停"
@@ -132,8 +137,14 @@ item_2/text = "结束"
 item_2/id = 3
 item_3/separator = true
 item_3/id = -1
-item_4/text = "外部端口设置…"
-item_4/id = 4
+item_4/text = "监控面板"
+item_4/id = 5
+item_5/text = "停止监控面板"
+item_5/id = 6
+item_6/separator = true
+item_6/id = -1
+item_7/text = "运行设置…"
+item_7/id = 4
 
 [node name="Help" type="PopupMenu" parent="HBox/Menus"]
 metadata/actions = {1: &"help.canvas"}
@@ -208,3 +219,11 @@ tooltip_text = "Stop simulation"
 focus_mode = 0
 disabled = true
 icon = ExtResource("5_uiam4")
+
+[node name="GatewayBtn" type="Button" parent="HBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+tooltip_text = "监控面板"
+focus_mode = 0
+disabled = true
+text = "监控面板"
