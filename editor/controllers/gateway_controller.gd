@@ -49,14 +49,13 @@ func arguments() -> PackedStringArray:
 	return result
 
 ## 运行: a formatInput scene first tries the panel's simulation port; _process starts the panel when refused.
+## The editor's panel on an older simulation port refuses only runs that would attach to the panel.
 func run_simulation() -> void:
-	if _context.simulation == null and is_active() and _sim_port != _context.simulation_port:
-		_context.refuse_simulation("编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。" % [_sim_port, _context.simulation_port])
-		return
 	if _context.simulation == null:
 		_run_started_panel = false
 		_run_retried = false
-	_context.start_simulation()
+	var stale := is_active() and _sim_port != _context.simulation_port
+	_context.start_simulation("编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。" % [_sim_port, _context.simulation_port] if stale else "")
 
 ## Starts the middleware when idle and opens its page once ready; when already ready, only opens the page.
 func open_panel() -> void:

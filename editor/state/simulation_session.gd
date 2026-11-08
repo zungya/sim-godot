@@ -15,8 +15,12 @@ var attached := false
 var _kernel: Simulation
 var _elapsed := 0.0
 
+## Whether an exported scene attaches to the panel: only one with a formatInput role does.
+static func uses_panel(scene: Dictionary) -> bool:
+	return scene.nodes.any(func(node: Dictionary) -> bool: return node.type == "character" and node.properties.controller == "formatInput")
+
 func _init(scene: Dictionary, port := 5577) -> void:
-	if scene.nodes.any(func(node: Dictionary) -> bool: return node.type == "character" and node.properties.controller == "formatInput"):
+	if uses_panel(scene):
 		protocol = SimulationProtocol.new(scene, true)
 		link = SimulationLink.new(protocol, port)
 	else: _kernel = Simulation.new(scene)

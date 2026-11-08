@@ -26,7 +26,7 @@ function renderHub() {
   $('sim-state').textContent = status.sim ? `已接入 · ${status.scene || '场景'}` : '等待仿真接入';
   $('sim-port').textContent = `仿真端口 127.0.0.1:${status.sim_port}`;
   $('session-state').textContent = status.session;
-  $('waiting').textContent = status.waiting.length ? `等待回复：${status.waiting.map(name => `「${name}」`).join('、')}${status.answered ? ' · 已回复，等待内核推进' : ''}` : (status.world_state === null ? '—' : `world_state=${status.world_state}`);
+  $('session-detail').textContent = status.session_detail;
   $('external-state').textContent = status.external ? '已连接' : '未连接';
   $('external-port').textContent = `外部程序端口 127.0.0.1:${status.port}`;
   ['manual', 'external'].forEach(mode => { const button = $(`mode-${mode}`); button.setAttribute('aria-pressed', status.mode === mode); button.classList.toggle('active', status.mode === mode); button.disabled = locked; });

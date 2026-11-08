@@ -456,7 +456,8 @@ func locked_error() -> Array[Diagnostic]:
 	_reject(errors)
 	return errors
 
-func start_simulation() -> void:
+## A non-empty panel_refusal refuses a run that would attach to the panel; local runs ignore it.
+func start_simulation(panel_refusal := "") -> void:
 	if simulation != null:
 		simulation.paused = false
 		simulation_changed.emit()
@@ -473,10 +474,14 @@ func start_simulation() -> void:
 		if issue.severity == &"error":
 			_simulation_failure(issue.message)
 			return
+	var scene := SceneExport.encode(active.document)
+	if not panel_refusal.is_empty() and SimulationSession.uses_panel(scene):
+		_simulation_failure(panel_refusal)
+		return
 	cancel_placement()
 	set_tool(&"select")
 	active.selected_frame = -1
-	simulation = SimulationSession.new(SceneExport.encode(active.document), simulation_port)
+	simulation = SimulationSession.new(scene, simulation_port)
 	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()

@@ -27,7 +27,7 @@
 | signal-gateway-polish-2：面板刷新、字段同步与归因测试 | [验收单](2026-11-03/001-signal-gateway-polish-2-review.md)（[执行汇报](2026-10-30/006-signal-gateway-polish-2-execution.md)、[计划](2026-10-30/005-signal-gateway-polish-2-plan.md)） | 验收通过，任务完成 |
 | signal-gateway-polish-3：突发合批的端到端测试 | [验收单](2026-11-03/004-signal-gateway-polish-3-review.md)（[执行汇报](2026-11-03/003-signal-gateway-polish-3-execution.md)、[计划](2026-11-03/002-signal-gateway-polish-3-plan.md)） | 验收通过，任务完成 |
 | gateway-launcher：设置窗口与一键启动监控面板 | [验收单](2026-11-04/003-gateway-launcher-review.md)（[执行汇报](2026-11-04/002-gateway-launcher-execution.md)、[计划](2026-11-04/001-gateway-launcher-plan.md)） | 验收通过，任务完成 |
-| gateway-hub：面板中间件成为唯一对外枢纽 | [阶段 1 返工计划](2026-11-08/003-gateway-hub-phase-1-rework-plan.md)（[阶段 1 执行汇报](2026-11-08/002-gateway-hub-phase-1-execution.md)、[计划](2026-11-08/001-gateway-hub-plan.md)） | 阶段 1 验收：返工 R1–R4，待 Claude Code 执行会话修复；阶段 2 未开始 |
+| gateway-hub：面板中间件成为唯一对外枢纽 | [阶段 1 返工汇报](2026-11-08/004-gateway-hub-phase-1-rework.md)（[阶段 1 返工计划](2026-11-08/003-gateway-hub-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-08/002-gateway-hub-phase-1-execution.md)、[计划](2026-11-08/001-gateway-hub-plan.md)） | 阶段 1 返工 R1–R4 由 Claude Code 执行会话修复并验证，待 Claude Code 审查会话复审；阶段 2 未开始 |
 
 ## 历史任务：refactor
 
@@ -68,4 +68,4 @@
 | [2026-10-30](2026-10-30/) | signal-gateway-polish 阶段 1 执行与验收、阶段 2 执行与验收；signal-gateway-polish-2 计划与执行 |
 | [2026-11-03](2026-11-03/) | signal-gateway-polish-2 验收；signal-gateway-polish-3 计划、执行与验收 |
 | [2026-11-04](2026-11-04/) | gateway-launcher 计划、执行与验收 |
-| [2026-11-08](2026-11-08/) | gateway-hub 计划、阶段 1 执行与返工计划 |
+| [2026-11-08](2026-11-08/) | gateway-hub 计划、阶段 1 执行、返工计划与返工 |

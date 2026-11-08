@@ -222,8 +222,19 @@ func _run_flow(f: UIFixture, uv: String) -> void:
 	await f.click(bar.stop_button)
 	panel.close()
 	c.simulation_port = _free_port()
+	var linked := c.active
+	var plain := f.add_map("plain")
+	await frames()
 	await f.click(bar.run_button)
-	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("请先停止监控面板"), "With the editor's panel on another simulation port, 运行 is refused until it is stopped")
+	check(c.simulation != null and c.simulation.link == null and not _output(f).contains("请先停止监控面板") and controller.state == GatewayController.State.READY and _launches.size() == launches + 1,
+		"With the editor's panel on another simulation port, a map without formatInput still runs locally without a link")
+	await f.click(bar.stop_button)
+	c.activate(linked)
+	w.project_controller.delete_map(plain)
+	await frames()
+	await f.click(bar.run_button)
+	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("请先停止监控面板") and _output(f).contains("请先停止监控面板"),
+		"With the editor's panel on another simulation port, a formatInput run is refused until it is stopped")
 	c.simulation_port = sim
 	w.actions.trigger(&"gateway.stop")
 	await frames(3)

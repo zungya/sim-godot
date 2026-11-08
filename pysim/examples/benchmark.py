@@ -14,6 +14,7 @@ import tempfile
 import time
 import torch
 from pysim import Session, load_scene
+from pysim.gateway.hub import LINK_ACCEPTED
 from pysim.protocol import encode
 from pysim.rl import ACTION_INDEX, BatchEnv
 from train_fps import synchronize
@@ -43,24 +44,30 @@ class PythonPeer:
 
 
 class GodotPeer(PythonPeer):
+    """Plays the panel: run_sim.gd dials in with --connect, speaks hello first and waits for the link result."""
     def __init__(self, godot, project, uid, stderr_path):
         self.stderr = stderr_path.open('a')
-        with socket.socket() as port:
-            port.bind(('127.0.0.1', 0))
-            number = port.getsockname()[1]
-        self.process = subprocess.Popen([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', project, uid, '--port', str(number)], stdout=subprocess.PIPE, stderr=self.stderr)
-        if not select.select([self.process.stdout], [], [], 15)[0]:
-            self.process.kill()
-            self.process.wait()
-            self.stderr.close()
-            raise RuntimeError('Godot runner did not become ready')
-        ready = json.loads(self.process.stdout.readline())
-        if ready['type'] != 'ready': raise RuntimeError(f'Unexpected runner response: {ready}')
-        self.socket = socket.create_connection(('127.0.0.1', number), timeout=10)
-        self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        self.stream = self.socket.makefile('rb')
-        self.hello = self.stream.readline()
-        self.first = self.exchange(START)
+        self.listener = socket.socket()
+        self.listener.bind(('127.0.0.1', 0))
+        self.listener.listen()
+        self.listener.settimeout(20)
+        number = self.listener.getsockname()[1]
+        self.process = subprocess.Popen([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', project, uid, '--connect', str(number)], stdout=subprocess.PIPE, stderr=self.stderr)
+        self.socket = self.stream = None
+        try:
+            self.socket, _ = self.listener.accept()
+            self.socket.settimeout(10)
+            self.socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.stream = self.socket.makefile('rb')
+            self.hello = self.stream.readline()
+            self.socket.sendall(LINK_ACCEPTED)
+            if not select.select([self.process.stdout], [], [], 15)[0]: raise RuntimeError('Godot runner did not become ready')
+            ready = json.loads(self.process.stdout.readline())
+            if ready != {'type': 'ready', 'host': '127.0.0.1', 'port': number, 'scene': uid}: raise RuntimeError(f'Unexpected runner response: {ready}')
+            self.first = self.exchange(START)
+        except BaseException:
+            self.release()
+            raise
 
     def exchange(self, line):
         self.socket.sendall(line)
@@ -77,14 +84,16 @@ class GodotPeer(PythonPeer):
             trailing = self.stream.readline()
             status = self.process.wait(timeout=10)
             if trailing or status != 0: raise RuntimeError(f'Runner close failed: exit={status}, trailing={trailing!r}')
-        finally:
-            self.stream.close()
-            self.socket.close()
-            if self.process.poll() is None:
-                self.process.kill()
-                self.process.wait()
-            self.process.stdout.close()
-            self.stderr.close()
+        finally: self.release()
+
+    def release(self):
+        for handle in (self.stream, self.socket, self.listener):
+            if handle is not None: handle.close()
+        if self.process.poll() is None:
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+        self.stderr.close()
 
 
 def measure(peer, warmup, steps):

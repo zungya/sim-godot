@@ -190,6 +190,27 @@ def test_hub_manual_form_lists_reasons_and_checks_the_answer_against_the_request
     assert hub.form()['available']
 
 
+def test_hub_session_detail_keeps_the_actual_world_state_while_a_request_waits():
+    hub = Hub('external')
+    hub.attach('s', b'h\n', {'type': 'hello', 'scene': {'name': '场景', 'nodes': [{'id': 'character', 'properties': {'name': '角色'}}]}})
+    hub.connect_external('e')
+    assert hub.status()['session_detail'] == '—'
+    assert hub.external_line({'type': 'start', 'world_state': True}) == FORWARDED and hub.status()['session_detail'] == 'world_state=true'
+    hub.kernel(REQUEST)
+    assert hub.external_line({'type': 'start', 'world_state': False}) == ABSORBED
+    status = hub.status()
+    assert status['world_state'] is True and status['waiting'] == ['角色'] and status['session_detail'] == 'world_state=true · 等待回复：「角色」'
+    hub.external_line({'type': 'actions', 'actions': {'character': 'wait'}})
+    assert hub.status()['session_detail'] == 'world_state=true · 等待回复：「角色」 · 已回复，等待内核推进'
+    hub.kernel({'type': 'ended', 'episode': 1, 'time': 60, 'reason': 'client'})
+    assert hub.status()['session_detail'] == 'world_state=true'
+    hub.control('reset')
+    hub.kernel({**REQUEST, 'episode': 2})
+    assert hub.status()['session_detail'] == 'world_state=true · 等待回复：「角色」'
+    hub.detach()
+    assert hub.status()['session_detail'] == '—'
+
+
 # Network routing
 
 def test_one_simulation_link_at_a_time(hosts):
@@ -250,6 +271,9 @@ def test_external_mode_forwards_batches_and_absorbs_repeated_start(hosts):
         assert json.loads(stream.readline()) == REQUEST
         sock.sendall(b'{"type":"start","world_state":false}\n')
         assert not readable(sim.sock) and not readable(sock)
+        host.wait(lambda status: any(row.get('status') == ABSORBED for row in host.records()))
+        # The page only renders this text: the absorbed start leaves the actual world_state beside the pending request.
+        assert host.http()[1]['status']['session_detail'] == 'world_state=true · 等待回复：「角色」'
         # One external write stays one write to the kernel: its receive-then-advance turn is unchanged.
         batch = b'{"type":"actions","actions":{"character":"wait"}}\n{"type":"observe","characters":[]}\n'
         sock.sendall(batch)
@@ -300,6 +324,32 @@ def test_external_disconnect_keeps_the_simulation_waiting(hosts):
     with host.external() as (sock, stream):
         assert stream.readline() == sim.hello
         assert not readable(sock)
+    sim.close()
+
+
+def test_half_closing_the_external_program_is_a_disconnect(hosts):
+    host = hosts('external')
+    sim = RawSim(host)
+    with host.external() as (sock, stream):
+        stream.readline()
+        sock.sendall(b'{"type":"start","world_state":true}\n')
+        assert sim.stream.readline() == b'{"type":"start","world_state":true}\n'
+        sim.send(REQUEST)
+        assert json.loads(stream.readline()) == REQUEST
+        sock.sendall(b'{"type":"close"}\n')
+        sock.shutdown(socket.SHUT_WR)
+        # The close still reaches the kernel, but the panel ends this connection at EOF without waiting for the reply.
+        assert sim.stream.readline() == b'{"type":"close"}\n'
+        assert stream.read() == b''
+        host.wait(lambda status: status['external'] is None)
+        sim.send({'type': 'ended', 'episode': 1, 'time': 0, 'reason': 'client'})
+        host.wait(lambda status: status['ended'])
+    rows = host.records()
+    close = next(index for index, row in enumerate(rows) if row['kind'] == 'line' and row['origin'] == 'external' and row['view']['type'] == 'close')
+    disconnected = next(index for index, row in enumerate(rows) if row['kind'] == 'external_disconnected')
+    ended = [row for row in rows if row['kind'] == 'line' and row['origin'] == 'kernel' and row['view']['type'] == 'ended']
+    assert rows[close]['status'] == FORWARDED and close < disconnected and rows[disconnected]['message'] == '外部程序断开'
+    assert len(ended) == 1 and ended[0]['status'] == UNFORWARDED
     sim.close()
 
 

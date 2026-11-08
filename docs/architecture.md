@@ -118,7 +118,7 @@ ProjectController 负责打开、保存、重新读取、外部变化、新建 /
 
 ScriptController 只协调 NodeScriptPanel：输入写 SourceDrafts，防抖校验交给 context；面板隐藏时不生成节点文本，显示或收到 source_requested 时再绑定。正常文档的全部草稿作为一个事务应用；失败保留有效模型和草稿。同节点模型已变且草稿基线仍是旧文本时报告 SOURCE_CONFLICT。带草稿节点的移除操作，包括 undo / redo，整体拒绝。
 
-GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`（只传 `--sim-port`），并编排有 formatInput 场景的「运行」：先让 context 建会话并接入面板，连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪，编辑器启动的面板使用另一个仿真端口、面板启动失败或 uv 未设置时，经 refuse_simulation 拒绝运行。日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
+GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`（只传 `--sim-port`），并编排有 formatInput 场景的「运行」：先让 context 建会话并接入面板，连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪，面板启动失败或 uv 未设置时经 refuse_simulation 拒绝运行。编辑器启动的面板使用另一个仿真端口时，它把拒绝原因交给 start_simulation：context 应用草稿并导出后，按 SimulationSession.uses_panel 只拒绝会接入面板的 formatInput 运行，不建会话也不连接，其他场景照常在本地运行。日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
 
 损坏会话的 document 为 null。树用 NodeCodec.outline 读取可识别的文本身份，画布显示修复提示；原文与草稿联合交给 decode_scene，成功后整体替换文档并重置历史，失败不构造替代数据。底图加载失败可保留正常数据模型，纹理由 BasemapCache 按资产哈希和尺寸校验。
 

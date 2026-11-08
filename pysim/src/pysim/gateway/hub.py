@@ -169,7 +169,10 @@ class Hub:
         elif self.ended: session = f'回合 {self.episode} 已结束'
         elif self.pending is None and self.episode == 0: session = '已发送开始'
         else: session = f'回合 {self.episode} 进行中 · tick {self.tick(self.time)}'
-        return {'mode': self.mode, 'mode_label': MODE_LABELS[self.mode], 'sim': self.sim, 'scene': self.scene, 'session': session,
+        # The session's actual world_state stays visible next to a pending request.
+        detail = [] if self.world_state is None else [f"world_state={'true' if self.world_state else 'false'}"]
+        if waiting: detail.append('等待回复：' + '、'.join(f'「{name}」' for name in waiting) + (' · 已回复，等待内核推进' if self.answered else ''))
+        return {'mode': self.mode, 'mode_label': MODE_LABELS[self.mode], 'sim': self.sim, 'scene': self.scene, 'session': session, 'session_detail': ' · '.join(detail) or '—',
                 'started': self.started, 'ended': self.ended, 'episode': self.episode, 'tick': self.tick(self.time), 'world_state': self.world_state,
                 'waiting': waiting, 'answered': self.answered, 'external': self.external, 'controls': self.controls(), 'form': self.form()}
 
