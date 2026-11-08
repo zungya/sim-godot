@@ -14,6 +14,8 @@ const ERROR_LIMIT := 8192
 ## The editor only passes the simulation port; tests set these to free ports so no default port is taken.
 var listen_port := 0
 var panel_port := 0
+## Tests isolate the panel settings file as well as the listening ports.
+var config_path := ""
 var spawn: Callable = ChildProcess.spawn
 var open_url: Callable = OS.shell_open
 var state := State.IDLE
@@ -46,6 +48,7 @@ func arguments() -> PackedStringArray:
 	var result := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(_context.simulation_port)])
 	if listen_port > 0: result.append_array(["--listen", str(listen_port)])
 	if panel_port > 0: result.append_array(["--panel", str(panel_port)])
+	if not config_path.is_empty(): result.append_array(["--config", config_path])
 	return result
 
 ## 运行: a formatInput scene first tries the panel's simulation port; _process starts the panel when refused.

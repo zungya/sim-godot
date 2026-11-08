@@ -4,6 +4,7 @@ All sockets and hub changes run on the asyncio loop; HTTP threads only submit co
 locked status snapshot. The kernel remains the protocol authority; the hub only routes and records.
 """
 import asyncio
+from base64 import b64decode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 import json
@@ -17,8 +18,10 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 import zlib
 from .. import SceneError, Session, parse_scene
+from ..protocol import decode_client_line
+from . import settings
 from .hub import EXTERNAL_BUSY, FORWARDED, LINK_ACCEPTED, LINK_BUSY, MANUAL, MODE_LABELS, SENT, UNFORWARDED, Hub, HubError
-from .recording import Journal, StreamUpdates, error_summary, json_line, parse_message, replay
+from .recording import Journal, StreamUpdates, error_summary, json_line, parse_external, parse_message, replay
 
 PORT_LABELS = {'sim': '仿真端口', 'external': '外部程序端口', 'panel': '面板端口'}
 
@@ -62,11 +65,17 @@ def split_lines(pending, chunk):
 
 
 class Gateway:
-    def __init__(self, mode=MANUAL, record=None, memory_limit=2000):
+    def __init__(self, mode=MANUAL, record=None, memory_limit=2000, *, config=None):
         self.hub = Hub(mode)
         self.record, self.memory_limit = record, memory_limit
         self.journal = None
-        self._servers = []
+        self.config = Path(config).expanduser() if config is not None else None
+        self._config_messages = []
+        self._port_message = ''
+        self._port_lock = asyncio.Lock()
+        self._sim_server = self._external_server = None
+        self._external_listener = None
+        self._kernel_line = 0
         self._http = self._http_thread = None
         self._loop = None
         self._tasks = set()
@@ -81,15 +90,21 @@ class Gateway:
         self._temp = None
         self.sim_port = self.port = self.panel_port = 0
 
-    async def start(self, sim_port=5577, port=5578, panel_port=8765):
+    async def start(self, sim_port=5577, port=None, panel_port=8765):
         self._loop = asyncio.get_running_loop()
         try:
             self.journal = Journal(self.record, self.memory_limit)
         except OSError as issue:
             raise OSError(f'无法打开记录文件 {self.record}：{issue}') from issue
         try:
-            self.sim_port = await self._listen(self._sim_client, sim_port, 'sim')
-            self.port = await self._listen(self._external_client, port, 'external')
+            configured, warnings = await asyncio.to_thread(settings.load, self.config)
+            self._config_messages = warnings
+            for message in warnings:
+                self._port_event('config_warning', 'CONFIG_WARNING', str(self.config), message)
+            self._sim_server = await self._listen(self._sim_client, sim_port, 'sim')
+            self.sim_port = self._sim_server.sockets[0].getsockname()[1]
+            self._external_server, self._external_listener = await self._listen_external(configured if port is None else port)
+            self.port = self._external_server.sockets[0].getsockname()[1]
             try:
                 self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
             except OSError as issue:
@@ -110,8 +125,22 @@ class Gateway:
             server = await asyncio.start_server(lambda reader, writer: self._spawn(handler(reader, writer)), '127.0.0.1', port)
         except OSError as issue:
             raise OSError(f'无法监听 127.0.0.1:{port}（{PORT_LABELS[kind]}）：{issue}') from issue
-        self._servers.append(server)
-        return server.sockets[0].getsockname()[1]
+        return server
+
+    async def _listen_external(self, port):
+        listener = object()
+
+        async def connect(reader, writer):
+            if listener is self._external_listener:
+                await self._external_client(reader, writer)
+            else:
+                await self._close_writer(writer)
+
+        return await self._listen(connect, port, 'external'), listener
+
+    def _port_event(self, kind, code, path, message, **fields):
+        print(error_summary(code, message, path=path), file=sys.stderr, flush=True)
+        self.journal.event(self._session, kind, code=code, path=path, message=message, **fields)
 
     def _spawn(self, coroutine):
         task = asyncio.create_task(coroutine)
@@ -125,7 +154,9 @@ class Gateway:
     def status(self):
         with self._lock:
             pysim = {'file': self._pysim_file, 'running': self._pysim is not None and self._pysim.returncode is None, 'message': self._pysim_message}
-            return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim}
+            port_settings = {'message': self._port_message, 'warnings': self._config_messages,
+                             'reason': '外部程序已连接，断开后才能修改端口。' if self.hub.external is not None else ''}
+            return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim, 'port_settings': port_settings}
 
     def _next_id(self):
         self._number += 1
@@ -153,15 +184,16 @@ class Gateway:
                 forwarded = []
                 for raw in lines:
                     parsed = parse_message(raw)
+                    self._kernel_line += 1
                     with self._lock:
                         if not attached:
                             attached = True
                             hello = self.hub.attach(id, raw, parsed[0])
                             status = FORWARDED if hello else UNFORWARDED
                         else:
-                            status = self.hub.kernel(parsed[0])
+                            status = self.hub.kernel(parsed[0], self._kernel_line)
                         target = self._external_writer
-                    self.journal.line(id, 'kernel', status, raw, parsed)
+                    self.journal.line(id, 'kernel', status, raw, parsed, kernel_line=self._kernel_line)
                     if status == FORWARDED: forwarded.append(raw)
                 if forwarded and target is not None: await self._write_external(target, b''.join(forwarded))
             if attached and not pending: reason = '仿真进程关闭了链路'
@@ -206,11 +238,12 @@ class Gateway:
                 lines, pending = split_lines(pending, chunk)
                 forwarded = []
                 for raw in lines:
-                    parsed = parse_message(raw)
+                    message, issue = decode_client_line(raw)
                     with self._lock:
-                        status = self.hub.external_line(parsed[0])
+                        status, note = self.hub.external_decision(message, issue)
                         session, target = self._session, self._sim_writer
-                    self.journal.line(session, 'external', status, raw, parsed)
+                    fields = {'preflight': note} if note else {}
+                    self.journal.line(session, 'external', status, raw, (message, issue['message'] if issue else ''), **fields)
                     if status == FORWARDED: forwarded.append(raw)
                 # One external read stays one write, so the kernel keeps its receive-then-advance turn.
                 if forwarded and target is not None: await self._write(target, b''.join(forwarded))
@@ -227,7 +260,7 @@ class Gateway:
                 session = self._session
                 self.hub.disconnect_external(id)
                 if self._external_writer is writer: self._external_writer = None
-            if pending: self.journal.line(session, 'external', UNFORWARDED, pending, parse_message(pending), partial=True)
+            if pending: self.journal.line(session, 'external', UNFORWARDED, pending, parse_external(pending), partial=True)
             self.journal.event(session, 'external_disconnected', external=id, message=reason)
             await self._close_writer(writer)
 
@@ -292,6 +325,67 @@ class Gateway:
         except ConnectionError:
             pass
 
+    async def transfer(self, session, seq, confirmed, view):
+        source = self.journal.kernel_record(session, seq)
+        raw = b64decode(source['raw_b64']) if source else b''
+        parsed = parse_message(raw) if source else (None, '')
+        kind = parsed[0].get('type') if isinstance(parsed[0], dict) else None
+        with self._lock:
+            mark = self.hub.transfer(session, source['kernel_line'] if source else None, kind, confirmed, view)
+            writer, external = self._external_writer, self.hub.external
+        if writer.is_closing() or not await self._write_external(writer, raw):
+            raise GatewayError('TRANSFER_UNAVAILABLE', 'seq', '外部程序连接已关闭。', 409)
+        self.journal.line(session, 'transfer', SENT, raw, parsed, source_seq=seq,
+                          mark=mark, confirmed=confirmed, external=external)
+        return self.status()
+
+    async def set_external_port(self, port):
+        if not settings.valid_port(port):
+            raise GatewayError('PORT_INVALID', 'port', '端口必须为 1–65535 的整数。')
+        async with self._port_lock:
+            self._check_port_change()
+            if port == self.port:
+                return self.status()
+            try:
+                server, listener = await self._listen_external(port)
+            except OSError as issue:
+                self._port_event('port_bind_error', 'PORT_BIND', 'port', str(issue), port=port)
+                raise GatewayError('PORT_BIND', 'port', str(issue), 409) from issue
+            # Binding yields to the event loop. An external program may have
+            # connected to the old listener during that time.
+            try:
+                self._check_port_change()
+            except GatewayError:
+                server.close()
+                raise
+            previous = self.port
+            self._external_server.close()
+            self._external_server, self._external_listener = server, listener
+            with self._lock:
+                self.port, self._port_message = port, ''
+            self.journal.event(self._session, 'port_changed', previous_port=previous, port=port,
+                               message=f'外部程序端口已由 {previous} 改为 {port}。')
+            if self.config is not None:
+                try:
+                    warnings = await asyncio.to_thread(settings.save, self.config, port)
+                except (OSError, ValueError, RecursionError) as issue:
+                    message = f'端口 {port} 已生效，未保存：{issue}'
+                    with self._lock:
+                        self._port_message = message
+                    self._port_event('port_save_error', 'PORT_SAVE', str(self.config), message, port=port)
+                else:
+                    with self._lock:
+                        self._config_messages = warnings
+                        self._port_message = f'端口 {port} 已保存。'
+                    self.journal.event(self._session, 'port_saved', port=port, message=f'外部程序端口 {port} 已保存。')
+            return self.status()
+
+    def _check_port_change(self):
+        if self.hub.external is not None:
+            raise GatewayError('PORT_CONNECTED', 'port', '外部程序已连接，断开后才能修改端口。', 409)
+        if self._stopping.is_set():
+            raise GatewayError('PORT_UNAVAILABLE', 'port', '面板正在停止。', 409)
+
     async def launch_pysim(self, name, content):
         """Strictly validated upload → private temporary copy → `python -m pysim connect` on the simulation port."""
         if self.hub.sim is not None or self._sim_writer is not None:
@@ -328,7 +422,9 @@ class Gateway:
 
     async def close(self):
         self._stopping.set()
-        for server in self._servers: server.close()
+        async with self._port_lock:
+            servers = [server for server in (self._sim_server, self._external_server) if server is not None]
+            for server in servers: server.close()
         if self._pysim is not None and self._pysim.returncode is None:
             self._pysim.terminate()
             try: await asyncio.wait_for(self._pysim.wait(), 5)
@@ -338,7 +434,7 @@ class Gateway:
         for task in list(self._tasks): task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         # Connection tasks close their writers when cancelled; only then can the servers finish closing.
-        for server in self._servers: await server.wait_closed()
+        for server in servers: await server.wait_closed()
         if self._http_thread:
             await asyncio.to_thread(self._http.shutdown)
             self._http.server_close()
@@ -473,6 +569,17 @@ class _Handler(BaseHTTPRequestHandler):
                 value = self._json(raw)
                 if set(value) != {'actions'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 actions。')
                 self._reply(200, json_line(self._call(gateway.submit(value['actions']))))
+            elif url.path == '/api/transfer':
+                value = self._json(raw)
+                if (set(value) != {'session', 'seq', 'confirmed', 'view'} or type(value['session']) is not str
+                        or type(value['seq']) is not int or value['seq'] < 1 or type(value['confirmed']) is not bool
+                        or value['view'] not in ('live', 'replay')):
+                    raise GatewayError('INPUT_INVALID', 'body', '转发请求必须包含有效的 session、seq、confirmed 和 view。')
+                self._reply(200, json_line(self._call(gateway.transfer(**value))))
+            elif url.path == '/api/port':
+                value = self._json(raw)
+                if set(value) != {'port'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 port。')
+                self._reply(200, json_line(self._call(gateway.set_external_port(value['port']))))
             elif url.path == '/api/pysim':
                 name = parse_qs(url.query).get('name', [''])[0].strip()
                 if not name: raise GatewayError('INPUT_INVALID', 'name', '请选择导出文件。')

@@ -5,7 +5,8 @@ forwarded, and offers controls; it never fabricates a v5 reply.
 """
 from fractions import Fraction
 import json
-from ..protocol import encode, error
+from ..protocol import client_message_error, encode, error
+from .preflight import Preflight
 
 MANUAL, EXTERNAL = 'manual', 'external'
 MODES = (MANUAL, EXTERNAL)
@@ -15,11 +16,12 @@ LINK_BUSY = (json.dumps({'type': 'link', 'status': 'busy', 'message': '面板已
 EXTERNAL_BUSY = encode(error('busy', '已有客户端连接。')).encode('utf-8')
 FORWARDED, UNFORWARDED, ABSORBED, SENT = 'forwarded', 'unforwarded', 'absorbed', 'sent'
 CONTROLS = ('start', 'end', 'reset', 'close')
+REQUEST_CONFIRMATION = '这条 request 已过期。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。'
 
 
 class HubError(ValueError):
     """Panel input rejected at the form boundary; STATE_CODES depend on the session, not the input."""
-    STATE_CODES = ('CONTROL_UNAVAILABLE', 'NOT_WAITING', 'MODE_EXTERNAL')
+    STATE_CODES = ('CONTROL_UNAVAILABLE', 'NOT_WAITING', 'MODE_EXTERNAL', 'TRANSFER_UNAVAILABLE', 'CONFIRM_REQUIRED')
 
     def __init__(self, code, path, message):
         self.code, self.path, self.message = code, path, message
@@ -43,6 +45,9 @@ class Hub:
     def _clear_session(self):
         self.scene = ''
         self.names = {}
+        self.actors = set()
+        self.preflight = Preflight()
+        self.request_line = None
         self.units = 60
         self.started = self.ended = False
         self.episode = 0
@@ -63,6 +68,7 @@ class Hub:
             for node in hello['scene'].get('nodes', []):
                 if isinstance(node, dict) and isinstance(node.get('properties'), dict):
                     self.names[node.get('id', '')] = node['properties'].get('name', node.get('id', ''))
+                    if node.get('type') == 'character': self.actors.add(node['id'])
         if self.external is not None and not self.hello_sent:
             self.hello_sent = True
             return self.hello
@@ -74,11 +80,13 @@ class Hub:
         self._clear_session()
         return self.external is not None
 
-    def kernel(self, message):
+    def kernel(self, message, line=None):
         """A v5 server line from the simulation; returns whether it goes to the external program."""
         if isinstance(message, dict):
             kind = message.get('type')
+            self.preflight.received(message)
             if kind == 'request':
+                self.request_line = line
                 self.started, self.ended = True, False
                 self.episode, self.time = message.get('episode', self.episode), message.get('time', self.time)
                 self.pending, self.answered, self.rejection = message, False, ''
@@ -86,6 +94,7 @@ class Hub:
                 self.ended = True
                 self.episode, self.time = message.get('episode', self.episode), message.get('time', self.time)
                 self.pending, self.answered, self.rejection = None, False, ''
+                self.request_line = None
             elif kind == 'error' and self.answered:
                 # Only the kernel decides; its error reopens the request for another answer.
                 self.answered, self.rejection = False, f"{message.get('code', '')} · {message.get('message', '')}"
@@ -105,12 +114,43 @@ class Hub:
         if self.external == external: self.external, self.hello_sent = None, False
 
     def external_line(self, message):
-        """Routing for one complete external line, decided by the mode when it arrives."""
-        if self.sim is None or self.mode != EXTERNAL: return UNFORWARDED
-        if isinstance(message, dict) and message.get('type') == 'start' and self.started: return ABSORBED
+        return self.external_decision(message)[0]
+
+    def external_decision(self, message, decode_issue=None):
+        """Route, annotate and account for a complete line at arrival."""
+        if self.sim is None or self.mode != EXTERNAL:
+            return UNFORWARDED, None
+        if isinstance(message, dict) and message.get('type') == 'start' and self.started:
+            return ABSORBED, None
+        issue = decode_issue or client_message_error(message)
+        predicted = self.preflight.check(message, issue, self.pending, self.actors)
+        self.preflight.sent(None if issue else message['type'])
         if valid_start(message): self.started, self.world_state = True, message['world_state']
         if isinstance(message, dict) and message.get('type') == 'actions' and self.pending is not None: self.answered = True
-        return FORWARDED
+        return FORWARDED, {key: predicted[key] for key in ('code', 'message')} if predicted else None
+
+    def transfer_status(self):
+        if self.mode != EXTERNAL: reason = '请先切换到外部程序模式。'
+        elif self.sim is None: reason = '当前没有仿真接入。'
+        elif self.external is None: reason = '当前没有外部程序连接。'
+        else: reason = ''
+        return {'reason': reason, 'request_line': self.request_line if self.preflight.waiting else None,
+                'current_label': '当前待回复', 'previous_label': '已过期', 'confirmation': REQUEST_CONFIRMATION}
+
+    def transfer(self, session, line, kind, confirmed, view='live'):
+        if view != 'live':
+            raise HubError('TRANSFER_UNAVAILABLE', 'view', '离线回放不能手动转发。')
+        status = self.transfer_status()
+        if status['reason']:
+            raise HubError('TRANSFER_UNAVAILABLE', 'seq', status['reason'])
+        if session != self.sim or line is None:
+            raise HubError('TRANSFER_UNAVAILABLE', 'seq', '只能转发当前仿真接入中仍保留的完整内核消息。')
+        mark = ''
+        if kind == 'request':
+            mark = 'pending' if line == status['request_line'] else 'expired'
+            if mark == 'expired' and not confirmed:
+                raise HubError('CONFIRM_REQUIRED', 'confirmed', REQUEST_CONFIRMATION)
+        return mark
 
     # Panel side
     def set_mode(self, mode):
@@ -132,6 +172,7 @@ class Hub:
             if type(world_state) is not bool: raise HubError('INPUT_INVALID', 'world_state', 'world_state 必须是布尔值。')
             message['world_state'] = world_state
             self.started, self.world_state = True, world_state
+        self.preflight.sent(kind)
         return encode(message).encode('utf-8')
 
     def submit(self, actions):
@@ -145,6 +186,7 @@ class Hub:
             row = next((row for row in agents[id]['observation']['actions'] if row['name'] == action), None) if type(action) is str else None
             if row is None or not row['enabled']: raise HubError('ACTION_UNAVAILABLE', f'actions.{id}', f'「{self.names.get(id, id)}」不能选择动作：{action}')
         self.answered, self.rejection = True, ''
+        self.preflight.sent('actions')
         return encode({'type': 'actions', 'actions': {agent: actions[agent] for agent in agents}}).encode('utf-8')
 
     def form(self):
@@ -174,7 +216,7 @@ class Hub:
         if waiting: detail.append('等待回复：' + '、'.join(f'「{name}」' for name in waiting) + (' · 已回复，等待内核推进' if self.answered else ''))
         return {'mode': self.mode, 'mode_label': MODE_LABELS[self.mode], 'sim': self.sim, 'scene': self.scene, 'session': session, 'session_detail': ' · '.join(detail) or '—',
                 'started': self.started, 'ended': self.ended, 'episode': self.episode, 'tick': self.tick(self.time), 'world_state': self.world_state,
-                'waiting': waiting, 'answered': self.answered, 'external': self.external, 'controls': self.controls(), 'form': self.form()}
+                'waiting': waiting, 'answered': self.answered, 'external': self.external, 'controls': self.controls(), 'form': self.form(), 'transfer': self.transfer_status()}
 
 
 CONTROL_LABELS = {'start': '开始', 'end': '结束', 'reset': '重置', 'close': '关闭'}

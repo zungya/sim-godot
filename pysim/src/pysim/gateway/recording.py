@@ -12,12 +12,17 @@ import json
 import queue
 import sys
 import threading
+from ..protocol import decode_client_line
 
 RECORD_FORMAT, RECORD_VERSION = 'sim-gateway-record', 2
-ORIGINS = {'kernel': '仿真 → 面板', 'external': '外部 → 面板', 'panel': '面板 → 仿真', 'manual': '人工 → 仿真'}
+ORIGINS = {'kernel': '仿真 → 面板', 'external': '外部 → 面板', 'panel': '面板 → 仿真', 'manual': '人工 → 仿真', 'transfer': '面板 → 外部'}
 STATUSES = {'forwarded': '已转发', 'unforwarded': '未转发', 'absorbed': '已吸收', 'sent': '已发送'}
 LIFECYCLE = {'ready', 'sim_attached', 'sim_rejected', 'sim_detached', 'external_connected', 'external_rejected', 'external_disconnected',
-             'hello_sent', 'mode_changed', 'pysim_started', 'pysim_exited', 'pysim_rejected', 'record_error', 'io_error'}
+             'hello_sent', 'mode_changed', 'pysim_started', 'pysim_exited', 'pysim_rejected', 'record_error', 'io_error',
+             'port_changed', 'port_saved', 'port_bind_error', 'port_save_error', 'config_warning'}
+REQUEST_MARKS = {'pending': '当前待回复', 'expired': '已过期', '': ''}
+PORT_EVENT_FIELDS = {'port_changed': ('port', 'previous_port'), 'port_saved': ('port',),
+                     'port_bind_error': ('port',), 'port_save_error': ('port',), 'config_warning': ()}
 
 
 def json_line(value):
@@ -42,6 +47,11 @@ def parse_message(raw):
         return None, str(issue)
 
 
+def parse_external(raw):
+    message, issue = decode_client_line(raw)
+    return message, issue['message'] if issue else ''
+
+
 class Projection:
     def __init__(self):
         self.sessions = {}
@@ -57,9 +67,9 @@ class Projection:
         view = {'type': kind, 'summary': row.get('message', kind), 'level': 'info', 'json': '', 'origin': '面板事件', 'status': ''}
         if kind == 'sim_attached':
             context['prefix'].append(row)
-        elif kind in ('sim_rejected', 'external_rejected'):
+        elif kind in ('sim_rejected', 'external_rejected', 'config_warning'):
             view['level'] = 'warning'
-        elif kind in ('pysim_rejected', 'record_error', 'io_error'):
+        elif kind in ('pysim_rejected', 'record_error', 'io_error', 'port_bind_error', 'port_save_error'):
             view.update(level='error', summary=error_summary(row['code'], row['message'], file=row.get('file', ''), path=row.get('path', '')))
         elif kind == 'pysim_exited' and row.get('code') != 0:
             view['level'] = 'error'
@@ -73,7 +83,7 @@ class Projection:
             view.update(origin=ORIGINS[row['origin']], status=STATUSES[row['status']])
             if line is None:
                 raw = b64decode(row['raw_b64'])
-                message, issue = parse_message(raw)
+                message, issue = parse_external(raw) if row['origin'] == 'external' else parse_message(raw)
             else:
                 raw, message, issue = line
             view['json'] = raw.decode('utf-8', errors='replace')
@@ -83,11 +93,21 @@ class Projection:
                 view['json'] = json.dumps(message, ensure_ascii=False, indent=2)
                 if isinstance(message, dict):
                     try:
-                        self._message(context, row, message, view)
+                        if row['origin'] == 'transfer':
+                            view['type'] = message.get('type', 'json') if isinstance(message.get('type'), str) else 'json'
+                        else:
+                            self._message(context, row, message, view)
                     except (KeyError, TypeError, ValueError) as issue:
                         view.update(type='json', level='warning', summary='JSON 结构无法展示 · ' + str(issue))
                 else:
                     view.update(type='json', summary='JSON 值')
+            if row['origin'] == 'transfer':
+                mark = REQUEST_MARKS[row['mark']] or '无标记'
+                confirmed = '已确认' if row['confirmed'] else '未经确认'
+                view['summary'] = f"手动转发 {view['type']} · 来源 #{row['source_seq']} · {mark} · {confirmed} · 目标 {row['external']}"
+            if 'preflight' in row:
+                note = row['preflight']
+                view.update(level='warning', summary=f"预计被拒 · {note['code']} · {note['message']} · {view['summary']}")
             if row['status'] == 'absorbed':
                 view['summary'] = '已吸收的重复 start · ' + view['summary']
             if row['partial']:
@@ -252,6 +272,7 @@ class Journal:
         self._queue = queue.SimpleQueue()
         self._condition = threading.Condition()
         self._rows = deque(maxlen=limit)
+        self._request = None
         self._projection = Projection()
         self._revisions = {}
         self._removed = deque(maxlen=limit)
@@ -262,10 +283,10 @@ class Journal:
     def event(self, session, kind, **fields):
         self._queue.put(({'timestamp': timestamp(), 'session': session, 'kind': kind, **fields}, None))
 
-    def line(self, session, origin, status, raw, parsed, partial=False):
+    def line(self, session, origin, status, raw, parsed, partial=False, **fields):
         """parsed is the (message, issue) pair the hub already decoded for routing."""
         row = {'timestamp': timestamp(), 'session': session, 'kind': 'line', 'origin': origin, 'status': status,
-               'raw_b64': b64encode(raw).decode('ascii'), 'partial': partial}
+               'raw_b64': b64encode(raw).decode('ascii'), 'partial': partial, **fields}
         self._queue.put((row, (raw, *parsed)))
 
     def flush(self):
@@ -305,7 +326,12 @@ class Journal:
             self._seq = number
             self._revisions[row['session']] = number
             evicted = self._rows[0]['session'] if len(self._rows) == self._rows.maxlen else None
-            self._rows.append({**row, 'view': view})
+            display = {**row, 'view': view}
+            self._rows.append(display)
+            if 'kernel_line' in row and view['type'] == 'request':
+                self._request = display
+            elif self._request and row['session'] == self._request['session'] and (row['kind'] == 'sim_detached' or ('kernel_line' in row and view['type'] == 'ended')):
+                self._request = None
             if evicted is not None and evicted != row['session'] and not any(item['session'] == evicted for item in self._rows):
                 context = self._projection.sessions[evicted]
                 if not context['active']:
@@ -317,10 +343,27 @@ class Journal:
             print(f'RECORD_IO · {self.path} · {failure}', file=sys.stderr, flush=True)
             self._append({'timestamp': timestamp(), 'session': row['session'], 'kind': 'record_error', 'code': 'RECORD_IO', 'file': str(self.path), 'message': failure})
 
+    def kernel_record(self, session, seq):
+        with self._condition:
+            for row in self._rows:
+                if row['seq'] == seq and row['session'] == session and 'kernel_line' in row:
+                    return row
+            if self._request and self._request['seq'] == seq and self._request['session'] == session:
+                return self._request
+            if session in self._projection.sessions:
+                return next((row for row in self._projection.retained_rows(session)
+                             if row['seq'] == seq and 'kernel_line' in row), None)
+            return None
+
+    def _pinned(self):
+        if self._request and self._request['seq'] < self._rows[0]['seq']:
+            return deepcopy(self._request)
+        return None
+
     def snapshot(self, after=0):
         with self._condition:
             reset = bool(self._rows and after < self._rows[0]['seq'] - 1)
-            return {'cursor': self._seq, 'reset': reset, 'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]), 'sessions': self._projection.snapshot()}
+            return {'cursor': self._seq, 'reset': reset, 'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]), 'sessions': self._projection.snapshot(), 'pinned': self._pinned()}
 
     def changes(self, after=0, *, all_sessions=False):
         with self._condition:
@@ -328,7 +371,7 @@ class Journal:
             ids = None if reset or all_sessions else {id for id, revision in self._revisions.items() if revision > after}
             return {'cursor': self._seq, 'reset': reset,
                     'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]),
-                    'sessions': self._projection.snapshot(ids),
+                    'sessions': self._projection.snapshot(ids), 'pinned': self._pinned(),
                     'removed': [id for revision, id in self._removed if revision > after]}
 
     def wait(self, after, timeout=10):
@@ -348,6 +391,35 @@ class Journal:
             return ''.join(json_line(row) for row in sorted(rows, key=lambda row: row['seq']))
 
 
+def _check_phase_two(row):
+    kind = row['kind']
+    if 'kernel_line' in row:
+        if (kind != 'line' or row['origin'] != 'kernel' or row['partial']
+                or type(row['kernel_line']) is not int or row['kernel_line'] < 1):
+            raise ValueError('内核消息编号无效')
+    if 'preflight' in row:
+        note = row['preflight']
+        if (kind != 'line' or row['origin'] != 'external' or row['status'] != 'forwarded' or row['partial']
+                or type(note) is not dict or set(note) != {'code', 'message'}
+                or not all(type(value) is str and value for value in note.values())):
+            raise ValueError('预检标注无效')
+    if kind == 'line' and row['origin'] == 'transfer':
+        if (row['status'] != 'sent' or row['partial'] or not row['session']
+                or type(row['source_seq']) is not int or not 0 < row['source_seq'] < row['seq']
+                or row['mark'] not in REQUEST_MARKS or type(row['confirmed']) is not bool
+                or (row['mark'] == 'expired' and not row['confirmed'])
+                or type(row['external']) is not str or not row['external']):
+            raise ValueError('手动转发记录无效')
+    if kind in PORT_EVENT_FIELDS:
+        if type(row['message']) is not str or not row['message']:
+            raise ValueError('端口或设置事件的说明无效')
+        for key in PORT_EVENT_FIELDS[kind]:
+            if type(row[key]) is not int or not 1 <= row[key] <= 65535:
+                raise ValueError('事件端口无效')
+        if kind not in ('port_changed', 'port_saved') and not all(type(row[key]) is str and row[key] for key in ('code', 'path')):
+            raise ValueError('端口或设置事件的诊断无效')
+
+
 def replay(text):
     """File input boundary. Never trusts saved presentation data or alters live state."""
     projection, rows = Projection(), []
@@ -362,6 +434,7 @@ def replay(text):
                 b64decode(row['raw_b64'], validate=True)
             elif row['kind'] not in LIFECYCLE:
                 raise ValueError('未知的记录类型：' + row['kind'])
+            _check_phase_two(row)
             view = projection.apply(row)
         except (KeyError, TypeError, ValueError, UnicodeError, RecursionError) as issue:
             raise ValueError(f'第 {line_number} 行：{issue}') from issue

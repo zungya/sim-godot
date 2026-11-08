@@ -14,6 +14,54 @@ def error(code, message, fields=None):
     return {'type': 'error', 'code': code, 'message': message, **(fields or {})}
 
 
+def decode_client_line(line):
+    """The text boundary shared by the v5 receiver and the gateway."""
+    try:
+        if isinstance(line, bytes):
+            line = line.decode('utf-8')
+        elif isinstance(line, str):
+            line.encode('utf-8')
+        line = line.removesuffix('\n').removeprefix('\ufeff').partition('\x00')[0]
+        return json_text.loads(line), None
+    except UnicodeError:
+        return None, error('malformed_json', '消息必须使用有效 UTF-8。')
+    except json_text.JsonError as issue:
+        return None, error('malformed_json', issue.message)
+
+
+def client_message_error(message):
+    if type(message) is not dict or 'type' not in message or type(message['type']) is not str:
+        return error('invalid_message', '消息必须是包含字符串 type 的 JSON 对象。')
+    kind = message['type']
+    if kind not in ('start', 'actions', 'observe', 'end', 'reset', 'close'):
+        return error('unknown_type', '未知消息类型：' + kind)
+    if not _valid_client_fields(message):
+        return error('invalid_message', '消息字段缺失、类型错误、重复或包含未知字段。')
+
+
+def _valid_client_fields(message):
+    fields = ['type']
+    kind = message['type']
+    if kind == 'start':
+        fields.append('world_state')
+        if 'world_state' not in message or type(message['world_state']) is not bool:
+            return False
+    elif kind == 'actions':
+        fields.append('actions')
+        if 'actions' not in message or type(message['actions']) is not dict or any(type(v) is not str for v in message['actions'].values()):
+            return False
+    elif kind == 'observe':
+        fields.append('characters')
+        if 'characters' not in message or type(message['characters']) is not list:
+            return False
+        seen = set()
+        for id in message['characters']:
+            if type(id) is not str or id in seen:
+                return False
+            seen.add(id)
+    return len(message) == len(fields)
+
+
 class Session:
     """Owns one CLI-style connection. receive() and advance() also allow host batching."""
     def __init__(self, scene: Scene):
@@ -37,19 +85,8 @@ class Session:
     def _receive_text(self, line):
         if self.closed:
             return []
-        try:
-            # Match SimulationServer's whole-line UTF-8 validation and Godot decoding.
-            if isinstance(line, bytes):
-                line = line.decode('utf-8')
-            elif isinstance(line, str):
-                line.encode('utf-8')
-            line = line.removesuffix('\n').removeprefix('\ufeff').partition('\x00')[0]
-            message = json_text.loads(line)
-        except UnicodeError:
-            return [error('malformed_json', '消息必须使用有效 UTF-8。')]
-        except json_text.JsonError as issue:
-            return [error('malformed_json', issue.message)]
-        return self._receive(message)
+        message, issue = decode_client_line(line)
+        return [issue] if issue else self._receive(message)
 
     def receive_line(self, line: str | bytes) -> list[str]:
         """Receive only, without advancing; preserves the host's batching boundary."""
@@ -66,13 +103,9 @@ class Session:
         return self.receive(message) + self.advance()
 
     def _receive(self, message):
-        if type(message) is not dict or 'type' not in message or type(message['type']) is not str:
-            return [error('invalid_message', '消息必须是包含字符串 type 的 JSON 对象。')]
+        if issue := client_message_error(message):
+            return [issue]
         kind = message['type']
-        if kind not in ('start', 'actions', 'observe', 'end', 'reset', 'close'):
-            return [error('unknown_type', '未知消息类型：' + kind)]
-        if not self._valid_message(message):
-            return [error('invalid_message', '消息字段缺失、类型错误、重复或包含未知字段。')]
         if kind == 'close':
             self.closed = True
             return [self._end()] if self.started and not self.ended else []
@@ -166,29 +199,6 @@ class Session:
                 result['world']['state'] = observation.world_state(self.kernel)
             self._world_cursor = len(self.kernel.world_events)
         return result
-
-    @staticmethod
-    def _valid_message(message):
-        fields = ['type']
-        kind = message['type']
-        if kind == 'start':
-            fields.append('world_state')
-            if 'world_state' not in message or type(message['world_state']) is not bool:
-                return False
-        elif kind == 'actions':
-            fields.append('actions')
-            if 'actions' not in message or type(message['actions']) is not dict or any(type(v) is not str for v in message['actions'].values()):
-                return False
-        elif kind == 'observe':
-            fields.append('characters')
-            if 'characters' not in message or type(message['characters']) is not list:
-                return False
-            seen = set()
-            for id in message['characters']:
-                if type(id) is not str or id in seen:
-                    return False
-                seen.add(id)
-        return len(message) == len(fields)
 
     def start(self, world_state: bool = False) -> list[dict]:
         return self.exchange({'type': 'start', 'world_state': world_state})

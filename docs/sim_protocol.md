@@ -11,7 +11,7 @@ Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进�
 外部程序和仿真进程都只与面板（`pysim.gateway`）交互，彼此不直接连接；仿真进程是 Godot 还是 pysim，面板不区分。面板只在 `127.0.0.1` 监听三个端口：仿真端口（默认 5577，仿真进程主动接入）、外部程序端口（默认 5578）和网页端口（默认 8765）。仿真进程自己不监听任何端口，直连 5577 的旧脚本不再可用，外部程序改连面板的外部程序端口即可，消息不变。
 
 ```sh
-uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record 文件]
+uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record 文件] [--config 文件]
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> [--connect 5577]
 uv run --project pysim python -m pysim connect /absolute/scene.simscene.json [--port 5577]
 python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --seed 0
@@ -49,10 +49,14 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 | 内核输出（request / observation / ended / error） | 只记录；request 生成人工表单 | 记录并转发给外部程序；没有外部程序时标为「未转发」 |
 | 外部程序的 start（会话未开始） | 只记录，「未转发」 | 原样转发 |
 | 外部程序的 start（会话已开始） | 只记录，「未转发」 | 吸收：不转发也不回复，标为「已吸收」，它的 world_state 不生效 |
-| 外部程序的其他消息 | 只记录，「未转发」 | 原样转发，一次读到的多行一起转发 |
+| 外部程序的其他消息 | 只记录，「未转发」 | 原样转发，一次读到的多行一起转发。能确定会被拒绝时在记录中附预检标注 |
 | 面板的「开始 / 结束 / 重置 / 关闭」与人工提交 | 转给内核 | 控制按钮转给内核；人工提交不可用 |
 
-切换到外部程序模式后只转发之后到达的内核输出，不补发。外部程序断开后仿真继续等待，之后的内核输出标为「未转发」，新连上的外部程序只收到 hello。只关闭写方向（半关闭）同样算断开：面板读到 EOF 就记录外部程序断开并关闭这条连接，之后到达的内核输出不再转发，因此不能指望收到刚发出的 close / end 的 ended 回复。需要这些回复的程序应保持连接继续读：end 读到 ended，close 一直读到 EOF，再关闭连接。仿真进程断开时，面板先按当前模式处理完最后的内核输出，再关闭外部程序连接，因此 end / close 之后客户端照样会看到断开。所有回复都由内核按协议给出，面板不伪造协议消息。
+切换到外部程序模式后自动转发之后到达的内核输出。外部程序已连接时，可在实时记录中选择当前仿真接入的内核消息，点「转发给外部程序」补发原始字节。正在等待回复的 request 标为「当前待回复」，同一次接入的其他 request 标为「已过期」。发送已过期的 request 要确认。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。
+
+预检检查消息是否是合法的 JSON 对象和已知类型、回合是否已开始或已结束，以及有明确待回复 request 时的角色和可用动作。只有内核必然回 error 时才标「预计被拒」并显示代码与原因。消息照常按原字节、原顺序转发，内核照常裁决。在外部程序模式下，面板唯一吸收的是重复 start。批量发送后正在推进、请求在途、或链路可能已经结束时，面板只标注仍能确定的错误。
+
+外部程序断开后仿真继续等待，之后的内核输出标为「未转发」，新连上的外部程序只收到 hello。只关闭写方向（半关闭）同样算断开：面板读到 EOF 就记录外部程序断开并关闭这条连接，之后到达的内核输出不再转发，因此不能指望收到刚发出的 close / end 的 ended 回复。需要这些回复的程序应保持连接继续读：end 读到 ended，close 一直读到 EOF，再关闭连接。仿真进程断开时，面板先按当前模式处理完最后的内核输出，再关闭外部程序连接，因此 end / close 之后客户端照样会看到断开。所有回复都由内核按协议给出，面板不伪造协议消息。
 
 ### 编辑器宿主
 

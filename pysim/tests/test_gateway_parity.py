@@ -3,6 +3,7 @@
 Every byte the external program receives equals the in-process Session, which test_parity proves equal to
 both simulation processes over the internal link; so both paths and both processes agree byte for byte.
 """
+from base64 import b64decode
 import json
 from pathlib import Path
 import random
@@ -52,6 +53,7 @@ class Through:
         self.stream = self.sock.makefile('rb')
         self.records = [json.loads(self.session.hello_line())]
         self.messages = 1
+        self.inputs = []
         assert self.stream.readline() == self.session.hello_line().encode()
 
     def batch(self, lines, fragment=False):
@@ -59,7 +61,10 @@ class Through:
         for line in lines:
             data = line if isinstance(line, bytes) else line.encode()
             raw += data
-            expected.extend(self.session.receive_line(data))
+            replies = self.session.receive_line(data)
+            expected.extend(replies)
+            first = json.loads(replies[0]) if replies else {}
+            self.inputs.append((data, first['code'] if first.get('type') == 'error' else None))
         expected.extend(encode(row) for row in self.session.advance())
         if fragment:
             split = raw.index('😀'.encode()) + 2
@@ -78,6 +83,22 @@ class Through:
 
     def send(self, value):
         return self.batch([encode(value)])
+
+    def check_preflight(self, host):
+        host.gateway.journal.flush()
+        rows = [row for row in host.records() if row.get('origin') == 'external']
+        assert len(rows) == len(self.inputs)
+        notes = []
+        for row, (raw, actual_error) in zip(rows, self.inputs):
+            assert row['status'] == 'forwarded' and b64decode(row['raw_b64']) == raw
+            note = row.get('preflight')
+            if actual_error == 'not_waiting':
+                assert note is None
+            if note:
+                # batch() also compared the real kernel's reply byte for byte.
+                assert note['code'] == actual_error, (raw, note, actual_error)
+            notes.append(note['code'] if note else None)
+        return notes
 
     def close(self):
         self.stream.close(); self.sock.close()
@@ -136,7 +157,22 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
             assert '面板已有仿真接入' in extra.stderr_path.read_text()
             assert through.batch(['{"type":"未知😀"}\r\n'], fragment=True)[0]['code'] == 'unknown_type'
         assert len(through.batch([b'\xff\n', b'{bad\r\n', b'{"type":"end"}\n'])) == 3
-        initial = through.send({'type': 'start', 'world_state': True})[0]
+        if index == 0:
+            assert through.batch([b'[]\n'])[0]['code'] == 'invalid_message'
+            assert through.send({'type': 'actions', 'actions': {}})[0]['code'] == 'not_started'
+            assert through.send({'type': 'observe', 'characters': []})[0]['code'] == 'not_started'
+            assert through.batch([b'{"type":"observe","characters":[]}\x00\xff\n'])[0]['code'] == 'malformed_json'
+            start = b'\xef\xbb\xbf{"type":"start","world_state":true}\n'
+            unknown = b'{"type":"actions","actions":{"unknown":"wait"}}\n'
+            initial, in_flight = through.batch([start, unknown])
+            assert in_flight['code'] == 'unknown_character'
+            assert through.batch([b'{"type":"observe","characters":[]}\x00unused\n'])[0]['type'] == 'observation'
+            assert through.batch([unknown])[0]['code'] == 'unknown_character'
+            assert through.send({'type': 'actions', 'actions': {}})[0]['code'] == 'missing_actions'
+            choices = {agent['character']: 'absent' for agent in initial['agents']}
+            assert through.send({'type': 'actions', 'actions': choices})[0]['code'] == 'invalid_action'
+        else:
+            initial = through.send({'type': 'start', 'world_state': True})[0]
         rng = random.Random(case['seed'])
         for episode in range(2):
             request, trace = initial, [initial]
@@ -150,20 +186,41 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
                     if dead: assert through.send({'type': 'observe', 'characters': dead[:1]})[0]['code'] == 'eliminated'
                 choices = choices_for(case, request, rng, step)
                 if step == 2:
-                    reply = through.batch([encode({'type': 'actions', 'actions': choices}), encode({'type': 'observe', 'characters': []})])
-                    assert reply[0]['code'] == 'not_waiting'
-                    request = reply[1]
+                    batch = [encode({'type': 'actions', 'actions': choices}), encode({'type': 'observe', 'characters': []})]
+                    if index == 0:
+                        batch.insert(1, encode({'type': 'actions', 'actions': {}}))
+                    reply = through.batch(batch)
+                    assert [row['code'] for row in reply[:-1]] == ['not_waiting'] * (len(batch) - 1)
+                    request = reply[-1]
                 else: request = through.send({'type': 'actions', 'actions': choices})[0]
                 trace.append(request)
             if case['phase'] == 3: assert_trace(case['scenario'], trace)
             if request['type'] != 'ended': through.send({'type': 'end'})
             assert through.send({'type': 'observe', 'characters': []})[0]['code'] == 'episode_ended'
             if episode == 0:
-                initial = through.send({'type': 'reset'})[0]
+                if index == 0:
+                    initial, in_flight = through.batch([encode({'type': 'reset'}), unknown])
+                    assert in_flight['code'] == 'unknown_character'
+                    reset_actions = len(through.inputs) - 1
+                else:
+                    initial = through.send({'type': 'reset'})[0]
                 assert initial['episode'] == 2 and initial['time'] == 0
-        through.send({'type': 'close'})
+        if index == 0:
+            through.batch([b'{"type":"close"}\n', b'{ignored after close\n'])
+        else:
+            through.send({'type': 'close'})
         assert simulation.process.wait(timeout=10) == 0
         host.wait(lambda status: status['sim'] is None and status['external'] is None)
+        notes = through.check_preflight(host)
+        if index == 0:
+            assert notes[:15] == [
+                'unknown_type', 'malformed_json', 'malformed_json', None, 'invalid_message',
+                'not_started', 'not_started', 'malformed_json', None, None, None,
+                'unknown_character', 'missing_actions', 'invalid_action', None,
+            ]
+            assert notes[reset_actions] is None
+            assert notes[-2:] == [None, None]
+            assert notes.count('episode_ended') == 1  # First ended link was still ambiguous.
         messages = through.records
         events = [event for message in messages for event in message.get('world', {}).get('events', [])]
         if case['phase'] == 2: check_phase_two_fixed(case['scenario'], messages, events)

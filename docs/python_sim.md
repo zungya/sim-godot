@@ -38,28 +38,36 @@ godot --headless --no-header --path /absolute/sim-front -s res://tools/export_sc
 `pysim.gateway` 是外部程序与仿真进程唯一的交汇点：两者都只与面板交互，彼此不直接连接，面板也不区分仿真进程是 Godot 还是 pysim。仅依赖 Python 标准库，页面资源随 Python 包发布。
 
 ```sh
-uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record /absolute/session.jsonl]
+uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record /absolute/session.jsonl] [--config /absolute/gateway.json]
 # 仿真进程任选其一接入：编辑器点「运行」、Godot 命令行运行器或 pysim
 godot --headless --no-header --path /absolute/sim-front -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-name> --connect 5577
 uv run --project pysim python -m pysim connect /absolute/scene.simscene.json --port 5577
 python3 tools/sim_client_example.py --port 5578 --steps 10
 ```
 
-面板只在 127.0.0.1 监听：仿真端口默认 5577，外部程序端口默认 5578（`--listen` 只覆盖本次运行），网页默认 `http://127.0.0.1:8765/`，端口参数为 1–65535。启动成功 stdout 只打印一行 JSON：`{"type":"ready","host":"127.0.0.1","sim_port":…,"port":…,"panel":"http://127.0.0.1:…/","mode":"manual"}`。任一端口监听失败时，stderr 写明 `127.0.0.1:端口` 与用途（仿真端口、外部程序端口或面板端口）及系统原因；记录文件打不开时写明文件路径；均以非零码退出且 stdout 为空。原来的 `--godot`、`--scene` 参数、Python 来源与来源切换已删除。
+面板只在 127.0.0.1 监听：仿真端口默认 5577，外部程序端口取面板设置（缺省为 5578，可用 `--listen` 覆盖本次运行），网页默认 `http://127.0.0.1:8765/`，端口参数为 1–65535。启动成功 stdout 只打印一行 JSON：`{"type":"ready","host":"127.0.0.1","sim_port":…,"port":…,"panel":"http://127.0.0.1:…/","mode":"manual"}`。任一端口监听失败时，stderr 写明 `127.0.0.1:端口` 与用途（仿真端口、外部程序端口或面板端口）及系统原因；记录文件打不开时写明文件路径；均以非零码退出且 stdout 为空。原来的 `--godot`、`--scene` 参数、Python 来源与来源切换已删除。
+
+**外部程序端口。** 在「外部程序」卡片填写 1–65535 的整数并点「应用端口」。外部程序断开时可以修改，生效后供下一次连接使用，重启面板沿用已保存的值。面板先绑定新端口，再关闭旧监听并保存。绑定失败时显示系统原因，继续使用原端口。保存失败时新端口本次生效，卡片显示「未保存」及原因。应用当前端口不写文件。
+
+`--config` 指定设置文件，默认 `~/.config/sim-front/gateway.json`，内容示例为 `{"external_port":5578}`。文件不存在或省略端口时使用 5578。顶层不是对象或端口无效时也使用 5578，未登记的键会报告并忽略，合法端口照用。问题同时显示在 stderr 和面板。应用新端口时只更新 `external_port` 并保留其他键，顶层不是对象时写入新对象。无法解析的文件保留原样，先修复或删除文件，再应用新端口保存。保存时自动创建目录并原子替换文件。`--listen` 启动时覆盖设置，在面板应用新的端口仍会保存。保存的端口被占用时，结束占用进程，或以 `--listen` 指定空闲端口启动，再从面板改回。由编辑器启动失败时，可在 Output 查看端口与用途。
 
 内部链路、接入结果与两种仿真进程的统一行为见[协议 · 连接方式](sim_protocol.md#连接方式)。面板一次只接一个仿真进程（多余的收到 link busy 后关闭）和一个外部程序（多余的收到 busy 后关闭）。外部程序一连上就收到面板保存的 hello；还没有仿真接入时，等接入后再发。外部程序只关闭写方向（半关闭）也算断开：面板随即关闭这条连接，之后的内核输出不再转发；需要 close / end 回复的程序应保持连接，读到回复（close 时读到 EOF）后再关闭，见[协议 · 外部程序与面板](sim_protocol.md#外部程序与面板)。
 
 **模式：** 「人工输入」（默认，`--mode external` 可在启动时改）与「外部程序」，在网页上随时切换，切换写入记录。人工输入模式下，外部程序发来的消息只记录为「未转发」，待回复的 request 生成表单；外部程序模式下，外部消息原样转给内核（一次读到的多行一起转发，保持内核先全部接收再推进的节奏），切换之后到达的内核输出转发给外部程序，切换时不补发。会话已开始后外部程序再发 start，面板吸收：不转发也不回复，标为「已吸收」，它的 world_state 不生效。完整对照表见[协议 · 外部程序与面板](sim_protocol.md#外部程序与面板)。
 
+**手动转发。** 先切到「外部程序」模式并连接外部程序，在实时记录选中当前仿真接入的内核消息，在详情点「转发给外部程序」。需要把一局从人工输入交给外部程序时，选「当前待回复」的 request 即可。该请求超出时间线窗口时，可以用时间线上方的按钮选中。转发已过期的 request 时会询问确认。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。之后的内核输出照常自动转发。
+
+**预检。** 面板在送往内核的外部消息旁显示「预计被拒」、错误代码与原因，只在能确定内核会回错时标注。面板照常原样转发，由内核裁决。请求在途、已回复等待推进或宿主可能在回合结束时关闭链路，都可能让状态相关错误无法判定；编辑器暂停时也可能直接拒绝动作。具体规则见 [协议 · 外部程序与面板](sim_protocol.md#外部程序与面板)。
+
 **控制与人工输入：** 状态区显示仿真接入、会话（回合、tick）、模式和外部程序；会话开始后始终显示实际使用的 world_state（被吸收的 start 不改变它），有待回复的 request 时在其后显示等待回复的角色。「开始」带「附带世界状态（world_state）」选项，默认勾选，已接入且未开始时可用；「结束」在回合进行中、「重置」在已开始（含回合已结束）、「关闭」在已接入时可用，两种模式下都能用，结果由内核按协议裁决。面板不做暂停，不远程触发编辑器「运行」，也不提供手写原始 JSON 发送。人工表单列出每个角色的可用动作，不可用的显示原因；提交前检查恰好覆盖当前 request 的全部角色且只选可用动作，内核拒绝时显示原因并可重新提交。外部程序模式下不能人工提交；切回人工输入后，已转发但还没回复的 request 可以人工回答。状态、表单内容和按钮可用性都由 Python 计算，网页只负责显示和提交。
 
 **启动 pysim：** 用网页的文件选择框选导出文件，内容上传到面板（浏览器拿不到本地路径）。面板严格校验（与 `load_scene` 和 Session 相同，含 NO_CONTROLLED），通过后保存为临时副本，用面板自身的 Python 解释器运行 `python -m pysim connect <副本> --port <仿真端口>`；校验失败按代码、路径、原因显示，不启动。已有仿真接入或上次启动的进程仍在运行时拒绝。进程退出时显示退出码与 stderr；面板退出时结束它并删除临时副本。
 
-**编辑器：** 编辑器的「监控面板」按钮和「运行」时的自动启动都只传 `--sim-port <仿真端口>`，网页和外部程序端口用默认值：编辑器运行 `<uv 路径> run --project <编辑器仓库>/pysim python -m pysim.gateway --sim-port <仿真端口>`，读取就绪行后用系统浏览器打开其中的 `panel` 地址。已启动时再点只重新打开浏览器，每个编辑器最多一个由它启动的面板。Run →「停止监控面板」、关闭项目和退出编辑器都向 uv 发送 SIGTERM，uv 转给 Python 进程后以 0 退出并释放全部端口；直接 SIGKILL uv 会留下仍在监听的 Python 子进程，因此不使用。编辑器崩溃时无法停止，需手动结束残留进程。
+**编辑器：** 编辑器的「监控面板」按钮和「运行」时的自动启动都只传 `--sim-port <仿真端口>`，网页端口用默认值，外部程序端口读取面板设置。编辑器运行 `<uv 路径> run --project <编辑器仓库>/pysim python -m pysim.gateway --sim-port <仿真端口>`，读取就绪行后用系统浏览器打开其中的 `panel` 地址。已启动时再点只重新打开浏览器，每个编辑器最多一个由它启动的面板。Run →「停止监控面板」、关闭项目和退出编辑器都向 uv 发送 SIGTERM，uv 转给 Python 进程后以 0 退出并释放全部端口；直接 SIGKILL uv 会留下仍在监听的 Python 子进程，因此不使用。编辑器崩溃时无法停止，需手动结束残留进程。
 
-面板也可用 `http://localhost:面板端口/` 打开；POST 接受本面板端口的 localhost 与 127.0.0.1 Origin，其他 Origin 拒绝，不带 Origin 的本地请求行为不变。接口：`/api/state`、`/api/events`、`/api/record`（GET），`/api/mode`、`/api/control`、`/api/actions`、`/api/pysim`、`/api/replay`（POST）。
+面板也可用 `http://localhost:面板端口/` 打开；POST 接受本面板端口的 localhost 与 127.0.0.1 Origin，其他 Origin 拒绝，不带 Origin 的本地请求行为不变。接口：`/api/state`、`/api/events`、`/api/record`（GET），`/api/mode`、`/api/control`、`/api/actions`、`/api/transfer`、`/api/port`、`/api/pysim`、`/api/replay`（POST）。
 
-面板提供消息时间线（时间、来源、转发状态、类型、摘要、完整 JSON），按来源（仿真 → 面板、外部 → 面板、面板 → 仿真、人工 → 仿真、面板事件）、转发状态、类型筛选，搜索与自动滚动；角色最新观测与送达内核的动作（标明人工或外部程序）；世界事件；按通道分表的对外信号。通道名与列顺序取自 hello.scene 的实例声明，空字段通道同样显示，角色 / 规则等名称由 Python 映射稳定 id。error、无法解析的行、意外断开、被拒的接入高亮；会话选择可查看先前的仿真接入。打开离线文件只替换显示，实时转发与控制继续在后台进行；「返回实时」恢复实时记录。回放用于离线浏览，不向内核重新发送消息。
+面板提供消息时间线（时间、来源、转发状态、类型、摘要、完整 JSON），按来源（仿真 → 面板、外部 → 面板、面板 → 仿真、人工 → 仿真、面板 → 外部、面板事件）、转发状态、类型筛选，搜索与自动滚动；角色最新观测与送达内核的动作（标明人工或外部程序）；世界事件；按通道分表的对外信号。通道名与列顺序取自 hello.scene 的实例声明，空字段通道同样显示，角色 / 规则等名称由 Python 映射稳定 id。error、无法解析的行、意外断开、被拒的接入高亮；会话选择可查看先前的仿真接入。打开离线文件只替换显示，实时转发与控制继续在后台进行；「返回实时」恢复实时记录。回放用于离线浏览，不向内核重新发送消息。
 
 时间线最多显示最近 2,000 条符合筛选的记录，计数为「显示 / 匹配 / 共」；离线筛选与搜索仍覆盖文件中的全部记录。点选消息直接更新详情，隐藏页签在切换时刷新。离线「保存当前记录」直接下载浏览器持有的原文件，保留原始字节、空白与行尾；`/api/replay` 只返回投影，不回传原文。
 
@@ -76,9 +84,11 @@ python3 tools/sim_client_example.py --port 5578 --steps 10
 | seq | 本次面板进程内递增序号；追加启动后可重新从 1 开始 |
 | timestamp | 捕获时的 UTC ISO 8601 时间，微秒精度 |
 | session | 本次启动随机前缀 + 序号，标识一次仿真接入；没有仿真接入时的面板事件为空 |
-| kind | line，或事件：ready、sim_attached、sim_rejected、sim_detached、external_connected、external_rejected、external_disconnected、hello_sent、mode_changed、pysim_started、pysim_exited、pysim_rejected、io_error、record_error |
+| kind | line，或事件：ready、sim_attached、sim_rejected、sim_detached、external_connected、external_rejected、external_disconnected、hello_sent、mode_changed、pysim_started、pysim_exited、pysim_rejected、io_error、record_error、port_changed、port_saved、port_bind_error、port_save_error、config_warning |
 
-line 另外包含 origin（kernel 为仿真 → 面板，external 为外部 → 面板，panel 为面板控制 → 仿真，manual 为人工提交 → 仿真）、status（forwarded 已转发、unforwarded 未转发、absorbed 已吸收、sent 已发送）、raw_b64 和 partial。raw_b64 是精确原始字节的标准 Base64，包含原始 LF / CRLF；无效 UTF-8 也无损保存。断开时剩余的非整行以 partial=true 保留，其余为 false。事件包含 message，按适用情况给出 mode、external、sim、file、code、path 与端口。link 行不进入记录。文件不保存派生界面数据，打开时由同一 Python 投影重新解析、映射名称与构造信号表。
+line 另外包含 origin（kernel 为仿真 → 面板，external 为外部 → 面板，panel 为面板控制 → 仿真，manual 为人工提交 → 仿真，transfer 为面板手动转发 → 外部）、status（forwarded 已转发、unforwarded 未转发、absorbed 已吸收、sent 已发送）、raw_b64 和 partial。raw_b64 是精确原始字节的标准 Base64，包含原始 LF / CRLF；无效 UTF-8 也无损保存。断开时剩余的非整行以 partial=true 保留，其余为 false。事件包含 message，按适用情况给出 mode、external、sim、file、code、path 与端口。link 行不进入记录。文件不保存派生界面数据，打开时由同一 Python 投影重新解析、映射名称与构造信号表。
+
+阶段 1 写出的 v2 文件仍可回放。新增的完整内核行带面板内的 `kernel_line`，用于识别当前请求。手动转发行记录 `source_seq`、转发时的 `mark`（`pending`、`expired` 或空字符串）、`confirmed`、目标 `external` 与发送的 `raw_b64`。转发且预计被拒绝的外部消息带 `preflight`，其中有 `code` 和 `message`，离线和实时显示相同。端口和设置事件记录适用的端口、诊断与说明。
 
 ## 进程内消息接口
 
@@ -340,7 +350,7 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 | rules | NoneRule、CaptureRule、FpsRule 的共享动作与结算钩子 |
 | observation | SimulationObservation 的角色与世界投影 |
 | protocol | SimulationProtocol 与命令行宿主的 receive / advance 生命周期 |
-| gateway.server、gateway.recording | Godot 字节转发 / Python TCP 宿主、本地只读监控、原始记录与离线投影 |
+| gateway.server、gateway.recording | Godot 字节转发 / Python TCP 宿主、本地监控、手动转发、原始记录与离线投影 |
 | __main__ | check / run 入口，run 策略对应 sim_client_example.py |
 | rl.encoding、rl.environment | 角色权限内张量、动作掩码与独立 Session 批量调用；奖励由外部回调计算 |
 

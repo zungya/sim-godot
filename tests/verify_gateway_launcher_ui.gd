@@ -295,6 +295,7 @@ func _real(f: UIFixture) -> Array:
 	c.simulation_port = ports[0]
 	controller.listen_port = ports[1]
 	controller.panel_port = ports[2]
+	controller.config_path = f.folder.path_join("gateway-test.json")
 	_opened.clear()
 	await f.click(w.menu_bar.run_button)
 	var attached := await _wait(func() -> bool: return c.simulation != null and c.simulation.link.accepted())
