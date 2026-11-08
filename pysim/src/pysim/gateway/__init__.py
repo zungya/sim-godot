@@ -1,4 +1,5 @@
-"""Loopback signal gateway; simulations remain owned by their existing backend."""
-from .server import Gateway, GatewayError, Source
+"""Local panel hub: the only meeting point of simulation processes and external programs."""
+from .hub import Hub, HubError
+from .server import Gateway, GatewayError
 
-__all__ = ['Gateway', 'GatewayError', 'Source']
+__all__ = ['Gateway', 'GatewayError', 'Hub', 'HubError']

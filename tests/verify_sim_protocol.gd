@@ -27,17 +27,17 @@ func _scene(quotas: Array = []) -> Dictionary:
 		var timer := SimulationFixture.logic(tx, [{"type": "every", "ticks": 1}], [])
 		tx.set_value(timer, "actions", [signal_event]), quotas, ["formatInput", "formatInput", "directInput"]))
 
-func _server(scene: Dictionary) -> SimulationServer:
-	var server := SimulationServer.new(SimulationProtocol.new(scene))
-	assert(server.listen(0) == OK)
-	return server
+## The test plays the panel; the in-process link connects to it like the command-line runner does.
+func _panel(scene: Dictionary) -> SimulationPanelFixture:
+	var panel := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(scene), port))
+	await panel.accept()
+	return panel
 
 func _errors() -> void:
 	var scene := _scene()
-	var server := _server(scene)
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	var hello := await client.read()
+	var client := await _panel(scene)
+	var server := client.link()
+	var hello := client.hello
 	check(hello.keys() == ["type", "protocol", "version", "units_per_tick", "scene", "controlled"] and hello.protocol == "sim-protocol" and hello.version == 5 and hello.units_per_tick == 60 and hello.controlled == ["character", "character_2"] and hello.scene == scene, "TCP hello has exact fields, initial scene and Priority-sorted controlled roles")
 	# TCP fragments are held until newline, then parsed as exactly one message.
 	client.send_text("{\"type\":\"sta")
@@ -71,14 +71,8 @@ func _errors() -> void:
 		var response := await client.read()
 		check(response.type == "error" and response.code == pair[1] and server.protocol.pending == PackedStringArray(["character", "character_2"]) and server.protocol.kernel.waiting == server.protocol.pending and server.protocol.kernel.time == 0 and SimulationObservation.world_state(server.protocol.kernel) == baseline, "Rejected message preserves the entire pending batch: " + pair[1])
 		if response.code == "invalid_action": check(response.character == "character_2" and response.action in ["attack", "pick"] and response.reason == ("not_listed" if response.action == "attack" else "unavailable"), "Invalid action identifies the actor, choice and stable reason")
-	assert(client.stream.put_data(PackedByteArray([255, 10])) == OK)
+	client.send_bytes(PackedByteArray([255, 10]))
 	check((await client.read()).code == "malformed_json", "Invalid UTF-8 is rejected without an engine decoding error")
-	var other := SimulationClientFixture.new(self, server)
-	await other.connect_to(server.port())
-	check((await other.read()).code == "busy", "A second TCP client receives busy")
-	await other.pump()
-	check(other.stream.get_status() != StreamPeerTCP.STATUS_CONNECTED and server.connected(), "Busy peer is closed while the original connection stays usable")
-	other.close()
 	client.send({"type": "observe", "characters": ["character", "character_3"]})
 	var observed := await client.read()
 	client.send({"type": "observe", "characters": ["character", "character_3"]})
@@ -102,13 +96,10 @@ func _errors() -> void:
 	request = await client.read()
 	check(request.episode == 2 and request.time == 0 and request.world.state == baseline and request.agents[0].observation.self.last_action.is_empty(), "Reset restores the initial world and clears all action/cursor state")
 	client.close()
-	server.stop()
 
 func _before_start() -> void:
-	var server := _server(_scene())
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	await client.read()
+	var client := await _panel(_scene())
+	var server := client.link()
 	for message in [{"type": "actions", "actions": {}}, {"type": "observe", "characters": []}, {"type": "end"}, {"type": "reset"}]:
 		client.send(message)
 		check((await client.read()).code == "not_started", "Pre-start commands require start")
@@ -119,13 +110,9 @@ func _before_start() -> void:
 	await client.pump()
 	check(server.protocol.closed and not server.protocol.started and server.drained(), "Close is accepted before start without creating an episode")
 	client.close()
-	server.stop()
 
 func _elapsed() -> void:
-	var server := _server(_scene([5, 2, 1]))
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	await client.read()
+	var client := await _panel(_scene([5, 2, 1]))
 	client.send({"type": "start", "world_state": false})
 	var request := await client.read()
 	check(not request.world.has("state"), "world_state false omits the full world state")
@@ -137,13 +124,9 @@ func _elapsed() -> void:
 		check(request.time == expected[0] and request.agents.size() == 1 and request.agents[0].character == expected[1] and request.agents[0].elapsed == expected[2] and request.agents[0].observation.time == request.time and request.time * request.agents[0].observation.self.quota % 60 == 0, "Independent requests carry exact scene time and per-role elapsed: " + str(expected))
 		check(request.agents[0].observation.events.filter(func(event: Dictionary) -> bool: return event.kind == "action").size() == 1, "Only that role's events since its own previous request are included")
 	client.close()
-	server.stop()
 
 func _trace(scene: Dictionary) -> Array[String]:
-	var server := _server(scene)
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	await client.read()
+	var client := await _panel(scene)
 	client.send({"type": "start", "world_state": true})
 	var first := await client.read()
 	var first_line := client.last_line
@@ -168,17 +151,14 @@ func _trace(scene: Dictionary) -> Array[String]:
 	client.send({"type": "close"})
 	await client.pump()
 	client.close()
-	server.stop()
 	return client.records
 
 func _priority() -> void:
 	var scene := SceneExport.encode(SimulationFixture.create([Vector2i.ONE, Vector2i(3, 1)], func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "action_priority", 2)
 		tx.set_value("character_2", "action_priority", 1), [], ["formatInput", "formatInput"]))
-	var server := _server(scene)
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	check((await client.read()).controlled == ["character_2", "character"], "Hello controlled order follows Priority rather than document order")
+	var client := await _panel(scene)
+	check(client.hello.controlled == ["character_2", "character"], "Hello controlled order follows Priority rather than document order")
 	client.send({"type": "start", "world_state": false})
 	var request := await client.read()
 	check(request.agents.map(func(agent: Dictionary) -> String: return agent.character) == ["character_2", "character"], "Request agents are Priority sorted")
@@ -186,7 +166,6 @@ func _priority() -> void:
 	request = await client.read()
 	check(request.agents[0].observation.self.position == [2, 1] and request.agents[1].observation.self.last_action.by == "character_2", "Priority determines conflicts independently of input key order")
 	client.close()
-	server.stop()
 
 func _documented_exchange() -> void:
 	var doc := SimulationFixture.create([Vector2i.ZERO], func(tx: SceneTransaction) -> void:
@@ -222,37 +201,57 @@ func _large_lines() -> void:
 			tx.set_value(id, "position", Vector2i(index, 0))
 			tx.set_value(id, "name", "摄像头" + str(index))
 			tx.set_value(id, "detection_action", frames), [], ["formatInput"]))
-	var server := _server(scene)
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	# Hold off reading while the server's partial-write queue is under pressure.
-	for index in 8:
-		server.poll()
-		await frames(1)
-	var hello := await client.read()
-	check(client.last_line.to_utf8_buffer().size() > 1000000 and hello.scene == scene, "A megabyte UTF-8 line survives partial writes and fragmented reads without truncation")
+	var client := await _panel(scene)
+	check(client.records[0].to_utf8_buffer().size() > 1000000 and client.hello.scene == scene, "A megabyte UTF-8 hello survives partial writes and fragmented reads before the link line")
 	client.send({"type": "start", "world_state": false})
-	check((await client.read()).agents.size() == 1, "Large initial transfer leaves the stream usable for following requests")
+	check((await client.read()).agents.size() == 1, "Large initial transfer leaves the link usable for following requests")
 	client.close()
-	server.stop()
 
 func _same_turn_send() -> void:
-	var server := _server(_scene())
-	var client := SimulationClientFixture.new(self)
-	await client.connect_to(server.port())
-	check(server.poll(), "Accepting a connection reports incoming traffic")
-	await client.read()
+	var client := await _panel(_scene())
+	var server := client.link()
+	client.pumping = false
 	client.send({"type": "start", "world_state": false})
 	while not server.poll(): await frames(1)
 	await client.read()
 	client.send({"type": "actions", "actions": {"character": "wait", "character_2": "wait"}})
 	while not server.poll(): await frames(1)
 	server.send(server.protocol.advance())
-	var request := await client.read() # No server polling between send and client receipt.
-	check(request.type == "request" and request.time == 60 and server.drained(), "Host send flushes its computed request in the same turn without another server poll")
+	var request := await client.read() # No link polling between send and panel receipt.
+	check(request.type == "request" and request.time == 60 and server.drained(), "Host send flushes its computed request in the same turn without another link poll")
 	check(not server.poll() and server.drained(), "Waiting for the next action batch reports idle with no queued output")
 	client.close()
-	server.stop()
+
+## The simulation dials out and handles nothing before the panel's link line; it never reconnects.
+func _link_results() -> void:
+	var free := TCPServer.new()
+	assert(free.listen(0, "127.0.0.1") == OK)
+	var closed_port := free.get_local_port()
+	free.stop()
+	var refused := SimulationLink.new(SimulationProtocol.new(_scene()), closed_port)
+	var start := Time.get_ticks_msec()
+	while not refused.ended() and Time.get_ticks_msec() - start < 3000:
+		refused.poll()
+		await frames(1)
+	check(refused.state == SimulationLink.State.REFUSED and refused.reason.contains(str(closed_port)), "No panel on the simulation port is reported as refused with the port")
+	var busy := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(_scene()), port))
+	await busy.accept("busy")
+	for index in 5: await busy.pump()
+	check(busy.link().state == SimulationLink.State.BUSY and busy.link().reason == "面板已有仿真接入。" and busy.hello.type == "hello", "A busy link line refuses the simulation with the panel's reason after its hello")
+	busy.close()
+	var early := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(_scene()), port))
+	start = Time.get_ticks_msec()
+	while not early.listener.is_connection_available() and Time.get_ticks_msec() - start < 3000: await early.pump()
+	early.stream = early.listener.take_connection()
+	early.send({"type": "start", "world_state": false})
+	for index in 5: await early.pump()
+	check(early.link().state == SimulationLink.State.CLOSED and not early.link().protocol.started, "A v5 line before the link result is not handled; the link closes without starting")
+	early.close()
+	var dropped := await _panel(_scene())
+	dropped.stream.disconnect_from_host()
+	for index in 5: await dropped.pump()
+	check(dropped.link().state == SimulationLink.State.CLOSED and dropped.link().reason == "面板连接已断开。", "A panel that closes after acceptance ends the link; nothing reconnects or resends")
+	dropped.close()
 
 func _run() -> void:
 	var control_protocol := SimulationProtocol.new(SceneExport.encode(JsonControlFixture.document()))
@@ -264,6 +263,7 @@ func _run() -> void:
 	for message in control_messages:
 		var decoded := StrictJson.parse(SimulationProtocol.encode(message))
 		check(decoded.ok and decoded.value == message, "Protocol hello / request with controls parses without splitting or invalid escapes")
+	await _link_results()
 	await _same_turn_send()
 	await _before_start()
 	await _errors()

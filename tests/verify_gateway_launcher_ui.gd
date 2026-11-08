@@ -1,8 +1,8 @@
-## Monitoring panel launcher: button and Run menu with a stand-in process and browser, every failure path,
-## stopping, project close, then one real uv middleware on free ports with forwarding and exit cleanup.
+## Monitoring panel launcher and the formatInput 运行 flow. A stand-in panel process and browser cover the
+## button, menu, auto-start, every failure and stopping; one real uv panel on free ports then runs the editor
+## manually through the panel API and from the start with the repository example client in external mode.
 extends VerifySuite
 
-const NOTICE := "监控面板已启动：外部程序连 127.0.0.1:5578，面板 http://127.0.0.1:8765/"
 var _launches: Array = []
 var _opened: Array[String] = []
 var _stand_in: FakeChildProcess
@@ -45,10 +45,10 @@ func _wait(condition: Callable, limit_msec := 30000) -> bool:
 		await frames(1)
 	return true
 
-## uv and its Python child both carry the full middleware command line.
-func _middleware(godot: int, listen: int, panel: int) -> PackedStringArray:
+## uv and its Python child both carry the full panel command line.
+func _panels(sim: int, listen: int, panel: int) -> PackedStringArray:
 	var output: Array = []
-	OS.execute("pgrep", ["-f", "pysim.gateway --godot %d --listen %d --panel %d" % [godot, listen, panel]], output)
+	OS.execute("pgrep", ["-f", "pysim.gateway --sim-port %d --listen %d --panel %d" % [sim, listen, panel]], output)
 	return output[0].split("\n", false) if not output.is_empty() else PackedStringArray()
 
 func _ports_free(ports: Array) -> bool:
@@ -58,27 +58,34 @@ func _ports_free(ports: Array) -> bool:
 		server.stop()
 	return true
 
-func _panel_connections(port: int) -> Array:
+func _listening(pid: int) -> String:
+	var output: Array = []
+	OS.execute("/usr/sbin/lsof", ["-a", "-p", str(pid), "-nP", "-iTCP", "-sTCP:LISTEN"], output, true)
+	return "\n".join(output)
+
+## Real HTTP against the real panel; returns the decoded JSON body.
+func _api(port: int, path: String, body: Variant = null) -> Dictionary:
 	var http := HTTPClient.new()
-	if http.connect_to_host("127.0.0.1", port) != OK: return []
+	assert(http.connect_to_host("127.0.0.1", port) == OK)
 	while http.get_status() in [HTTPClient.STATUS_CONNECTING, HTTPClient.STATUS_RESOLVING]:
 		http.poll()
 		await frames(1)
-	if http.request(HTTPClient.METHOD_GET, "/api/state", []) != OK: return []
+	if body == null: assert(http.request(HTTPClient.METHOD_GET, path, []) == OK)
+	else: assert(http.request(HTTPClient.METHOD_POST, path, ["Content-Type: application/json"], JSON.stringify(body)) == OK)
 	while http.get_status() == HTTPClient.STATUS_REQUESTING:
 		http.poll()
 		await frames(1)
-	var body := PackedByteArray()
+	var raw := PackedByteArray()
 	while http.get_status() == HTTPClient.STATUS_BODY:
 		http.poll()
-		body.append_array(http.read_response_body_chunk())
+		raw.append_array(http.read_response_body_chunk())
 		await frames(1)
-	var parsed := StrictJson.parse(body.get_string_from_utf8())
-	return parsed.value.connections if parsed.ok and parsed.value is Dictionary and parsed.value.has("connections") else []
+	var parsed := StrictJson.parse(raw.get_string_from_utf8())
+	return parsed.value if parsed.ok and parsed.value is Dictionary else {}
 
 func _start(f: UIFixture) -> void:
 	await f.click(f.workspace.menu_bar.gateway_button)
-	_stand_in.ready_line()
+	_stand_in.ready_line(f.context.simulation_port)
 	await frames(3)
 
 func _entries(f: UIFixture) -> void:
@@ -112,30 +119,25 @@ func _launch(f: UIFixture, uv: String) -> void:
 	var menu := bar.run_menu
 	var controller := w.gateway_controller
 	await f.click(bar.gateway_button)
-	var expected := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway",
-		"--godot", str(c.simulation_port), "--listen", "5578", "--panel", "8765"])
+	var expected := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(c.simulation_port)])
 	check(_launches.size() == 1 and _launches[0][0] == uv and _launches[0][1] == expected and controller.state == GatewayController.State.STARTING
-		and bar.gateway_button.disabled and w.actions.is_enabled(&"gateway.stop") and _opened.is_empty() and _output(f).contains("正在启动监控面板中间件"),
-		"Clicking starts one Godot-source middleware on the external port and waits for its ready line")
-	_stand_in.ready_line()
+		and bar.gateway_button.disabled and w.actions.is_enabled(&"gateway.stop") and _opened.is_empty() and _output(f).contains("正在启动监控面板"),
+		"Clicking starts one panel with only the simulation port and waits for its ready line")
+	_stand_in.ready_line(c.simulation_port)
 	await frames(3)
-	check(controller.state == GatewayController.State.READY and _opened == ["http://127.0.0.1:8765/"] and controller.notice() == NOTICE and _output(f).contains(NOTICE)
-		and not bar.gateway_button.disabled, "The ready line opens its panel address in the browser and Output names both addresses")
+	check(controller.state == GatewayController.State.READY and _opened == ["http://127.0.0.1:8765/"] and controller.notice() == "面板 http://127.0.0.1:8765/ · 外部程序端口请在面板中查看"
+		and _output(f).contains("监控面板已启动：面板 http://127.0.0.1:8765/，仿真进程接入 127.0.0.1:%d；外部程序端口请在面板中查看。" % c.simulation_port) and not bar.gateway_button.disabled,
+		"The ready line opens its panel address in the browser; Output names the panel and simulation port and leaves the external port to the panel")
 	await f.click(bar.gateway_button)
 	check(_launches.size() == 1 and _opened.size() == 2 and controller.state == GatewayController.State.READY, "Clicking again only reopens the browser")
-	await f.click(bar.run_button)
-	var label := w.simulation_panel.gateway_label
-	check(c.simulation != null and label.is_visible_in_tree() and label.text == NOTICE, "The run page reminds external programs to connect through the middleware")
 	var original := c.simulation_port
-	await f.click(bar.stop_button)
-	var moved := _free_port()
-	check(c.set_setting(&"run", &"external_port", moved).is_empty() and _output(f).contains("仍转发到 127.0.0.1:%d" % original),
-		"Changing the external port while the middleware runs warns that it still forwards to the old port")
-	check(c.set_setting(&"run", &"external_port", original).is_empty(), "Restore the external port")
+	check(c.set_setting(&"run", &"sim_port", _free_port()).is_empty() and _output(f).contains("仍在 127.0.0.1:%d 等待接入" % original),
+		"Changing the simulation port while the editor's panel runs warns that the panel keeps the old port")
+	check(c.set_setting(&"run", &"sim_port", original).is_empty(), "Restore the simulation port")
 	menu.position = Vector2i(300, 40)
 	menu.popup()
 	await f.menu_pick(menu, menu.get_item_index(6))
-	check(_stand_in.terminations == 1 and controller.state == GatewayController.State.IDLE and not label.visible and _output(f).contains("监控面板已停止")
+	check(_stand_in.terminations == 1 and controller.state == GatewayController.State.IDLE and _output(f).contains("监控面板已停止")
 		and not bar.gateway_button.disabled and menu.is_item_disabled(menu.get_item_index(6)), "Run menu 停止监控面板 terminates the process and restores the button")
 	menu.popup()
 	await f.menu_pick(menu, menu.get_item_index(5))
@@ -151,13 +153,15 @@ func _launch(f: UIFixture, uv: String) -> void:
 func _failures(f: UIFixture) -> void:
 	var w := f.workspace
 	var controller := w.gateway_controller
+	var port := f.context.simulation_port
 	var cases := [
-		[func(process: FakeChildProcess) -> void: process.exit(1, "无法监听 127.0.0.1:5578（外部端口）：[Errno 48] address already in use\n"),
-			"监控面板启动失败：无法监听 127.0.0.1:5578（外部端口）：[Errno 48] address already in use（退出码 1）"],
+		[func(process: FakeChildProcess) -> void: process.exit(1, "无法监听 127.0.0.1:5578（外部程序端口）：[Errno 48] address already in use\n"),
+			"监控面板启动失败：无法监听 127.0.0.1:5578（外部程序端口）：[Errno 48] address already in use（退出码 1）"],
 		[func(process: FakeChildProcess) -> void: process.exit(1, "无法监听 127.0.0.1:8765（面板端口）：[Errno 48] address already in use\n"), "127.0.0.1:8765（面板端口）"],
-		[func(process: FakeChildProcess) -> void: process.exit(2), "监控面板启动失败：中间件没有输出原因（退出码 2）"],
-		[func(process: FakeChildProcess) -> void: process.print_line("not json"), "无法识别中间件的就绪信息：not json"],
-		[func(process: FakeChildProcess) -> void: process.ready_line(5578, "file:///etc/hosts"), "无法识别中间件的就绪信息"],
+		[func(process: FakeChildProcess) -> void: process.exit(2), "监控面板启动失败：面板没有输出原因（退出码 2）"],
+		[func(process: FakeChildProcess) -> void: process.print_line("not json"), "无法识别面板的就绪信息：not json"],
+		[func(process: FakeChildProcess) -> void: process.ready_line(port, "file:///etc/hosts"), "无法识别面板的就绪信息"],
+		[func(process: FakeChildProcess) -> void: process.ready_line(port + 1), "无法识别面板的就绪信息"],
 	]
 	var failed := PackedStringArray()
 	for entry: Array in cases:
@@ -169,21 +173,93 @@ func _failures(f: UIFixture) -> void:
 				or w.menu_bar.gateway_button.disabled or f.application.settings_window.visible:
 			failed.append(entry[1])
 	check(failed.is_empty(), "Occupied ports, silent exits and unrecognised ready lines are reported, open no page and allow another try: " + str(failed))
-	check(_stand_in.terminations == 1, "An unrecognised ready line stops the process it started")
 	await _start(f)
 	_stand_in.exit(1, "Traceback (most recent call last):\nRuntimeError: boom\n")
 	await frames(3)
-	check(controller.state == GatewayController.State.IDLE and _output(f).contains("监控面板中间件意外退出") and _output(f).contains("RuntimeError: boom")
-		and _output(f).contains("退出码 1") and not w.simulation_panel.gateway_label.visible and not w.menu_bar.gateway_button.disabled,
-		"An exit after ready is reported with its stderr and the button can start again")
+	check(controller.state == GatewayController.State.IDLE and _output(f).contains("监控面板意外退出") and _output(f).contains("RuntimeError: boom")
+		and _output(f).contains("退出码 1") and not w.menu_bar.gateway_button.disabled, "An exit after ready is reported with its stderr and the button can start again")
 	_browser_result = ERR_CANT_OPEN
 	await _start(f)
 	check(controller.state == GatewayController.State.READY and _output(f).contains("无法打开浏览器") and _output(f).contains("请手动访问 http://127.0.0.1:8765/"),
-		"A browser failure keeps the middleware running and gives the address")
+		"A browser failure keeps the panel running and gives the address")
 	_browser_result = OK
 	w.actions.trigger(&"gateway.stop")
 	await frames(3)
 	check(controller.state == GatewayController.State.IDLE, "Stop the stand-in after the browser failure")
+
+## 运行 on a formatInput scene: dial first, start the editor's panel only when refused, then dial again.
+func _run_flow(f: UIFixture, uv: String) -> void:
+	var c := f.context
+	var w := f.workspace
+	var bar := w.menu_bar
+	var controller := w.gateway_controller
+	var sim := _free_port()
+	c.simulation_port = sim
+	var launches := _launches.size()
+	_opened.clear()
+	await f.click(bar.run_button)
+	check(c.simulation != null and w.simulation_panel.connection_label.text == "正在接入面板…", "运行 builds the kernel and dials the panel first")
+	check(await _wait(func() -> bool: return controller.state == GatewayController.State.STARTING) and _launches.size() == launches + 1 and c.simulation != null,
+		"A refused simulation port starts the editor's panel while the run keeps waiting")
+	var panel := SimulationPanelFixture.new(self, Callable(), sim)
+	_stand_in.ready_line(sim)
+	var hello := await panel.accept()
+	await frames(3)
+	check(hello.type == "hello" and _opened == ["http://127.0.0.1:8765/"] and w.simulation_panel.connection_label.text == "已接入面板 · 等待开始"
+		and w.simulation_panel.gateway_label.text == "面板 http://127.0.0.1:8765/ · 外部程序端口请在面板中查看", "Once ready the run attaches, the browser opens once and the run page shows the panel address")
+	panel.send({"type": "start", "world_state": false})
+	await panel.read()
+	await frames(2)
+	check(w.simulation_panel.connection_label.text.begins_with("等待回复：「"), "The panel's start makes the editor wait for its reply")
+	await f.click(bar.stop_button)
+	check((await panel.read()).reason == "editor" and c.simulation == null and controller.state == GatewayController.State.READY, "Ending the run keeps the editor's panel running")
+	panel.close()
+	panel = SimulationPanelFixture.new(self, Callable(), sim)
+	await f.click(bar.run_button)
+	await panel.accept()
+	check(c.simulation.attached or await _wait(func() -> bool: return c.simulation.link.accepted()), "A running panel is attached directly")
+	check(_launches.size() == launches + 1 and _opened.size() == 1, "Attaching to an already running panel starts nothing and opens no browser")
+	await f.click(bar.stop_button)
+	panel.close()
+	c.simulation_port = _free_port()
+	await f.click(bar.run_button)
+	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("请先停止监控面板"), "With the editor's panel on another simulation port, 运行 is refused until it is stopped")
+	c.simulation_port = sim
+	w.actions.trigger(&"gateway.stop")
+	await frames(3)
+	check(controller.state == GatewayController.State.IDLE, "Stop the stand-in panel")
+	await f.click(bar.run_button)
+	check(await _wait(func() -> bool: return controller.state == GatewayController.State.STARTING), "A refused run starts the panel again")
+	_stand_in.exit(1, "无法监听 127.0.0.1:8765（面板端口）：[Errno 48] address already in use\n")
+	check(await _wait(func() -> bool: return c.simulation == null) and _output(f).contains("监控面板启动失败") and w.status_bar.msg_lbl.text.contains("无法运行"),
+		"A panel that fails to start refuses the run with both reasons")
+	check(c.set_setting(&"run", &"uv_path", "").is_empty(), "Unset uv")
+	await f.click(bar.run_button)
+	check(await _wait(func() -> bool: return c.simulation == null) and f.application.settings_window.visible and _output(f).contains("未设置 uv 路径") and w.status_bar.msg_lbl.text.contains("无法运行"),
+		"Without uv a refused run is refused and the run settings open")
+	f.application.settings_window.hide()
+	check(c.set_setting(&"run", &"uv_path", uv).is_empty(), "Restore uv")
+	await f.click(bar.gateway_button)
+	launches = _launches.size()
+	await f.click(bar.run_button)
+	for index in 10: await frames(1)
+	check(c.simulation != null and controller.state == GatewayController.State.STARTING and _launches.size() == launches, "While the panel is still starting, 运行 waits for it instead of starting another")
+	panel = SimulationPanelFixture.new(self, Callable(), sim)
+	_stand_in.ready_line(sim)
+	await panel.accept()
+	check(c.simulation != null and await _wait(func() -> bool: return c.simulation.link.accepted()), "The waiting run attaches once the starting panel is ready")
+	await f.click(bar.stop_button)
+	panel.close()
+	w.actions.trigger(&"gateway.stop")
+	await frames(3)
+	await f.click(bar.run_button)
+	check(await _wait(func() -> bool: return controller.state == GatewayController.State.STARTING), "Another refused run starts the panel")
+	await f.click(bar.stop_button)
+	_stand_in.ready_line(sim)
+	await frames(5)
+	check(c.simulation == null and controller.state == GatewayController.State.READY, "Ending the run during panel startup cancels the attach; the started panel stays available")
+	w.actions.trigger(&"gateway.stop")
+	await frames(3)
 
 func _project_close(f: UIFixture) -> void:
 	var w := f.workspace
@@ -193,11 +269,12 @@ func _project_close(f: UIFixture) -> void:
 	w.actions.trigger(&"project.close")
 	await frames()
 	check(f.application.project_manager.visible and running.terminations == 1 and w.gateway_controller.state == GatewayController.State.IDLE
-		and not w.actions.is_enabled(&"gateway.open"), "Closing the project stops the middleware")
+		and not w.actions.is_enabled(&"gateway.open"), "Closing the project stops the panel")
 	f.application.project_manager.open_project(f.folder)
 	await frames()
 	check(f.context.active != null and w.actions.is_enabled(&"gateway.open"), "Reopening the project makes the button available again")
 
+## A real uv panel on free ports; the editor attaches, is driven by the panel API, then by the example client.
 func _real(f: UIFixture) -> Array:
 	var c := f.context
 	var w := f.workspace
@@ -207,47 +284,51 @@ func _real(f: UIFixture) -> Array:
 	c.simulation_port = ports[0]
 	controller.listen_port = ports[1]
 	controller.panel_port = ports[2]
-	var errors := c.edit("Gateway fixture", func(tx: SceneTransaction) -> void:
-		var id := tx.add_node("dynamicEntity", &"character").id
-		tx.set_value(id, "position", Vector2i(2, 2))
-		tx.set_value(id, "controller", "formatInput"))
-	check(errors.is_empty(), "Add a formatInput role so the editor listens while running")
 	_opened.clear()
-	await f.click(w.menu_bar.gateway_button)
-	var ready := await _wait(func() -> bool: return controller.state != GatewayController.State.STARTING)
-	var panel := "http://127.0.0.1:%d/" % ports[2]
-	check(ready and controller.state == GatewayController.State.READY and controller.external_port == ports[1] and controller.panel_url == panel and _opened == [panel]
-		and _middleware(ports[0], ports[1], ports[2]).size() == 2, "The real uv middleware starts on free ports, reports ready and the panel address goes to the browser: " + _output(f))
 	await f.click(w.menu_bar.run_button)
-	var client := SimulationClientFixture.new(self)
-	await client.connect_to(ports[1])
-	var hello := await client.read()
-	check(hello.type == "hello" and hello.scene == SceneExport.encode(c.active.document) and c.simulation.network_status().contains("已连接"),
-		"An external client on the middleware port reaches the running editor through the Godot source")
-	var recorded := false
-	var deadline := Time.get_ticks_msec() + 10000
-	while not recorded and Time.get_ticks_msec() < deadline:
-		for connection: Dictionary in await _panel_connections(ports[2]):
-			recorded = recorded or (connection.source.kind == "godot" and connection.source.port == ports[0] and connection.protocol == str(hello.version))
-		await frames(5)
-	check(recorded, "The panel API shows the forwarded session with its Godot source")
-	client.close()
-	await f.click(w.menu_bar.stop_button)
+	var attached := await _wait(func() -> bool: return c.simulation != null and c.simulation.link.accepted())
+	var panel := "http://127.0.0.1:%d/" % ports[2]
+	check(attached and controller.state == GatewayController.State.READY and controller.panel_url == panel and _opened == [panel] and _panels(ports[0], ports[1], ports[2]).size() == 2,
+		"运行 with nothing listening starts the real uv panel on free ports, opens it once and attaches: " + _output(f))
+	if OS.get_name() == "macOS": check(not _listening(OS.get_process_id()).contains("LISTEN"), "The editor host listens on no port; only the panel does")
+	var state := await _api(ports[2], "/api/state")
+	check(state.status.sim != null and state.status.controls.start and state.status.mode == "manual" and state.status.sim_port == ports[0] and state.status.port == ports[1],
+		"The panel reports the attached editor run and offers 开始")
+	state = await _api(ports[2], "/api/control", {"type": "start", "world_state": true})
+	check(await _wait(func() -> bool: return c.simulation.protocol.started and not c.simulation.protocol.pending.is_empty()), "The panel's 开始 starts the editor's first episode")
+	state = await _api(ports[2], "/api/state")
+	var choices := {}
+	for agent: Dictionary in state.status.form.agents:
+		choices[agent.character] = agent.actions.filter(func(action: Dictionary) -> bool: return action.enabled)[0].name
+	await _api(ports[2], "/api/actions", {"actions": choices})
+	check(await _wait(func() -> bool: return c.simulation.kernel.time > 0), "A manual answer from the panel advances the editor run")
+	await _api(ports[2], "/api/control", {"type": "end"})
+	check(await _wait(func() -> bool: return c.simulation == null), "The panel's 结束 ends the editor run")
+	await _api(ports[2], "/api/mode", {"mode": "external"})
+	await f.click(w.menu_bar.run_button)
+	check(await _wait(func() -> bool: return c.simulation != null and c.simulation.link.accepted()) and _opened.size() == 1, "The next run attaches to the running panel without another browser page")
+	var example := ChildProcess.spawn("python3", PackedStringArray([ProjectSettings.globalize_path("res://tools/sim_client_example.py"), "--editor", "--port", str(ports[1]), "--steps", "3", "--seed", "0"]))
+	var output := PackedByteArray()
+	var finished := await _wait(func() -> bool:
+		output.append_array(example.read_output())
+		example.read_errors()
+		return not example.running())
+	output.append_array(example.read_output())
+	var text := output.get_string_from_utf8()
+	check(finished and example.exit_code() == 0 and text.contains("connected:") and text.contains("episode 1: 3 decisions") and text.contains("closed") and c.simulation == null,
+		"In external mode from the start, the unchanged example client (--editor, only the port changed) plays and ends one editor episode: " + text)
 	w.actions.trigger(&"gateway.stop")
 	var stopped := await _wait(func() -> bool: return controller.state == GatewayController.State.IDLE)
-	check(stopped and _middleware(ports[0], ports[1], ports[2]).is_empty() and _ports_free([ports[1], ports[2]]) and _output(f).contains("监控面板已停止"),
-		"停止监控面板 ends uv and its Python child and releases both middleware ports")
+	check(stopped and _panels(ports[0], ports[1], ports[2]).is_empty() and _ports_free(ports), "停止监控面板 ends uv and its Python child and releases every panel port")
 	await f.click(w.menu_bar.gateway_button)
-	ready = await _wait(func() -> bool: return controller.state != GatewayController.State.STARTING)
-	check(ready and controller.state == GatewayController.State.READY and _middleware(ports[0], ports[1], ports[2]).size() == 2, "The real middleware can be started again for the exit check")
+	var ready := await _wait(func() -> bool: return controller.state != GatewayController.State.STARTING)
+	check(ready and controller.state == GatewayController.State.READY and _panels(ports[0], ports[1], ports[2]).size() == 2, "The real panel can be started again for the exit check")
 	return ports
 
 func _run() -> void:
 	var f := UIFixture.new(self)
 	await f.start()
 	var c := f.context
-	c.settings.path = temp_dir("gateway_settings").path_join("settings.cfg")
-	c.load_settings()
 	_stub(f.workspace.gateway_controller)
 	var uv := _uv()
 	check(not uv.is_empty(), "uv is on PATH, as the default verification requires")
@@ -255,10 +336,16 @@ func _run() -> void:
 	await _missing_uv(f, uv)
 	await _launch(f, uv)
 	await _failures(f)
+	var errors := c.edit("Gateway fixture", func(tx: SceneTransaction) -> void:
+		var id := tx.add_node("dynamicEntity", &"character").id
+		tx.set_value(id, "position", Vector2i(2, 2))
+		tx.set_value(id, "controller", "formatInput"))
+	check(errors.is_empty(), "Add a formatInput role so 运行 attaches to the panel")
+	await _run_flow(f, uv)
 	await _project_close(f)
 	var ports := await _real(f)
 	# Freeing the application runs the same tree exit as quitting the editor.
 	f.application.queue_free()
 	await frames()
-	check(_middleware(ports[0], ports[1], ports[2]).is_empty() and _ports_free([ports[1], ports[2]]), "Leaving the editor stops the real middleware without leaving processes or ports behind")
+	check(_panels(ports[0], ports[1], ports[2]).is_empty() and _ports_free(ports), "Leaving the editor stops the real panel without leaving processes or ports behind")
 	finish("Gateway launcher", " · " + ("native" if f.native else "headless"))

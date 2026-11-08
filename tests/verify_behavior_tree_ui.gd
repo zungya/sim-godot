@@ -171,7 +171,6 @@ func _run() -> void:
 	c.edit("Behavior reference", func(tx: SceneTransaction) -> void:
 		tx.set_value(actor, "behavior", id)
 		tx.set_value(actor, "controller", "behaviorTree"))
-	c.simulation_port = 0
 	await f.click(w.menu_bar.run_button)
 	c.select(id)
 	editor = w.inspector.row_for("root").behavior_editor

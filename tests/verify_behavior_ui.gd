@@ -12,7 +12,8 @@ func _run() -> void:
 	await f.start()
 	var c := f.context
 	var w := f.workspace
-	c.simulation_port = 0
+	var client := SimulationPanelFixture.new(self)
+	c.simulation_port = client.port
 	var actor := f.add_node(&"character")
 	c.edit("Place first actor", func(tx: SceneTransaction) -> void: tx.set_value(actor, "position", Vector2i(10, 10)))
 	var external := f.add_node(&"character")
@@ -35,9 +36,7 @@ func _run() -> void:
 	state.cam = view.size * 0.5 - MapView.ORIGIN - Vector2(11.5, 10.5) * view.document.cell_px() * state.zoom
 	view.restore_view(state)
 	await f.click(w.menu_bar.run_button)
-	var client := SimulationClientFixture.new(self)
-	await client.connect_to(c.simulation.server.port())
-	check((await client.read()).controlled == [external], "Editor TCP controls only formatInput; behavior decisions remain in the kernel")
+	check((await client.accept()).controlled == [external], "Editor link controls only formatInput; behavior decisions remain in the kernel")
 	client.send({"type": "start", "world_state": true})
 	check((await client.read()).time == 0 and c.simulation.current_actor().is_empty(), "Behavior actor needs no UI decision and waits for the external batch")
 	await frames(4)

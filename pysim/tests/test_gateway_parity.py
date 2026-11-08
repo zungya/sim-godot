@@ -1,65 +1,79 @@
-"""Both TCP sources compared with independent direct Godot CLI connections."""
+"""Through the panel in external mode: one external script drives Godot's run_sim.gd or `pysim connect`.
+
+Every byte the external program receives equals the in-process Session, which test_parity proves equal to
+both simulation processes over the internal link; so both paths and both processes agree byte for byte.
+"""
 import json
 from pathlib import Path
 import random
 import select
 import socket
 import subprocess
+import sys
 import pytest
 from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, signal_coverage
-from pysim.gateway import Source
+from pysim import Session, load_scene
+from pysim.gateway.hub import EXTERNAL_BUSY
 from pysim.protocol import encode
-from test_gateway import free_port, hosts
+from test_gateway import hosts
 from test_logic import assert_trace
-from test_parity import Peer, phase_two_choices, check_phase_two_fixed
+from test_parity import phase_two_choices, check_phase_two_fixed
 
 RANDOM_CASES = 20
 FIXED_CASES = 9 + len(LOGIC_FIXED) + len(PHASE_TWO_FIXED)
 
 
-class Runner:
-    def __init__(self, godot, case, label='gateway-backend'):
-        self.port = free_port()
-        self.stderr_path = Path(case['project']) / f'{label}.stderr'
+class Attached:
+    """A simulation process attached to the panel's simulation port."""
+    def __init__(self, godot, case, kind, port, label='through-panel'):
+        self.stderr_path = Path(case['project']) / f'{label}-{kind}.stderr'
         self.stderr = self.stderr_path.open('w')
-        self.process = subprocess.Popen([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', case['project'], case['uid'], '--port', str(self.port)], stdout=subprocess.PIPE, stderr=self.stderr)
-        try:
-            assert select.select([self.process.stdout], [], [], 15)[0]
-            assert json.loads(self.process.stdout.readline())['type'] == 'ready'
-        except BaseException:
-            self.close(); raise
+        command = [godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', case['project'], case['uid'], '--connect', str(port)] if kind == 'godot' \
+            else [sys.executable, '-m', 'pysim', 'connect', case['export'], '--port', str(port)]
+        self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=self.stderr)
+
+    def ready(self):
+        assert select.select([self.process.stdout], [], [], 20)[0], 'simulation did not report ready'
+        return json.loads(self.process.stdout.readline())
 
     def close(self):
-        try: self.process.wait(timeout=3)
+        try: self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill(); self.process.wait(timeout=3)
         self.process.stdout.close(); self.stderr.close()
 
 
 class Through:
-    def __init__(self, host, direct):
-        self.direct = direct
+    """The external program; expectations come from an in-process Session fed the same lines."""
+    def __init__(self, host, case):
+        self.session = Session(load_scene(case['export']))
         self.sock = socket.create_connection(('127.0.0.1', host.gateway.port), timeout=10)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.stream = self.sock.makefile('rb')
+        self.records = [json.loads(self.session.hello_line())]
         self.messages = 1
-        assert self.stream.readline() == direct.records[0]['server_godot'].encode()
+        assert self.stream.readline() == self.session.hello_line().encode()
 
     def batch(self, lines, fragment=False):
-        start = len(self.direct.records)
-        result = self.direct.batch(lines)
-        raw = b''.join(line if isinstance(line, bytes) else line.encode() for line in lines)
+        expected, raw = [], b''
+        for line in lines:
+            data = line if isinstance(line, bytes) else line.encode()
+            raw += data
+            expected.extend(self.session.receive_line(data))
+        expected.extend(encode(row) for row in self.session.advance())
         if fragment:
             split = raw.index('😀'.encode()) + 2
             self.sock.sendall(raw[:split])
             assert not select.select([self.sock], [], [], 0.03)[0]
             self.sock.sendall(raw[split:])
         else: self.sock.sendall(raw)
-        for row in self.direct.records[start:]:
-            if 'server_godot' not in row: continue
-            assert self.stream.readline() == row['server_godot'].encode()
+        result = []
+        for line in expected:
+            assert self.stream.readline() == line.encode()
             self.messages += 1
-        if self.direct.session.closed: assert self.stream.read() == b''
+            result.append(json.loads(line))
+        self.records.extend(result)
+        if self.session.closed: assert self.stream.read() == b''
         return result
 
     def send(self, value):
@@ -104,20 +118,22 @@ def choices_for(case, request, rng, step):
 
 @pytest.mark.parametrize('kind', ['godot', 'python'])
 @pytest.mark.parametrize('index', range(RANDOM_CASES + FIXED_CASES))
-def test_both_gateway_sources_match_direct_cli(godot, generated, hosts, gateway_results, kind, index):
+def test_both_simulation_processes_through_the_panel(godot, generated, hosts, gateway_results, kind, index):
     cases = [case for case in generated[1] if case['scenario'] == 'random'][:RANDOM_CASES] + [case for case in generated[1] if case['scenario'] != 'random']
-    case, backend, through = cases[index], None, None
-    direct = Peer(godot, case)
+    case, through = cases[index], None
+    host = hosts('external')
+    simulation = Attached(godot, case, kind, host.gateway.sim_port)
     try:
-        if kind == 'godot': backend = Runner(godot, case)
-        host = hosts(Source(port=backend.port) if backend else Source(kind='python', scene=case['export']))
-        through = Through(host, direct)
-        # The busy response is supplied by the chosen backend, byte for byte.
-        with socket.create_connection(direct.sock.getpeername(), timeout=5) as direct_busy, socket.create_connection(('127.0.0.1', host.gateway.port), timeout=5) as via_busy:
-            with direct_busy.makefile('rb') as first, via_busy.makefile('rb') as second:
-                assert first.readline() == second.readline() == b'{"type":"error","code":"busy","message":"\xe5\xb7\xb2\xe6\x9c\x89\xe5\xae\xa2\xe6\x88\xb7\xe7\xab\xaf\xe8\xbf\x9e\xe6\x8e\xa5\xe3\x80\x82"}\n'
-                assert first.read() == second.read() == b''
+        assert simulation.ready() == {'type': 'ready', 'host': '127.0.0.1', 'port': host.gateway.sim_port, 'scene': case['uid']}
+        through = Through(host, case)
+        # The panel serves one external program and one simulation, whichever process it is.
+        with socket.create_connection(('127.0.0.1', host.gateway.port), timeout=5) as second, second.makefile('rb') as stream:
+            assert stream.readline() == EXTERNAL_BUSY and stream.read() == b''
         if index == 0:
+            extra = Attached(godot, case, kind, host.gateway.sim_port, 'second-simulation')
+            assert extra.process.wait(timeout=20) != 0 and extra.process.stdout.read() == b''
+            extra.close()
+            assert '面板已有仿真接入' in extra.stderr_path.read_text()
             assert through.batch(['{"type":"未知😀"}\r\n'], fragment=True)[0]['code'] == 'unknown_type'
         assert len(through.batch([b'\xff\n', b'{bad\r\n', b'{"type":"end"}\n'])) == 3
         initial = through.send({'type': 'start', 'world_state': True})[0]
@@ -128,9 +144,9 @@ def test_both_gateway_sources_match_direct_cli(godot, generated, hosts, gateway_
             for step in range(limit):
                 if request['type'] == 'ended': break
                 if case['phase'] == 2 and step % 5 == 0:
-                    alive = [id for id in direct.session.kernel.actors if direct.session.kernel.exists(id)]
+                    alive = [id for id in through.session.kernel.actors if through.session.kernel.exists(id)]
                     assert through.send({'type': 'observe', 'characters': alive})[0]['type'] == 'observation'
-                    dead = [id for id in direct.session.kernel.actors if not direct.session.kernel.exists(id)]
+                    dead = [id for id in through.session.kernel.actors if not through.session.kernel.exists(id)]
                     if dead: assert through.send({'type': 'observe', 'characters': dead[:1]})[0]['code'] == 'eliminated'
                 choices = choices_for(case, request, rng, step)
                 if step == 2:
@@ -146,63 +162,30 @@ def test_both_gateway_sources_match_direct_cli(godot, generated, hosts, gateway_
                 initial = through.send({'type': 'reset'})[0]
                 assert initial['episode'] == 2 and initial['time'] == 0
         through.send({'type': 'close'})
-        host.idle()
-        messages = [json.loads(row['server_godot']) for row in direct.records if 'server_godot' in row]
+        assert simulation.process.wait(timeout=10) == 0
+        host.wait(lambda status: status['sim'] is None and status['external'] is None)
+        messages = through.records
         events = [event for message in messages for event in message.get('world', {}).get('events', [])]
         if case['phase'] == 2: check_phase_two_fixed(case['scenario'], messages, events)
         metrics = {'source': kind, 'seed': case['seed'], 'scenario': case['scenario'], 'matched': True, 'messages': through.messages, 'episodes': 2, **signal_coverage(messages)}
         (gateway_results / f'{kind}-{case["seed"]}.json').write_text(json.dumps(metrics))
-        if backend:
-            assert backend.process.wait(timeout=10) == 0
-            assert 'ERROR:' not in backend.stderr_path.read_text()
+        assert 'ERROR:' not in simulation.stderr_path.read_text() and 'Traceback' not in simulation.stderr_path.read_text()
     finally:
         if through: through.close()
-        direct.close()
-        if backend: backend.close()
+        simulation.close()
 
 
-@pytest.mark.parametrize('kind', ['close', 'end', 'observe'])
-def test_godot_half_close_matches_direct_reply(godot, generated, hosts, kind):
-    case = generated[1][0]
-    direct, backend = Runner(godot, case, 'half-close-direct'), None
+@pytest.mark.parametrize('kind', ['godot', 'python'])
+def test_example_client_runs_through_the_panel(godot, generated, hosts, kind):
+    """The repository client only changes its port: two episodes, reset and close through the panel."""
+    case = next(case for case in generated[1] if case['scenario'] == 'random')
+    host = hosts('external')
+    simulation = Attached(godot, case, kind, host.gateway.sim_port, 'example')
     try:
-        backend = Runner(godot, case, 'half-close-godot')
-        host = hosts(Source(port=backend.port))
-        with socket.create_connection(('127.0.0.1', direct.port), timeout=10) as sock, host.client() as (via, incoming):
-            with sock.makefile('rb') as stream:
-                assert stream.readline() == incoming.readline()
-                start = encode({'type': 'start', 'world_state': True}).encode()
-                sock.sendall(start); via.sendall(start)
-                assert stream.readline() == incoming.readline()
-                message = {'type': kind, **({'characters': []} if kind == 'observe' else {})}
-                raw = encode(message).encode()
-                sock.sendall(raw); sock.shutdown(socket.SHUT_WR)
-                via.sendall(raw); via.shutdown(socket.SHUT_WR)
-                expected, actual = stream.read(), incoming.read()
-                assert expected == actual and expected
-                assert json.loads(actual)['type'] == ('observation' if kind == 'observe' else 'ended')
-        assert direct.process.wait(timeout=10) == backend.process.wait(timeout=10) == 0
-        assert 'ERROR:' not in direct.stderr_path.read_text() + backend.stderr_path.read_text()
-        host.idle()
-        assert not any(row['kind'] == 'io_error' for row in host.gateway.journal.snapshot()['records'])
+        simulation.ready()
+        result = subprocess.run([sys.executable, str(ROOT / 'tools/sim_client_example.py'), '--port', str(host.gateway.port), '--steps', '5', '--seed', '0'], capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert 'connected:' in result.stdout and 'episode 1:' in result.stdout and 'episode 2:' in result.stdout and 'closed' in result.stdout
+        assert simulation.process.wait(timeout=10) == 0
     finally:
-        direct.close()
-        if backend: backend.close()
-
-
-def test_godot_full_close_after_close_exits_without_connection_io(godot, generated, hosts):
-    backend = Runner(godot, generated[1][0], 'full-close-godot')
-    try:
-        host = hosts(Source(port=backend.port))
-        with host.client() as (sock, stream):
-            assert json.loads(stream.readline())['type'] == 'hello'
-            sock.sendall(encode({'type': 'start', 'world_state': False}).encode())
-            assert json.loads(stream.readline())['type'] == 'request'
-            sock.sendall(encode({'type': 'close'}).encode())
-        assert backend.process.wait(timeout=10) == 0
-        host.idle()
-        records = host.gateway.journal.snapshot()['records']
-        assert not any(row['kind'] == 'io_error' for row in records)
-        assert records[-1]['kind'] == 'disconnected' and records[-1]['view']['level'] == 'info'
-        assert 'ERROR:' not in backend.stderr_path.read_text()
-    finally: backend.close()
+        simulation.close()

@@ -159,7 +159,7 @@ func _run() -> void:
 		root.size = dimensions
 		await frames()
 		check(w.inspector.get_combined_minimum_size().x <= w.inspector.size.x and w.toolbar.get_combined_minimum_size().x <= w.toolbar.size.x, "Route controls and toolbar fit the window: " + str(dimensions))
-	# A behavior actor observes a fixed enemy; formatInput freezes the first decision for inspection.
+	# A behavior actor observes a fixed enemy; the attached, not yet started run freezes the first decision for inspection.
 	var enemy := f.add_node(&"character")
 	c.edit("Runtime route fixture", func(tx: SceneTransaction) -> void:
 		tx.set_value(enemy, "position", Vector2i(14, 7))
@@ -170,13 +170,15 @@ func _run() -> void:
 		tx.set_value(actor, "observation_level", "global")
 		tx.set_value(actor, "route", [{"cell": Vector2i(7, 7), "wait": 0}, {"cell": Vector2i(11, 7), "wait": 0}, {"cell": Vector2i(11, 11), "wait": 0}]))
 	c.select(actor)
-	c.simulation_port = 0
 	check(w.project_controller.save(), "Edited behavior and route save through the project boundary")
 	var loaded := ProjectStorage.load_project(f.folder).scenes[0].document
 	check(loaded.node(actor).props.route == c.selected_node().props.route, "Edited routes reopen with their exact order, coordinates and dwell")
 	var baseline := f.snapshot(c.active.document)
 	history = c.active.history.state_id()
+	var link_panel := SimulationPanelFixture.new(self)
+	c.simulation_port = link_panel.port
 	await f.click(w.menu_bar.run_button)
+	await link_panel.accept()
 	c.select(actor)
 	await frames(4)
 	var panel := w.simulation_panel
@@ -198,6 +200,7 @@ func _run() -> void:
 	c.select(enemy)
 	check(not panel.behavior_label.visible and not panel.path_label.visible and not panel.memory_label.visible, "Selecting another controller clears behavior state presentation")
 	await f.click(w.menu_bar.stop_button)
+	link_panel.close()
 	c.select(actor)
 	check(not w.inspector.row_for("route").route_editor.get_node("Clear").disabled, "Ending runtime restores route editing")
 	await f.finish("Route UI")

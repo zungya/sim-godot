@@ -149,7 +149,6 @@ func _run() -> void:
 	check(when.add_button.disabled and not when.menu.visible and is_same(before, c.selected_node()) and state == c.active.history.state_id(), "The 100-row boundary disables actual add input")
 	c.undo()
 	c.select(actor)
-	c.simulation_port = 0
 	await f.click(f.workspace.menu_bar.run_button)
 	c.select(rule)
 	f.workspace.inspector_dock.set_current_index(0)

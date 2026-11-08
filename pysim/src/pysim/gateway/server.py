@@ -1,23 +1,31 @@
-"""TCP transport and local HTTP monitor. No protocol validation in the relay."""
+"""Panel hub transport: simulation link, external program port, local HTTP page and the pysim launcher.
+
+All sockets and hub changes run on the asyncio loop; HTTP threads only submit coroutines or read a
+locked status snapshot. The kernel remains the protocol authority; the hub only routes and records.
+"""
 import asyncio
-from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 import json
 from pathlib import Path
+import shutil
+import sys
+import tempfile
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 import zlib
-from .. import SceneError, Session, load_scene
-from ..protocol import encode, error
-from .recording import Journal, StreamUpdates, error_summary, json_line, replay
+from .. import SceneError, Session, parse_scene
+from .hub import EXTERNAL_BUSY, FORWARDED, LINK_ACCEPTED, LINK_BUSY, MANUAL, MODE_LABELS, SENT, UNFORWARDED, Hub, HubError
+from .recording import Journal, StreamUpdates, error_summary, json_line, parse_message, replay
+
+PORT_LABELS = {'sim': '仿真端口', 'external': '外部程序端口', 'panel': '面板端口'}
 
 
 class GatewayError(ValueError):
-    def __init__(self, code, path, message):
-        self.code, self.path, self.message = code, path, message
+    def __init__(self, code, path, message, status=400):
+        self.code, self.path, self.message, self.status = code, path, message, status
         super().__init__(error_summary(code, message, path=path))
 
 
@@ -43,204 +51,294 @@ def event_chunks(snapshot):
     yield b'}\n\n'
 
 
-@dataclass(frozen=True)
-class Source:
-    kind: str = 'godot'
-    port: int = 5577
-    scene: str = ''
-
-    @classmethod
-    def from_form(cls, value):
-        if type(value) is not dict: raise GatewayError('SOURCE_INVALID', 'source', '来源必须为对象。')
-        if value.get('kind') == 'godot' and set(value) == {'kind', 'port'}:
-            if type(value['port']) is int and 1 <= value['port'] <= 65535: return cls(port=value['port'])
-        elif value.get('kind') == 'python' and set(value) == {'kind', 'scene'}:
-            if isinstance(value['scene'], str) and value['scene'].strip(): return cls(kind='python', scene=str(Path(value['scene']).expanduser().resolve()))
-        raise GatewayError('SOURCE_INVALID', 'source', '请选择 Godot 端口（1–65535）或 Python 导出文件。')
-
-    def session(self):
-        return Session(load_scene(self.scene))
+def split_lines(pending, chunk):
+    """Complete LF-terminated lines (terminator kept) and the unfinished rest."""
+    pending += chunk
+    lines = []
+    while b'\n' in pending:
+        line, pending = pending.split(b'\n', 1)
+        lines.append(line + b'\n')
+    return lines, pending
 
 
 class Gateway:
-    def __init__(self, source=Source(), record=None, memory_limit=2000):
-        self.source = source
+    def __init__(self, mode=MANUAL, record=None, memory_limit=2000):
+        self.hub = Hub(mode)
         self.record, self.memory_limit = record, memory_limit
         self.journal = None
-        self._server = self._http = None
-        self._http_thread = None
+        self._servers = []
+        self._http = self._http_thread = None
         self._loop = None
         self._tasks = set()
-        self._active = {}
         self._lock = threading.Lock()
         self._stopping = threading.Event()
         self._run = uuid4().hex[:12]
         self._number = 0
-        self.port = self.panel_port = 0
+        self._sim_writer = self._external_writer = None
+        self._session = ''
+        self._pysim = None
+        self._pysim_file = self._pysim_message = ''
+        self._temp = None
+        self.sim_port = self.port = self.panel_port = 0
 
-    async def start(self, port=5578, panel_port=8765):
-        if self.source.kind == 'python': self.source.session()
+    async def start(self, sim_port=5577, port=5578, panel_port=8765):
         self._loop = asyncio.get_running_loop()
         try:
             self.journal = Journal(self.record, self.memory_limit)
         except OSError as issue:
             raise OSError(f'无法打开记录文件 {self.record}：{issue}') from issue
         try:
-            try:
-                self._server = await asyncio.start_server(self._accept, '127.0.0.1', port)
-            except OSError as issue:
-                raise OSError(f'无法监听 127.0.0.1:{port}（外部端口）：{issue}') from issue
-            self.port = self._server.sockets[0].getsockname()[1]
-            if self.source.kind == 'godot' and self.source.port == self.port:
-                raise GatewayError('SOURCE_LOOP', 'port', 'Godot 来源端口不能与中间件外部端口相同。')
+            self.sim_port = await self._listen(self._sim_client, sim_port, 'sim')
+            self.port = await self._listen(self._external_client, port, 'external')
             try:
                 self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
             except OSError as issue:
-                raise OSError(f'无法监听 127.0.0.1:{panel_port}（面板端口）：{issue}') from issue
+                raise OSError(f'无法监听 127.0.0.1:{panel_port}（{PORT_LABELS["panel"]}）：{issue}') from issue
             self._http.daemon_threads = True
             self._http.gateway = self
             self.panel_port = self._http.server_address[1]
-            self._http_thread = threading.Thread(target=self._http.serve_forever, name='signal-panel', daemon=True)
+            self._http_thread = threading.Thread(target=self._http.serve_forever, name='panel-http', daemon=True)
             self._http_thread.start()
-            self.journal.event('', asdict(self.source), 'ready', message='中间件已就绪')
+            self.journal.event('', 'ready', sim_port=self.sim_port, port=self.port, panel=self.panel_url(), mode=self.hub.mode, message='面板已就绪')
         except BaseException:
             await self.close()
             raise
         return self
 
-    def status(self):
-        with self._lock:
-            return {'source': asdict(self.source), 'active': list(self._active), 'switchable': not self._active,
-                    'port': self.port, 'panel': f'http://127.0.0.1:{self.panel_port}/'}
+    async def _listen(self, handler, port, kind):
+        try:
+            server = await asyncio.start_server(lambda reader, writer: self._spawn(handler(reader, writer)), '127.0.0.1', port)
+        except OSError as issue:
+            raise OSError(f'无法监听 127.0.0.1:{port}（{PORT_LABELS[kind]}）：{issue}') from issue
+        self._servers.append(server)
+        return server.sockets[0].getsockname()[1]
 
-    async def set_source(self, value):
-        source = Source.from_form(value)
-        with self._lock:
-            if self._active: raise GatewayError('SOURCE_BUSY', 'source', '有外部连接，断开后才能切换来源。')
-        if source.kind == 'godot' and source.port == self.port:
-            raise GatewayError('SOURCE_LOOP', 'port', 'Godot 来源端口不能与中间件外部端口相同。')
-        if source.kind == 'python': source.session()
-        with self._lock: self.source = source
-        self.journal.event('', asdict(source), 'source_changed', message='来源已切换，下一个连接生效')
-        return self.status()
-
-    def _accept(self, reader, writer):
-        task = asyncio.create_task(self._client(reader, writer))
+    def _spawn(self, coroutine):
+        task = asyncio.create_task(coroutine)
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        return task
 
-    async def _client(self, reader, writer):
-        self._number += 1
-        id = f'{self._run}-{self._number}'
+    def panel_url(self):
+        return f'http://127.0.0.1:{self.panel_port}/'
+
+    def status(self):
         with self._lock:
-            source = self.source
-            busy = bool(self._active)
-            self._active[id] = source
-        config = asdict(source)
-        self.journal.event(id, config, 'connected', message='外部客户端已连接')
-        reason = '客户端断开'
+            pysim = {'file': self._pysim_file, 'running': self._pysim is not None and self._pysim.returncode is None, 'message': self._pysim_message}
+            return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim}
+
+    def _next_id(self):
+        self._number += 1
+        return f'{self._run}-{self._number}'
+
+    # Simulation link
+    async def _sim_client(self, reader, writer):
+        id = self._next_id()
+        with self._lock:
+            busy = self._sim_writer is not None
+            if not busy: self._sim_writer, self._session = writer, id
+        if busy:
+            self.journal.event(self._session, 'sim_rejected', message='面板已有仿真接入，新的仿真进程收到 busy 后被关闭')
+            await self._refuse(reader, writer, LINK_BUSY)
+            return
+        reason, pending, attached = '仿真进程断开', b'', False
         try:
-            if source.kind == 'godot':
-                reason = await self._relay(id, config, source, reader, writer)
-            elif busy:
-                await self._send(id, config, writer, [encode(error('busy', '已有客户端连接。'))])
-                reason = 'busy：已有客户端连接'
-            else:
-                try:
-                    session = source.session()
-                except SceneError as issue:
-                    self.journal.event(id, config, 'scene_error', code=issue.code, path=issue.path or '$', file=source.scene, message=issue.message)
-                    reason = '导出文件无法建立会话'
-                else:
-                    reason = await self._python(id, config, session, reader, writer)
+            writer.write(LINK_ACCEPTED)
+            await writer.drain()
+            self.journal.event(id, 'sim_attached', sim=id, message='仿真进程已接入')
+            while True:
+                chunk = await reader.read(1 << 20)
+                if not chunk: break
+                lines, pending = split_lines(pending, chunk)
+                forwarded = []
+                for raw in lines:
+                    parsed = parse_message(raw)
+                    with self._lock:
+                        if not attached:
+                            attached = True
+                            hello = self.hub.attach(id, raw, parsed[0])
+                            status = FORWARDED if hello else UNFORWARDED
+                        else:
+                            status = self.hub.kernel(parsed[0])
+                        target = self._external_writer
+                    self.journal.line(id, 'kernel', status, raw, parsed)
+                    if status == FORWARDED: forwarded.append(raw)
+                if forwarded and target is not None: await self._write_external(target, b''.join(forwarded))
+            if attached and not pending: reason = '仿真进程关闭了链路'
         except ConnectionError:
-            reason = '客户端断开'
+            reason = '仿真进程断开'
         except OSError as issue:
-            self.journal.event(id, config, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
-            reason = '连接 IO 失败'
+            self.journal.event(id, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
+            reason = '仿真链路 IO 失败'
         except asyncio.CancelledError:
-            reason = '中间件停止'
+            reason = '面板停止'
             raise
         finally:
-            writer.close()
-            try: await writer.wait_closed()
-            except (OSError, ConnectionError): pass
-            with self._lock: self._active.pop(id)
-            self.journal.finish(id, config, reason)
+            if pending: self.journal.line(id, 'kernel', UNFORWARDED, pending, parse_message(pending), partial=True)
+            with self._lock:
+                self._sim_writer = None
+                close_external = self.hub.detach() if attached else False
+                external = self._external_writer
+                self._session = ''
+            self.journal.event(id, 'sim_detached', message=reason)
+            await self._close_writer(writer)
+            # After the simulation's final lines are handled, the external program connection ends too.
+            if close_external and external is not None: await self._close_writer(external)
 
-    async def _send(self, id, config, writer, lines):
-        for line in lines:
-            data = line.encode('utf-8')
-            writer.write(data)
-            self.journal.traffic(id, config, 'server', data)
+    # External program
+    async def _external_client(self, reader, writer):
+        id = self._next_id()
+        with self._lock:
+            accepted, hello = self.hub.connect_external(id)
+            session = self._session
+            if accepted: self._external_writer = writer
+        if not accepted:
+            self.journal.event(session, 'external_rejected', external=id, message='已有外部程序连接，新连接收到 busy 后被关闭')
+            await self._refuse(reader, writer, EXTERNAL_BUSY)
+            return
+        self.journal.event(session, 'external_connected', external=id, message='外部程序已连接')
+        if hello and await self._write_external(writer, hello): self.journal.event(session, 'hello_sent', external=id, message='已向外部程序发送 hello')
+        reason, pending = '外部程序断开', b''
+        try:
+            while True:
+                chunk = await reader.read(1 << 20)
+                if not chunk: break
+                lines, pending = split_lines(pending, chunk)
+                forwarded = []
+                for raw in lines:
+                    parsed = parse_message(raw)
+                    with self._lock:
+                        status = self.hub.external_line(parsed[0])
+                        session, target = self._session, self._sim_writer
+                    self.journal.line(session, 'external', status, raw, parsed)
+                    if status == FORWARDED: forwarded.append(raw)
+                # One external read stays one write, so the kernel keeps its receive-then-advance turn.
+                if forwarded and target is not None: await self._write(target, b''.join(forwarded))
+        except ConnectionError:
+            reason = '外部程序断开'
+        except OSError as issue:
+            self.journal.event(self._session, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
+            reason = '外部程序连接 IO 失败'
+        except asyncio.CancelledError:
+            reason = '面板停止'
+            raise
+        finally:
+            with self._lock:
+                session = self._session
+                self.hub.disconnect_external(id)
+                if self._external_writer is writer: self._external_writer = None
+            if pending: self.journal.line(session, 'external', UNFORWARDED, pending, parse_message(pending), partial=True)
+            self.journal.event(session, 'external_disconnected', external=id, message=reason)
+            await self._close_writer(writer)
+
+    async def _write_external(self, writer, data):
+        """A vanished external program never stops the simulation link; its own task records the end."""
+        try:
+            await self._write(writer, data)
+            return True
+        except ConnectionError:
+            return False
+
+    @staticmethod
+    async def _refuse(reader, writer, line):
+        """Write the busy line, then read what the peer already sent so closing does not reset the connection."""
+        try:
+            writer.write(line)
+            await writer.drain()
+            if writer.can_write_eof(): writer.write_eof()
+            async with asyncio.timeout(3):
+                while await reader.read(65536): pass
+        except (ConnectionError, TimeoutError):
+            pass
+        await Gateway._close_writer(writer)
+
+    @staticmethod
+    async def _write(writer, data):
+        writer.write(data)
         await writer.drain()
 
-    async def _python(self, id, config, session, reader, writer):
-        await self._send(id, config, writer, [session.hello_line()])
-        pending = b''
-        while not session.closed:
-            # read(n) returns currently buffered bytes; n does not allocate a buffer.
-            chunk = await reader.read(1 << 31)
-            if not chunk: return '客户端断开'
-            self.journal.traffic(id, config, 'client', chunk)
-            pending += chunk
-            outgoing = []
-            while b'\n' in pending and not session.closed:
-                line, pending = pending.split(b'\n', 1)
-                outgoing.extend(session.receive_line(line))
-            outgoing.extend(encode(message) for message in session.advance())
-            await self._send(id, config, writer, outgoing)
-        return '会话关闭，全部回复已发送'
+    @staticmethod
+    async def _close_writer(writer):
+        writer.close()
+        try: await writer.wait_closed()
+        except (OSError, ConnectionError): pass
 
-    async def _relay(self, id, config, source, reader, writer):
+    # Panel actions, called on the loop from HTTP threads
+    async def set_mode(self, mode):
+        with self._lock:
+            changed = self.hub.set_mode(mode)
+            session = self._session
+        if changed: self.journal.event(session, 'mode_changed', mode=mode, message=f'切换为{MODE_LABELS[mode]}模式')
+        return self.status()
+
+    async def control(self, kind, world_state=True):
+        with self._lock:
+            raw = self.hub.control(kind, world_state)
+            session, writer = self._session, self._sim_writer
+        await self._send_panel(session, writer, 'panel', raw)
+        return self.status()
+
+    async def submit(self, actions):
+        with self._lock:
+            raw = self.hub.submit(actions)
+            session, writer = self._session, self._sim_writer
+        await self._send_panel(session, writer, 'manual', raw)
+        return self.status()
+
+    async def _send_panel(self, session, writer, origin, raw):
+        self.journal.line(session, origin, SENT, raw, parse_message(raw))
         try:
-            upstream, downstream = await asyncio.wait_for(asyncio.open_connection('127.0.0.1', source.port), timeout=3)
-        except (OSError, TimeoutError) as issue:
-            self.journal.event(id, config, 'backend_unavailable', code='BACKEND_UNAVAILABLE', path=f'127.0.0.1:{source.port}', message=str(issue))
-            return 'Godot 后端不可用'
+            await self._write(writer, raw)
+        except ConnectionError:
+            pass
 
-        async def pump(incoming, outgoing, direction):
-            origin = '客户端断开' if direction == 'client' else 'Godot 后端断开'
-            destination = 'Godot 后端断开' if direction == 'client' else '客户端断开'
-            while True:
-                try:
-                    chunk = await incoming.read(65536)
-                except ConnectionError:
-                    return direction, origin, False
-                if not chunk: return direction, origin, True
-                try:
-                    outgoing.write(chunk)
-                    self.journal.traffic(id, config, direction, chunk)
-                    await outgoing.drain()
-                except ConnectionError:
-                    return direction, destination, False
-
-        tasks = [asyncio.create_task(pump(reader, downstream, 'client')), asyncio.create_task(pump(upstream, writer, 'server'))]
+    async def launch_pysim(self, name, content):
+        """Strictly validated upload → private temporary copy → `python -m pysim connect` on the simulation port."""
+        if self.hub.sim is not None or self._sim_writer is not None:
+            raise GatewayError('SIM_ATTACHED', 'pysim', '面板已有仿真接入，结束后才能启动 pysim。', 409)
+        if self._pysim is not None and self._pysim.returncode is None:
+            raise GatewayError('PYSIM_RUNNING', 'pysim', '面板启动的 pysim 仿真进程仍在运行。', 409)
         try:
-            direction, reason, eof = await next(asyncio.as_completed(tasks))
-            if direction == 'client' and eof:
-                # Client EOF closes only its write direction; drain the backend reply.
-                try:
-                    downstream.write_eof()
-                    await downstream.drain()
-                except ConnectionError:
-                    pass
-                await tasks[1]
-            return reason
-        finally:
-            for task in tasks: task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            downstream.close()
-            try: await downstream.wait_closed()
-            except (OSError, ConnectionError): pass
+            Session(parse_scene(content))
+        except SceneError as issue:
+            self.journal.event(self._session, 'pysim_rejected', code=issue.code, path=issue.path or '$', file=name, message=issue.message)
+            with self._lock: self._pysim_file, self._pysim_message = name, error_summary(issue.code, issue.message, file=name, path=issue.path or '$')
+            raise
+        if self._temp is None: self._temp = Path(tempfile.mkdtemp(prefix='sim-panel-'))
+        copy = self._temp / f'scene-{self._next_id()}.simscene.json'
+        copy.write_bytes(content)
+        process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'pysim', 'connect', str(copy), '--port', str(self.sim_port),
+                                                       stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        with self._lock: self._pysim, self._pysim_file, self._pysim_message = process, name, '正在接入面板…'
+        self.journal.event(self._session, 'pysim_started', file=name, message=f'已启动 pysim 仿真进程：{name}')
+        self._spawn(self._watch_pysim(process, name))
+        return self.status()
+
+    async def _watch_pysim(self, process, name):
+        ready = await process.stdout.readline()
+        if ready:
+            with self._lock: self._pysim_message = '已接入面板'
+        errors = await process.stderr.read()
+        code = await process.wait()
+        text = errors.decode('utf-8', errors='replace').strip()
+        message = f'pysim 仿真进程已退出（退出码 {code}）' + (f'：{text}' if text else '')
+        with self._lock:
+            if self._pysim is process: self._pysim_message = message
+        self.journal.event(self._session, 'pysim_exited', code=code, file=name, message=message)
 
     async def close(self):
         self._stopping.set()
-        if self._server:
-            self._server.close()
-            await self._server.wait_closed()
+        for server in self._servers: server.close()
+        if self._pysim is not None and self._pysim.returncode is None:
+            self._pysim.terminate()
+            try: await asyncio.wait_for(self._pysim.wait(), 5)
+            except TimeoutError:
+                self._pysim.kill()
+                await self._pysim.wait()
         for task in list(self._tasks): task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
+        # Connection tasks close their writers when cancelled; only then can the servers finish closing.
+        for server in self._servers: await server.wait_closed()
         if self._http_thread:
             await asyncio.to_thread(self._http.shutdown)
             self._http.server_close()
@@ -248,6 +346,9 @@ class Gateway:
         if self.journal:
             await asyncio.to_thread(self.journal.close)
             self.journal = None
+        if self._temp is not None:
+            shutil.rmtree(self._temp, ignore_errors=True)
+            self._temp = None
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -285,50 +386,7 @@ class _Handler(BaseHTTPRequestHandler):
             elif url.path == '/api/record':
                 self._reply(200, gateway.journal.export(), 'application/x-ndjson; charset=utf-8', Content_Disposition='attachment; filename="sim-gateway.jsonl"')
             elif url.path == '/api/events':
-                query = parse_qs(url.query)
-                after = int(self.headers.get('Last-Event-ID') or query.get('after', ['0'])[0])
-                self.send_response(200)
-                self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
-                self.send_header('Cache-Control', 'no-store')
-                self.send_header('Connection', 'close')
-                compressed = 'gzip' in [item.strip() for item in self.headers.get('Accept-Encoding', '').split(',')]
-                compressor = zlib.compressobj(1, wbits=31) if compressed else None
-                if compressed: self.send_header('Content-Encoding', 'gzip')
-                self.end_headers()
-                journal = gateway.journal
-                updates, initial, status = StreamUpdates(), True, None
-                published = time.monotonic()
-                while not gateway._stopping.is_set():
-                    if not initial: journal.wait(after)
-                    if gateway._stopping.is_set(): break
-                    if not initial:
-                        time.sleep(0.1)
-                        records = journal.wait(after, timeout=0) - after
-                        delay = monitor_delay(records, time.monotonic() - published)
-                        if delay: time.sleep(delay)
-                    if gateway._stopping.is_set(): break
-                    snapshot = updates.apply(journal.changes(after, all_connections=initial))
-                    current_status = gateway.status()
-                    if initial or current_status != status: snapshot['status'] = current_status
-                    status = current_status
-                    initial = False
-                    after = snapshot['cursor']
-                    if snapshot['records'] or snapshot['connections'] or snapshot['removed'] or snapshot['reset'] or 'status' in snapshot:
-                        chunks = event_chunks(snapshot)
-                    else:
-                        chunks = (b': keepalive\n\n',)
-                    pending = bytearray()
-                    for body in chunks:
-                        pending.extend(body)
-                        if len(pending) >= 65536:
-                            self.wfile.write(compressor.compress(pending) if compressor else pending)
-                            pending.clear()
-                    if pending: self.wfile.write(compressor.compress(pending) if compressor else pending)
-                    if compressor: self.wfile.write(compressor.flush(zlib.Z_SYNC_FLUSH))
-                    self.wfile.flush()
-                    published = time.monotonic()
-                if compressor: self.wfile.write(compressor.flush())
-                self.close_connection = True
+                self._events(gateway, url)
             else:
                 self._reply(404, json_line({'message': '找不到页面。'}))
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
@@ -336,26 +394,96 @@ class _Handler(BaseHTTPRequestHandler):
         except ValueError as issue:
             self._reply(400, json_line({'message': str(issue)}))
 
+    def _events(self, gateway, url):
+        query = parse_qs(url.query)
+        after = int(self.headers.get('Last-Event-ID') or query.get('after', ['0'])[0])
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Connection', 'close')
+        compressed = 'gzip' in [item.strip() for item in self.headers.get('Accept-Encoding', '').split(',')]
+        compressor = zlib.compressobj(1, wbits=31) if compressed else None
+        if compressed: self.send_header('Content-Encoding', 'gzip')
+        self.end_headers()
+        journal = gateway.journal
+        updates, initial, status = StreamUpdates(), True, None
+        published = time.monotonic()
+        while not gateway._stopping.is_set():
+            if not initial: journal.wait(after)
+            if gateway._stopping.is_set(): break
+            if not initial:
+                time.sleep(0.1)
+                records = journal.wait(after, timeout=0) - after
+                delay = monitor_delay(records, time.monotonic() - published)
+                if delay: time.sleep(delay)
+            if gateway._stopping.is_set(): break
+            snapshot = updates.apply(journal.changes(after, all_sessions=initial))
+            current_status = gateway.status()
+            if initial or current_status != status: snapshot['status'] = current_status
+            status = current_status
+            initial = False
+            after = snapshot['cursor']
+            if snapshot['records'] or snapshot['sessions'] or snapshot['removed'] or snapshot['reset'] or 'status' in snapshot:
+                chunks = event_chunks(snapshot)
+            else:
+                chunks = (b': keepalive\n\n',)
+            pending = bytearray()
+            for body in chunks:
+                pending.extend(body)
+                if len(pending) >= 65536:
+                    self.wfile.write(compressor.compress(pending) if compressor else pending)
+                    pending.clear()
+            if pending: self.wfile.write(compressor.compress(pending) if compressor else pending)
+            if compressor: self.wfile.write(compressor.flush(zlib.Z_SYNC_FLUSH))
+            self.wfile.flush()
+            published = time.monotonic()
+        if compressor: self.wfile.write(compressor.flush())
+        self.close_connection = True
+
+    def _json(self, raw):
+        if self.headers.get('Content-Type') != 'application/json': raise GatewayError('INPUT_TYPE', 'Content-Type', '请求必须为 JSON。')
+        value = json.loads(raw.decode('utf-8'))
+        if type(value) is not dict: raise GatewayError('INPUT_INVALID', 'body', '请求必须是 JSON 对象。')
+        return value
+
+    def _call(self, coroutine):
+        gateway = self.server.gateway
+        return asyncio.run_coroutine_threadsafe(coroutine, gateway._loop).result(timeout=20)
+
     def do_POST(self):
         gateway = self.server.gateway
+        url = urlsplit(self.path)
         try:
             origin = self.headers.get('Origin')
             if origin and origin not in (f'http://127.0.0.1:{gateway.panel_port}', f'http://localhost:{gateway.panel_port}'):
                 raise GatewayError('ORIGIN', 'Origin', '请求必须来自本地面板。')
             size = int(self.headers.get('Content-Length', '0'))
             if not 0 < size <= 64 * 1024 * 1024: raise GatewayError('INPUT_SIZE', 'body', '输入必须为 1 字节至 64 MiB。')
-            raw = self.rfile.read(size).decode('utf-8')
-            if self.path == '/api/source':
-                if self.headers.get('Content-Type') != 'application/json': raise GatewayError('INPUT_TYPE', 'Content-Type', '来源设置必须为 JSON。')
-                value = json.loads(raw)
-                result = asyncio.run_coroutine_threadsafe(gateway.set_source(value), gateway._loop).result(timeout=10)
-                self._reply(200, json_line(result))
-            elif self.path == '/api/replay':
-                self._reply(200, json_line({'replay': replay(raw)}))
+            raw = self.rfile.read(size)
+            if url.path == '/api/mode':
+                value = self._json(raw)
+                if set(value) != {'mode'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 mode。')
+                self._reply(200, json_line(self._call(gateway.set_mode(value['mode']))))
+            elif url.path == '/api/control':
+                value = self._json(raw)
+                if 'type' not in value or set(value) - {'type', 'world_state'} or (value.get('type') != 'start' and 'world_state' in value):
+                    raise GatewayError('INPUT_INVALID', 'body', '控制请求只能包含 type，以及开始时的 world_state。')
+                self._reply(200, json_line(self._call(gateway.control(value['type'], value.get('world_state', True)))))
+            elif url.path == '/api/actions':
+                value = self._json(raw)
+                if set(value) != {'actions'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 actions。')
+                self._reply(200, json_line(self._call(gateway.submit(value['actions']))))
+            elif url.path == '/api/pysim':
+                name = parse_qs(url.query).get('name', [''])[0].strip()
+                if not name: raise GatewayError('INPUT_INVALID', 'name', '请选择导出文件。')
+                self._reply(200, json_line(self._call(gateway.launch_pysim(name, raw))))
+            elif url.path == '/api/replay':
+                self._reply(200, json_line({'replay': replay(raw.decode('utf-8'))}))
             else:
                 self._reply(404, json_line({'message': '找不到接口。'}))
-        except (GatewayError, SceneError) as issue:
+        except (GatewayError, HubError, SceneError) as issue:
             path = issue.path or ('$' if isinstance(issue, SceneError) else '')
-            self._reply(409 if issue.code == 'SOURCE_BUSY' else 400, json_line({'code': issue.code, 'path': path, 'message': issue.message}))
+            status = issue.status if isinstance(issue, GatewayError) else 409 if isinstance(issue, HubError) and issue.code in HubError.STATE_CODES else 400
+            self._reply(status, json_line({'code': issue.code, 'path': path, 'message': issue.message}))
         except (ValueError, UnicodeError, TimeoutError, RecursionError) as issue:
             self._reply(400, json_line({'code': 'INPUT_INVALID', 'path': 'body', 'message': str(issue)}))

@@ -182,7 +182,7 @@ func _register_actions() -> void:
 	actions.add(&"simulation.settings", func() -> void: settings_requested.emit(&"run"), null, &"global", Callable(), Callable(), false, "运行设置…")
 	actions.add(&"gateway.open", gateway_controller.open_panel, null, &"global", func() -> bool: return project.call() and gateway_controller.can_open(), Callable(), false, "监控面板")
 	actions.add(&"gateway.stop", gateway_controller.stop, null, &"global", gateway_controller.is_active, Callable(), false, "停止监控面板")
-	actions.add(&"simulation.run", context.start_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
+	actions.add(&"simulation.run", gateway_controller.run_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
 	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
 	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")
 	actions.add(&"project.save", project_controller.save, EditorActions.key_shortcut(KEY_S, true), &"global", project, Callable(), true, "Save Project")

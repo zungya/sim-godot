@@ -6,51 +6,63 @@
 
 Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进程内调用同一协议的字典 / JSON 行接口，无需 TCP 或 Godot。已支持行为树和 none / capture / fps 全部规则；错误代码、中文消息和全部服务端字段均由真实命令行对拍核对。
 
-## 启动与连接
+## 连接方式
+
+外部程序和仿真进程都只与面板（`pysim.gateway`）交互，彼此不直接连接；仿真进程是 Godot 还是 pysim，面板不区分。面板只在 `127.0.0.1` 监听三个端口：仿真端口（默认 5577，仿真进程主动接入）、外部程序端口（默认 5578）和网页端口（默认 8765）。仿真进程自己不监听任何端口，直连 5577 的旧脚本不再可用，外部程序改连面板的外部程序端口即可，消息不变。
 
 ```sh
-godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> [--port 5577]
-python3 /absolute/editor/tools/sim_client_example.py --port 5577 --steps 10 --seed 0
+uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record 文件]
+godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> [--connect 5577]
+uv run --project pysim python -m pysim connect /absolute/scene.simscene.json [--port 5577]
+python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --seed 0
 ```
 
-运行器从绝对项目目录经 ProjectStorage 读取磁盘清单和节点，按 uid 优先匹配，否则要求地图名称唯一。所选地图必须有效且至少有一个 formatInput 角色。错误参数、损坏 / 不存在的地图、无受控角色、无法监听端口均向 stderr 说明原因并以非零码退出。当前版本不直接读取导出文件，不应用编辑器内存草稿，也不写项目。warning 不阻止有效地图运行。
+面板的界面、记录与启动参数见 [Python 仿真 · 面板](python_sim.md#面板中间件)。批量训练直接在进程内使用 pysim.rl，不经过面板。
 
-只监听 `127.0.0.1`，默认端口 `5577`，`--port` 为 1–65535 的整数。监听成功后 stdout 仅打印一行就绪信息；Godot 启动参数 `--no-header` 消除引擎横幅：
+### 内部链路（仿真进程 ↔ 面板）
+
+1. 仿真进程连上面板的仿真端口后立即发送 hello，内容与下文的 hello 相同。
+2. 面板先回一行接入结果：`{"type":"link","status":"accepted"}`。已有仿真接入时改回 `{"type":"link","status":"busy","message":"面板已有仿真接入。"}` 并关闭连接。仿真进程收到 accepted 之前不处理其他行；收到 busy 时报告原因并结束。
+3. 之后面板发送 v5 客户端消息，仿真进程发送 v5 服务端消息，内容和字节都不变。link 行只出现在内部链路上，不转发给外部程序。
+4. 任一方关闭连接，链路即结束，不重连、不重发。
+
+### 仿真进程
+
+命令行运行器从绝对项目目录经 ProjectStorage 读取磁盘清单和节点，按 uid 优先匹配，否则要求地图名称唯一。所选地图必须有效且至少有一个 formatInput 角色；当前版本不直接读取导出文件，不应用编辑器内存草稿，也不写项目，warning 不阻止有效地图运行。`python -m pysim connect` 对导出文件做同样的事，内部仍是进程内的 Session。两者 `--connect` / `--port` 都是 1–65535 的整数，默认 5577。
+
+两种仿真进程行为一致：接入被接受后 stdout 打印一行就绪信息；无法连接、收到 busy、参数或文件 / 地图错误时 stdout 为空，stderr 说明原因并以非零码退出；接入后链路关闭（含 close 之后）以 0 退出。Godot 启动参数 `--no-header` 消除引擎横幅：
 
 ```json
 {"type":"ready","host":"127.0.0.1","port":5577,"scene":"场景 uid"}
 ```
 
-外部程序作为 TCP 客户端连接。一个连接控制全部 formatInput 角色；新连接先收到 hello，已有连接时另一个连接收到 busy 后被关闭。等待连接 / 回复不设超时，等待时让出 CPU；仿真按决策时刻直接跳转，不以每秒 4 tick 限速。directInput 角色在命令行中原地 wait，启动时向 stderr 提示一次；behaviorTree 角色由内核在请求阶段自动评估并行动，无占位提示，动作照常进入 world.events。
+仿真按决策时刻直接跳转，不以每秒 4 tick 限速；等待回复不设超时，等待时让出 CPU。一次读到的多行先全部接收再推进一次，close 的回复全部发完才断开。directInput 角色在命令行中原地 wait，启动时向 stderr 提示一次；behaviorTree 角色由内核在请求阶段自动评估并行动，无占位提示，动作照常进入 world.events。
 
 消息为 UTF-8 JSON 对象，一行一条，以 LF（`\n`）结束；CRLF 也可读取。TCP 分片会缓存到完整一行，合并收到的多行依次处理。JSON 严格解析：重复键、非法语法和无效 UTF-8 拒绝；字段缺失、类型不对、未知字段拒绝。字符列表不能重复。字符串中的换行必须使用 JSON 转义，信号字段不会被拆成额外消息。
 
+### 外部程序与面板
+
+外部程序作为 TCP 客户端连接面板的外部程序端口，连上即收到面板保存的 hello（还没有仿真接入时，等接入后再收到）。面板一次只服务一个外部程序，多余的连接收到 `{"type":"error","code":"busy","message":"已有客户端连接。"}` 后被关闭。面板有「人工输入」（默认，`--mode external` 可改）和「外部程序」两种模式，可在网页上随时切换；是否转发按消息到达面板时的模式判定：
+
+| 情况 | 人工输入模式 | 外部程序模式 |
+| --- | --- | --- |
+| 内核输出（request / observation / ended / error） | 只记录；request 生成人工表单 | 记录并转发给外部程序；没有外部程序时标为「未转发」 |
+| 外部程序的 start（会话未开始） | 只记录，「未转发」 | 原样转发 |
+| 外部程序的 start（会话已开始） | 只记录，「未转发」 | 吸收：不转发也不回复，标为「已吸收」，它的 world_state 不生效 |
+| 外部程序的其他消息 | 只记录，「未转发」 | 原样转发，一次读到的多行一起转发 |
+| 面板的「开始 / 结束 / 重置 / 关闭」与人工提交 | 转给内核 | 控制按钮转给内核；人工提交不可用 |
+
+切换到外部程序模式后只转发之后到达的内核输出，不补发。外部程序断开后仿真继续等待，之后的内核输出标为「未转发」，新连上的外部程序只收到 hello。仿真进程断开时，面板先按当前模式处理完最后的内核输出，再关闭外部程序连接，因此 end / close 之后客户端照样会看到断开。所有回复都由内核按协议给出，面板不伪造协议消息。
+
 ### 编辑器宿主
 
-在编辑器中打开地图，设置 formatInput 角色，点「运行」即开始监听；外部端口在设置窗口的「运行」分类（Run →「运行设置…」）设置 1–65535 的整数，默认 5577，保存到本机 `user://settings.cfg`，不进入项目，运行期间不能修改。端口不可用时拒绝启动；没有 formatInput 角色时不监听。「运行」页签显示端口和连接状态。网络收发不阻塞界面；一个客户端控制全部 formatInput，第二连接仍收到 busy。
+有 formatInput 角色的地图点「运行」时，编辑器建好内核、停在 tick 0，并接入设置中的「仿真端口」（Run →「运行设置…」，1–65535，默认 5577，保存在本机 `user://settings.cfg`，运行期间不能修改）。连接被拒绝时，用设置中的 uv 启动面板，就绪后再接入并打开一次浏览器；面板已在运行（不论谁启动的）则直接接入。uv 未设置、面板启动失败、收到 busy，或编辑器启动的面板仍在使用另一个仿真端口时拒绝运行并说明原因。没有 formatInput 角色的场景照旧在本地运行，不接入面板。「运行」页签依次显示「正在接入面板…」「已接入面板 · 等待开始」「等待回复：「角色名」」「已接入面板」，并提示面板地址与「外部程序端口请在面板中查看」。
 
-hello / start / request / actions / observe 使用下方相同字段与错误代码。hello.scene.rule 只含所选规则设置，所有等级均可使用。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向客户端请求；双方全部提交后才按每秒 4 tick 推进，等待连接或任一输入时冻结。behaviorTree 在同一内核中自动执行，使用角色自己的观测等级、静态属性与独立运行状态，规则见[行为树](behavior_tree.md#执行与复位)。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建所有规则 health / 存在状态、世界和所有行为树状态（记忆、地图知识、节点进度 / 计时、巡逻索引 / 方向）并恢复运行，episode 加 1，time / elapsed 和游标归零。
+hello / start / request / actions / observe 使用下方相同字段与错误代码。hello.scene.rule 只含所选规则设置，所有等级均可使用。初始 hello.scene 来自编辑器的有效内存场景，包含未保存修改。directInput 同刻到期时在界面逐个请求，formatInput 同时向面板请求；双方全部提交后才按每秒 4 tick 推进，面板「开始」之前或任一输入未到时冻结。每个决策时刻的 request 只发送一次。behaviorTree 在同一内核中自动执行，使用角色自己的观测等级、静态属性与独立运行状态，规则见[行为树](behavior_tree.md#执行与复位)。暂停冻结运行并拒绝 actions，回复 not_waiting、中文 message 说明已暂停，原 request 保留；点「运行」继续后可重发。存在待回复 request 时，暂停期间仍可 observe，也可 end / reset / close。reset 从初始场景重建所有规则 health / 存在状态、世界和所有行为树状态（记忆、地图知识、节点进度 / 计时、巡逻索引 / 方向）并恢复运行，episode 加 1，time / elapsed 和游标归零。
 
-编辑器收到 end 或 close 后发 reason=client 的 ended，结束运行并断开，编辑器本身保持打开；要再次运行需在编辑器点「运行」并建立新连接。编辑器点「结束」、切地图或关闭项目时，先发 reason=editor 的 ended 再断开。客户端已连接但尚未 start 时也可收到编辑器结束通知，此时 episode=0、time=0。
+编辑器收到 end 或 close 后发 reason=client 的 ended，结束运行并断开链路，编辑器本身保持打开；要再次运行需在编辑器点「运行」重新接入。编辑器点「结束」、切地图或关闭项目时，先发 reason=editor 的 ended 再断开。已接入但尚未开始时也可收到编辑器结束通知，此时 episode=0、time=0。链路因其他原因断开时，编辑器结束本次运行并说明原因，不续跑、不重发；旧版本的断线重连与重发 request 已删除。
 
-意外断开时编辑器保留内核、已提交意图、当前待回复批次与事件游标，并暂停、提示。新连接先收到相同初始场景的 hello，再发送 start（带 world_state 选择）：若有待回复批次，重发该 request 的 episode、time、agents、elapsed 与 events；只按新选择增减 world.state，不消耗游标。若断开前外部动作已接受，则无需重发，等待仍未提交的 directInput，或继续尚未完成的动作，到下一决策时刻再发 request。重连不增加 episode，也不重置世界。因断线自动暂停的运行在 start 后继续；断线前已手动暂停则保留暂停。
-
-以下回合表和完整交换示例以命令行宿主为准；编辑器结束与断线行为按本节执行。Python 示例默认演示同一连接内 end / reset，适用于命令行；`python3 tools/sim_client_example.py --editor --port 5577 --steps 10` 只执行一回合，end 后等待编辑器断开。有 directInput 时需同时在界面提交本地动作。
-
-### 经中间件连接
-
-外部程序可统一连接 `127.0.0.1:5578`；[中间件与监控面板](python_sim.md#中间件与监控面板)可选择 Godot 或 Python 来源：
-
-```sh
-uv run --project pysim python -m pysim.gateway --godot 5577
-# 或以导出文件承载 Python 会话
-uv run --project pysim python -m pysim.gateway --scene /absolute/scene.simscene.json
-python3 tools/sim_client_example.py --port 5578 --steps 10
-```
-
-Godot 来源先启动命令行运行器或编辑器宿主；转发字节原样，busy、暂停、结束与重连语义均由 Godot 决定，连接断开或后端不可用时不添加协议消息。Python 来源每个连接重新读取导出并建立全新的命令行式 Session；busy、LF / CRLF、分片、同次读取的多行先 receive 再 advance，以及 close 后发完再断开，与真实命令行运行器逐字节对拍。中间件常驻，Python 的下一连接得到新会话；Godot 来源仍需按宿主生命周期重新运行。编辑器示例经中间件同样加 `--editor`。编辑器的「监控面板」按钮可直接以 Godot 来源启动中间件并指向本编辑器的外部端口，协议与转发行为不变。
-
-面板默认在 `http://127.0.0.1:8765/`，只读消息、观测、世界事件与信号；空闲时可切换下次连接的来源。`--listen`、`--panel`、`--record` 与离线 JSONL 浏览见上述文档。节点 / 项目 / 导出 / 协议版本仍为 9 / 9 / 8 / 5。
+以下回合表和完整交换示例以命令行宿主为准；编辑器结束行为按本节执行。Python 示例默认演示同一连接内 end / reset，适用于命令行；`python3 tools/sim_client_example.py --editor --port 5578 --steps 10` 只执行一回合，end 后等待断开，需在面板以外部程序模式、会话尚未开始时连接。有 directInput 时需同时在界面提交本地动作。节点 / 项目 / 导出 / 协议版本仍为 9 / 9 / 8 / 5。
 
 ## 时间、顺序与事件游标
 
@@ -83,7 +95,7 @@ Godot 来源先启动命令行运行器或编辑器宿主；转发字节原样�
 | reset | 无 | start 后任何时候丢弃当前回合，episode 加 1，从完整初始场景重新开始并发第一条 request；保留 world_state 选择 |
 | close | 无 | 任意时刻关闭运行器；活跃回合先回复 reason=client 的 ended，随后断开并以 0 退出；尚未 start 或已 ended 时不重复发 ended |
 
-end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。连接断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，规则执行次数、检测 / 区域状态、携带物品、目标移除和所有事件游标都重置。
+end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。链路断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，规则执行次数、检测 / 区域状态、携带物品、目标移除和所有事件游标都重置。
 
 有效 actions 不另发确认；宿主推进后发下一条 request。批量消息在一轮收取中依次处理，因此在已接受 actions、下一条 request 尚未生成时再次发送 actions 或 observe，会收到 not_waiting。客户端应收到下一条 request 后再回复。
 
@@ -168,7 +180,7 @@ world.state 按 characters、objects、cameras、terrain 排列：
 | eliminated | observe 查询已出局角色，附 character |
 | invalid_action | 动作不在该角色的可用动作列表：reason=not_listed；已标不可用：reason=unavailable。附 character、action、reason |
 | episode_ended | 回合结束后发 reset / close 之外的已知有效消息 |
-| busy | 已有客户端连接，新连接被拒绝后关闭 |
+| busy | 面板已有外部程序连接，新连接收到后被关闭；由面板发送，不是内核回复 |
 
 先做 JSON / 消息结构校验，再处理回合状态与动作语义。消息错误不会消耗时间、事件游标或部分调度动作；request 保持等待，客户端必须重发完整合法批次。同时到期角色抢占同一格、目标在完成前消失等属于动作结果，不产生协议 error。
 
@@ -192,4 +204,4 @@ world.state 按 characters、objects、cameras、terrain 排列：
 {"type":"ended","episode":2,"time":0,"reason":"client"}
 ```
 
-随后服务端断开并退出。world_state=true、observe 和错误重发见上方字段表；[Python 示例客户端](../tools/sim_client_example.py)仅使用标准库，随机选择可用动作，运行一回合后 end / reset，再运行一回合后 close。每回合重新使用相同 seed，便于对照重置后的结果。
+随后仿真进程关闭链路并退出，面板再关闭外部程序连接。world_state=true、observe 和错误重发见上方字段表；[Python 示例客户端](../tools/sim_client_example.py)仅使用标准库，默认连接面板的外部程序端口 5578，随机选择可用动作，运行一回合后 end / reset，再运行一回合后 close。每回合重新使用相同 seed，便于对照重置后的结果。

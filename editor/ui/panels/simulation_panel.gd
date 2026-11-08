@@ -3,6 +3,7 @@ class_name SimulationPanel extends VBoxContainer
 
 var _context: EditorContext
 var _actor := ""
+var _gateway_notice := ""
 @onready var connection_label: Label = $Connection
 @onready var gateway_label: Label = $Gateway
 @onready var status_label: Label = $Status
@@ -28,10 +29,10 @@ func bind(context: EditorContext) -> void:
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	_refresh()
 
-## Workspace forwards the middleware hint so the run page tells external programs which port is recorded.
+## Workspace forwards where the editor's panel is; a panel started elsewhere shows only the port hint.
 func set_gateway_notice(text: String) -> void:
-	gateway_label.text = text
-	gateway_label.visible = not text.is_empty()
+	_gateway_notice = text
+	_refresh()
 
 func action_button(action: String) -> Button:
 	return $Scroll/Content/Actions.get_node(NodePath(action))
@@ -40,12 +41,14 @@ func _refresh() -> void:
 	var session := _context.simulation
 	if session == null:
 		_actor = ""
-		for label in [health_label, presence_label]:
+		for label in [health_label, presence_label, gateway_label]:
 			label.text = ""
 			label.hide()
 		return
-	connection_label.text = session.network_status()
+	connection_label.text = session.link_status()
 	connection_label.visible = not connection_label.text.is_empty()
+	gateway_label.visible = session.link != null
+	gateway_label.text = _gateway_notice if not _gateway_notice.is_empty() else "外部程序端口请在面板中查看"
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
 	var messages := PackedStringArray()

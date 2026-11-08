@@ -27,7 +27,8 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 | 地形预设与格子绘制登记 | [terrain_presets.gd](../editor/core/terrain/terrain_presets.gd)、[cell_renderers.gd](../editor/ui/canvas/cell_renderers.gd) |
 | 底图 / 校准与窗口控制 | [new_map_dialog.tscn](../editor/ui/workspace/new_map_dialog.tscn)、[grid_init_window.tscn](../editor/ui/workspace/grid_init_window.tscn)、[grid_calibration.gd](../editor/core/map/grid_calibration.gd)、[window_controller.gd](../editor/ui/window_controller.gd) |
 | 本机设置分类、设置项与窗口 | [local_settings.gd](../editor/core/settings/local_settings.gd)、[setting_spec.gd](../editor/core/settings/setting_spec.gd)、[settings_window.tscn](../editor/ui/settings/settings_window.tscn) |
-| 监控面板中间件的启动与停止 | [gateway_controller.gd](../editor/controllers/gateway_controller.gd)、[child_process.gd](../editor/core/process/child_process.gd) |
+| 监控面板的启动 / 停止与「运行」接入面板 | [gateway_controller.gd](../editor/controllers/gateway_controller.gd)、[child_process.gd](../editor/core/process/child_process.gd)、[simulation_link.gd](../editor/core/sim/simulation_link.gd) |
+| 面板中间件（会话状态机、转发、记录与网页） | [hub.py](../pysim/src/pysim/gateway/hub.py)、[server.py](../pysim/src/pysim/gateway/server.py)、[recording.py](../pysim/src/pysim/gateway/recording.py)、[static/](../pysim/src/pysim/gateway/static/index.html) |
 | F5 参数、底图、主题与图标 | [workspace_preview.tscn](../tests/scenes/workspace_preview.tscn)、[editor_theme.tres](../editor/ui/editor_theme.tres)、[editor_style.gd](../editor/ui/editor_style.gd)、ui/icons/ |
 
 ## 扩展节点类型与属性
@@ -124,7 +125,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
-| settings_ui / gateway_launcher_ui | 设置窗口三个入口、登记生成分类、即时保存与拒绝原因、运行锁定、本机存储；监控面板按钮 / 菜单、各类失败、停止 / 关闭项目 / 退出与真实 uv 启动 |
+| settings_ui / gateway_launcher_ui | 设置窗口三个入口、登记生成分类、即时保存与拒绝原因、运行锁定、本机存储；监控面板按钮 / 菜单、「运行」自动启动面板与接入、各类失败与拒绝、停止 / 关闭项目 / 退出、真实 uv 面板与示例客户端 |
 
 新数据变更验证完整属性往返、第二次保存字节稳定、失败不改节点身份 / 历史、范围 / 引用、补默认值与未知 / 缺失拒绝；UI 修改覆盖真实输入与需要的布局。已有检查通过后，仅因新增变化或未解决问题补跑。
 
@@ -161,19 +162,19 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、规则与定时顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`。
 
-外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；signal 的通道名称和字段值仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationServer 非阻塞地轮询 TCP 并缓存分片 / 部分写入，编辑器与命令行都只监听 127.0.0.1。
+外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；signal 的通道名称和字段值仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationLink 主动连接面板的仿真端口并非阻塞地轮询、缓存分片 / 部分写入；先发 hello，第一行只当作 link 接入结果解析，接受之后才处理 v5 消息。编辑器与命令行都不监听任何端口。
 
-CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。只有没有收到数据且队列排空时休眠 1 ms，等待连接 / 动作不空转。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
+CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。只有没有收到数据且队列排空时休眠 1 ms，等待接入 / 动作不空转。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
 
-局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件用 GDScript TCP 客户端验证完整回合、所有错误、原子批次、busy、独立 elapsed / 游标和消息逐字节确定性；运行器套件启动真实子进程，覆盖参数 / 项目错误、就绪、loopback、非外部角色等待、关闭 / 断连退出与项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
+局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。测试夹具 SimulationPanelFixture 扮演面板：监听空闲端口，接受仿真进程接入、读取 hello、回 link 行，再以客户端身份收发。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件经内部链路验证完整回合、所有错误、原子批次、独立 elapsed / 游标、消息逐字节确定性，以及无人监听、busy、接受前收到 v5 行和接受后断开四种链路结果；运行器套件启动真实子进程，覆盖参数 / 项目错误、无法连接与 busy 时 stdout 为空的非零退出、接受后才打印就绪行、只连出不监听（lsof）、非外部角色等待、close 与链路关闭后以 0 退出和项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
 
-编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询网络、处理 reset / 断线，再按墙钟推进内核并调用 request_due；断线保留已提交意图与待答请求，重连重发不能推进事件游标。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭服务端。端口来自本机设置的 run.external_port，EditorContext.simulation_port 是下一次运行的监听端口；测试先把 context.settings.path 换成临时文件再 load_settings，不能改用户配置或项目，需要临时端口时直接把 simulation_port 设为 0。
+编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询链路、处理 reset，再按墙钟推进内核并调用 request_due；每个决策时刻只发一次 request。面板「开始」之前不推进；链路在接受前失败时拒绝运行，接受后断开时结束运行并说明原因，不续跑、不重发。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭的链路。仿真端口来自本机设置的 run.sim_port，EditorContext.simulation_port 是下一次运行要连接的端口；UIFixture 默认把 settings 换成临时文件、把监控面板的启动与浏览器换成替身，测试直接把 simulation_port 设为 SimulationPanelFixture 的端口，不能改用户配置或项目。
 
 图标的中心、尺寸、命中区域与选择高亮来自 CellMarkerLayout，MapScene.marker_entries 在同一入口合并预览并保留原文档顺序。选择与 jump 端点拖动应点击布局后的图标区域；测试用 UIFixture.marker_point 获取真实输入坐标，不能依赖格中心或旧绘制覆盖次序。布局不写入模型、导出或视图快照。
 
 角色朝向三角在选中圆环之后绘制，沿 facing 带深色描边；人形轮廓、颜色与透明度不变。尺寸随图标半径缩放，并受格宽限制。`./tools/verify.sh --native character_indicator character marker_layout` 检查默认 17 像素格宽的四向尺寸、选中高亮、格内 / 同格角落边界、放置预览和运行朝向；自动测试只读像素，人工截图放 .godot/。
 
-局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 设置窗口 / 动作按钮与 TCP 客户端验证端口保存与运行锁定、混合提交的两种顺序、暂停、重置、end / close、端口释放 / 占用、地图切换 / 项目关闭、三种断线位置的续跑与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
+局部执行 `./tools/verify.sh --native sim_interface_ui marker_layout`。sim_interface_ui 用真实 Run 菜单 / 设置窗口 / 动作按钮与扮演面板的夹具验证仿真端口保存与运行锁定、接入前后的状态文字、面板开始前不推进、混合提交的两种顺序、暂停、重置、end / close / 编辑器结束、面板 busy 拒绝运行、链路中途断开结束运行、地图切换 / 项目关闭与项目不变；额外验证纯外部角色仍按每秒 4 tick 推进。marker_layout 覆盖一至六图标、类型 / 文档顺序、各角真实点选与自身高亮、native 像素、同格 S / E 精确拖动、放置 / 移动预览与运行拾取后重排。交付运行全套 `./tools/verify.sh --native`。
 
 行为树编辑局部验证：`./tools/verify.sh --native behavior_tree_ui route_ui behavior_format_ui behavior_runtime`。新增菜单与表单布局放相邻 .tscn，菜单类型分组与中文名称在 UI 的 BehaviorTreePresentation；核心 PARAMETERS 仍是格式的唯一节点字段登记。路线工具在 CanvasTools 注册，复用共享动作分派，拖动只在 release 提交一次；MapScene.route_entries 同时服务绘制与命中，不向模型写入预览。每次交付运行全套 native 验证。
 
@@ -195,25 +196,19 @@ CLI 每轮 poll 返回是否收到数据 / 新连接，协议推进后 send 立�
 
 StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。
 
-## 中间件开发与验证
+## 面板中间件开发与验证
 
-`pysim.gateway.server` 用 asyncio 承载两种 TCP 来源；Godot 为纯字节转发，Python 复用 Session.receive_line / advance 的宿主边界。场景文件由 load_scene / Session 在 IO 与文本边界校验。HTTP 面板在独立线程，只提供展示、空闲来源切换、记录下载与离线解析接口；没有仿真消息发送接口。静态 HTML / CSS / JS 随包发布，解析、摘要、id 名称和信号列在 recording.Projection 生成。
+`pysim.gateway` 分三层：[hub.py](../pysim/src/pysim/gateway/hub.py) 是不依赖网络的会话状态机，记录接入、开始、回合、待回复 request 与模式，决定每行转发、未转发或吸收，计算控制按钮可用性、人工表单与状态；[server.py](../pysim/src/pysim/gateway/server.py) 用 asyncio 监听仿真端口与外部程序端口，执行 hub 的决定，管理面板启动的 pysim 子进程与临时副本，HTTP 在独立线程只把请求提交到事件循环；[recording.py](../pysim/src/pysim/gateway/recording.py) 是记录 v2 的 Journal 与 Projection。hub 只按 v5 的形状识别 start / request / ended / error，不校验协议业务，回复一律由内核给出。外部程序一次读到的多行合并为一次写入转给内核，保持内核「先全部接收再推进一次」的节奏；拒绝多余的仿真进程或外部程序时，先写 busy 行，再读完对方已发的数据后关闭，避免连接被重置。关闭面板时先取消连接任务，再等待监听关闭。
 
-Journal 的独立线程接收非阻塞队列，完成分行、投影与 JSONL 写入。慢浏览器、慢解析或记录写盘不让 TCP 等待。发布游标与记录同一锁内更新，写盘未完成时不发布空游标；时间线裁剪后另保留当前展示所需的真实源记录，下载回放仍还原相同观测、动作与事件。格式、内存窗口与 64 MiB 导入限制见 [记录文件](python_sim.md#记录文件)。
+Journal 的独立线程接收非阻塞队列，完成投影与 JSONL 写入。慢浏览器、慢解析或记录写盘不让 TCP 等待。发布游标与记录同一锁内更新，写盘未完成时不发布空游标；时间线裁剪后另保留当前展示所需的真实源记录，下载回放仍还原相同观测、动作与事件。路由所需的 JSON 解析只做一次，同一解析结果交给 Journal 投影；回放仍通过同一投影。格式、内存窗口与 64 MiB 导入限制见 [记录文件](python_sim.md#记录文件)。
 
-实时行只解析一次，将原始字节及解析结果供原 Projection 展示和 busy 记录复用；回放仍通过同一解析器。展示结果、校验行为与原始字节记录不变。
+`Journal.changes` 按游标只复制触及的会话，按记录窗口保留删除标记。每个 SSE 订阅的 `StreamUpdates` 比较其持有的快照：标量按字段替换，观测按角色更新，动作 / 事件 / 信号行以 drop + append 更新有界尾部，删除已裁剪会话；新订阅和游标缺口重建会话。面板状态有变化时随推送附上；状态变化总伴随新记录，因此不需要额外唤醒。搜索文本由摘要、JSON、来源、转发状态和会话 id 原样拼回。
 
-`Journal.changes` 按游标只复制触及的会话，按记录窗口保留删除标记。每个 SSE 订阅的 `StreamUpdates` 比较其持有的快照：标量按字段替换，观测按角色更新，动作 / 事件 / 信号行以 drop + append 更新有界尾部，删除已裁剪会话；新订阅和游标缺口重建会话。相同的会话与状态不重复发送，搜索文本由原有摘要、JSON 和连接 id 原样拼回。`Projection` 的展示结果、完整 `/api/state` 和记录导出不变。
+事件流先以 100 ms 短窗口聚合，再用 Journal.wait 返回的发布游标计算新增条数；不足 16 条立即发送，突发时由 monitor_delay 等待到上次发送后约 1 秒，空闲足够久则立即发送。HTTP 按记录分块编码，按 64 KiB 缓冲输出，在协商 gzip 时逐块压缩、每帧 flush。页面仅渲染当前页签，时间线为最近 2,000 条匹配行；状态区、控制按钮与人工表单只显示 Python 给出的状态，表单在 request 变化时才重建，保留未提交的选择。离线原文件保留为 File，下载不经过服务端回传或重编码。
 
-事件流先以 100 ms 短窗口聚合，再用 Journal.wait 返回的发布游标计算新增条数；不足 16 条立即发送，突发时由 monitor_delay 等待到上次发送后约 1 秒，空闲足够久则立即发送。普通速率和全速模式只改变时机，增量、gzip 和合并契约不变。HTTP 按记录分块编码，避免大帧一次 JSON 编码长期占用 GIL，按 64 KiB 缓冲输出，在协商 gzip 时逐块压缩、每帧 flush。UTF-8 编码将孤立 surrogate 保留为 JSON 转义，不中断对任意协议字节的监控。页面仅渲染当前页签，时间线为最近 2,000 条匹配行；复用当前行的 DOM 与类型 / 搜索索引，新消息只增删需要变化的行，点选只更新选中行和详情。离线原文件保留为 File，下载不经过服务端回传或重编码。
+局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_updates.py pysim/tests/test_link.py pysim/tests/test_gateway_parity.py`，内部链路对拍在 test_parity.py。test_gateway 用纯 hub 单测覆盖路由表、重复 start 吸收、控制可用性和人工表单校验 / 内核拒绝后重开；用手动驱动的链路覆盖单仿真 / 单外部程序、hello 来自仿真且外部程序先连时接入后才发、人工模式只记录、外部模式双向转发与批量 / 分片、切换后只转发之后的输出、外部程序断开后仿真继续等待、仿真结束后先转发再关闭外部程序；用真实 `pysim connect` 覆盖面板控制与人工提交、记录 v2 的来源 / 转发状态、导出与回放和 v1 拒绝、网页启动 pysim 的校验 / 拒绝 / 退出与临时副本清理；另有页面、Origin、已删除的 `/api/source`、命令行参数 / 就绪行 / 端口占用说明用途。test_link 覆盖 `pysim connect` 的接入顺序、批量与分片、busy / 无法识别 / 接入前断开、无面板与文件错误。test_gateway_updates 覆盖稀疏推送与突发合批、增量会话、有界尾部、删除与游标重置、快照所有权、压缩 / 普通事件流与重连、离线 API 与关闭时的事件流。test_gateway_parity 在外部程序模式下分别接入两种仿真进程，各 20 个随机 + 35 个定点会话的外部程序字节与 Session 一致，另核对多余连接被拒和仓库示例客户端只改端口就能跑完两回合；结果在 `.godot/pysim-gateway-parity/summary.json`，不与内核对拍计数混合。
 
-局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_polish.py pysim/tests/test_gateway_updates.py pysim/tests/test_gateway_parity.py`。默认 pytest 自动收集：来源 / 端口 / 文件边界、并发 busy、批量读取、分片、无效 UTF-8 / JSON、close 排空、两端断开、记录原始字节、来源锁定与恢复、慢监控和回放拒绝；两种来源各 20 个随机 + 全部 35 个定点，会话全部服务端字节与独立直连 Godot 比较。定点沿用现有规则与行为观测断言，结果在 `.godot/pysim-gateway-parity/summary.json`，不与原内核对拍计数混合。
-
-test_gateway_updates 检查稀疏推送不使用长等待、突发合批与关闭服务，以及增量中的会话 / 角色筛选、有界尾部裁剪、删除与游标重置、快照所有权、压缩 / 普通 HTTP 事件流与重连、Unicode 内容、离线 API 不回传原文且不改变在线导出。突发合批的 HTTP 测试只替换 server 模块的时钟引用，在真实 `/api/events` 循环中连续发布三批至少 16 条记录，逐批核对距上次推送的剩余等待时间，再确认少量更新只经过短聚合窗口；不影响 asyncio 或其他线程的计时。机器相关的打开 / 点击 / 搜索 / 吞吐计时放交接探针，默认测试不设机器时延门槛；浏览器另核对增量合并与完整状态、离线投影和原文件字节一致。
-
-本阶段不改变仿真语义、导出、协议或 RL 输入，版本保持 9 / 9 / 8 / 5。交付运行 `./tools/verify.sh`；Godot 套件不增加，网关 pytest 文件由默认 pysim 套件收集。另在真实浏览器检查筛选、详情、连接期间禁用来源、空闲切换、信号表、离线打开 / 保存与返回实时；人工截图和日志放 `.godot/`。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
-
-连接关闭原因按实际读 / 写失败端归因，不能将向客户端写失败记成上游断开；两种来源的客户端 RST 统一为客户端断开，普通 OSError 仍报 CONNECTION_IO。Godot 转发保留客户端半关闭后排空回复的行为。test_gateway_polish 覆盖错误摘要、两种本地 Origin、来源切换拒绝、SOURCE_LOOP、只有版本错误的完整记录、事件 / 回复快照所有权及两个方向发送中的 RST；Godot 先重置的用例用读 / 写故障信号保证写端先完成，再检查归因与高亮。不添加立即转发的计时断言。
+机器相关的打开 / 点击 / 吞吐计时放交接探针，默认测试不设机器时延门槛。包发布可用 `uv build --project pysim`，确认 wheel / sdist 含全部三个页面资源。
 
 ## 本机设置与监控面板启动
 
@@ -223,9 +218,9 @@ test_gateway_updates 检查稀疏推送不使用长等待、突发合批与关�
 
 [SettingsWindow](../editor/ui/settings/settings_window.gd) 由 Application 静态持有、绑定 workspace.context，Project 菜单 / Mod+, / 项目管理页按钮触发 app.settings，Run 菜单「运行设置…」和监控面板的 uv 提示经 Workspace.settings_requested 打开指定分类。窗口不是模态，Enter、失焦、关闭窗口或文件选择即保存；运行开始或结束时各行按 simulation_changed 刷新锁定。
 
-[GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING。启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类；就绪行在文本边界用 StrictJson 校验 type=ready、整数 port 与 `http://127.0.0.1:` 开头的 panel，不符则停止进程。每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB 用于退出原因。停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python；Godot 的 OS.kill 对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。Workspace 在项目关闭时 stop，控制器在离开场景树（退出编辑器）时发出停止并最多等待 3 秒；节点 process_mode 为 ALWAYS，在项目管理页也能收尾。spawn 与 open_url 是可替换的 Callable，UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
+[GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING，只传 `--sim-port <仿真端口>`（测试另用 listen_port / panel_port 指向空闲端口）。启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类；就绪行在文本边界用 StrictJson 校验 type=ready、与所传一致的整数 sim_port、整数 port 与 `http://127.0.0.1:` 开头的 panel，不符则停止进程。run_simulation 编排「运行」：会话的链路被拒绝时，空闲则启动面板，正在启动则等待，就绪后重试一次接入；面板启动失败、uv 未设置、重试仍被拒，或编辑器启动的面板仍在另一个仿真端口时，经 refuse_simulation 拒绝运行。会话已结束（取消、切地图、关闭项目）时不再重试。每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB 用于退出原因。停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python；Godot 的 OS.kill 对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。Workspace 在项目关闭时 stop，控制器在离开场景树（退出编辑器）时发出停止并最多等待 3 秒；节点 process_mode 为 ALWAYS，在项目管理页也能收尾。spawn 与 open_url 是可替换的 Callable，UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
 
-局部运行 `./tools/verify.sh --native settings_ui gateway_launcher_ui sim_interface_ui`。settings_ui 用真实菜单、快捷键、项目管理页按钮、输入框与文件选择器验证同一窗口、登记新分类即出现、端口与 uv 路径的即时保存 / 各类拒绝原因 / 恢复原值、运行锁定、本机存储与重开、无效文件报告，以及真实 user://settings.cfg 不被测试改动。gateway_launcher_ui 用替身覆盖启动命令、就绪后打开浏览器、只打开不重复启动、各类失败、意外退出、浏览器失败、停止中状态、端口修改提示与关闭项目停止；再用真实 uv 在空闲端口启动中间件，经其外部端口连到编辑器宿主、从面板 API 确认会话，停止与释放应用（与退出相同的离开场景树）后核对没有残留进程和端口。本任务不涉及仿真语义、导出、schema、协议或观测，pysim 不改。
+局部运行 `./tools/verify.sh --native settings_ui gateway_launcher_ui sim_interface_ui`。settings_ui 用真实菜单、快捷键、项目管理页按钮、输入框与文件选择器验证同一窗口、登记新分类即出现、端口与 uv 路径的即时保存 / 各类拒绝原因 / 恢复原值、运行锁定、本机存储与重开、无效文件报告，以及真实 user://settings.cfg 不被测试改动。gateway_launcher_ui 用替身覆盖启动命令、就绪后打开浏览器、只打开不重复启动、各类失败、意外退出、浏览器失败、停止中状态、仿真端口修改提示与关闭项目停止；「运行」被拒时自动启动面板、就绪后接入并只打开一次浏览器，面板已运行时直接接入，端口不一致、启动失败、未设置 uv 时拒绝，启动途中等待与取消。再用真实 uv 在空闲端口启动面板：「运行」自动启动并接入，编辑器自身不监听端口，经面板 API 开始、人工回答与结束，切到外部程序模式后仓库示例客户端（`--editor`，只改端口）跑完一回合，停止与释放应用（与退出相同的离开场景树）后核对没有残留进程和端口。
 
 ## 规则与信号开发
 

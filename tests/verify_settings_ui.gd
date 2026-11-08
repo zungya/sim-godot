@@ -76,12 +76,12 @@ func _registry(f: UIFixture) -> void:
 		and not probe.row(&"run", &"uv_path").visible, "A newly registered category gets its own list entry and rows without window changes")
 	var list := probe.category_list
 	await f.pointer(list.get_global_rect().position + list.get_item_rect(0).get_center(), probe)
-	check(probe.current_category() == &"run" and probe.row(&"run", &"external_port").visible and not demo_row.visible, "Clicking a category shows only that category's rows")
+	check(probe.current_category() == &"run" and probe.row(&"run", &"sim_port").visible and not demo_row.visible, "Clicking a category shows only that category's rows")
 	probe.free()
 	probe_context.free()
 	LocalSettings.CATEGORIES.erase(&"demo")
 	await frames()
-	check(c.settings.value(&"run", &"external_port") == 5577, "Removing the probe category leaves the editor settings untouched")
+	check(c.settings.value(&"run", &"sim_port") == 5577, "Removing the probe category leaves the editor settings untouched")
 
 func _entries(f: UIFixture) -> void:
 	var w := f.workspace
@@ -108,11 +108,11 @@ func _entries(f: UIFixture) -> void:
 	run_menu.position = Vector2i(300, 40)
 	run_menu.popup()
 	await f.menu_pick(run_menu, index)
-	check(window.visible and window.current_category() == &"run" and window.row(&"run", &"external_port").visible, "Run menu 运行设置… opens the run category")
+	check(window.visible and window.current_category() == &"run" and window.row(&"run", &"sim_port").visible, "Run menu 运行设置… opens the run category")
 
 func _port(f: UIFixture) -> int:
 	var c := f.context
-	var row := f.application.settings_window.row(&"run", &"external_port")
+	var row := f.application.settings_window.row(&"run", &"sim_port")
 	for value in ["0", "65536", "1.5", "abc", "", "5577x"]:
 		await f.type_text(row.port_edit, value, true)
 		check(row.port_edit.text == "5577" and c.simulation_port == 5577 and not FileAccess.file_exists(c.settings.path)
@@ -120,18 +120,18 @@ func _port(f: UIFixture) -> int:
 			"Port form rejects without clamping, restores the stored value and explains why: " + value)
 	var port := _free_port()
 	await f.type_text(row.port_edit, str(port), true)
-	check(c.simulation_port == port and c.settings.value(&"run", &"external_port") == port and _stored(c.settings.path, "external_port") == port
+	check(c.simulation_port == port and c.settings.value(&"run", &"sim_port") == port and _stored(c.settings.path, "sim_port") == port
 		and row.message_label.text == "已保存。" and not row.message_label.has_theme_color_override("font_color"), "A valid port is saved at once and used by the next run")
 	var second := _free_port()
 	await f.type_text(row.port_edit, str(second))
 	await f.click(f.application.settings_window.row(&"run", &"uv_path").path_edit)
-	check(c.simulation_port == second and _stored(c.settings.path, "external_port") == second, "Leaving the field saves the typed port without a confirm button")
+	check(c.simulation_port == second and _stored(c.settings.path, "sim_port") == second, "Leaving the field saves the typed port without a confirm button")
 	var window := f.application.settings_window
 	var third := _free_port()
 	await f.type_text(row.port_edit, str(third))
 	window.hide()
 	await frames()
-	check(c.simulation_port == third and _stored(c.settings.path, "external_port") == third, "Closing the window commits the port that was still being typed")
+	check(c.simulation_port == third and _stored(c.settings.path, "sim_port") == third, "Closing the window commits the port that was still being typed")
 	window.open(&"run")
 	await frames()
 	check(row.port_edit.text == str(third) and not row.message_label.visible, "Reopening shows the stored port without the earlier result")
@@ -180,24 +180,24 @@ func _storage(f: UIFixture, port: int, uv: String) -> void:
 	var c := f.context
 	var restarted := LocalSettings.new()
 	restarted.path = c.settings.path
-	check(restarted.load_file().is_empty() and restarted.value(&"run", &"external_port") == port and restarted.value(&"run", &"uv_path") == uv,
+	check(restarted.load_file().is_empty() and restarted.value(&"run", &"sim_port") == port and restarted.value(&"run", &"uv_path") == uv,
 		"A restarted editor reads both values from the machine-local file")
 	check(f.workspace.project_controller.save(), "Save the project after changing local settings")
-	var leaked := _project_mentions(f.folder, ["uv_path", "external_port", uv])
+	var leaked := _project_mentions(f.folder, ["uv_path", "sim_port", uv])
 	var exported := SceneExport.text(c.active.document)
-	check(leaked.is_empty() and not exported.contains("uv_path") and not exported.contains("external_port") and not exported.contains(uv),
+	check(leaked.is_empty() and not exported.contains("uv_path") and not exported.contains("sim_port") and not exported.contains(uv),
 		"Local settings never enter project files or the scene export: " + str(leaked))
 	var logs: Array[String] = []
 	var record := func(message: String, _severity: StringName) -> void: logs.append(message)
 	c.log_message.connect(record)
-	f.write(c.settings.path, "[run]\nexternal_port=0\nuv_path=5\n\n[other]\nkept=1\n")
+	f.write(c.settings.path, "[run]\nexternal_port=6000\nsim_port=0\nuv_path=5\n\n[other]\nkept=1\n")
 	c.load_settings()
-	check(c.simulation_port == 5577 and c.settings.value(&"run", &"uv_path") == "" and logs.size() == 3 and logs[0].contains("外部端口") and logs[1].contains("uv 路径")
-		and logs[2].contains("[other] kept"), "Invalid and unregistered stored entries are reported, not clamped, and defaults stay in use: " + str(logs))
-	check(c.set_setting(&"run", &"external_port", port).is_empty() and _stored(c.settings.path, "external_port") == port and _stored(c.settings.path, "uv_path") == 5
+	check(c.simulation_port == 5577 and c.settings.value(&"run", &"uv_path") == "" and logs.size() == 4 and logs[0].contains("[run] external_port") and logs[1].contains("仿真端口") and logs[2].contains("uv 路径")
+		and logs[3].contains("[other] kept"), "The renamed external_port, invalid and unregistered stored entries are reported, not clamped, and defaults stay in use: " + str(logs))
+	check(c.set_setting(&"run", &"sim_port", port).is_empty() and _stored(c.settings.path, "sim_port") == port and _stored(c.settings.path, "uv_path") == 5
 		and FileAccess.get_file_as_string(c.settings.path).contains("kept=1"), "Saving one setting keeps the other stored entries as they were")
 	c.log_message.disconnect(record)
-	f.write(c.settings.path, "[run]\nexternal_port=%d\nuv_path=\"%s\"\n" % [port, uv])
+	f.write(c.settings.path, "[run]\nsim_port=%d\nuv_path=\"%s\"\n" % [port, uv])
 	c.load_settings()
 	check(c.simulation_port == port and c.settings.value(&"run", &"uv_path") == uv, "Restore valid isolated settings")
 
@@ -210,12 +210,12 @@ func _lock(f: UIFixture, port: int) -> void:
 	check(c.simulation != null, "The fixture map starts running")
 	w.actions.trigger(&"simulation.settings")
 	await frames()
-	var port_row := window.row(&"run", &"external_port")
+	var port_row := window.row(&"run", &"sim_port")
 	var uv_row := window.row(&"run", &"uv_path")
-	var lock := c.setting_lock(&"run", &"external_port")
+	var lock := c.setting_lock(&"run", &"sim_port")
 	check(window.visible and not port_row.port_edit.editable and port_row.message_label.text == lock and lock.contains("运行期间")
 		and uv_row.path_edit.editable and not uv_row.browse_button.disabled, "While running the port row is read-only with the reason; the uv path stays editable")
-	check(c.set_setting(&"run", &"external_port", _free_port()) == lock and c.simulation_port == port and _stored(c.settings.path, "external_port") == port,
+	check(c.set_setting(&"run", &"sim_port", _free_port()) == lock and c.simulation_port == port and _stored(c.settings.path, "sim_port") == port,
 		"The context refuses a running port change even without the form")
 	await f.click(w.menu_bar.stop_button)
 	check(c.simulation == null and port_row.port_edit.editable and not port_row.message_label.visible, "Ending the run unlocks the port row at once")
@@ -228,23 +228,23 @@ func _project_manager(f: UIFixture, port: int) -> void:
 	check(app.project_manager.visible and f.context.project_root.is_empty(), "Back returns to the project manager")
 	await f.click(app.project_manager.get_node("%SettingsButton"))
 	check(window.visible and window.current_category() == &"run", "The project manager 设置 button opens the same window without a project")
-	var row := window.row(&"run", &"external_port")
+	var row := window.row(&"run", &"sim_port")
 	var next := _free_port()
 	await f.type_text(row.port_edit, str(next), true)
-	check(f.context.simulation_port == next and _stored(f.context.settings.path, "external_port") == next, "Settings can be changed with no project open")
+	check(f.context.simulation_port == next and _stored(f.context.settings.path, "sim_port") == next, "Settings can be changed with no project open")
 	window.hide()
 	f.key(KEY_COMMA, 0, true)
 	await frames()
 	check(window.visible, "Mod+, also opens settings on the project manager page")
 	window.hide()
-	check(f.context.set_setting(&"run", &"external_port", port).is_empty(), "Restore the isolated port")
+	check(f.context.set_setting(&"run", &"sim_port", port).is_empty(), "Restore the isolated port")
 
 func _run() -> void:
 	var user_before := _user_settings()
 	var f := UIFixture.new(self)
 	await f.start()
 	var c := f.context
-	check(c.settings.path == USER_SETTINGS and LocalSettings.PATH == USER_SETTINGS, "Editor settings live in user://settings.cfg")
+	check(LocalSettings.new().path == USER_SETTINGS and LocalSettings.PATH == USER_SETTINGS, "Editor settings live in user://settings.cfg")
 	c.settings.path = temp_dir("settings_ui").path_join("settings.cfg")
 	c.load_settings()
 	check(c.simulation_port == 5577 and c.settings.value(&"run", &"uv_path") == "" and not FileAccess.file_exists(c.settings.path),

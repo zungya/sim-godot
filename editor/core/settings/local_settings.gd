@@ -10,12 +10,12 @@ var path := PATH
 var _values := {}
 
 static func _run_settings() -> Array[SettingSpec]:
-	var port := SettingSpec.new(&"external_port", &"port", 5577, "外部端口")
-	port.hint = "运行仿真时编辑器监听本机 127.0.0.1 的端口（1–65535）；监控面板中间件也转发到这里。"
+	var port := SettingSpec.new(&"sim_port", &"port", 5577, "仿真端口")
+	port.hint = "运行有 formatInput 角色的地图时，编辑器接入本机监控面板的这个端口（1–65535）；编辑器启动面板时也把它交给面板。"
 	port.locked_while_running = true
 	var uv := SettingSpec.new(&"uv_path", &"program", "", "uv 路径")
 	uv.program = "uv"
-	uv.hint = "启动监控面板中间件所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动中间件时生效。"
+	uv.hint = "启动监控面板所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动面板时生效。"
 	return [port, uv]
 
 static func categories() -> Array[StringName]:

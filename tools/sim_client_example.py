@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standard-library sim-protocol v5 client; --editor ends after one episode."""
+"""Standard-library sim-protocol v5 client for the panel's external program port; --editor ends after one episode."""
 
 import argparse
 from fractions import Fraction
@@ -48,7 +48,7 @@ def play(stream, request, steps, seed, units):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=5577)
+    parser.add_argument("--port", type=int, default=5578, help="Panel external program port")
     parser.add_argument("--steps", type=int, default=10, help="Batched decisions per episode")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no-world-state", action="store_true")

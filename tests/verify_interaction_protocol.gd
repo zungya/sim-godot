@@ -56,11 +56,11 @@ func _minimal() -> void:
 	check(request.agents[0].observation.actions.back() == {"name": "attack", "cost": 1, "enabled": false, "reason": "no_target"} and hidden.receive('{"type":"actions","actions":{"character":"attack","character_2":"wait"}}')[0].reason == "unavailable" and hidden.kernel.waiting.size() == 2, "Attack remains listed with no_target/cost while protocol submission atomically rejects an unavailable action")
 
 func _tcp() -> void:
-	var server := SimulationServer.new(SimulationProtocol.new(_scene(2)))
-	check(server.listen(0) == OK, "Rule protocol starts a real ephemeral loopback transport")
-	var client := SimulationClientFixture.new(self, server)
-	await client.connect_to(server.port())
-	var hello := await client.read()
+	var scene := _scene(2)
+	var client := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(scene), port))
+	var hello := await client.accept()
+	var server := client.link()
+	check(server.accepted(), "Rule protocol attaches to a real loopback panel link")
 	check(hello.version == 5 and hello.scene.rule == {"type": "fps", "health": 1, "attack_quota": 1, "attack_damage": 1}, "TCP hello carries protocol v5 and the selected public rule settings")
 	client.send({"type": "start", "world_state": true})
 	await client.read()
@@ -72,7 +72,6 @@ func _tcp() -> void:
 	client.send({"type": "close"})
 	check((await client.read()).reason == "client", "TCP close still sends the active episode's ended reply")
 	client.close()
-	server.stop()
 
 func _run() -> void:
 	var scene := _scene()

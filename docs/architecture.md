@@ -78,8 +78,9 @@ SceneOps 在事务上组合显隐、改名、创建对象、地形种类、格�
 | 相机、缩放、坐标显示 | MapView，切地图快照到 session.view |
 | 中心模式 | ViewportWorkspace |
 | 底部页签与折叠 | DockTabs |
-| 本机设置（外部端口、uv 路径） | EditorContext.settings（LocalSettings），经 set_setting 保存 |
-| 监控面板中间件进程与状态 | GatewayController |
+| 本机设置（仿真端口、uv 路径） | EditorContext.settings（LocalSettings），经 set_setting 保存 |
+| 编辑器启动的监控面板进程与状态 | GatewayController |
+| 面板链路（接入状态、收发队列） | SimulationSession.link（SimulationLink） |
 
 修改标记来自历史序号与保存点比较、未应用草稿，以及文档顺序变化。CommandHistory 提供 undo / redo；merge_key 合并同一次连续操作，操作结束、切选择 / 工具、应用或保存后封口。面板只缓存派生的绘图 / 展示数据，不复制上述状态。
 
@@ -117,7 +118,7 @@ ProjectController 负责打开、保存、重新读取、外部变化、新建 /
 
 ScriptController 只协调 NodeScriptPanel：输入写 SourceDrafts，防抖校验交给 context；面板隐藏时不生成节点文本，显示或收到 source_requested 时再绑定。正常文档的全部草稿作为一个事务应用；失败保留有效模型和草稿。同节点模型已变且草稿基线仍是旧文本时报告 SOURCE_CONFLICT。带草稿节点的移除操作，包括 undo / redo，整体拒绝。
 
-GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`，日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
+GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`（只传 `--sim-port`），并编排有 formatInput 场景的「运行」：先让 context 建会话并接入面板，连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪，编辑器启动的面板使用另一个仿真端口、面板启动失败或 uv 未设置时，经 refuse_simulation 拒绝运行。日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
 
 损坏会话的 document 为 null。树用 NodeCodec.outline 读取可识别的文本身份，画布显示修复提示；原文与草稿联合交给 decode_scene，成功后整体替换文档并重置历史，失败不构造替代数据。底图加载失败可保留正常数据模型，纹理由 BasemapCache 按资产哈希和尺寸校验。
 
@@ -188,11 +189,11 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 
 观测仅为 global 等级计算全图投影与地形变化；当前视野地形按较小的视野 / 地形集合求交，再按 y、x、文档顺序输出。该计算对行为树和 formatInput 共用，保持相同权限与字段顺序。内核请求阶段先生成同刻行为树的观测并决策，全部完成后才通过 submit 安排意图。
 
-[SimulationProtocol](../editor/core/sim/simulation_protocol.gd) 负责严格文本消息校验、批量动作、回合与事件游标、固定键顺序序列化；observe 不移动游标。receive 只接收消息，命令行宿主调用 advance 推进到下次决策，编辑器宿主按墙钟推进内核后调用 request_due。编辑器模式同时托管 directInput / formatInput 的内核等待，仅把 formatInput 编入外部请求；保留上次请求供重连重发，不再次消耗游标。[SimulationServer](../editor/core/sim/simulation_server.gd) 只处理 loopback TCP、逐行 UTF-8、单客户端 / busy 和非阻塞收发队列，宿主处理断连与退出；shutdown 先关闭监听，再排空 ended 队列后断开。[run_sim.gd](../tools/run_sim.gd) 复用 ProjectStorage 读取所选地图并校验，推进协议、不限速运行、等待时让出 CPU；不写项目，不依赖 state / UI。完整外部契约见[协议文档](sim_protocol.md)。
+[SimulationProtocol](../editor/core/sim/simulation_protocol.gd) 负责严格文本消息校验、批量动作、回合与事件游标、固定键顺序序列化；observe 不移动游标。receive 只接收消息，命令行宿主调用 advance 推进到下次决策，编辑器宿主按墙钟推进内核后调用 request_due。编辑器模式同时托管 directInput / formatInput 的内核等待，仅把 formatInput 编入外部请求；每个决策时刻的请求只发送一次，没有重连重发。[SimulationLink](../editor/core/sim/simulation_link.gd) 只处理主动连接面板仿真端口的 loopback 链路：连上即发送 hello，第一行必须是面板的 link 接入结果（accepted / busy），之后逐行 UTF-8 收发 v5 消息并维护非阻塞发送队列；拒绝、busy 与断开都记录原因，链路结束后不重开；shutdown 排空 ended 后断开。仿真侧不监听任何端口。[run_sim.gd](../tools/run_sim.gd) 复用 ProjectStorage 读取所选地图并校验，经 `--connect` 接入面板，被接受后打印就绪行，推进协议、不限速运行、等待时让出 CPU；不写项目，不依赖 state / UI。完整外部契约见[协议文档](sim_protocol.md)。
 
-[SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与编辑器连接生命周期。有 formatInput 时持有协议与服务端，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。directInput 与外部批次都提交后才推进；断线保留内核和意图并暂停，重连 start 重发未答请求或继续已接受的动作。EditorContext 持有 simulation，通过 start / pause / stop / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的服务端由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或连接变化，simulation_input_requested 表示新的角色请求。断线提示在状态刷新后发出，避免被同帧状态覆盖。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+[SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与面板链路的生命周期。有 formatInput 时持有协议与链路，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。面板「开始」之前不推进，directInput 与外部批次都提交后才推进；链路在接受前失败（busy、无法识别）时拒绝运行，接受后断开时结束运行，failure 与 attached 给出原因与区分。link_status 给出「正在接入面板…」等状态文字。EditorContext 持有 simulation，通过 start / pause / stop / refuse_simulation / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的链路由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或接入状态变化，simulation_input_requested 表示新的角色请求。「运行」的编排在 GatewayController.run_simulation：先接入，连接被拒绝时启动编辑器的面板，就绪后再接入一次；它不进入 state。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
 
-InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、连接 / 端口、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。外部端口来自本机设置的「运行」分类，运行期间锁定，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
+InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、面板接入状态与面板地址提示、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。仿真端口来自本机设置的「运行」分类，运行期间锁定，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
 
 RouteTool 在 CanvasTools 登记，仅向 character 的单格目标提供；CellTarget.node_type 是从节点派生的类型信息，不保存到场景。点击追加或拖动已有路线点时只持有临时预览，松开通过 EditorContext.edit 提交，Esc / Script 切换取消。MapScene.route_entries 统一提供编号、绘制中心与命中位置；编辑和运行都从选中角色的静态路线绘制，显隐沿用文档的父层规则。运行期间工具与表单由 can_edit 锁定。
 
@@ -208,6 +209,6 @@ InteractionRule 固定钩子包括 setup、actions、complete_action、after_act
 
 可选 rl.encoding 只用角色允许的自身属性、初始地图与 observation 构造固定张量；rl.environment 管理独立 Session 的固定 Priority 槽位、掩码、精确时限与 reset。世界事件 / 状态提供给外部奖励或 critic，策略编码器不读取 world。CPU 处理仿真，张量和网络可放 CPU / MPS / CUDA；核心不导入 torch。
 
-Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出，Python 测试启动 run_sim.gd 比较全部服务端消息字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。
+Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出；Python 测试扮演面板，让 run_sim.gd 与 `pysim connect` 都经内部链路接入，比较全部服务端消息字节，另经真实面板对拍外部程序收到的字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。
 
-`pysim.gateway` 在内核之外提供统一 TCP 与本地监控：server 转发 Godot 原始字节，或按 Session 的 receive / advance 边界承载 Python 连接；每次连接重读文件。recording 用独立线程保存精确行字节和连接事件，生成实时 / 离线共用的只读展示投影。HTTP 线程服务静态页面、事件流、记录与空闲来源切换，不参与仿真推进；页面不解析协议业务或发送仿真命令。格式和生命周期见 [中间件](python_sim.md#中间件与监控面板)。
+`pysim.gateway` 是外部程序与仿真进程唯一的交汇点：hub 是不依赖网络的会话状态机，按模式决定转发、吸收与记录状态，并计算控制按钮可用性和人工表单；server 监听仿真端口、外部程序端口与网页端口，执行 hub 的决定、管理面板启动的 pysim 子进程；recording 用独立线程保存记录 v2 的精确行字节、来源与转发状态，生成实时 / 离线共用的展示投影。HTTP 线程服务静态页面、事件流、记录与控制接口，只把请求提交到事件循环；页面只显示 Python 计算的结果并提交操作。格式和生命周期见 [面板中间件](python_sim.md#面板中间件)。

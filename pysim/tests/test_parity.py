@@ -1,4 +1,4 @@
-"""Byte parity through tools/run_sim.gd, never a second reference implementation."""
+"""Internal-link byte parity: Godot's run_sim.gd and `pysim connect` against the in-process Session."""
 from pathlib import Path
 import json
 import os
@@ -8,6 +8,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import sys
 import time
 import pytest
 from conftest import signal_coverage, ROOT, PARITY_COUNT, PHASE_TWO_FIXED
@@ -16,41 +17,61 @@ from pysim.json_text import dumps, loads
 from pysim.protocol import encode
 
 
+ACCEPTED = b'{"type":"link","status":"accepted"}\n'
+
+
 class Peer:
+    """The test plays the panel: Godot's run_sim.gd and `pysim connect` both attach over the internal link,
+    and every line from both processes must equal the in-process Session byte for byte."""
     def __init__(self, godot, case):
         self.case, self.records = case, []
         self.session = Session(load_scene(case['export']))
-        self.sock = self.stream = self.process = None
+        self.listeners, self.links, self.processes, self.errors = {}, {}, {}, {}
         self.stderr_path = Path(case['project']) / 'runner.stderr'
-        self.stderr = self.stderr_path.open('w')
-        with socket.socket() as port:
-            port.bind(('127.0.0.1', 0))
-            number = port.getsockname()[1]
-        self.process = subprocess.Popen([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', case['project'], case['uid'], '--port', str(number)], stdout=subprocess.PIPE, stderr=self.stderr)
         try:
-            assert select.select([self.process.stdout], [], [], 15)[0], 'runner did not become ready'
-            ready = self.process.stdout.readline()
-            assert json.loads(ready)['type'] == 'ready', ready
-            self.sock = socket.create_connection(('127.0.0.1', number), timeout=10)
-            self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-            self.stream = self.sock.makefile('rb')
-            self.compare(self.session.hello_line())
+            for name in ('godot', 'python'):
+                listener = socket.socket()
+                listener.bind(('127.0.0.1', 0))
+                listener.listen()
+                listener.settimeout(20)
+                self.listeners[name] = listener
+                port = str(listener.getsockname()[1])
+                path = self.stderr_path if name == 'godot' else Path(case['project']) / 'pysim-connect.stderr'
+                self.errors[name] = (path, path.open('w'))
+                command = [godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/run_sim.gd', '--', case['project'], case['uid'], '--connect', port] if name == 'godot' \
+                    else [sys.executable, '-m', 'pysim', 'connect', case['export'], '--port', port]
+                self.processes[name] = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=self.errors[name][1])
+            for name, listener in self.listeners.items():
+                sock, _ = listener.accept()
+                sock.settimeout(10)
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                self.links[name] = (sock, sock.makefile('rb'))
+                # The simulation speaks first; it handles nothing before the link result.
+                assert self.links[name][1].readline() == self.session.hello_line().encode(), name
+                sock.sendall(ACCEPTED)
+                process = self.processes[name]
+                assert select.select([process.stdout], [], [], 15)[0], f'{name} did not report ready'
+                ready = json.loads(process.stdout.readline())
+                assert ready == {'type': 'ready', 'host': '127.0.0.1', 'port': int(listener.getsockname()[1]), 'scene': case['uid']}, (name, ready)
+            self.records.append({'server_godot': self.session.hello_line(), 'server_pysim': self.session.hello_line()})
         except BaseException:
             self.close()
             raise
 
     def compare(self, expected):
-        actual = self.stream.readline()
+        lines = {name: stream.readline() for name, (_, stream) in self.links.items()}
+        actual = lines['godot']
         self.records.append({'server_godot': actual.decode('utf-8', errors='replace'), 'server_pysim': expected})
-        if actual != expected.encode('utf-8'):
+        for name, line in lines.items():
+            if line == expected.encode('utf-8'): continue
             folder = ROOT / '.godot/pysim-parity/failures' / f"case-{self.case['seed']}"
             folder.mkdir(parents=True, exist_ok=True)
             (folder / 'records.json').write_text(json.dumps(self.records, ensure_ascii=False, indent=2))
             shutil.copytree(self.case['project'], folder / 'project', dirs_exist_ok=True)
-            actual_text = actual.decode('utf-8', errors='replace')
-            first = next((i for i, (a, b) in enumerate(zip(actual, expected.encode())) if a != b), min(len(actual), len(expected.encode())))
-            (folder / 'first-difference.txt').write_text(f'byte {first}\nGodot: {actual_text}\npysim: {expected}')
-            pytest.fail(f"case {self.case['seed']} {self.case['scenario']} differs at byte {first}; records: {folder}\nGodot: {actual_text[:500]}\npysim: {expected[:500]}")
+            text = line.decode('utf-8', errors='replace')
+            first = next((i for i, (a, b) in enumerate(zip(line, expected.encode())) if a != b), min(len(line), len(expected.encode())))
+            (folder / 'first-difference.txt').write_text(f'{name} byte {first}\n{name}: {text}\nsession: {expected}')
+            pytest.fail(f"case {self.case['seed']} {self.case['scenario']} {name} differs at byte {first}; records: {folder}\n{name}: {text[:500]}\nsession: {expected[:500]}")
         return json.loads(actual)
 
     def send(self, message):
@@ -65,27 +86,30 @@ class Peer:
             self.records.append({'client': data.decode('utf-8', errors='backslashreplace')})
             expected.extend(self.session.receive_line(data))
         expected.extend(encode(row) for row in self.session.advance())
-        self.sock.sendall(raw)
+        # One write per simulation keeps each one's receive-then-advance turn identical.
+        for sock, _ in self.links.values(): sock.sendall(raw)
         result = [self.compare(line) for line in expected]
         if self.session.closed:
-            assert self.stream.readline() == b''
-            assert self.process.wait(timeout=10) == 0
+            for name, (_, stream) in self.links.items():
+                assert stream.readline() == b'', name
+                assert self.processes[name].wait(timeout=10) == 0, name
         return result
 
     def close(self):
-        if self.stream is not None:
-            self.stream.close()
-        if self.sock is not None:
-            self.sock.close()
-        if self.process is not None:
+        for sock, stream in self.links.values():
+            stream.close(); sock.close()
+        for listener in self.listeners.values(): listener.close()
+        for process in self.processes.values():
             try:
-                self.process.wait(timeout=3)
+                process.wait(timeout=3)
             except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait(timeout=3)
-            if self.process.stdout:
-                self.process.stdout.close()
-        self.stderr.close()
+                process.kill()
+                process.wait(timeout=3)
+            if process.stdout: process.stdout.close()
+        for _, handle in self.errors.values(): handle.close()
+
+    def stderr_text(self):
+        return ''.join(path.read_text() for path, _ in self.errors.values())
 
 
 def _choices(request, rng, forced=None):
@@ -195,7 +219,7 @@ def test_cli_parity(godot, generated, index, logic_coverage):
         metrics.update(logic_coverage())
         metrics.update(signal_coverage(messages))
         (summary / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
-        assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
+        assert 'SCRIPT ERROR' not in peer.stderr_text() and 'ERROR:' not in peer.stderr_text() and 'Traceback' not in peer.stderr_text()
     finally:
         peer.close()
 
@@ -307,7 +331,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         metrics.update(logic_coverage())
         metrics.update(signal_coverage(messages))
         (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
-        assert 'SCRIPT ERROR' not in peer.stderr_path.read_text() and 'ERROR:' not in peer.stderr_path.read_text()
+        assert 'SCRIPT ERROR' not in peer.stderr_text() and 'ERROR:' not in peer.stderr_text() and 'Traceback' not in peer.stderr_text()
     finally:
         peer.close()
 

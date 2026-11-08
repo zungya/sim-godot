@@ -33,6 +33,11 @@ func start(with_map := true, size := Vector2i(320, 240)) -> void:
 	await suite.frames()
 	workspace = application.workspace
 	context = workspace.context
+	# UI suites never touch the real settings file, start a real panel or open a browser.
+	context.settings.path = suite.temp_dir("ui_settings").path_join("settings.cfg")
+	context.load_settings()
+	workspace.gateway_controller.spawn = func(_program: String, _arguments: PackedStringArray) -> ChildProcess: return null
+	workspace.gateway_controller.open_url = func(_url: String) -> int: return OK
 	application.project_manager.open_project(folder)
 	if with_map: add_map("example", size)
 	await suite.frames()

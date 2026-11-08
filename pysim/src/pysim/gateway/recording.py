@@ -1,4 +1,8 @@
-"""Asynchronous wire journal and read-only projections shared by live and replay."""
+"""Asynchronous panel journal (record v2) and the projection shared by live view and offline replay.
+
+A session is one accepted simulation link. Rows carry where a line came from (kernel, external program,
+panel control or manual input) and what the panel did with it (forwarded, unforwarded, absorbed, sent).
+"""
 from base64 import b64decode, b64encode
 from collections import deque
 from copy import deepcopy
@@ -8,6 +12,12 @@ import json
 import queue
 import sys
 import threading
+
+RECORD_FORMAT, RECORD_VERSION = 'sim-gateway-record', 2
+ORIGINS = {'kernel': '仿真 → 面板', 'external': '外部 → 面板', 'panel': '面板 → 仿真', 'manual': '人工 → 仿真'}
+STATUSES = {'forwarded': '已转发', 'unforwarded': '未转发', 'absorbed': '已吸收', 'sent': '已发送'}
+LIFECYCLE = {'ready', 'sim_attached', 'sim_rejected', 'sim_detached', 'external_connected', 'external_rejected', 'external_disconnected',
+             'hello_sent', 'mode_changed', 'pysim_started', 'pysim_exited', 'pysim_rejected', 'record_error', 'io_error'}
 
 
 def json_line(value):
@@ -23,7 +33,7 @@ def error_summary(code, message, *, file='', path=''):
 
 
 def parse_message(raw):
-    """Inspect JSON only; protocol acceptance remains entirely with the backend."""
+    """Inspect JSON only; protocol acceptance remains entirely with the kernel."""
     try:
         message = json.loads(raw.decode('utf-8'))
         json.dumps(message, allow_nan=False)
@@ -34,30 +44,33 @@ def parse_message(raw):
 
 class Projection:
     def __init__(self):
-        self.connections = {}
+        self.sessions = {}
 
     def apply(self, row, line=None):
-        key = row['connection']
-        if key not in self.connections:
-            self.connections[key] = {'id': key, 'source': row['source'], 'status': '已连接',
-                                     'protocol': '', 'scene': '', 'episode': 0, 'time': 0, 'tick': '0',
-                                     'units': 60, 'names': {}, 'agents': {}, 'replies': deque(maxlen=200),
-                                     'events': deque(maxlen=500), 'signals': {}, 'expected_close': False,
-                                     'prefix': [], 'state_rows': {}, 'active': True}
-        context = self.connections[key]
-        view = {'type': row['kind'], 'summary': row.get('message', row['kind']), 'level': 'info', 'json': ''}
-        if row['kind'] == 'connected':
+        key = row['session']
+        if key not in self.sessions:
+            self.sessions[key] = {'id': key, 'status': '已接入' if key else '面板', 'protocol': '', 'scene': '', 'episode': 0, 'time': 0, 'tick': '0',
+                                  'units': 60, 'names': {}, 'agents': {}, 'replies': deque(maxlen=200), 'events': deque(maxlen=500), 'signals': {},
+                                  'expected_close': False, 'prefix': [], 'state_rows': {}, 'active': bool(key)}
+        context = self.sessions[key]
+        kind = row['kind']
+        view = {'type': kind, 'summary': row.get('message', kind), 'level': 'info', 'json': '', 'origin': '面板事件', 'status': ''}
+        if kind == 'sim_attached':
             context['prefix'].append(row)
-        elif row['kind'] in ('scene_error', 'backend_unavailable', 'record_error', 'io_error'):
+        elif kind in ('sim_rejected', 'external_rejected'):
+            view['level'] = 'warning'
+        elif kind in ('pysim_rejected', 'record_error', 'io_error'):
             view.update(level='error', summary=error_summary(row['code'], row['message'], file=row.get('file', ''), path=row.get('path', '')))
-        elif row['kind'] == 'disconnected':
+        elif kind == 'pysim_exited' and row.get('code') != 0:
+            view['level'] = 'error'
+        elif kind == 'sim_detached':
             context['state_rows']['status'] = row
             context['active'] = False
             context['status'] = '已断开'
-            view['summary'] = row['message']
             if not context['expected_close']:
                 view.update(level='warning', summary='意外断开 · ' + row['message'])
-        elif row['kind'] == 'line':
+        elif kind == 'line':
+            view.update(origin=ORIGINS[row['origin']], status=STATUSES[row['status']])
             if line is None:
                 raw = b64decode(row['raw_b64'])
                 message, issue = parse_message(raw)
@@ -75,30 +88,37 @@ class Projection:
                         view.update(type='json', level='warning', summary='JSON 结构无法展示 · ' + str(issue))
                 else:
                     view.update(type='json', summary='JSON 值')
+            if row['status'] == 'absorbed':
+                view['summary'] = '已吸收的重复 start · ' + view['summary']
             if row['partial']:
                 view.update(level='warning', summary='断开时未完成的行 · ' + view['summary'])
-        view['search'] = ' '.join([view['summary'], view['json'], key])
+        view['search'] = ' '.join([view['summary'], view['json'], view['origin'], view['status'], key])
         return view
 
     def _message(self, context, row, message, view):
         kind = message.get('type', 'json')
         view.update(type=kind if isinstance(kind, str) else 'json', summary=str(kind))
-        if row['direction'] == 'client':
-            if kind == 'close':
+        if row['origin'] != 'kernel':
+            reached = row['status'] in ('forwarded', 'sent')
+            if kind == 'close' and reached:
                 context['expected_close'] = True
                 context['state_rows']['closing'] = row
             if kind == 'actions' and isinstance(message.get('actions'), dict):
                 labels = []
                 for actor, action in message['actions'].items():
                     name = context['names'].get(actor, actor)
-                    context['replies'].append({'character': actor, 'name': name, 'action': action, 'tick': context['tick'], 'episode': context['episode'], '_record': row, '_clock': context['state_rows'].get('clock')})
+                    if reached:
+                        context['replies'].append({'character': actor, 'name': name, 'action': action, 'source': '人工' if row['origin'] == 'manual' else '外部程序',
+                                                   'tick': context['tick'], 'episode': context['episode'], '_record': row, '_clock': context['state_rows'].get('clock')})
                     labels.append(f'{name} → {action}')
                 view['summary'] = '动作 · ' + ', '.join(labels)
+            elif kind == 'start' and isinstance(message.get('world_state'), bool):
+                view['summary'] = f"start · world_state={'true' if message['world_state'] else 'false'}"
             return
         if kind == 'hello' and isinstance(message.get('scene'), dict):
             scene = message['scene']
             context.update(protocol=str(message.get('version', '')), scene=scene.get('name', ''), units=message.get('units_per_tick', 60))
-            context['prefix'] = [item for item in context['prefix'] if item['kind'] == 'connected'][:1] + [row]
+            context['prefix'] = [item for item in context['prefix'] if item['kind'] == 'sim_attached'][:1] + [row]
             for node in scene.get('nodes', []):
                 if not isinstance(node, dict) or not isinstance(node.get('properties'), dict): continue
                 props, id = node['properties'], node.get('id', '')
@@ -108,10 +128,7 @@ class Projection:
                                              'fields': [field['key'] for field in props.get('fields', []) if isinstance(field, dict) and isinstance(field.get('key'), str)], 'rows': deque(maxlen=200)}
             view['summary'] = f"hello · {context['scene']} · 协议 v{context['protocol']}"
         elif kind == 'error':
-            view.update(level='warning' if message.get('code') == 'busy' else 'error', summary=f"{message.get('code', '')} · {message.get('message', '')}")
-            if message.get('code') == 'busy':
-                context['expected_close'] = True
-                context['state_rows']['closing'] = row
+            view.update(level='error', summary=f"{message.get('code', '')} · {message.get('message', '')}")
         elif kind in ('request', 'ended'):
             context['state_rows']['clock'] = row
             if kind == 'request':
@@ -148,7 +165,7 @@ class Projection:
 
     def snapshot(self, ids=None):
         result = []
-        for context in self.connections.values():
+        for context in self.sessions.values():
             if not context['id'] or (ids is not None and context['id'] not in ids): continue
             item = {key: deepcopy(value) for key, value in context.items() if key not in ('names', 'prefix', 'state_rows', 'expected_close', 'active', 'signals', 'events', 'replies')}
             item['events'] = self._visible(context['events'])
@@ -163,7 +180,7 @@ class Projection:
 
     def retained_rows(self, id):
         """Keep actual source records for the bounded view, never synthetic messages."""
-        context = self.connections[id]
+        context = self.sessions[id]
         yield from context['prefix']
         yield from context['state_rows'].values()
         for item in (*context['events'], *context['replies']):
@@ -176,7 +193,7 @@ class Projection:
 class StreamUpdates:
     """Encode owned snapshots for one subscriber; Projection and /api/state stay full."""
     def __init__(self):
-        self._connections = {}
+        self._sessions = {}
         self._initial = True
 
     @staticmethod
@@ -197,7 +214,7 @@ class StreamUpdates:
         return patch
 
     @classmethod
-    def _connection(cls, before, after):
+    def _session(cls, before, after):
         if before is None: return {'id': after['id'], 'replace': after}
         patch = {'id': after['id']}
         fields = {key: value for key, value in after.items() if key not in ('agents', 'replies', 'events', 'signals') and value != before[key]}
@@ -213,22 +230,22 @@ class StreamUpdates:
 
     def apply(self, snapshot):
         replace = self._initial or snapshot['reset']
-        if replace: self._connections.clear()
+        if replace: self._sessions.clear()
         removed = snapshot['removed']
-        for id in removed: self._connections.pop(id, None)
+        for id in removed: self._sessions.pop(id, None)
         patches = []
-        for context in snapshot['connections']:
-            patch = self._connection(self._connections.get(context['id']), context)
+        for context in snapshot['sessions']:
+            patch = self._session(self._sessions.get(context['id']), context)
             if len(patch) > 1: patches.append(patch)
-            self._connections[context['id']] = context
+            self._sessions[context['id']] = context
         self._initial = False
         # Search text is a concatenation of these exact strings, not another parse.
         records = [{**row, 'view': {key: value for key, value in row['view'].items() if key != 'search'}} for row in snapshot['records']]
-        return {**snapshot, 'records': records, 'connections': patches, 'delta': True, 'replace_connections': replace}
+        return {**snapshot, 'records': records, 'sessions': patches, 'delta': True, 'replace_sessions': replace}
 
 
 class Journal:
-    """Only this worker parses traffic or waits for the recording filesystem."""
+    """Only this worker projects rows or waits for the recording filesystem."""
     def __init__(self, path=None, limit=2000):
         self.path = path
         self._file = open(path, 'a', encoding='utf-8') if path else None
@@ -238,19 +255,18 @@ class Journal:
         self._projection = Projection()
         self._revisions = {}
         self._removed = deque(maxlen=limit)
-        self._buffers = {}
         self._seq = 0
-        self._thread = threading.Thread(target=self._work, name='signal-journal', daemon=True)
+        self._thread = threading.Thread(target=self._work, name='panel-journal', daemon=True)
         self._thread.start()
 
-    def event(self, connection, source, kind, **fields):
-        self._queue.put(('event', {'timestamp': timestamp(), 'connection': connection, 'source': source, 'kind': kind, **fields}))
+    def event(self, session, kind, **fields):
+        self._queue.put(({'timestamp': timestamp(), 'session': session, 'kind': kind, **fields}, None))
 
-    def traffic(self, connection, source, direction, raw):
-        self._queue.put(('traffic', (timestamp(), connection, source, direction, raw)))
-
-    def finish(self, connection, source, message):
-        self._queue.put(('finish', (timestamp(), connection, source, message)))
+    def line(self, session, origin, status, raw, parsed, partial=False):
+        """parsed is the (message, issue) pair the hub already decoded for routing."""
+        row = {'timestamp': timestamp(), 'session': session, 'kind': 'line', 'origin': origin, 'status': status,
+               'raw_b64': b64encode(raw).decode('ascii'), 'partial': partial}
+        self._queue.put((row, (raw, *parsed)))
 
     def flush(self):
         ready = threading.Event()
@@ -264,39 +280,16 @@ class Journal:
 
     def _work(self):
         while True:
-            kind, value = self._queue.get()
-            if kind == 'stop':
+            row, line = self._queue.get()
+            if row == 'stop':
                 if self._file: self._file.close()
                 return
-            if kind == 'flush':
-                value.set()
-            elif kind == 'event':
-                self._append(value)
-            elif kind == 'traffic':
-                stamp, connection, source, direction, data = value
-                key = (connection, direction)
-                pending = self._buffers.pop(key, b'') + data
-                while b'\n' in pending:
-                    raw, pending = pending.split(b'\n', 1)
-                    self._line(stamp, connection, source, direction, raw + b'\n', False)
-                if pending: self._buffers[key] = pending
-            elif kind == 'finish':
-                stamp, connection, source, message = value
-                for direction in ('client', 'server'):
-                    pending = self._buffers.pop((connection, direction), b'')
-                    if pending: self._line(stamp, connection, source, direction, pending, True)
-                self._append({'timestamp': stamp, 'connection': connection, 'source': source, 'kind': 'disconnected', 'message': message})
-
-    def _line(self, stamp, connection, source, direction, raw, partial):
-        row = {'timestamp': stamp, 'connection': connection, 'source': source, 'kind': 'line', 'direction': direction, 'raw_b64': b64encode(raw).decode('ascii'), 'partial': partial}
-        message, issue = parse_message(raw)
-        self._append(row, (raw, message, issue))
-        if direction == 'server' and isinstance(message, dict) and message.get('type') == 'error' and message.get('code') == 'busy':
-            self._append({'timestamp': stamp, 'connection': connection, 'source': source, 'kind': 'busy', 'message': '已有客户端连接。'})
+            if row == 'flush': line.set()
+            else: self._append(row, line)
 
     def _append(self, row, line=None):
         number = self._seq + 1
-        row = {'format': 'sim-gateway-record', 'version': 1, 'seq': number, **row}
+        row = {'format': RECORD_FORMAT, 'version': RECORD_VERSION, 'seq': number, **row}
         failure = None
         if self._file:
             try:
@@ -310,32 +303,32 @@ class Journal:
         with self._condition:
             view = self._projection.apply(row, line)
             self._seq = number
-            self._revisions[row['connection']] = number
-            evicted = self._rows[0]['connection'] if len(self._rows) == self._rows.maxlen else None
+            self._revisions[row['session']] = number
+            evicted = self._rows[0]['session'] if len(self._rows) == self._rows.maxlen else None
             self._rows.append({**row, 'view': view})
-            if evicted is not None and evicted != row['connection'] and not any(item['connection'] == evicted for item in self._rows):
-                context = self._projection.connections[evicted]
+            if evicted is not None and evicted != row['session'] and not any(item['session'] == evicted for item in self._rows):
+                context = self._projection.sessions[evicted]
                 if not context['active']:
-                    del self._projection.connections[evicted]
+                    del self._projection.sessions[evicted]
                     del self._revisions[evicted]
                     self._removed.append((number, evicted))
             self._condition.notify_all()
         if failure:
             print(f'RECORD_IO · {self.path} · {failure}', file=sys.stderr, flush=True)
-            self._append({'timestamp': timestamp(), 'connection': row['connection'], 'source': row['source'], 'kind': 'record_error', 'code': 'RECORD_IO', 'file': str(self.path), 'message': failure})
+            self._append({'timestamp': timestamp(), 'session': row['session'], 'kind': 'record_error', 'code': 'RECORD_IO', 'file': str(self.path), 'message': failure})
 
     def snapshot(self, after=0):
         with self._condition:
             reset = bool(self._rows and after < self._rows[0]['seq'] - 1)
-            return {'cursor': self._seq, 'reset': reset, 'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]), 'connections': self._projection.snapshot()}
+            return {'cursor': self._seq, 'reset': reset, 'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]), 'sessions': self._projection.snapshot()}
 
-    def changes(self, after=0, *, all_connections=False):
+    def changes(self, after=0, *, all_sessions=False):
         with self._condition:
             reset = bool(self._rows and after < self._rows[0]['seq'] - 1)
-            ids = None if reset or all_connections else {id for id, revision in self._revisions.items() if revision > after}
+            ids = None if reset or all_sessions else {id for id, revision in self._revisions.items() if revision > after}
             return {'cursor': self._seq, 'reset': reset,
                     'records': deepcopy([row for row in self._rows if reset or row['seq'] > after]),
-                    'connections': self._projection.snapshot(ids),
+                    'sessions': self._projection.snapshot(ids),
                     'removed': [id for revision, id in self._removed if revision > after]}
 
     def wait(self, after, timeout=10):
@@ -347,8 +340,7 @@ class Journal:
         with self._condition:
             rows = [{key: value for key, value in row.items() if key != 'view'} for row in self._rows]
             ids = {row['seq'] for row in rows}
-            represented = set(self._projection.connections)
-            for id in represented:
+            for id in set(self._projection.sessions):
                 for row in self._projection.retained_rows(id):
                     if row['seq'] not in ids:
                         rows.append(row)
@@ -362,14 +354,17 @@ def replay(text):
     for line_number, line in enumerate(text.splitlines(), 1):
         try:
             row = json.loads(line)
-            if not isinstance(row, dict) or row['format'] != 'sim-gateway-record' or type(row['version']) is not int or row['version'] != 1: raise ValueError('不支持的记录格式或版本')
-            if type(row['seq']) is not int or not isinstance(row['timestamp'], str) or not isinstance(row['connection'], str) or not isinstance(row['source'], dict) or not isinstance(row['kind'], str): raise ValueError('记录字段类型错误')
+            if not isinstance(row, dict) or row['format'] != RECORD_FORMAT or type(row['version']) is not int or row['version'] != RECORD_VERSION:
+                raise ValueError(f'只支持 {RECORD_FORMAT} 版本 {RECORD_VERSION} 的记录')
+            if type(row['seq']) is not int or not isinstance(row['timestamp'], str) or not isinstance(row['session'], str) or not isinstance(row['kind'], str): raise ValueError('记录字段类型错误')
             if row['kind'] == 'line':
-                if row['direction'] not in ('client', 'server') or type(row['partial']) is not bool: raise ValueError('行的方向或完成状态无效')
+                if row['origin'] not in ORIGINS or row['status'] not in STATUSES or type(row['partial']) is not bool: raise ValueError('行的来源、转发状态或完成状态无效')
                 b64decode(row['raw_b64'], validate=True)
+            elif row['kind'] not in LIFECYCLE:
+                raise ValueError('未知的记录类型：' + row['kind'])
             view = projection.apply(row)
         except (KeyError, TypeError, ValueError, UnicodeError, RecursionError) as issue:
             raise ValueError(f'第 {line_number} 行：{issue}') from issue
         rows.append({**row, 'view': view})
     if not rows: raise ValueError('记录文件为空')
-    return {'cursor': rows[-1]['seq'], 'reset': True, 'records': rows, 'connections': projection.snapshot()}
+    return {'cursor': rows[-1]['seq'], 'reset': True, 'records': rows, 'sessions': projection.snapshot()}

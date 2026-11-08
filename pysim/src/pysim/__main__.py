@@ -1,8 +1,18 @@
-"""Validate an exported scene or play a seeded random protocol episode."""
+"""Validate an exported scene, play a seeded random episode, or attach a simulation to the panel."""
 import argparse
 from fractions import Fraction
 import random
 from . import Session, SceneError, UNITS_PER_TICK, load_scene
+from .link import attach
+
+
+def port(value):
+    try:
+        number = int(value)
+        if 1 <= number <= 65535: return number
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError('端口必须为 1–65535 的整数。')
 
 
 def main():
@@ -14,7 +24,12 @@ def main():
     run.add_argument('scene')
     run.add_argument('--steps', type=int, default=10)
     run.add_argument('--seed', type=int, default=0)
+    connect = sub.add_parser('connect', help='作为仿真进程接入面板的仿真端口')
+    connect.add_argument('scene')
+    connect.add_argument('--port', type=port, default=5577, help='面板仿真端口，默认 5577')
     args = parser.parse_args()
+    if args.command == 'connect':
+        return attach(args.scene, args.port)
     if args.command == 'run' and args.steps < 1:
         parser.error('--steps must be positive')
     try:

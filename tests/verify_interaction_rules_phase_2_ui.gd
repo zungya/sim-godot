@@ -162,11 +162,10 @@ func _reset(f: UIFixture, actors: Array[String]) -> void:
 	c.edit("Remote health reset fixture", func(tx: SceneTransaction) -> void:
 		tx.set_value("map", "interaction_rule", "fps")
 		tx.set_value(actors[1], "controller", "formatInput"))
-	c.simulation_port = 0
+	var client := SimulationPanelFixture.new(self)
+	c.simulation_port = client.port
 	await f.click(w.menu_bar.run_button)
-	var client := SimulationClientFixture.new(self)
-	await client.connect_to(c.simulation.server.port())
-	await client.read()
+	await client.accept()
 	client.send({"type": "start", "world_state": false})
 	await client.read()
 	await f.click(panel.action_button("attack"))

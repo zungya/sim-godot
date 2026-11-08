@@ -1,11 +1,13 @@
 extends SceneTree
 
-var _server: SimulationServer
+var _link: SimulationLink
+var _scene_uid := ""
+var _announced := false
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() not in [2, 4] or (args.size() == 4 and args[2] != "--port"):
-		_fail("用法：run_sim.gd -- <绝对项目目录> <地图 uid 或唯一名称> [--port 5577]")
+	if args.size() not in [2, 4] or (args.size() == 4 and args[2] != "--connect"):
+		_fail("用法：run_sim.gd -- <绝对项目目录> <地图 uid 或唯一名称> [--connect 5577]")
 		return
 	if not args[0].is_absolute_path():
 		_fail("项目目录必须是绝对路径。")
@@ -44,32 +46,42 @@ func _init() -> void:
 	for id in protocol.kernel.actors:
 		var props := protocol.kernel.properties(id)
 		if props.controller == "directInput": printerr("「%s」的 %s 在命令行运行器中原地等待。" % [props.name, props.controller])
-	_server = SimulationServer.new(protocol)
-	var result := _server.listen(port)
-	if result != OK:
-		_fail("无法监听 127.0.0.1:%d（%s）。" % [port, error_string(result)])
-		return
-	print(StrictJson.stringify({"type": "ready", "host": "127.0.0.1", "port": port, "scene": scene.uid}))
+	_scene_uid = scene.uid
+	_link = SimulationLink.new(protocol, port)
 
 func _process(_delta: float) -> bool:
-	if _server == null: return false
-	var received := _server.poll()
-	if _server.disconnected:
-		_server.stop()
-		quit()
-	elif _server.protocol.closed:
-		if _server.drained():
-			_server.stop()
-			quit()
-	elif _server.connected():
-		_server.send(_server.protocol.advance())
+	if _link == null: return false
+	var received := _link.poll()
+	if _link.ended():
+		# Failing before acceptance is an error; a link closed after acceptance is the normal end.
+		if _announced: _stop(0)
+		else: _fail(_link.reason)
+		return false
+	if not _link.accepted():
+		OS.delay_msec(1)
+		return false
+	if not _announced:
+		_announced = true
+		print(StrictJson.stringify({"type": "ready", "host": "127.0.0.1", "port": _link.port, "scene": _scene_uid}))
+	if _link.protocol.closed:
+		if _link.drained(): _stop(0)
+	else:
+		_link.send(_link.protocol.advance())
 	# send() flushes this turn's request; sleep only without input or queued output.
-	if not received and _server.drained(): OS.delay_msec(1)
+	if not received and _link.drained(): OS.delay_msec(1)
 	return false
 
 func _finalize() -> void:
-	if _server != null: _server.stop()
+	if _link != null: _link.close()
+
+func _stop(code: int) -> void:
+	_link.close()
+	_link = null
+	quit(code)
 
 func _fail(message: String) -> void:
 	printerr(message)
+	if _link != null:
+		_link.close()
+		_link = null
 	quit(1)

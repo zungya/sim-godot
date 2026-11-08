@@ -11,9 +11,7 @@ var started := false
 var ended := false
 var closed := false
 var input_paused := false
-var connection_started := false
 var _editor := false
-var _last_request := {}
 var _scene: Dictionary
 var _world_state := false
 var _world_cursor := 0
@@ -52,17 +50,9 @@ func receive(line: String) -> Array[Dictionary]:
 		closed = true
 		if started and not ended: return [_end("client")]
 		return []
-	if not connection_started:
+	if not started:
 		if message.type != "start": return [error("not_started", "请先发送 start。")]
 		_world_state = message.world_state
-		connection_started = true
-		if started:
-			if not pending.is_empty():
-				var replay: Dictionary = _last_request.duplicate(true)
-				if _world_state: replay.world.state = SimulationObservation.world_state(kernel)
-				else: replay.world.erase("state")
-				return [replay]
-			return request_due()
 		started = true
 		return [_start_episode(not _editor)]
 	if message.type == "reset": return [_start_episode()]
@@ -95,13 +85,10 @@ func advance() -> Array[Dictionary]:
 func request_due() -> Array[Dictionary]:
 	if ended or closed: return []
 	if started and kernel.external_eliminated(): return [_end("eliminated")]
-	if not connection_started or not pending.is_empty(): return []
+	if not started or not pending.is_empty(): return []
 	for id in kernel.waiting:
 		if id in controlled: return [_request()]
 	return []
-
-func disconnect_client() -> void:
-	connection_started = false
 
 func finish() -> Array[Dictionary]:
 	closed = true
@@ -133,8 +120,7 @@ func _request() -> Dictionary:
 		_agent_cursors[id] = kernel.event_count(id)
 		_last_requests[id] = kernel.time
 	_world_cursor = kernel.world_events.size()
-	_last_request = {"type": "request", "episode": episode, "time": kernel.time, "world": world, "agents": agents}
-	return _last_request.duplicate(true)
+	return {"type": "request", "episode": episode, "time": kernel.time, "world": world, "agents": agents}
 
 func _actions(actions: Dictionary) -> Array[Dictionary]:
 	for id: String in actions:

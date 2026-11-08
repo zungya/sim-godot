@@ -103,11 +103,10 @@ func _capture(f: UIFixture, actors: Array[String]) -> void:
 	var baseline := f.snapshot(c.active.document)
 	var history := c.active.history.state_id()
 	var disk := ProjectStorage.fingerprint(f.folder)
-	c.simulation_port = 0
+	var client := SimulationPanelFixture.new(self)
+	c.simulation_port = client.port
 	await f.click(w.menu_bar.run_button)
-	var client := SimulationClientFixture.new(self)
-	await client.connect_to(c.simulation.server.port())
-	check((await client.read()).version == 5, "Editor rule host advertises the same v5 protocol")
+	check((await client.accept()).version == 5, "Editor rule host advertises the same v5 protocol over the panel link")
 	client.send({"type": "start", "world_state": true})
 	await client.read()
 	client.send({"type": "actions", "actions": {actors[1]: "wait"}})

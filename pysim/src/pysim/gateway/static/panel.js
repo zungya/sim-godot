@@ -1,34 +1,73 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const make = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = typeof text === 'object' ? JSON.stringify(text) : String(text); if (cls) node.className = cls; return node; };
-let live = {records: [], connections: [], cursor: 0, status: {source: {kind: 'godot', port: 5577}, active: [], switchable: true}}, offline = null, savedReplay = null, selected = null, sourceDirty = false;
-let indexedRecords = null, knownTypes = [];
+let live = {records: [], sessions: [], cursor: 0, status: null}, offline = null, savedReplay = null, selected = null;
+let indexedRecords = null, knownTypes = [], formKey = '';
 const searchTexts = new WeakMap();
 let timelineRows = new Map();
 const data = () => offline || live;
-const contexts = () => data().connections.filter(context => !$('connection').value || context.id === $('connection').value);
-const rowKey = row => `${row.connection}/${row.seq}/${row.timestamp}`;
+const contexts = () => data().sessions.filter(context => !$('session').value || context.id === $('session').value);
+const rowKey = row => `${row.session}/${row.seq}/${row.timestamp}`;
 function failure(error) { $('error').hidden = false; $('error').textContent = error.message; }
-function updateSource() { $('godot-field').hidden = $('source-kind').value !== 'godot'; $('python-field').hidden = $('source-kind').value !== 'python'; $('godot-port').required = $('source-kind').value === 'godot'; $('scene-path').required = $('source-kind').value === 'python'; }
 function details(value) { const wrapper = make('details'); wrapper.append(make('summary', '查看 JSON'), make('pre', JSON.stringify(value, null, 2))); return wrapper; }
 function table(headers, rows) { const element = make('table'), head = make('thead'), tr = make('tr'), body = make('tbody'); headers.forEach(label => tr.append(make('th', label))); head.append(tr); rows.forEach(values => { const row = make('tr'); values.forEach(value => row.append(make('td', value))); body.append(row); }); element.append(head, body); return element; }
+async function post(path, body, type = 'application/json') {
+  const response = await fetch(path, {method: 'POST', headers: {'Content-Type': type}, body: type === 'application/json' ? JSON.stringify(body) : body});
+  const result = await response.json();
+  if (!response.ok) throw new Error([result.code, result.path, result.message].filter(Boolean).join(' · '));
+  $('error').hidden = true;
+  live.status = result;
+  render();
+  return result;
+}
+function renderHub() {
+  const status = live.status, locked = !!offline || !status;
+  if (!status) return;
+  $('sim-state').textContent = status.sim ? `已接入 · ${status.scene || '场景'}` : '等待仿真接入';
+  $('sim-port').textContent = `仿真端口 127.0.0.1:${status.sim_port}`;
+  $('session-state').textContent = status.session;
+  $('waiting').textContent = status.waiting.length ? `等待回复：${status.waiting.map(name => `「${name}」`).join('、')}${status.answered ? ' · 已回复，等待内核推进' : ''}` : (status.world_state === null ? '—' : `world_state=${status.world_state}`);
+  $('external-state').textContent = status.external ? '已连接' : '未连接';
+  $('external-port').textContent = `外部程序端口 127.0.0.1:${status.port}`;
+  ['manual', 'external'].forEach(mode => { const button = $(`mode-${mode}`); button.setAttribute('aria-pressed', status.mode === mode); button.classList.toggle('active', status.mode === mode); button.disabled = locked; });
+  $('mode-hint').textContent = status.mode === 'manual' ? '人工输入：外部程序的消息只记录，不转发。' : '外部程序：切换之后到达的内核输出转发给外部程序，外部消息原样转给内核。';
+  Object.entries(status.controls).forEach(([kind, enabled]) => $(`control-${kind}`).disabled = locked || !enabled);
+  $('world-state').disabled = locked || !status.controls.start;
+  renderForm(status.form, locked || status.mode !== 'manual');
+  $('pysim-start').disabled = locked || !$('pysim-file').files.length || !!status.sim || status.pysim.running;
+  $('pysim-state').textContent = status.pysim.file ? `${status.pysim.file} · ${status.pysim.message}` : (status.sim ? '已有仿真接入，结束后才能启动 pysim。' : '');
+}
+function renderForm(form, disabled) {
+  const root = $('manual-agents'), key = form ? JSON.stringify(form.agents) + form.episode + form.tick : '';
+  if (key !== formKey) {
+    formKey = key; root.replaceChildren();
+    if (!form) root.append(make('p', '没有待回复的 request。', 'empty-inline'));
+    else form.agents.forEach(agent => {
+      const group = make('fieldset'); group.append(make('legend', `${agent.name}（${agent.character}）`));
+      const first = agent.actions.find(action => action.enabled);
+      agent.actions.forEach(action => {
+        const label = make('label', undefined, 'choice'), input = make('input');
+        input.type = 'radio'; input.name = agent.character; input.value = action.name; input.disabled = !action.enabled; input.checked = action === first;
+        label.append(input, make('span', `${action.name}${action.cost === null || action.cost === undefined ? '' : ` · ${action.cost} quota`}`));
+        if (!action.enabled) label.append(make('small', `不可用：${action.reason || '—'}`));
+        group.append(label);
+      });
+      root.append(group);
+    });
+  }
+  const available = !!form && form.available && !disabled;
+  root.querySelectorAll('input').forEach(input => input.closest('fieldset').disabled = !available);
+  $('manual-submit').disabled = !available;
+  $('manual-hint').textContent = !form ? '' : form.rejection ? `内核拒绝：${form.rejection}` : form.answered ? '已回复，等待内核推进。' : disabled ? '外部程序模式下不能人工提交；切回人工输入后可回答当前 request。' : `回合 ${form.episode} · tick ${form.tick}`;
+}
 function render() {
-  const state = data(), status = state.status || live.status, previous = $('connection').value;
+  const state = data(), previous = $('session').value;
   if (!selected) { $('detail-hint').textContent = '选择一条消息，查看完整 JSON 与原始记录。'; $('detail').textContent = ''; }
-  $('connection').replaceChildren(new Option('全部会话', ''));
-  state.connections.forEach(context => $('connection').add(new Option(`${context.scene || context.id} · ${context.status}`, context.id)));
-  if (state.connections.some(context => context.id === previous)) $('connection').value = previous;
-  const activeContexts = contexts(), current = activeContexts.find(context => context.status === '已连接' && context.scene) || activeContexts.filter(context => context.scene).at(-1) || activeContexts.at(-1);
-  $('connection-count').textContent = offline ? '离线' : status.active.length;
-  $('listen').textContent = offline ? '记录文件回放' : `外部客户端连接 127.0.0.1:${status.port || '—'}`;
-  $('scene').textContent = current?.scene || '等待 hello'; $('protocol').textContent = current?.protocol ? `sim-protocol v${current.protocol}` : '—';
-  $('clock').textContent = current ? `回合 ${current.episode} / ${current.tick}` : '—'; $('connection-state').textContent = current?.status || '尚无会话';
-  const shownSource = offline && current ? current.source : status.source;
-  if (offline || !sourceDirty) { $('source-kind').value = shownSource.kind; $('godot-port').value = shownSource.port || 5577; if (shownSource.scene) $('scene-path').value = shownSource.scene; updateSource(); }
-  const locked = !!offline || !status.switchable;
-  ['source-kind', 'godot-port', 'scene-path', 'apply'].forEach(id => $(id).disabled = locked);
-  $('source-hint').textContent = offline ? '离线回放：来源设置已停用，实时转发继续运行。' : locked ? '有外部连接，断开后才能切换来源。' : '连接空闲时可切换，下一个外部连接生效。';
-  renderView(activeContexts);
+  $('session').replaceChildren(new Option('全部会话', ''));
+  state.sessions.forEach(context => $('session').add(new Option(`${context.scene || context.id} · ${context.status}`, context.id)));
+  if (state.sessions.some(context => context.id === previous)) $('session').value = previous;
+  renderHub();
+  renderView(contexts());
 }
 function renderView(items = contexts()) {
   if (!$('timeline').hidden) renderTimeline();
@@ -44,8 +83,8 @@ function renderTimeline() {
     state.records.forEach(row => { if (!searchTexts.has(row)) searchTexts.set(row, row.view.search.toLocaleLowerCase()); });
     $('type').replaceChildren(new Option('全部类型', '')); knownTypes.forEach(kind => $('type').add(new Option(kind, kind))); if (knownTypes.includes(previous)) $('type').value = previous;
   }
-  const query = $('search').value.toLocaleLowerCase(), connection = $('connection').value, direction = $('direction').value, kind = $('type').value;
-  const rows = state.records.filter(row => (!connection || row.connection === connection) && (!direction || (row.direction || 'lifecycle') === direction) && (!kind || row.view.type === kind) && (!query || searchTexts.get(row).includes(query))), shown = rows.slice(-2000);
+  const query = $('search').value.toLocaleLowerCase(), session = $('session').value, origin = $('origin').value, forwarded = $('status-filter').value, kind = $('type').value;
+  const rows = state.records.filter(row => (!session || row.session === session) && (!origin || row.view.origin === origin) && (!forwarded || row.view.status === forwarded) && (!kind || row.view.type === kind) && (!query || searchTexts.get(row).includes(query))), shown = rows.slice(-2000);
   const scroll = $('timeline-scroll').scrollTop, root = $('messages'), kept = new Set(shown), next = new Map();
   timelineRows.forEach((tr, row) => { if (!kept.has(row)) tr.remove(); });
   let anchor = root.firstElementChild;
@@ -53,8 +92,8 @@ function renderTimeline() {
     let tr = timelineRows.get(row);
     if (!tr) {
       tr = make('tr', undefined, row.view.level); tr.tabIndex = 0; tr.setAttribute('aria-label', `${row.view.type} ${row.view.summary}`);
-      [row.timestamp.slice(11, 23), row.direction === 'client' ? '外部 → 后端' : row.direction === 'server' ? '后端 → 外部' : '连接事件', row.view.type, row.view.summary].forEach(value => tr.append(make('td', value)));
-      const select = () => { document.querySelector('#messages tr.selected')?.classList.remove('selected'); tr.classList.add('selected'); selected = row; $('detail-hint').textContent = `${row.connection} · ${row.timestamp}`; $('detail').textContent = row.view.json || JSON.stringify(row, null, 2); };
+      [row.timestamp.slice(11, 23), row.view.origin, row.view.status || '—', row.view.type, row.view.summary].forEach(value => tr.append(make('td', value)));
+      const select = () => { document.querySelector('#messages tr.selected')?.classList.remove('selected'); tr.classList.add('selected'); selected = row; $('detail-hint').textContent = `${row.session || '面板'} · ${row.timestamp}`; $('detail').textContent = row.view.json || JSON.stringify(row, null, 2); };
       tr.onclick = select; tr.onkeydown = event => { if (event.key === 'Enter') select(); };
     }
     tr.classList.toggle('selected', !!selected && rowKey(selected) === rowKey(row));
@@ -63,16 +102,16 @@ function renderTimeline() {
     next.set(row, tr);
   });
   timelineRows = next;
-  $('empty').hidden = rows.length > 0; $('empty').textContent = state.records.length ? '没有符合筛选条件的记录。' : '等待外部程序连接。已有记录会在这里持续显示。'; $('message-count').textContent = `显示 ${shown.length} / 匹配 ${rows.length} / 共 ${state.records.length} 条`;
+  $('empty').hidden = rows.length > 0; $('empty').textContent = state.records.length ? '没有符合筛选条件的记录。' : '等待仿真进程接入。所有收发会在这里持续显示。'; $('message-count').textContent = `显示 ${shown.length} / 匹配 ${rows.length} / 共 ${state.records.length} 条`;
   $('timeline-scroll').scrollTop = $('scroll').checked ? $('timeline-scroll').scrollHeight : scroll;
 }
 function renderAgents(items) {
   const root = $('agent-content'), opened = new Set([...root.querySelectorAll('details[open]')].map(item => item.dataset.key)); root.replaceChildren();
   items.forEach(context => { const card = make('div', undefined, 'content-card'); card.append(make('h2', `${context.scene || context.id} · 角色`)); const grid = make('div', undefined, 'agent-grid');
-    const observations = make('div'), replies = make('div'); observations.append(make('h3', '最新角色观测')); replies.append(make('h3', '外部程序回复的动作'));
+    const observations = make('div'), replies = make('div'); observations.append(make('h3', '最新角色观测')); replies.append(make('h3', '送达内核的动作'));
     Object.values(context.agents).forEach(agent => { const entry = make('details'); entry.dataset.key = `${context.id}/${agent.character}`; entry.open = opened.has(entry.dataset.key); entry.append(make('summary', `${agent.name} (${agent.character})`), make('pre', JSON.stringify(agent.observation, null, 2))); observations.append(entry); });
     if (!Object.keys(context.agents).length) observations.append(make('p', '尚无观测。'));
-    replies.append(table(['回合', 'tick', '角色', '动作'], context.replies.map(row => [row.episode, row.tick, row.name, row.action]))); grid.append(observations, replies); card.append(grid); root.append(card); });
+    replies.append(table(['回合', 'tick', '角色', '动作', '来源'], context.replies.map(row => [row.episode, row.tick, row.name, row.action, row.source]))); grid.append(observations, replies); card.append(grid); root.append(card); });
   if (!items.length) root.append(make('p', '等待角色观测。', 'empty'));
 }
 function renderEvents(items) {
@@ -89,7 +128,7 @@ function mergeChannel(before, patch) {
   if (patch.replace) return patch.replace;
   return {...before, ...patch.set, ...(patch.rows ? {rows: appendTail(before.rows, patch.rows)} : {})};
 }
-function mergeConnection(before, patch) {
+function mergeSession(before, patch) {
   if (patch.replace) return patch.replace;
   const value = {...before, ...patch.set};
   if (patch.agents) value.agents = {...before.agents, ...patch.agents};
@@ -98,23 +137,27 @@ function mergeConnection(before, patch) {
   return value;
 }
 function merge(value) {
-  if (value.delta) value.records.forEach(row => row.view.search = [row.view.summary, row.view.json, row.connection].join(' '));
+  if (value.delta) value.records.forEach(row => row.view.search = [row.view.summary, row.view.json, row.view.origin, row.view.status, row.session].join(' '));
   const rows = value.reset ? value.records : [...live.records, ...value.records];
-  let connections = value.connections;
+  let sessions = value.sessions;
   if (value.delta) {
-    const items = new Map((value.replace_connections ? [] : live.connections).map(context => [context.id, context]));
+    const items = new Map((value.replace_sessions ? [] : live.sessions).map(context => [context.id, context]));
     value.removed.forEach(id => items.delete(id));
-    value.connections.forEach(patch => items.set(patch.id, mergeConnection(items.get(patch.id), patch)));
-    connections = [...items.values()];
+    value.sessions.forEach(patch => items.set(patch.id, mergeSession(items.get(patch.id), patch)));
+    sessions = [...items.values()];
   }
-  live = {cursor: value.cursor, records: [...new Map(rows.map(row => [rowKey(row), row])).values()].slice(-2000), connections, status: value.status || live.status};
+  live = {cursor: value.cursor, records: [...new Map(rows.map(row => [rowKey(row), row])).values()].slice(-2000), sessions, status: value.status || live.status};
   if (!offline) render();
+  else renderHub();
 }
-['direction', 'type', 'search', 'scroll'].forEach(id => $(id).addEventListener('input', renderTimeline)); $('connection').onchange = render;
+['origin', 'status-filter', 'type', 'search', 'scroll'].forEach(id => $(id).addEventListener('input', renderTimeline)); $('session').onchange = render;
 document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () => { document.querySelectorAll('[data-tab]').forEach(item => { const active = item === button; item.classList.toggle('active', active); item.setAttribute('aria-selected', active); $(item.dataset.tab).hidden = !active; }); renderView(); });
-$('source-kind').onchange = () => { sourceDirty = true; updateSource(); }; ['godot-port', 'scene-path'].forEach(id => $(id).oninput = () => sourceDirty = true);
-$('source-form').onsubmit = async event => { event.preventDefault(); try { const source = $('source-kind').value === 'godot' ? {kind: 'godot', port: Number($('godot-port').value)} : {kind: 'python', scene: $('scene-path').value}; const response = await fetch('/api/source', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(source)}), result = await response.json(); if (!response.ok) throw new Error([result.code, result.path, result.message].filter(Boolean).join(' · ')); live.status = result; sourceDirty = false; $('error').hidden = true; render(); } catch (error) { failure(error); } };
-$('open').onclick = () => $('file').click(); $('file').onchange = async () => { const file = $('file').files[0]; if (!file) return; try { const response = await fetch('/api/replay', {method: 'POST', headers: {'Content-Type': 'application/x-ndjson'}, body: file}), result = await response.json(); if (!response.ok) throw new Error(result.message); offline = result.replay; savedReplay = file; selected = null; indexedRecords = null; $('mode').textContent = `离线回放 · ${file.name}`; $('live').hidden = false; $('error').hidden = true; render(); } catch (error) { failure(error); } $('file').value = ''; };
-$('live').onclick = () => { offline = null; savedReplay = null; selected = null; indexedRecords = null; $('mode').textContent = '实时记录'; $('live').hidden = true; render(); };
+document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => post('/api/mode', {mode: button.dataset.mode}).catch(failure));
+document.querySelectorAll('[data-control]').forEach(button => button.onclick = () => post('/api/control', button.dataset.control === 'start' ? {type: 'start', world_state: $('world-state').checked} : {type: button.dataset.control}).catch(failure));
+$('manual-form').onsubmit = event => { event.preventDefault(); const actions = {}; $('manual-agents').querySelectorAll('input:checked').forEach(input => actions[input.name] = input.value); post('/api/actions', {actions}).catch(failure); };
+$('pysim-file').onchange = () => renderHub();
+$('pysim-form').onsubmit = event => { event.preventDefault(); const file = $('pysim-file').files[0]; if (file) post(`/api/pysim?name=${encodeURIComponent(file.name)}`, file, 'application/octet-stream').catch(failure); };
+$('open').onclick = () => $('file').click(); $('file').onchange = async () => { const file = $('file').files[0]; if (!file) return; try { const response = await fetch('/api/replay', {method: 'POST', headers: {'Content-Type': 'application/x-ndjson'}, body: file}), result = await response.json(); if (!response.ok) throw new Error(result.message); offline = result.replay; savedReplay = file; selected = null; indexedRecords = null; $('record-mode').textContent = `离线回放 · ${file.name}`; $('live').hidden = false; $('error').hidden = true; render(); } catch (error) { failure(error); } $('file').value = ''; };
+$('live').onclick = () => { offline = null; savedReplay = null; selected = null; indexedRecords = null; $('record-mode').textContent = '实时记录'; $('live').hidden = true; render(); };
 $('save').onclick = async () => { try { const blob = offline ? savedReplay : await (await fetch('/api/record')).blob(); const url = URL.createObjectURL(blob), anchor = make('a'); anchor.href = url; anchor.download = 'sim-gateway.jsonl'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { failure(error); } };
-fetch('/api/state').then(response => response.json()).then(value => { merge(value); const events = new EventSource(`/api/events?after=${live.cursor}`); events.onmessage = event => merge(JSON.parse(event.data)); events.onopen = () => $('transport').textContent = '监控服务已连接 · 转发不依赖此页面'; events.onerror = () => $('transport').textContent = '监控服务连接中断，正在重连…'; }).catch(failure);
+fetch('/api/state').then(response => response.json()).then(value => { merge(value); const events = new EventSource(`/api/events?after=${live.cursor}`); events.onmessage = event => merge(JSON.parse(event.data)); events.onopen = () => $('transport').textContent = '面板服务已连接 · 转发不依赖此页面'; events.onerror = () => $('transport').textContent = '面板服务连接中断，正在重连…'; }).catch(failure);

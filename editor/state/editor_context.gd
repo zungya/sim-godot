@@ -33,10 +33,10 @@ class DraftValidation extends RefCounted:
 	var diagnostics: Array[Diagnostic] = []
 
 var simulation: SimulationSession
-## Listening port for the next run; follows the run setting, and tests may use 0 for a free port.
+## Panel simulation port the next formatInput run connects to; follows the run setting.
 var simulation_port := 5577
 var settings := LocalSettings.new()
-var _retiring_servers: Array[SimulationServer] = []
+var _retiring_links: Array[SimulationLink] = []
 var project_root: String
 var documents: Array[DocumentSession] = []
 var active: DocumentSession
@@ -476,12 +476,7 @@ func start_simulation() -> void:
 	cancel_placement()
 	set_tool(&"select")
 	active.selected_frame = -1
-	var candidate := SimulationSession.new(SceneExport.encode(active.document), simulation_port)
-	if candidate.listen_error != OK:
-		candidate.stop()
-		_simulation_failure("无法监听 127.0.0.1:%d（%s）。" % [simulation_port, error_string(candidate.listen_error)])
-		return
-	simulation = candidate
+	simulation = SimulationSession.new(SceneExport.encode(active.document), simulation_port)
 	_flush_simulation_logs()
 	simulation_changed.emit()
 	_request_simulation_input()
@@ -492,6 +487,11 @@ func _simulation_failure(message: String) -> void:
 	log_message.emit(message, &"error")
 	output_requested.emit()
 
+## A formatInput run that could not attach to the panel ends before it started.
+func refuse_simulation(message: String) -> void:
+	stop_simulation()
+	_simulation_failure(message)
+
 func pause_simulation() -> void:
 	if simulation == null: return
 	simulation.paused = true
@@ -500,7 +500,7 @@ func pause_simulation() -> void:
 func stop_simulation() -> void:
 	if simulation == null: return
 	var retiring := simulation.stop()
-	if retiring != null and retiring.connected(): _retiring_servers.append(retiring)
+	if retiring != null: _retiring_links.append(retiring)
 	simulation = null
 	simulation_changed.emit()
 
@@ -511,25 +511,31 @@ func submit_simulation_action(action: String) -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	for server in _retiring_servers.duplicate():
-		server.poll()
-		if not server.connected(): _retiring_servers.erase(server)
+	for link in _retiring_links.duplicate():
+		link.poll()
+		if link.ended(): _retiring_links.erase(link)
 	if simulation == null: return
-	var previous := [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]
+	var previous := [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.link_status()]
 	var actor := simulation.focus_actor()
 	simulation.advance(delta)
 	_flush_simulation_logs()
 	if simulation.finished:
+		var failure := simulation.failure
+		var attached := simulation.attached
 		stop_simulation()
-		return
-	if previous[2] != simulation.paused: simulation_changed.emit()
-	if previous != [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.network_status()]: simulation_updated.emit()
-	if actor != simulation.focus_actor() or previous[0] != simulation.kernel: _request_simulation_input()
-	for message in simulation.messages:
+		if failure.is_empty(): return
+		if not attached:
+			_simulation_failure(failure)
+			return
+		# The panel link is the only way out; once it ends the run cannot continue.
+		var message := "运行已结束：" + failure
 		notice.emit(message)
 		log_message.emit(message, &"warning")
 		output_requested.emit()
-	simulation.messages.clear()
+		return
+	if previous[2] != simulation.paused: simulation_changed.emit()
+	if previous != [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.link_status()]: simulation_updated.emit()
+	if actor != simulation.focus_actor() or previous[0] != simulation.kernel: _request_simulation_input()
 
 func _request_simulation_input() -> void:
 	var actor := simulation.focus_actor()
@@ -541,7 +547,7 @@ func load_settings() -> void:
 	for message in settings.load_file():
 		notice.emit(message)
 		log_message.emit(message, &"error")
-	simulation_port = settings.value(&"run", &"external_port")
+	simulation_port = settings.value(&"run", &"sim_port")
 
 ## Saves one parsed form value at once; returns the running lock or a write failure, otherwise "".
 func set_setting(category: StringName, key: StringName, value: Variant) -> String:
@@ -549,7 +555,7 @@ func set_setting(category: StringName, key: StringName, value: Variant) -> Strin
 	if not lock.is_empty(): return lock
 	var message := settings.write(category, key, value)
 	if not message.is_empty(): return message
-	if category == &"run" and key == &"external_port": simulation_port = value
+	if category == &"run" and key == &"sim_port": simulation_port = value
 	settings_changed.emit(category, key)
 	return ""
 
