@@ -1,4 +1,6 @@
 """Internal-link byte parity: Godot's run_sim.gd and `pysim connect` against the in-process Session."""
+from collections import deque
+from copy import deepcopy
 from pathlib import Path
 import json
 import os
@@ -435,6 +437,138 @@ def test_rl_example_matches_godot_export(generated):
     assert exported['rule']['type'] == 'fps'
     assert any(n['type'] == 'character' and n['properties']['controller'] == 'behaviorTree' for n in exported['nodes'])
     assert Session(scene).start()[0]['agents'][0]['character'] == 'character'
+
+
+KEY_DOOR_EXAMPLE = ROOT / 'pysim/examples/key_door.simscene.json'
+KEY_DOOR_ACTIONS = ['right', *['up'] * 5, 'pick', *['down'] * 3, *['right'] * 8, *['up'] * 3]
+
+
+@pytest.fixture(scope='module')
+def key_door_project(godot, generated):
+    folder = generated[0] / 'key-door-cli'
+    result = subprocess.run([godot, '--headless', '--no-header', '--path', str(ROOT),
+                             '-s', 'res://tests/pysim_parity/key_door_example.gd', '--', str(folder)],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'SCRIPT ERROR' not in result.stderr and 'ERROR:' not in result.stderr, result.stderr
+    manifest = json.loads(result.stdout)
+    assert manifest == {'project': str(folder), 'uid': 'ca800000-0000-4000-8000-000000000002',
+                        'export': str(folder / 'key_door.simscene.json')}
+    return {**manifest, 'seed': 30000, 'scenario': 'key_door'}
+
+
+def test_key_door_example_matches_godot_export(generated, key_door_project):
+    committed = KEY_DOOR_EXAMPLE.read_bytes()
+    assert committed == (generated[0] / 'key-door-example/scene.simscene.json').read_bytes()
+    assert committed == Path(key_door_project['export']).read_bytes()
+    scene = load_scene(KEY_DOOR_EXAMPLE)
+    exported = scene.export()
+    assert (exported['uid'], exported['name'], exported['grid'], exported['rule']) == (
+        'ca800000-0000-4000-8000-000000000002', '钥匙开门',
+        {'columns': 12, 'rows': 8, 'cell_m': 1.0}, {'type': 'none'})
+    nodes = {node['id']: node for node in exported['nodes']}
+    assert {id: node['type'] for id, node in nodes.items()} == {
+        'terrain': 'terrain', 'terrain_2': 'terrain', 'terrain_3': 'terrain', 'character': 'character',
+        'object': 'object', 'area': 'area', 'signalFormatOut': 'signalFormatOut', 'rule_1': 'rule', 'rule_2': 'rule'}
+    for id, name, kind, cells, layer in [
+        ('terrain', '地面', 'ground_preset', [[x, y] for y in range(8) for x in range(12)], 1),
+        ('terrain_2', '隔墙', 'wall_preset', [[6, y] for y in range(8) if y != 4], 2),
+        ('terrain_3', '门', 'entrance_preset', [[6, 4]], 2),
+    ]:
+        properties = nodes[id]['properties']
+        assert (properties['name'], properties['kind'], properties['cells'], properties['collision_layer']) == (name, kind, cells, layer)
+        assert properties['independent_occupy'] and not properties['can_be_destroyed']
+    actor = nodes['character']['properties']
+    expected = {'name': '队员', 'position': [1, 6], 'faction': 'red', 'facing': 'up', 'collision_layer': 2,
+                'independent_occupy': True, 'controller': 'formatInput', 'quota': 1, 'observation_level': 'map',
+                'vision_range': 5, 'vision_angle': 90, 'awareness_range': 1,
+                'actions': [{'name': name, 'quota': 1} for name in ('up', 'down', 'left', 'right', 'wait', 'pick')]}
+    assert {key: actor[key] for key in expected} == expected
+    key = nodes['object']['properties']
+    assert (key['name'], key['position'], key['can_be_picked'], key['can_be_destroyed']) == ('钥匙', [2, 1], True, False)
+    assert nodes['area']['properties'] == {'name': '目标点', 'cells': [[10, 1]], 'collision_mask': 0}
+    assert nodes['signalFormatOut']['properties'] == {'name': '到达目标', 'fields': [{'key': '目标', 'value': '目标点'}]}
+    assert nodes['rule_1']['properties'] == {
+        'name': '拾取钥匙开门', 'max_runs': 1, 'when': [{'type': 'picked_up', 'object': 'object'}],
+        'conditions': [], 'actions': [{'type': 'open', 'terrain': 'terrain_3'}]}
+    assert nodes['rule_2']['properties'] == {
+        'name': '到达目标点', 'max_runs': 0, 'when': [{'type': 'area_enter', 'area': 'area'}], 'conditions': [],
+        'actions': [{'type': 'signal', 'target': 'signalFormatOut',
+                     'payload': {'fields': [{'key': '目标', 'value': '目标点'}]}}]}
+
+
+def test_key_door_closed_door_blocks_movement():
+    session = Session(load_scene(KEY_DOOR_EXAMPLE))
+    request = session.start(world_state=True)[0]
+    for action in ['right'] * 4 + ['up'] * 2:
+        request = session.actions({'character': action})[0]
+        assert request['agents'][0]['observation']['self']['last_action']['success']
+    assert request['agents'][0]['observation']['self']['position'] == [5, 4]
+    request = session.actions({'character': 'right'})[0]
+    own = request['agents'][0]['observation']['self']
+    assert own['position'] == [5, 4] and own['carried'] == []
+    assert own['last_action'] == {'action': 'right', 'success': False, 'reason': 'blocked', 'by': 'terrain_3'}
+    assert request['world']['state']['terrain']['open'] == []
+
+
+def test_key_door_optimal_actions_match_both_simulation_processes(godot, key_door_project):
+    peer = Peer(godot, key_door_project)
+    try:
+        request = peer.send({'type': 'start', 'world_state': True})[0]
+        assert request['time'] == 0 and request['world']['events'] == []
+        for step, action in enumerate(KEY_DOOR_ACTIONS, 1):
+            request = peer.send({'type': 'actions', 'actions': {'character': action}})[0]
+            assert request['type'] == 'request' and request['time'] == step * 60
+            assert request['agents'][0]['observation']['self']['last_action']['success']
+            events = request['world']['events']
+            if action == 'pick':
+                assert events == [
+                    {'time': 420, 'kind': 'action', 'actor': 'character', 'action': 'pick', 'success': True, 'target': 'object'},
+                    {'time': 420, 'kind': 'rule', 'actor': 'character', 'source': 'rule_1', 'cause': 'picked_up'},
+                    {'time': 420, 'kind': 'open', 'actor': 'character', 'source': 'terrain_3', 'rule': 'rule_1'}]
+                assert request['agents'][0]['observation']['self']['carried'] == ['object']
+                assert request['world']['state']['terrain']['open'] == [{'terrain': 'terrain_3', 'cell': [6, 4]}]
+            signals = [event for event in events if event['kind'] == 'signal']
+            assert signals == ([{'time': 1260, 'kind': 'signal', 'actor': 'character', 'source': 'signalFormatOut',
+                                 'rule': 'rule_2', 'name': '到达目标', 'fields': [{'key': '目标', 'value': '目标点'}]}]
+                               if step == 21 else [])
+        assert request['agents'][0]['observation']['self']['position'] == [10, 1]
+        # The goal is a signal. The external caller ends the episode after seeing it.
+        assert peer.send({'type': 'end'}) == [{'type': 'ended', 'episode': 1, 'time': 1260, 'reason': 'client'}]
+        peer.send({'type': 'close'})
+        assert 'ERROR:' not in peer.stderr_text() and 'Traceback' not in peer.stderr_text()
+    finally:
+        peer.close()
+
+
+def test_key_door_has_no_shorter_solution():
+    def state(request):
+        own = request['agents'][0]['observation']['self']
+        opened = request['world']['state']['terrain']['open']
+        return (tuple(own['position']), own['facing'], tuple(own['carried']),
+                tuple((row['terrain'], tuple(row['cell'])) for row in opened))
+
+    session = Session(load_scene(KEY_DOOR_EXAMPLE))
+    initial = session.start(world_state=True)[0]
+    frontier = deque([(session, initial, 0)])
+    visited = {state(initial)}
+    # With one actor, unit action costs and these two untimed rules, position,
+    # facing, inventory and open doors determine all future action outcomes.
+    while frontier:
+        previous, request, depth = frontier.popleft()
+        for action in request['agents'][0]['observation']['actions']:
+            if not action['enabled']:
+                continue
+            candidate = deepcopy(previous)
+            following = candidate.actions({'character': action['name']})[0]
+            if any(event['kind'] == 'signal' for event in following['world']['events']):
+                assert depth + 1 == 21
+                return
+            key = state(following)
+            if key not in visited:
+                visited.add(key)
+                frontier.append((candidate, following, depth + 1))
+    pytest.fail('钥匙开门场景无法到达目标')
 
 
 def test_godot_existing_nul_decode(godot, generated):

@@ -237,6 +237,29 @@ session.close()
 
 The messages are exactly those received through the panel. For the batch environment, tensor encoding and the training example see [Python 仿真](../python_sim.md#pytorch-适配与批量环境).
 
+### F. Key-and-door example scene
+
+The 12×8 map has two rooms. The character picks up the key at (2,1), which opens the door at (6,4), then reaches (10,1) to emit the 「到达目标」 (Goal reached) signal. The character uses FormatInput(resp) and initial-map-plus-own observation (`map`).
+
+Run these commands from the repository root. The generator prints the project directory, map uid and export path.
+
+```sh
+godot --headless --no-header --path . -s res://tests/pysim_parity/key_door_example.gd -- "$PWD/.godot/examples/key-door"
+godot --path . res://editor/application.tscn
+```
+
+On the project manager page open the absolute path of `.godot/examples/key-door` and select the 「钥匙开门」 map. Its uid is `ca800000-0000-4000-8000-000000000002`. The committed [key_door.simscene.json](../../pysim/examples/key_door.simscene.json) export can be loaded directly by pysim.
+
+**Run by hand using workflow A.** Press 「运行」, press 「开始」 on the panel, then submit right, up×5, pick, down×3, right×8, up×3, for 21 decisions. Picking up the key emits action, rule and open events in that order. At tick 21 the world events contain one 「到达目标」 signal with the field `目标=目标点`. Press 「结束」 on the panel to finish.
+
+**Attach an external program using workflow B.** Start a fresh run in the editor, switch the panel to 「外部程序」, and launch the repository example client.
+
+```sh
+python3 tools/sim_client_example.py --editor --port 5578 --steps 60
+```
+
+This client demonstrates external control with random actions. A program solving the task should identify the 「到达目标」 channel's signal in `world.events`, send end and wait for ended. The shortest solution takes 21 decisions. The external program sets its own 60-tick episode limit.
+
 ## 8. Export and command-line tools
 
 | Goal | How |

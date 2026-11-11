@@ -304,6 +304,17 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 
 ### 示例训练与性能记录
 
+[钥匙开门场景](../pysim/examples/key_door.simscene.json) 由 [Godot 事务生成器](../tests/pysim_parity/key_door_example.gd) 创建。12×8 地图的 x=6 竖墙在 (6,4) 留一扇门，队员从 (1,6) 出发，到 (2,1) 拾取钥匙后开门，再到 (10,1) 触发「到达目标」信号。角色使用 formatInput、map 观测与 Quota 1，方向、wait 和 pick 均耗时 1 tick。最优解是 21 次决策，目标信号在 time=1260 发出，字段为 `[{"key":"目标","value":"目标点"}]`。外部程序识别信号后发 end 并等待 ended。回合上限 60 tick 由外部程序设置。
+
+在仓库根目录生成可在编辑器中打开的真实项目，命令会打印 project、uid 与 export 路径。
+
+```sh
+godot --headless --no-header --path . -s res://tests/pysim_parity/key_door_example.gd -- "$PWD/.godot/examples/key-door"
+uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.json
+```
+
+在编辑器打开生成目录后，可按 [使用说明的示例场景](instruction/usage.zh.md#f-示例场景钥匙开门) 人工运行或接入外部程序。默认测试检查提交文件与真实导出字节相同、关门时挡路、拾取的 action → rule → open 顺序、目标信号，以及通过真实内核状态搜索证明不存在少于 21 步的解。最优序列在 Godot 命令行运行器、pysim connect 与进程内 Session 上逐字节对拍。
+
 附带的 [fps 场景](../pysim/examples/fps.simscene.json) 由 [Godot 夹具](../tests/pysim_parity/rl_example.gd) 经事务生成，默认对拍检查提交文件与真实导出字节一致。5×5 地图中一个外部角色对抗带 cooldown 的行为树射手。训练脚本使用按掩码采样的 actor-critic，回合最长 5 tick；自然结束和时限都在示例回报递推中停止 bootstrap。输出 JSON、CSV 曲线和 .pt 参数；输出默认放 `.godot/pysim-rl/`。
 
 2026-10-20 本机实测：Apple M5 / macOS 26.5 arm64，PyTorch 2.14.1、Godot 4.7.2，单个 torch CPU 线程；seed=7、16 环境、rollout=8、150 次更新，随机 / 训练后各评估 128 回合。

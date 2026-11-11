@@ -235,6 +235,29 @@ session.close()
 
 消息内容与经面板收到的完全相同。批量环境、张量编码和训练示例见 [Python 仿真](../python_sim.md#pytorch-适配与批量环境)。
 
+### F. 示例场景「钥匙开门」
+
+12×8 地图分成左右两间，队员先到 (2,1) 拾取钥匙，打开 (6,4) 的门，再到 (10,1) 触发「到达目标」信号。角色为 FormatInput(resp)，观测等级是「开局地图 + 自身观测」。
+
+在仓库根目录执行以下命令，生成器会打印项目目录、地图 uid 和导出路径。
+
+```sh
+godot --headless --no-header --path . -s res://tests/pysim_parity/key_door_example.gd -- "$PWD/.godot/examples/key-door"
+godot --path . res://editor/application.tscn
+```
+
+在项目管理页打开 `.godot/examples/key-door` 的绝对路径，选择「钥匙开门」地图。地图 uid 为 `ca800000-0000-4000-8000-000000000002`。已提交的导出文件是 [key_door.simscene.json](../../pysim/examples/key_door.simscene.json)，可直接用 pysim 加载。
+
+**按流程 A 人工运行。** 点「运行」，在面板点「开始」，依次提交 right、up×5、pick、down×3、right×8、up×3，共 21 次决策。pick 完成时按 action、rule、open 的顺序开门；第 21 tick 的世界事件里有一条「到达目标」信号，字段为 `目标=目标点`。在面板点「结束」收尾。
+
+**按流程 B 接入外部程序。** 重新点「运行」，面板切到「外部程序」后启动仓库示例客户端。
+
+```sh
+python3 tools/sim_client_example.py --editor --port 5578 --steps 60
+```
+
+这个客户端用随机动作展示外部控制。通关程序应在 `world.events` 识别「到达目标」通道的 signal 后发送 end，等待 ended。该场景的最短解为 21 次决策，60 tick 回合上限由外部程序自行设置。
+
 ## 8. 导出与命令行工具
 
 | 目的 | 做法 |
