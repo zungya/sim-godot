@@ -2,6 +2,15 @@
 
 [项目使用说明](../README.md)
 
+## 使用指引
+
+面向使用者和外部程序作者，中英文各一份。字段契约仍以下方的技术说明为准。
+
+| 文档 | 用途 |
+| --- | --- |
+| [使用说明](instruction/usage.zh.md)（[English](instruction/usage.en.md)） | 从搭场景到运行、监控面板、接入外部程序与导出的步骤 |
+| [formatInput 信息接口规范](instruction/formatinput-interface.zh.md)（[English](instruction/formatinput-interface.en.md)） | 外部程序何时收发哪些消息，以及场景、角色、事件信息的 JSON 结构 |
+
 ## 当前技术说明
 
 | 文档 | 用途 |

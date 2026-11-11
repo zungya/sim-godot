@@ -1,0 +1,281 @@
+# sim-front user guide
+
+[中文](usage.zh.md) · [formatInput message interface](formatinput-interface.en.md) · [Documentation index](../README.md)
+
+This guide goes from nothing to a working loop: build a scenario, run the simulation, watch and answer by hand in the monitoring panel, attach an external program, and export for Python. Complete details of every feature live in the [project README](../../README.md) and the technical documents (in Chinese); this page covers usage and steps only.
+
+Current versions: node / project format 9, scene export 8, external protocol 5. Run all commands from the repository root.
+
+The application's UI is in Chinese. Labels are quoted here as they appear on screen, with an English gloss the first time, e.g. 「运行」 (Run).
+
+## 1. Parts and data flow
+
+```
+ simulation process (any one)                 panel middleware                external program
+ editor 「运行」 (Run)   4 ticks/s ─┐
+ Godot command-line runner  unthrottled ──┼─ sim port 5577 ─►  pysim.gateway  ◄─ external port 5578 ─ your program
+ pysim connect              unthrottled ──┘                    web page 8765 (view and operate in a browser)
+
+ pysim / pysim.rl in-process: no panel involved; for scripts and batch training
+```
+
+| Part | Role |
+| --- | --- |
+| Editor | The Godot application. Create projects, import a base map, place terrain / characters / items / cameras, write rules, export scenes, and run the simulation directly |
+| Simulation kernel | Two implementations with byte-identical results: the Godot kernel (used by the editor and the command-line runner) and the Python kernel pysim (reads exported files) |
+| Panel middleware | `pysim.gateway`. Simulation processes and external programs connect only to it, never to each other. Its web page shows status, lets a person answer requests, controls the session and records all traffic |
+| External program | Your program. It decides for formatInput characters over a JSON-lines TCP protocol (sim-protocol v5) |
+
+**Three ports**, all on `127.0.0.1` only:
+
+| Port | Default | Who connects | Where to change it |
+| --- | --- | --- | --- |
+| Simulation port | 5577 | Simulation processes dial the panel | Editor settings 「运行 → 仿真端口」 (Run → Simulation port); panel `--sim-port` |
+| External program port | 5578 | External programs connect to the panel | The 「外部程序」 (External program) card on the panel page, saved when changed; `--listen` for one run only |
+| Web port | 8765 | Browser | Panel `--panel` |
+
+**Three ways to control a character** (Controller in the character's Inspector):
+
+| Controller | Who decides |
+| --- | --- |
+| directInput | A person clicking action buttons on the editor's 「运行」 tab |
+| FormatInput(resp) | An external program, or a person choosing actions on the panel page |
+| 行为树 (behaviour tree) | The kernel, automatically, following the tree |
+
+## 2. Requirements
+
+1. **Godot 4.7** (verified with 4.7.2 on macOS). On macOS the executable is `/Applications/Godot.app/Contents/MacOS/Godot`; substitute it for `godot` in the commands below.
+2. **uv**, which manages Python 3.12 and dependencies. Sync once after installing:
+
+   ```sh
+   uv sync --project pysim --locked
+   # for the PyTorch batch environment and training example
+   uv sync --project pysim --extra torch --locked
+   ```
+
+3. **Tell the editor where uv is** (only needed if the editor should start the panel for you): run `which uv` in a terminal for the absolute path, then enter it or press 「选择…」 (Choose…) under the 「运行」 category of Project menu →「设置…」 (Settings…).
+
+## 3. Start the editor, create a project and a map
+
+```sh
+godot --path . res://editor/application.tscn    # project manager (normal entry)
+godot --path .                                   # development preview: a project with a sample base map
+```
+
+1. **Project:** on the project manager page pick a parent folder to create a project, or open an existing project folder.
+2. **Map:** press ＋ at the end of the map tabs (or Mod+N) → choose a base image (PNG recommended) → measure a line in the calibration window and enter its real length and the cell size → preview the grid and confirm. A map has at most 10,000 cells.
+3. **Save:** Mod+S saves the whole project. Mod is Command on macOS and Ctrl elsewhere.
+
+## 4. Build a scenario
+
+Right-click a category in the scene tree on the left to create objects, place them on the canvas, and edit properties in the Inspector on the right.
+
+| Category | Object | Use |
+| --- | --- | --- |
+| staticEntity | terrain | Ground, floor, walls, doors. Walls and doors block movement and sight; rules can open doors |
+| staticEntity | object | Items that can be picked up or destroyed, with optional custom properties |
+| dynamicEntity | character | Characters: faction, facing, vision, action parameters, controller |
+| dynamicEntity | camera | Cameras with looping detection frames that detect enemies entering and leaving |
+| semantic | detection / area / jump | Fixed detection zone (enemies) / area (all characters) / jump link |
+| rule | 规则 (rule) | "When … if … do": open a door, close a door, emit an outbound signal |
+| signal | 对外信号 (outbound signal) | A channel of custom events for the external program; fields are ordered text key / value pairs |
+| behavior | behaviorTree | A behaviour tree for characters to reference |
+
+**Key character settings:**
+
+| Setting | Meaning |
+| --- | --- |
+| 阵营 (faction) | Red / blue. Different factions are enemies |
+| vision | Initial facing, vision range (cells), vision angle, close awareness; 「观测」 (observation) selects own observation only, initial map + own observation, or global |
+| Priority | 1–10, unique within a scene. Actions due at the same instant resolve in ascending Priority |
+| Action | Available actions and their durations: up, down, left, right, wait, pick, destroy, jump |
+| Quota | Action opportunities per tick, 1–5 |
+| Controller | directInput / FormatInput(resp) / 行为树. Choose a tree under 「行为树」 before selecting the behaviour-tree controller |
+
+**Map interaction rule:** select the map root node and choose 「交互规则」 in the Inspector: none, pursuit with capture on collision (capture), or fps (every character has health and attack).
+
+**To deliver custom events to the external program** (such as "goal reached" or "score"): create an 「对外信号」 under signal and declare its fields, then create a rule that performs 「发送信号」 (emit signal) at the right moment (entering an area, picking up an item, every N ticks, …). The external program receives it among the world events. The simulation itself computes no rewards and no winners.
+
+**Minimum for attaching an external program:** one character whose Controller is FormatInput(resp).
+
+## 5. Five ways to run
+
+| Way | How to start | Speed | Through the panel | Good for |
+| --- | --- | --- | --- | --- |
+| Editor, local | Press 「运行」 on a scene with no formatInput character | 4 ticks/s | No | Playing directInput characters by hand, watching behaviour trees |
+| Editor + panel | Press 「运行」 on a scene with a formatInput character | 4 ticks/s | Yes | Answering by hand while watching, or watching an external program in control |
+| Godot command-line runner | `run_sim.gd`, see section 7 C | Unthrottled | Yes | Running a map of a saved project without a window |
+| pysim simulation process | `python -m pysim connect`, or start it from the panel page | Unthrottled | Yes | Running an exported file without Godot; training and testing external programs |
+| pysim in-process | `Session` or `pysim.rl` in Python | Unthrottled | No | Script analysis, batch training |
+
+While the editor runs: 「运行 / 暂停 / 结束」 (Run / Pause / End) at the top right, and a 「运行」 tab on the right. Time is frozen while waiting for input and otherwise advances 4 ticks per second. Running never changes the scene, the undo history or files on disk.
+
+Speed reference (measured on this machine on 2026-11-11, a 5×5 scene with one controlled character, one decision round trip through the panel): about 2,000 decisions per second with the pysim simulation process, about 120 per second with the Godot command-line runner. Larger scenes are slower.
+
+## 6. Monitoring panel
+
+### 6.1 Starting it
+
+Any one of three ways:
+
+1. **Started by the editor automatically:** press 「运行」 on a map with a formatInput character; if no panel is running the editor starts one with the uv from its settings and opens the browser once.
+2. **Started from the editor by hand:** the 「监控面板」 (Monitoring panel) button at the top right, or the Run menu item of the same name. Run →「停止监控面板」 (Stop monitoring panel) stops it; so do closing the project and quitting the editor.
+3. **Started from the command line:**
+
+   ```sh
+   uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] \
+       [--mode manual|external] [--record FILE] [--config FILE]
+   ```
+
+| Option | Meaning |
+| --- | --- |
+| `--sim-port` | Simulation port, default 5577 |
+| `--listen` | External program port for this run only. Without it the panel uses its saved setting, or 5578 if none was saved |
+| `--panel` | Web port, default 8765 |
+| `--mode` | Mode at start: `manual` (manual input, the default) or `external` (external program) |
+| `--record` | Append all traffic to a JSONL file as it happens |
+| `--config` | Panel settings file, default `~/.config/sim-front/gateway.json` |
+
+On success the terminal prints one ready line; open `http://127.0.0.1:8765/` in a browser (the editor opens it for you when it starts the panel). The panel serves one simulation process and one external program at a time.
+
+### 6.2 The page
+
+- **Status cards:** simulation (scene name, simulation port), session (episode, tick, world_state, characters awaiting a reply), external program (connected or not, port setting), and the mode switch.
+- **Session controls:** 「开始」 (Start, with the 「附带世界状态」 "include world state" option), 「结束」 (End), 「重置」 (Reset), 「关闭」 (Close), enabled according to the session state.
+- **Manual input:** when a request is pending, lists each character's actions and the reason for any that are unavailable; choose and press 「提交动作」 (Submit actions).
+- **Start a pysim simulation process:** choose an exported file; the panel validates it, starts pysim and attaches it, no Godot needed.
+- **Data views:** message timeline (origin, forwarding status, type, summary; click a row for the full JSON), character observations and actions, world events, signals (one table per channel).
+- **Records:** 「保存当前记录」 (Save current record) downloads a JSONL file; 「打开记录」 (Open record) browses an earlier record offline, and 「返回实时」 (Back to live) returns.
+
+### 6.3 Two modes
+
+| | 人工输入 (manual input, default) | 外部程序 (external program) |
+| --- | --- | --- |
+| Requests from the kernel | Recorded only; a manual form is generated | Forwarded to the external program |
+| Messages from the external program | Recorded only, marked 「未转发」 (not forwarded) | Passed to the kernel unchanged |
+| Who answers requests | A person on the web page | The external program |
+| Control buttons | Available | Available |
+
+The mode can be switched on the page at any time. After switching to external program mode, only kernel messages that arrive **afterwards** are forwarded automatically.
+
+### 6.4 Manual forwarding and preflight notes
+
+- **Manual forwarding:** in external program mode, select a kernel message of the current simulation link in the timeline and press 「转发给外部程序」 (Forward to external program) in the detail pane to resend it unchanged. The request awaiting a reply is marked 「当前待回复」 (currently pending) and earlier ones 「已过期」 (expired). Forwarding an expired request asks for confirmation, because the external program's reply will only ever apply to the currently pending one.
+- **Preflight notes:** a message from the external program that is certain to be rejected by the kernel is marked 「预计被拒」 (expected rejection) with the reason. It is forwarded as usual and the kernel decides.
+
+### 6.5 External program port
+
+Enter a port on the 「外部程序」 card and press 「应用端口」 (Apply port). It can only be changed while no external program is connected; the change takes effect at once, is saved and is used on the next start. If the port is taken, the old port stays and the reason is shown.
+
+## 7. Common workflows
+
+### A. Test a formatInput scene by hand in the editor
+
+1. Open a map with a formatInput character and press 「运行」.
+2. The editor starts the panel and opens the browser; the 「运行」 tab shows 「已接入面板 · 等待开始」 (attached to the panel · waiting for start).
+3. Press 「开始」 on the panel. The pending request and the manual form appear.
+4. Choose actions and press 「提交动作」. The editor advances at 4 ticks per second to the next decision point and asks again.
+5. Finish with 「结束」 on the panel or 「结束」 in the editor.
+
+### B. Let an external program control a run in the editor (watch it live)
+
+1. Press 「运行」 in the editor and wait for the panel to show 「已接入 · 等待开始」. Do not press 「开始」.
+2. Switch the panel mode to 「外部程序」.
+3. Start the external program and connect to 5578. It receives hello and sends start itself. The repository example:
+
+   ```sh
+   python3 tools/sim_client_example.py --editor --port 5578 --steps 10
+   ```
+
+4. When the external program sends end or close, the editor ends this run. To run again, go back to the editor and press 「运行」.
+
+If the scene also has directInput characters, their actions must be clicked on the editor's 「运行」 tab when their turn comes; time continues only once both sides have submitted.
+
+### C. Run fast without a window (training and batch tests)
+
+Use three terminals. Start the panel first; the simulation process and the external program may connect in either order.
+
+```sh
+# Terminal 1: the panel, in external program mode
+uv run --project pysim python -m pysim.gateway --mode external
+
+# Terminal 2: a simulation process, either one
+uv run --project pysim python -m pysim connect /absolute/path/scene.simscene.json
+godot --headless --no-header --path . -s res://tools/run_sim.gd -- /absolute/path/project <map uid or unique name>
+
+# Terminal 3: the external program
+python3 tools/sim_client_example.py --port 5578 --steps 10 --seed 0
+```
+
+- pysim reads an **exported file** (section 8); the Godot command-line runner reads a **saved project** on disk. Their output is byte-identical, and pysim is much faster.
+- Within one connection the external program can play many episodes with reset. After close the simulation process exits while the panel keeps running and can accept the next simulation process.
+- A simulation process prints one ready line once it is attached. If attaching fails (no panel, or the panel already has a simulation), it states the reason and exits with a non-zero code.
+
+### D. Start by hand, then hand over to an external program
+
+1. In manual input mode press 「开始」; answer a few steps by hand if you like.
+2. Switch the mode to 「外部程序」 and start the external program. It receives hello; the start it sends is absorbed by the panel and has no effect.
+3. In the timeline select the request marked 「当前待回复」 and press 「转发给外部程序」.
+4. Once the external program replies with actions the kernel advances, and later requests are forwarded automatically.
+
+### E. Run directly in Python, without the panel
+
+```sh
+uv run --project pysim python -m pysim check /absolute/path/scene.simscene.json          # validate and summarise the scene
+uv run --project pysim python -m pysim run   /absolute/path/scene.simscene.json --steps 10 --seed 0   # one episode of random actions
+```
+
+```python
+from pysim import Session, load_scene
+
+session = Session(load_scene("scene.simscene.json"))
+request = session.start(world_state=True)[0]
+while request["type"] == "request" and request["time"] < 600:
+    request = session.actions({agent["character"]: "wait" for agent in request["agents"]})[0]
+session.close()
+```
+
+The messages are exactly those received through the panel. For the batch environment, tensor encoding and the training example see [Python 仿真](../python_sim.md#pytorch-适配与批量环境).
+
+## 8. Export and command-line tools
+
+| Goal | How |
+| --- | --- |
+| Export the current map from the editor | Scene → Export Scene, or Mod+E, producing a `.simscene.json`. Unsaved changes are included |
+| List the maps of a project on disk | `godot --headless --no-header --path . -s res://tools/export_scene.gd -- /absolute/path/project` |
+| Export one map of a project on disk | The same, followed by `<map uid or unique name> /absolute/path/output.simscene.json` |
+| Validate an exported file | `uv run --project pysim python -m pysim check FILE` |
+| Schema of the export format | `godot --headless --no-header --path . -s res://tools/dump_schema.gd > schema.json` |
+| Run all automated verification | `./tools/verify.sh`; add `--native` when the UI is involved |
+
+The exported file is the official format for outside readers: it holds every simulated property and the stable ids, and omits the base map and display state. The project folder and the output path must be absolute.
+
+## 9. Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Pressing 「运行」 reports 「无法运行：监控面板没有启动…」 and Output mentions 「未设置 uv 路径」 | The scene has a formatInput character and needs the panel, but the editor does not know where uv is. Choose uv under the 「运行」 category of the settings, or start the panel from the command line first and then press 「运行」 |
+| 「无法运行：面板已有仿真接入。」 | The panel serves one simulation process at a time. Press 「关闭」 on the panel, or stop the simulation process that is attached |
+| 「监控面板启动失败：无法监听 127.0.0.1:8765（面板端口）」 | The port is taken, most likely by a panel process left over from before. Find it with `pgrep -fl pysim.gateway` and stop it |
+| The panel fails to start because the external program port is taken | Stop the program using the port; or start with `--listen ANOTHER_PORT`, then change it back on the web page and save |
+| The external program receives hello and then no request | The panel is in manual input mode: switch to 「外部程序」. Or the session has already started: forward the current request by hand as in workflow D |
+| The external program gets busy and is disconnected right after connecting | Another external program is already connected to the panel |
+| Scripts that used to connect straight to 5577 stopped working | Simulation processes no longer listen on any port. Connect the external program to the panel's external program port (5578 by default); the message format is unchanged |
+| 「无法运行：…请先停止监控面板，再按新的仿真端口…运行」 | The simulation port was changed while the panel started by the editor is still on the old port. Run →「停止监控面板」, then run again |
+| Running in the editor is slow | The editor is fixed at 4 ticks per second, for watching. Use workflow C or E for training and batch tests |
+| pysim reports `UPDATE_REQUIRED` | The exported file's version does not match the current pysim. Export again with the current editor |
+| close was sent but no ended arrived | The external program closed or half-closed the connection too early. Keep the connection open after sending and read until EOF |
+| The panel is still there after the editor crashed | Stop the leftover `pysim.gateway` process by hand |
+| The `--record` file keeps growing | It records all traffic and is never trimmed. Leave it off for long training runs |
+
+## 10. Further reading
+
+| Document | Content |
+| --- | --- |
+| [formatInput message interface](formatinput-interface.en.md) | Every message, field and timing rule needed to write an external program |
+| [Project README](../../README.md) | Complete description of every editor feature (Chinese) |
+| [仿真外部协议 v5](../sim_protocol.md) | The formal protocol contract (Chinese) |
+| [场景格式](../scene_format.md) | Node properties, action rules, vision algorithm, export format (Chinese) |
+| [地图交互规则](../interaction_rules.md) | Resolution details of capture and fps (Chinese) |
+| [行为树](../behavior_tree.md) | Behaviour-tree nodes, templates and execution rules (Chinese) |
+| [Python 仿真](../python_sim.md) | pysim, the panel middleware, record files, the pysim.rl batch environment (Chinese) |
