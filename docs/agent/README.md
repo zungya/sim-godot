@@ -30,6 +30,7 @@
 | gateway-hub：面板中间件成为唯一对外枢纽 | [阶段 2 验收单](2026-11-10/001-gateway-hub-phase-2-review.md)（[阶段 2 执行汇报](2026-11-09/003-gateway-hub-phase-2-execution.md)、[阶段 2 计划](2026-11-09/002-gateway-hub-phase-2-plan.md)、[阶段 1 验收单](2026-11-09/001-gateway-hub-phase-1-review.md)、[计划](2026-11-08/001-gateway-hub-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | instruction-docs：中英文使用说明与 formatInput 接口规范 | [执行记录](2026-11-11/001-instruction-docs-execution.md) | 用户直接交办，Claude Code 已完成；待用户审阅 |
 | rl-keydoor：钥匙开门示例场景与独立的外部强化学习程序 | [阶段 2 验收单](2026-11-11/006-rl-keydoor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-11/005-rl-keydoor-phase-2-execution.md)、[阶段 1 验收单](2026-11-11/004-rl-keydoor-phase-1-review.md)、[计划](2026-11-11/002-rl-keydoor-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
+| transport-perf：传输吞吐优化与协议的机器可读规范 | [计划](2026-11-12/001-transport-perf-plan.md) | 计划已确认，待用户在 Codex 对话中下达阶段 1 执行指令 |
 
 ## 历史任务：refactor
 
@@ -74,3 +75,4 @@
 | [2026-11-09](2026-11-09/) | gateway-hub 阶段 1 复审与验收、阶段 2 计划与执行 |
 | [2026-11-10](2026-11-10/) | gateway-hub 阶段 2 验收 |
 | [2026-11-11](2026-11-11/) | instruction-docs 执行；rl-keydoor 计划、阶段 1–2 执行与验收 |
+| [2026-11-12](2026-11-12/) | transport-perf 计划 |
