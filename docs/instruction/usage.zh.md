@@ -68,26 +68,26 @@ godot --path .                                   # 开发预览：自带示例�
 
 在左侧场景树的分类上右键创建对象，在画布上放置，在右侧 Inspector 改属性。
 
-| 分类 | 对象 | 用途 |
-| --- | --- | --- |
-| staticEntity | terrain | 地形：地面、地板、墙、门。墙和门挡路挡视线，门可由规则打开 |
-| staticEntity | object | 物品：可被拾取或摧毁，可带自定义属性 |
-| dynamicEntity | character | 角色：阵营、朝向、视野、行动参数、控制方式 |
-| dynamicEntity | camera | 摄像头：按帧循环的检测范围，检测敌方进出 |
-| semantic | detection / area / jump | 固定检测区（敌方）/ 区域（所有角色）/ 跳点 |
-| rule | 规则 | 「当…如果…执行」：开门、关门、发送对外信号 |
-| signal | 对外信号 | 发给外部程序的自定义事件通道，字段是有序的文本键值 |
-| behavior | behaviorTree | 行为树，供角色引用 |
+| 分类            | 对象                      | 用途                            |
+| ------------- | ----------------------- | ----------------------------- |
+| staticEntity  | terrain                 | 地形：地面、地板、墙、门。墙和门挡路挡视线，门可由规则打开 |
+| staticEntity  | object                  | 物品：可被拾取或摧毁，可带自定义属性            |
+| dynamicEntity | character               | 角色：阵营、朝向、视野、行动参数、控制方式         |
+| dynamicEntity | camera                  | 摄像头：按帧循环的检测范围，检测敌方进出          |
+| semantic      | detection / area / jump | 固定检测区（敌方）/ 区域（所有角色）/ 跳点       |
+| rule          | 规则                      | 「当…如果…执行」：开门、关门、发送对外信号        |
+| signal        | 对外信号                    | 发给外部程序的自定义事件通道，字段是有序的文本键值     |
+| behavior      | behaviorTree            | 行为树，供角色引用                     |
 
 **角色的关键设置：**
 
-| 设置 | 含义 |
-| --- | --- |
-| 阵营 | 红方 / 蓝方。不同阵营互为敌人 |
-| vision | 初始朝向、视野范围（格）、视野角度、贴身感知；「观测」选择仅自身观测、开局地图 + 自身观测或全局 |
-| Priority | 1–10，同一场景内唯一。同一时刻的动作按它从小到大结算 |
-| Action | 可选动作与耗时：up、down、left、right、wait、pick、destroy、jump |
-| Quota | 每 tick 的行动机会数，1–5 |
+| 设置         | 含义                                                      |
+| ---------- | ------------------------------------------------------- |
+| 阵营         | 红方 / 蓝方。不同阵营互为敌人                                        |
+| vision     | 初始朝向、视野范围（格）、视野角度、贴身感知；「观测」选择仅自身观测、开局地图 + 自身观测或全局       |
+| Priority   | 1–10，同一场景内唯一。同一时刻的动作按它从小到大结算                            |
+| Action     | 可选动作与耗时：up、down、left、right、wait、pick、destroy、jump       |
+| Quota      | 每 tick 的行动机会数，1–5                                       |
 | Controller | directInput / FormatInput(resp) / 行为树。选行为树前先在「行为树」里选一棵树 |
 
 **地图交互规则：** 选中地图根节点，在 Inspector 的「交互规则」选择：无、追逃碰撞抓捕（capture），或 fps（每个角色有 health 和 attack）。
