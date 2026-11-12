@@ -617,6 +617,10 @@ def test_http_page_and_removed_source_interface(hosts):
     host = hosts()
     status, page = host.http('/')
     assert status == 200 and '只读'.encode() not in page and '开始'.encode() in page and '人工输入'.encode() in page
+    assert b'<script src="/json_view.js" defer></script>' in page
+    with urlopen(f'http://127.0.0.1:{host.gateway.panel_port}/json_view.js') as response:
+        assert response.status == 200 and response.headers.get_content_type() == 'text/javascript'
+        assert b'const JsonView' in response.read()
     assert host.http('/api/source', {'kind': 'godot', 'port': 5577})[0] == 404
     for origin, expected in [(f'http://127.0.0.1:{host.gateway.panel_port}', 200), (f'http://localhost:{host.gateway.panel_port}', 200), ('http://evil.example', 400)]:
         assert host.http('/api/mode', {'mode': 'manual'}, headers={'Origin': origin})[0] == expected

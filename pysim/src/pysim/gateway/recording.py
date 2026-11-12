@@ -90,7 +90,9 @@ class Projection:
             if issue:
                 view.update(type='unparseable', level='error', summary='无法解析的行 · ' + issue)
             else:
-                view['json'] = json.dumps(message, ensure_ascii=False, indent=2)
+                # The page expands this text only when details are selected. Keep Python's number
+                # spelling and key order so browser parsing cannot round int64 or reorder keys.
+                view['json'] = json.dumps(message, ensure_ascii=False, separators=(',', ':'))
                 if isinstance(message, dict):
                     try:
                         if row['origin'] == 'transfer':

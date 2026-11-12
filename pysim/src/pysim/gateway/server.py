@@ -472,7 +472,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         gateway = self.server.gateway
         url = urlsplit(self.path)
-        static = {'/': ('index.html', 'text/html; charset=utf-8'), '/panel.js': ('panel.js', 'text/javascript; charset=utf-8'), '/panel.css': ('panel.css', 'text/css; charset=utf-8')}
+        static = {'/': ('index.html', 'text/html; charset=utf-8'), '/panel.js': ('panel.js', 'text/javascript; charset=utf-8'), '/json_view.js': ('json_view.js', 'text/javascript; charset=utf-8'), '/panel.css': ('panel.css', 'text/css; charset=utf-8')}
         try:
             if url.path in static:
                 name, kind = static[url.path]

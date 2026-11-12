@@ -4,7 +4,6 @@ const make = (tag, text, cls) => { const node = document.createElement(tag); if 
 let live = {records: [], sessions: [], cursor: 0, status: null}, offline = null, savedReplay = null, selected = null;
 let indexedRecords = null, knownTypes = [], formKey = '', shownPort = null;
 let changingPort = false, sendingTransfer = false;
-const searchTexts = new WeakMap();
 let timelineRows = new Map();
 const data = () => offline || live;
 const contexts = () => data().sessions.filter(context => !$('session').value || context.id === $('session').value);
@@ -93,7 +92,7 @@ function requestMark(row) {
 function showDetails(row) {
   selected = row;
   $('detail-hint').textContent = row ? `${row.session || '面板'} · ${row.timestamp}` : '选择一条消息，查看完整 JSON 与原始记录。';
-  $('detail').textContent = row ? row.view.json || JSON.stringify(row, null, 2) : '';
+  $('detail').textContent = row ? (row.view.type === 'unparseable' ? row.view.json : JsonView.format(row.view.json)) || JSON.stringify(row, null, 2) : '';
   renderTransfer();
 }
 function renderTransfer() {
@@ -116,11 +115,10 @@ function renderTimeline() {
   if (indexedRecords !== state.records) {
     indexedRecords = state.records;
     knownTypes = [...new Set(state.records.map(row => row.view.type))].sort();
-    state.records.forEach(row => { if (!searchTexts.has(row)) searchTexts.set(row, row.view.search.toLocaleLowerCase()); });
     $('type').replaceChildren(new Option('全部类型', '')); knownTypes.forEach(kind => $('type').add(new Option(kind, kind))); if (knownTypes.includes(previous)) $('type').value = previous;
   }
   const query = $('search').value.toLocaleLowerCase(), session = $('session').value, origin = $('origin').value, forwarded = $('status-filter').value, kind = $('type').value;
-  const rows = state.records.filter(row => (!session || row.session === session) && (!origin || row.view.origin === origin) && (!forwarded || row.view.status === forwarded) && (!kind || row.view.type === kind) && (!query || searchTexts.get(row).includes(query))), shown = rows.slice(-2000);
+  const rows = state.records.filter(row => (!session || row.session === session) && (!origin || row.view.origin === origin) && (!forwarded || row.view.status === forwarded) && (!kind || row.view.type === kind) && (!query || JsonView.matches(row, query))), shown = rows.slice(-2000);
   $('pinned-request').hidden = !state.pinned || requestMark(state.pinned) !== live.status.transfer.current_label || (!!session && session !== state.pinned.session);
   const scroll = $('timeline-scroll').scrollTop, root = $('messages'), kept = new Set(shown), next = new Map();
   timelineRows.forEach((tr, row) => { if (!kept.has(row)) tr.remove(); });

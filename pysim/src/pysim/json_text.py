@@ -1,6 +1,7 @@
 """Strict JSON grammar and ordered, Godot-compatible JSON output."""
 import json
 import math
+import re
 from ._numbers import float_text
 
 
@@ -186,26 +187,47 @@ def loads(source: str | bytes):
     return value
 
 
-def dumps(value) -> str:
-    """Compact JSON with insertion order, Unicode, standard control escapes and Grisu2."""
-    if value is None:
-        return 'null'
-    if type(value) is bool:
-        return 'true' if value else 'false'
-    if type(value) is int:
+def _check_output(value):
+    """Check the output boundary and report floats; strings are checked together as UTF-8 below."""
+    kind = type(value)
+    if kind is str or kind is bool or value is None:
+        return False
+    if kind is int:
         if not -(1 << 63) <= value < 1 << 63:
             raise ValueError("整数超出 64 位有符号整数范围")
-        return str(value)
-    if type(value) is float:
-        return float_text(value)
+        return False
+    if kind is float:
+        if not math.isfinite(value):
+            raise ValueError("JSON 数值必须为有限数")
+        return True
     if isinstance(value, str):
-        if any(0xd800 <= ord(c) <= 0xdfff for c in value):
-            raise ValueError("Unicode 代理项无效")
-        return json.dumps(value, ensure_ascii=False)
-    if isinstance(value, (list, tuple)):
-        return '[' + ','.join(dumps(item) for item in value) + ']'
-    if isinstance(value, dict):
-        if any(not isinstance(key, str) for key in value):
-            raise TypeError("JSON object keys must be strings")
-        return '{' + ','.join(dumps(key) + ':' + dumps(item) for key, item in value.items()) + '}'
+        return False
+    if isinstance(value, (list, tuple, dict)):
+        items = value
+        if isinstance(value, dict):
+            if any(not isinstance(key, str) for key in value):
+                raise TypeError("JSON object keys must be strings")
+            items = value.values()
+        floats = False
+        for item in items:
+            floats = _check_output(item) or floats
+        return floats
     raise TypeError(f"Not a JSON value: {type(value).__name__}")
+
+
+# A whole quoted string wins before a number, so float-looking string contents never change.
+_FLOAT_TOKENS = re.compile(r'"(?:[^"\\]|\\.)*"|(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+))')
+
+
+def dumps(value) -> str:
+    """C JSON encoding with insertion order, Unicode, standard escapes and Godot's Grisu2 floats."""
+    floats = _check_output(value)
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    try:
+        text.encode('utf-8')
+    except UnicodeEncodeError as issue:
+        raise ValueError("Unicode 代理项无效") from issue
+    if floats:
+        # Python's float repr round-trips the original double. Only numeric tokens need Grisu2.
+        text = _FLOAT_TOKENS.sub(lambda match: float_text(float(match[1])) if match[1] else match[0], text)
+    return text
