@@ -17,6 +17,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "jsonschema>=4.26,<5",
+    "jsonschema-rs>=0.60,<0.61",
     "pytest>=8,<10",
 ]
 

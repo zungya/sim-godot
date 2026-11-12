@@ -4,7 +4,9 @@ from functools import lru_cache
 import json
 import os
 from pathlib import Path
+from time import perf_counter
 from jsonschema import Draft202012Validator
+import jsonschema_rs
 from pysim.protocol import decode_client_line, encode
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,11 +30,38 @@ def schema():
 @lru_cache
 def validator_for(path, definition):
     document = schema_at(path)
-    return Draft202012Validator({'$ref': '#/$defs/' + definition, '$defs': document['$defs']})
+    return Draft202012Validator(definition_schema(document, definition))
+
+
+def definition_schema(document, definition):
+    if definition is None:
+        return document
+    return {'$schema': document['$schema'], '$ref': '#/$defs/' + definition, '$defs': document['$defs']}
+
+
+@lru_cache
+def fast_validator_for(path, definition):
+    return jsonschema_rs.Draft202012Validator(definition_schema(schema_at(path), definition))
 
 
 def validate(value, definition):
     validator_for(schema_path(), definition).validate(value)
+
+
+def validate_stream(value, definition):
+    started = perf_counter()
+    validator = fast_validator_for(schema_path(), definition)
+    if os.environ.get('PYSIM_SCHEMA_DIFFERENTIAL') == '1':
+        reference = validator_for(schema_path(), definition).is_valid(value)
+        assert validator.is_valid(value) == reference, (definition, value)
+        COVERAGE.differential[definition] += 1
+    validator.validate(value)
+    COVERAGE.validation_seconds += perf_counter() - started
+
+
+def panel_cases(cases, random_count):
+    return ([case for case in cases if case['scenario'] == 'random'][:random_count]
+            + [case for case in cases if case['scenario'] != 'random'])
 
 
 class Coverage:
@@ -40,19 +69,35 @@ class Coverage:
         self.enums = defaultdict(set)
         self.messages = Counter()
         self.cases = defaultdict(set)
+        self.expected = {}
+        self.differential = Counter()
+        self.validation_seconds = 0.0
 
     def add(self, name, value):
         self.enums[name].add(value)
 
-    def assert_complete(self, random_count):
-        complete = (len(self.cases['internal']) >= random_count + 36
-                    and all(len(self.cases['panel-' + source]) >= 55 for source in ('godot', 'python')))
+    def expect_cases(self, cases, key_door, panel_random_count):
+        self.expected = {'internal': {case['seed'] for case in [*cases, key_door]}}
+        for source in ('godot', 'python'):
+            self.expected['panel-' + source] = {case['seed'] for case in panel_cases(cases, panel_random_count)}
+
+    def assert_complete(self, required, output=None):
+        missing = {route: sorted(ids - self.cases[route]) for route, ids in self.expected.items()}
+        unexpected = {route: sorted(self.cases[route] - ids) for route, ids in self.expected.items()}
+        complete = bool(self.expected) and not any(missing.values()) and not any(unexpected.values())
         report = {'complete': complete, 'messages': dict(self.messages),
                   'cases': {route: len(ids) for route, ids in self.cases.items()},
+                  'expected_cases': {route: len(ids) for route, ids in self.expected.items()},
+                  'missing_cases': missing, 'unexpected_cases': unexpected,
+                  'differential_messages': dict(self.differential),
+                  'stream_validation_seconds': self.validation_seconds,
                   'enums': {key: sorted(values) for key, values in self.enums.items()}}
-        output = ROOT / '.godot/protocol-schema'
-        output.mkdir(parents=True, exist_ok=True)
-        (output / 'coverage.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+        if output is None:
+            output = ROOT / '.godot/protocol-schema/coverage.json'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+        if required:
+            assert complete, f'Protocol schema coverage incomplete: missing={missing}, unexpected={unexpected}, manifest_loaded={bool(self.expected)}'
         if complete:
             for name in ('serverType', 'clientType', 'worldEventKind', 'ownEventKind', 'errorCode',
                          'actionName', 'actionFailure', 'availabilityReason', 'rejectionReason',
@@ -75,7 +120,7 @@ class Trace:
         message = json.loads(raw.decode('utf-8'))
         # Canonical re-encoding also checks finite numbers, int64 and duplicate keys/extra whitespace.
         assert encode(message).encode('utf-8') == raw
-        validate(message, 'serverMessage')
+        validate_stream(message, 'serverMessage')
         COVERAGE.messages[self.route + ':server'] += 1
         COVERAGE.add('serverType', message['type'])
         if message['type'] == 'error':
@@ -118,6 +163,6 @@ class Trace:
         if was_closed or any(json.loads(line)['type'] == 'error' for line in replies): return
         message, issue = decode_client_line(raw)
         assert issue is None
-        validate(message, 'clientMessage')
+        validate_stream(message, 'clientMessage')
         COVERAGE.messages[self.route + ':accepted_client'] += 1
         COVERAGE.add('clientType', message['type'])

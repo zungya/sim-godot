@@ -117,13 +117,13 @@ Schema 不检查原始行编码、重复键、键顺序或会话中的引用关�
 ## 5. hello：场景信息
 
 <!-- protocol-schema: hello -->
-```json
+```jsonc
 {
   "type": "hello",
   "protocol": "sim-protocol",
   "version": 5,
   "units_per_tick": 60,
-  "scene": {
+  "scene": {  // 完整初始场景，结构见下
     "format": "sim-scene",
     "version": 8,
     "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
@@ -179,22 +179,22 @@ Schema 不检查原始行编码、重复键、键顺序或会话中的引用关�
       }
     ]
   },
-  "controlled": ["character"]
+  "controlled": ["character"]  // 全部 formatInput 角色的 id，按 Priority 升序
 }
 ```
 
 `scene` 就是编辑器导出的场景文件内容：
 
 <!-- protocol-schema: scene -->
-```json
+```jsonc
 {
   "format": "sim-scene",
   "version": 8,
   "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
   "name": "仓库演示",
-  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
-  "rule": {"type": "none"},
-  "nodes": [
+  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},  // 列数、行数、格子边长（米）
+  "rule": {"type": "none"},  // 地图交互规则，见下
+  "nodes": [  // 全部对象，按文档顺序
     {
       "id": "terrain_2",
       "type": "terrain",
@@ -279,25 +279,25 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 ## 6. request：决策请求
 
 <!-- protocol-schema: request -->
-```json
+```jsonc
 {
   "type": "request",
-  "episode": 1,
-  "time": 180,
+  "episode": 1,  // 回合号，从 1 开始；每次 reset 加 1
+  "time": 180,  // 当前时刻（单位）
   "world": {
-    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],
-    "state": {
+    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],  // 自上一条 request 以来的全部世界事件，见第 8 节
+    "state": {  // 仅当 start 的 world_state=true 时出现，见第 9 节
       "characters": [{"id": "character", "exists": true, "position": [3, 2], "facing": "right", "carried": ["object"]}],
       "objects": [{"id": "object", "exists": false, "position": [3, 2]}],
       "cameras": [],
       "terrain": {"destroyed": [], "open": []}
     }
   },
-  "agents": [
+  "agents": [  // 本时刻需要决策的 formatInput 角色，按 Priority 升序
     {
-      "character": "character",
-      "elapsed": 60,
-      "observation": {
+      "character": "character",  // 角色 id
+      "elapsed": 60,  // 距该角色上一次被请求经过的单位
+      "observation": {  // 该角色的观测，见第 7 节
         "time": 180,
         "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
         "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
@@ -336,23 +336,32 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 每个角色的观测只包含它自己能感知的内容。字段顺序固定：
 
 <!-- protocol-schema: localMapObservation -->
-```json
+```jsonc
 {
   "time": 180,
-  "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
-  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
+  "self": {  // fps 规则下这里多一个 "health": 3
+    "id": "character",
+    "faction": "red",
+    "position": [3, 2],
+    "facing": "right",
+    "quota": 1,
+    "carried": ["object"],  // 携带物品的 id，按拾取顺序
+    "last_action": {"action": "pick", "success": true}  // 还没有完成过动作时为 {}
+  },
+  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],  // 当前视野内的格子，按 y、x 排序
   "seen": {
-    "characters": [],
-    "objects": [],
-    "cameras": [],
-    "terrain": [
+    "characters": [],  // 视野内的其他在场角色
+    "objects": [],  // 视野内仍存在的物品
+    "cameras": [],  // 视野内仍存在的 camera
+    "terrain": [  // 视野内的已加载地形格
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
     ]
   },
-  "actions": [
+  // 仅 observation_level=global 的角色有 global 字段，完整结构见第 7.3 节
+  "actions": [  // 此刻的动作列表与可用性
     {"name": "up", "cost": 1, "enabled": true},
     {"name": "down", "cost": 1, "enabled": true},
     {"name": "left", "cost": 1, "enabled": true},
@@ -360,7 +369,7 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
     {"name": "wait", "cost": 1, "enabled": true},
     {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
   ],
-  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
+  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]  // 该角色自己的事件，自它上一次被请求以来
 }
 ```
 
@@ -539,7 +548,7 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 ### ended：回合结束
 
 <!-- protocol-schema: ended -->
-```json
+```jsonc
 {"type": "ended", "episode": 1, "time": 360, "reason": "client"}
 
 {
@@ -553,7 +562,7 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
       {"time": 300, "kind": "action", "actor": "character_2", "action": "attack", "success": true, "target": "character"},
       {"time": 300, "kind": "eliminated", "actor": "character", "by": "character_2", "cause": "health"}
     ],
-    "state": {
+    "state": {  // state 仅 world_state=true 时有
       "characters": [
         {"id": "character", "exists": false, "position": [1, 2], "facing": "up", "carried": [], "health": 0},
         {"id": "character_2", "exists": true, "position": [2, 2], "facing": "up", "carried": [], "health": 3}

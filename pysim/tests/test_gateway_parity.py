@@ -12,16 +12,16 @@ import socket
 import subprocess
 import sys
 import pytest
-from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, signal_coverage
+from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, PANEL_RANDOM_CASES, signal_coverage
 from pysim import Session, load_scene
 from pysim.gateway.hub import EXTERNAL_BUSY
 from pysim.protocol import encode
-from protocol_contract import Trace
+from protocol_contract import Trace, panel_cases
 from test_gateway import hosts
 from test_logic import assert_trace
 from test_parity import phase_two_choices, check_phase_two_fixed
 
-RANDOM_CASES = 20
+RANDOM_CASES = PANEL_RANDOM_CASES
 FIXED_CASES = 9 + len(LOGIC_FIXED) + len(PHASE_TWO_FIXED)
 
 
@@ -146,7 +146,7 @@ def choices_for(case, request, rng, step):
 @pytest.mark.parametrize('kind', ['godot', 'python'])
 @pytest.mark.parametrize('index', range(RANDOM_CASES + FIXED_CASES))
 def test_both_simulation_processes_through_the_panel(godot, generated, hosts, gateway_results, kind, index):
-    cases = [case for case in generated[1] if case['scenario'] == 'random'][:RANDOM_CASES] + [case for case in generated[1] if case['scenario'] != 'random']
+    cases = panel_cases(generated[1], RANDOM_CASES)
     case, through = cases[index], None
     host = hosts('external')
     simulation = Attached(godot, case, kind, host.gateway.sim_port)

@@ -16,6 +16,7 @@ if PARITY_COUNT < 120:
     raise ValueError('PYSIM_PARITY_CASES must be at least 120')
 LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange', 'signal_fields')
 PHASE_TWO_FIXED = ('runner_into_catchers', 'fps_detection_order', 'mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
+PANEL_RANDOM_CASES = 20
 
 
 def assert_logic_coverage(result):
@@ -100,6 +101,9 @@ def generated(godot):
         cases = json.loads((folder / 'cases.json').read_text())
         assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED) + len(LOGIC_FIXED)
         assert {c['scenario'] for c in cases if c['phase'] == 2 and c['scenario'] != 'random'} == set(PHASE_TWO_FIXED)
+        from protocol_contract import COVERAGE
+        key_door = json.loads((folder / 'key-door-case.json').read_text())
+        COVERAGE.expect_cases(cases, key_door, PANEL_RANDOM_CASES)
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
         rows = [json.loads(p.read_text()) for p in result_folder.glob('case-*.json')]
@@ -140,7 +144,10 @@ def generated(godot):
 
 
 @pytest.fixture(scope='session', autouse=True)
-def protocol_schema_coverage():
+def protocol_schema_coverage(request):
     from protocol_contract import COVERAGE
+    required = os.environ.get('PYSIM_REQUIRE_GODOT') == '1'
+    if required:
+        request.getfixturevalue('generated')
     yield
-    COVERAGE.assert_complete(PARITY_COUNT)
+    COVERAGE.assert_complete(required)

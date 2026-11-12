@@ -118,13 +118,13 @@ By content there are four kinds of information, each covered below:
 ## 5. hello: scene information
 
 <!-- protocol-schema: hello -->
-```json
+```jsonc
 {
   "type": "hello",
   "protocol": "sim-protocol",
   "version": 5,
   "units_per_tick": 60,
-  "scene": {
+  "scene": {  // complete initial scene, see below
     "format": "sim-scene",
     "version": 8,
     "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
@@ -180,22 +180,22 @@ By content there are four kinds of information, each covered below:
       }
     ]
   },
-  "controlled": ["character"]
+  "controlled": ["character"]  // ids of all formatInput characters, ascending Priority
 }
 ```
 
 `scene` is exactly the content of a scene file exported by the editor:
 
 <!-- protocol-schema: scene -->
-```json
+```jsonc
 {
   "format": "sim-scene",
   "version": 8,
   "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
   "name": "仓库演示",
-  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
-  "rule": {"type": "none"},
-  "nodes": [
+  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},  // columns, rows, cell edge in metres
+  "rule": {"type": "none"},  // map interaction rule, see below
+  "nodes": [  // every object, in document order
     {
       "id": "terrain_2",
       "type": "terrain",
@@ -280,25 +280,25 @@ hello always contains the complete initial scene, including every character. How
 ## 6. request: decision request
 
 <!-- protocol-schema: request -->
-```json
+```jsonc
 {
   "type": "request",
-  "episode": 1,
-  "time": 180,
+  "episode": 1,  // episode number, starting at 1; +1 on every reset
+  "time": 180,  // current time in units
   "world": {
-    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],
-    "state": {
+    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],  // every world event since the previous request, see section 8
+    "state": {  // only when start had world_state=true, see section 9
       "characters": [{"id": "character", "exists": true, "position": [3, 2], "facing": "right", "carried": ["object"]}],
       "objects": [{"id": "object", "exists": false, "position": [3, 2]}],
       "cameras": [],
       "terrain": {"destroyed": [], "open": []}
     }
   },
-  "agents": [
+  "agents": [  // formatInput characters that must decide now, ascending Priority
     {
-      "character": "character",
-      "elapsed": 60,
-      "observation": {
+      "character": "character",  // character id
+      "elapsed": 60,  // units since this character was last asked
+      "observation": {  // this character's observation, see section 7
         "time": 180,
         "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
         "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
@@ -337,23 +337,32 @@ hello always contains the complete initial scene, including every character. How
 A character's observation contains only what that character can perceive. The field order is fixed:
 
 <!-- protocol-schema: localMapObservation -->
-```json
+```jsonc
 {
   "time": 180,
-  "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
-  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
+  "self": {  // under the fps rule there is an extra "health": 3 here
+    "id": "character",
+    "faction": "red",
+    "position": [3, 2],
+    "facing": "right",
+    "quota": 1,
+    "carried": ["object"],  // ids of carried items, in pick-up order
+    "last_action": {"action": "pick", "success": true}  // {} before the first completed action
+  },
+  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],  // cells currently in view, sorted by y, then x
   "seen": {
-    "characters": [],
-    "objects": [],
-    "cameras": [],
-    "terrain": [
+    "characters": [],  // other present characters in view
+    "objects": [],  // items in view that still exist
+    "cameras": [],  // cameras in view that still exist
+    "terrain": [  // loaded terrain cells in view
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
       {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
     ]
   },
-  "actions": [
+  // characters with observation_level=global also get a global field; see section 7.3 for the complete structure
+  "actions": [  // the action list and availability right now
     {"name": "up", "cost": 1, "enabled": true},
     {"name": "down", "cost": 1, "enabled": true},
     {"name": "left", "cost": 1, "enabled": true},
@@ -361,7 +370,7 @@ A character's observation contains only what that character can perceive. The fi
     {"name": "wait", "cost": 1, "enabled": true},
     {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
   ],
-  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
+  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]  // this character's own events since it was last asked
 }
 ```
 
@@ -540,7 +549,7 @@ An eliminated character keeps its last position and facing with `exists=false`, 
 ### ended: the episode is over
 
 <!-- protocol-schema: ended -->
-```json
+```jsonc
 {"type": "ended", "episode": 1, "time": 360, "reason": "client"}
 
 {
@@ -554,7 +563,7 @@ An eliminated character keeps its last position and facing with `exists=false`, 
       {"time": 300, "kind": "action", "actor": "character_2", "action": "attack", "success": true, "target": "character"},
       {"time": 300, "kind": "eliminated", "actor": "character", "by": "character_2", "cause": "health"}
     ],
-    "state": {
+    "state": {  // state only with world_state=true
       "characters": [
         {"id": "character", "exists": false, "position": [1, 2], "facing": "up", "carried": [], "health": 0},
         {"id": "character_2", "exists": true, "position": [2, 2], "facing": "up", "carried": [], "health": 3}

@@ -67,7 +67,8 @@ func _init() -> void:
 	assert(key_door_image.save_png(key_door_source) == OK)
 	var key_door_asset := ProjectStorage.import_asset(key_door_project, key_door_source)
 	assert(key_door_asset.ok)
-	_save(key_door_project, PysimKeyDoorExample.create(key_door_asset.relative_path), 30000, "key_door", 1)
+	var key_door_case := _save(key_door_project, PysimKeyDoorExample.create(key_door_asset.relative_path), 30000, "key_door", 1)
+	_write(folder.path_join("key-door-case.json"), NodeCodec.write(key_door_case))
 	print("Generated %d random + %d fixed pysim parity cases" % [args[1].to_int(), 9 + PysimPhaseTwoCases.FIXED.size() + LogicCases.CASES.size()])
 	quit()
 
