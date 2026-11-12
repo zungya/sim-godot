@@ -16,6 +16,7 @@ from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, signal_coverage
 from pysim import Session, load_scene
 from pysim.gateway.hub import EXTERNAL_BUSY
 from pysim.protocol import encode
+from protocol_contract import Trace
 from test_gateway import hosts
 from test_logic import assert_trace
 from test_parity import phase_two_choices, check_phase_two_fixed
@@ -46,8 +47,9 @@ class Attached:
 
 class Through:
     """The external program; expectations come from an in-process Session fed the same lines."""
-    def __init__(self, host, case):
+    def __init__(self, host, case, kind):
         self.session = Session(load_scene(case['export']))
+        self.contract = Trace(self.session.hello()['scene'], 'panel-' + kind, case['seed'])
         self.sock = socket.create_connection(('127.0.0.1', host.gateway.port), timeout=10)
         self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self.stream = self.sock.makefile('rb')
@@ -55,13 +57,16 @@ class Through:
         self.messages = 1
         self.inputs = []
         assert self.stream.readline() == self.session.hello_line().encode()
+        self.contract.server(self.session.hello_line())
 
     def batch(self, lines, fragment=False):
         expected, raw = [], b''
         for line in lines:
             data = line if isinstance(line, bytes) else line.encode()
             raw += data
+            was_closed = self.session.closed
             replies = self.session.receive_line(data)
+            self.contract.client(data, replies, was_closed)
             expected.extend(replies)
             first = json.loads(replies[0]) if replies else {}
             self.inputs.append((data, first['code'] if first.get('type') == 'error' else None))
@@ -75,6 +80,7 @@ class Through:
         result = []
         for line in expected:
             assert self.stream.readline() == line.encode()
+            self.contract.server(line)
             self.messages += 1
             result.append(json.loads(line))
         self.records.extend(result)
@@ -146,10 +152,11 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
     simulation = Attached(godot, case, kind, host.gateway.sim_port)
     try:
         assert simulation.ready() == {'type': 'ready', 'host': '127.0.0.1', 'port': host.gateway.sim_port, 'scene': case['uid']}
-        through = Through(host, case)
+        through = Through(host, case, kind)
         # The panel serves one external program and one simulation, whichever process it is.
         with socket.create_connection(('127.0.0.1', host.gateway.port), timeout=5) as second, second.makefile('rb') as stream:
             assert stream.readline() == EXTERNAL_BUSY and stream.read() == b''
+            through.contract.server(EXTERNAL_BUSY)
         if index == 0:
             extra = Attached(godot, case, kind, host.gateway.sim_port, 'second-simulation')
             assert extra.process.wait(timeout=20) != 0 and extra.process.stdout.read() == b''

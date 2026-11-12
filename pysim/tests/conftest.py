@@ -137,3 +137,10 @@ def generated(godot):
                 assert all(len(counts) > 1 for counts in result['random_geometry_counts'].values())
                 assert result['distinct_random_actor_layouts'] == PARITY_COUNT
                 (artifacts / 'summary.json').write_text(json.dumps({**result, 'results': str(result_folder)}, ensure_ascii=False, indent=2) + '\n')
+
+
+@pytest.fixture(scope='session', autouse=True)
+def protocol_schema_coverage():
+    from protocol_contract import COVERAGE
+    yield
+    COVERAGE.assert_complete(PARITY_COUNT)

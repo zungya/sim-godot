@@ -1,0 +1,540 @@
+[
+  {
+    "name": "unknown client field",
+    "definition": "clientMessage",
+    "message": {
+      "type": "start",
+      "world_state": true,
+      "extra": 1
+    }
+  },
+  {
+    "name": "wrong start type",
+    "definition": "clientMessage",
+    "message": {
+      "type": "start",
+      "world_state": "true"
+    }
+  },
+  {
+    "name": "duplicate requested characters",
+    "definition": "clientMessage",
+    "message": {
+      "type": "observe",
+      "characters": [
+        "character",
+        "character"
+      ]
+    }
+  },
+  {
+    "name": "unknown action",
+    "definition": "clientMessage",
+    "message": {
+      "type": "actions",
+      "actions": {
+        "character": "teleport"
+      }
+    }
+  },
+  {
+    "name": "duplicate controlled characters",
+    "definition": "serverMessage",
+    "message": {
+      "type": "hello",
+      "protocol": "sim-protocol",
+      "version": 5,
+      "units_per_tick": 60,
+      "scene": {
+        "format": "sim-scene",
+        "version": 8
+      },
+      "controlled": [
+        "character",
+        "character"
+      ]
+    }
+  },
+  {
+    "name": "unknown server field",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": 0,
+      "world": {
+        "events": []
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "position": [
+                0,
+                0
+              ],
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {}
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ],
+      "extra": 1
+    }
+  },
+  {
+    "name": "wrong time type",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": true,
+      "world": {
+        "events": []
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "position": [
+                0,
+                0
+              ],
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {}
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "time exceeds int64",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": 9223372036854775808,
+      "world": {
+        "events": []
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "position": [
+                0,
+                0
+              ],
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {}
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown nested field",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": 0,
+      "world": {
+        "events": []
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "position": [
+                0,
+                0
+              ],
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {},
+              "extra": 1
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown event kind",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": 0,
+      "world": {
+        "events": [
+          {
+            "time": 0,
+            "kind": "unregistered",
+            "actor": "character"
+          }
+        ]
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "position": [
+                0,
+                0
+              ],
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {}
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "missing self position",
+    "definition": "serverMessage",
+    "message": {
+      "type": "request",
+      "episode": 1,
+      "time": 0,
+      "world": {
+        "events": []
+      },
+      "agents": [
+        {
+          "character": "character",
+          "elapsed": 0,
+          "observation": {
+            "time": 0,
+            "self": {
+              "id": "character",
+              "faction": "red",
+              "facing": "up",
+              "quota": 1,
+              "carried": [],
+              "last_action": {}
+            },
+            "visible_cells": [
+              [
+                0,
+                0
+              ]
+            ],
+            "seen": {
+              "characters": [],
+              "objects": [],
+              "cameras": [],
+              "terrain": []
+            },
+            "actions": [
+              {
+                "name": "wait",
+                "cost": 1,
+                "enabled": true
+              }
+            ],
+            "events": []
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "eliminated without final world",
+    "definition": "serverMessage",
+    "message": {
+      "type": "ended",
+      "episode": 1,
+      "time": 60,
+      "reason": "eliminated"
+    }
+  },
+  {
+    "name": "client ended with unexpected world",
+    "definition": "serverMessage",
+    "message": {
+      "type": "ended",
+      "episode": 1,
+      "time": 60,
+      "reason": "client",
+      "world": {
+        "events": []
+      }
+    }
+  },
+  {
+    "name": "invalid action without rejection reason",
+    "definition": "serverMessage",
+    "message": {
+      "type": "error",
+      "code": "invalid_action",
+      "message": "拒绝",
+      "character": "character",
+      "action": "absent"
+    }
+  },
+  {
+    "name": "unknown rejection reason",
+    "definition": "serverMessage",
+    "message": {
+      "type": "error",
+      "code": "invalid_action",
+      "message": "拒绝",
+      "character": "character",
+      "action": "absent",
+      "reason": "unknown"
+    }
+  },
+  {
+    "name": "disabled action without reason",
+    "definition": "availableAction",
+    "message": {
+      "name": "pick",
+      "cost": 1,
+      "enabled": false
+    }
+  },
+  {
+    "name": "successful result with failure reason",
+    "definition": "actionResult",
+    "message": {
+      "action": "wait",
+      "success": true,
+      "reason": "blocked"
+    }
+  },
+  {
+    "name": "bad cell arity",
+    "definition": "cell",
+    "message": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "name": "local observation leaks global",
+    "definition": "localMapObservation",
+    "message": {
+      "time": 0,
+      "self": {
+        "id": "character",
+        "faction": "red",
+        "position": [
+          0,
+          0
+        ],
+        "facing": "up",
+        "quota": 1,
+        "carried": [],
+        "last_action": {}
+      },
+      "visible_cells": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seen": {
+        "characters": [],
+        "objects": [],
+        "cameras": [],
+        "terrain": []
+      },
+      "actions": [
+        {
+          "name": "wait",
+          "cost": 1,
+          "enabled": true
+        }
+      ],
+      "events": [],
+      "global": {
+        "characters": [],
+        "objects": [],
+        "cameras": [],
+        "terrain": {
+          "destroyed": [],
+          "open": []
+        }
+      }
+    }
+  },
+  {
+    "name": "global observation without global",
+    "definition": "globalObservation",
+    "message": {
+      "time": 0,
+      "self": {
+        "id": "character",
+        "faction": "red",
+        "position": [
+          0,
+          0
+        ],
+        "facing": "up",
+        "quota": 1,
+        "carried": [],
+        "last_action": {}
+      },
+      "visible_cells": [
+        [
+          0,
+          0
+        ]
+      ],
+      "seen": {
+        "characters": [],
+        "objects": [],
+        "cameras": [],
+        "terrain": []
+      },
+      "actions": [
+        {
+          "name": "wait",
+          "cost": 1,
+          "enabled": true
+        }
+      ],
+      "events": []
+    }
+  }
+]

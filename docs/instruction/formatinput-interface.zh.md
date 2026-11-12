@@ -7,7 +7,7 @@
 - **版本：** 协议 `sim-protocol` 版本 5；场景信息是 `sim-scene` 版本 8。
 - **规范来源：** 字段与顺序的正式契约是[仿真外部协议 v5](../sim_protocol.md)，由自动对拍逐字节核对。本文与它不一致时，以它为准。
 - **两种内核一致：** Godot 内核和 Python 内核（pysim）输出的每个字节都相同，外部程序不需要区分对面是谁。
-- **示例来源：** 文中 JSON 都取自真实运行，为便于阅读做了换行和省略（`…`）。线上格式是紧凑的单行 JSON。
+- **示例来源：** 完整消息与结构片段都给出可校验的 JSON，不在代码块中省略字段；`jsonc` 块的注释只用于解释。线上格式是紧凑的单行 JSON。
 
 ## 1. 连接与分帧
 
@@ -22,6 +22,31 @@
 - **严格解析：** 非法 JSON、重复键、缺字段、类型不对、多余字段都会被拒绝并回 error。
 - **没有超时和心跳：** 仿真等待回复时不限时间，外部程序可以慢慢算。
 - **关闭连接：** 想收到最后的回复，就保持连接继续读。只关闭写方向（半关闭）会被当成断开。发 `close` 后应一直读到 EOF 再关闭。
+
+### 机器可读规范
+
+[JSON Schema 2020-12](../sim_protocol.schema.json) 描述当前 v5 的完整消息结构；字段顺序、编码和兼容策略见[正式协议](../sim_protocol.md#机器可读规范与兼容策略)。hello.scene 只检查格式与版本，完整导出仍按场景格式校验。Schema 中对象的严格字段集合用于实现与文档的一致性测试；外部程序仍应按兼容策略忽略服务端的未来新增字段。
+
+在仓库根目录执行 `uv sync --project pysim --locked` 后，开发环境包含测试用的 jsonschema；它不是 pysim 的运行依赖。离线校验示例（server_line 是已收到的一条消息）：
+
+```python
+import json
+from pathlib import Path
+from jsonschema import Draft202012Validator
+
+schema = json.loads(Path("docs/sim_protocol.schema.json").read_text(encoding="utf-8"))
+Draft202012Validator.check_schema(schema)
+validator = Draft202012Validator(schema)
+validator.validate(json.loads(server_line))
+```
+
+Schema 不检查原始行编码、重复键、键顺序或会话中的引用关系；这些边界与语义仍按协议处理。详见 [jsonschema 校验接口](https://python-jsonschema.readthedocs.io/en/stable/validate/)。
+
+### 解析与性能
+
+服务端保证输出标准 JSON，普通收发直接用标准库 `json.loads`，先检查完整行、顶层对象、已知 type，并把 error 作为拒绝处理。无需在每次决策中调用 Schema 校验，也无需使用纯 Python 严格解析器。world_state=true 会附上全局状态，增加消息大小与处理成本；只需要角色观测和世界事件时可设为 false。
+
+2026-11-12 Apple M5 空闲机器、标准库 JSON 客户端、world_state=true 实测：key-door 经面板单套约 3,635 次决策/秒，4 套合计约 10,453，8 套约 13,674；Godot 运行器单套经面板约 1,974。fps 的对应 pysim 数值约为 3,547 / 10,125 / 13,337，Godot 约 2,000。每套有独立的面板与仿真进程、空闲端口，客户端按连接分线程驱动；这些是含 JSON 往返但没有策略网络的吞吐。测量方法和全部对比见[性能记录](../python_sim.md#传输性能记录2026-11-12)。进程内批量训练仍使用 BatchEnv。
 
 ## 2. 交互时序：何时输出、何时输入
 
@@ -91,46 +116,131 @@
 
 ## 5. hello：场景信息
 
-```jsonc
+<!-- protocol-schema: hello -->
+```json
 {
   "type": "hello",
   "protocol": "sim-protocol",
   "version": 5,
   "units_per_tick": 60,
-  "scene": { … },                // 完整初始场景，结构见下
-  "controlled": ["character"]    // 全部 formatInput 角色的 id，按 Priority 升序
+  "scene": {
+    "format": "sim-scene",
+    "version": 8,
+    "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
+    "name": "仓库演示",
+    "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
+    "rule": {"type": "none"},
+    "nodes": [
+      {
+        "id": "terrain_2",
+        "type": "terrain",
+        "parent": "staticEntity",
+        "properties": {
+          "name": "隔墙",
+          "kind": "wall_preset",
+          "cells": [[5, 0], [5, 1], [5, 3], [5, 4], [5, 5]],
+          "collision_layer": 2,
+          "collision_mask": 0,
+          "independent_occupy": true,
+          "can_be_destroyed": true,
+          "destroy_quota_cost": 5
+        }
+      },
+      {
+        "id": "character",
+        "type": "character",
+        "parent": "dynamicEntity",
+        "properties": {
+          "name": "红方队员",
+          "position": [1, 2],
+          "faction": "red",
+          "collision_layer": 2,
+          "collision_mask": 0,
+          "independent_occupy": true,
+          "facing": "right",
+          "vision_range": 5,
+          "vision_angle": 90,
+          "awareness_range": 1,
+          "observation_level": "local",
+          "action_priority": 1,
+          "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 1}],
+          "quota": 1,
+          "controller": "formatInput",
+          "behavior": "",
+          "route": [],
+          "route_mode": "loop"
+        }
+      },
+      {
+        "id": "object",
+        "type": "object",
+        "parent": "staticEntity",
+        "properties": {"name": "钥匙", "position": [3, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true, "custom_properties": []}
+      }
+    ]
+  },
+  "controlled": ["character"]
 }
 ```
 
 `scene` 就是编辑器导出的场景文件内容：
 
-```jsonc
+<!-- protocol-schema: scene -->
+```json
 {
   "format": "sim-scene",
   "version": 8,
   "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
   "name": "仓库演示",
-  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},   // 列数、行数、格子边长（米）
-  "rule": {"type": "none"},                             // 地图交互规则，见下
-  "nodes": [                                            // 全部对象，按文档顺序
-    {"id": "terrain_2", "type": "terrain", "parent": "staticEntity",
-     "properties": {"name": "隔墙", "kind": "wall_preset",
-                    "cells": [[5,0],[5,1],[5,3],[5,4],[5,5]],
-                    "collision_layer": 2, "collision_mask": 0, "independent_occupy": true,
-                    "can_be_destroyed": true, "destroy_quota_cost": 5}},
-    {"id": "character", "type": "character", "parent": "dynamicEntity",
-     "properties": {"name": "红方队员", "position": [1,2], "faction": "red",
-                    "collision_layer": 2, "collision_mask": 0, "independent_occupy": true,
-                    "facing": "right", "vision_range": 5, "vision_angle": 90, "awareness_range": 1,
-                    "observation_level": "local", "action_priority": 1,
-                    "actions": [{"name":"up","quota":1},{"name":"down","quota":1},{"name":"left","quota":1},
-                                {"name":"right","quota":1},{"name":"wait","quota":1},{"name":"pick","quota":1}],
-                    "quota": 1, "controller": "formatInput", "behavior": "", "route": [], "route_mode": "loop"}},
-    {"id": "object", "type": "object", "parent": "staticEntity",
-     "properties": {"name": "钥匙", "position": [3,2], "collision_layer": 2, "collision_mask": 0,
-                    "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true,
-                    "custom_properties": []}},
-    …
+  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
+  "rule": {"type": "none"},
+  "nodes": [
+    {
+      "id": "terrain_2",
+      "type": "terrain",
+      "parent": "staticEntity",
+      "properties": {
+        "name": "隔墙",
+        "kind": "wall_preset",
+        "cells": [[5, 0], [5, 1], [5, 3], [5, 4], [5, 5]],
+        "collision_layer": 2,
+        "collision_mask": 0,
+        "independent_occupy": true,
+        "can_be_destroyed": true,
+        "destroy_quota_cost": 5
+      }
+    },
+    {
+      "id": "character",
+      "type": "character",
+      "parent": "dynamicEntity",
+      "properties": {
+        "name": "红方队员",
+        "position": [1, 2],
+        "faction": "red",
+        "collision_layer": 2,
+        "collision_mask": 0,
+        "independent_occupy": true,
+        "facing": "right",
+        "vision_range": 5,
+        "vision_angle": 90,
+        "awareness_range": 1,
+        "observation_level": "local",
+        "action_priority": 1,
+        "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 1}],
+        "quota": 1,
+        "controller": "formatInput",
+        "behavior": "",
+        "route": [],
+        "route_mode": "loop"
+      }
+    },
+    {
+      "id": "object",
+      "type": "object",
+      "parent": "staticEntity",
+      "properties": {"name": "钥匙", "position": [3, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true, "custom_properties": []}
+    }
   ]
 }
 ```
@@ -154,12 +264,12 @@
 | terrain | staticEntity | name、kind、cells；kind 非空时另有 collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost | 地形格。kind 为 ground_preset / floor_preset / wall_preset / entrance_preset；kind 为空表示未加载，不参与仿真 |
 | object | staticEntity | name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、can_be_picked、custom_properties | 物品，不占位；可被拾取或摧毁 |
 | character | dynamicEntity | name、position、faction、collision_layer、collision_mask、independent_occupy、facing、vision_range、vision_angle、awareness_range、observation_level、action_priority、actions、quota、controller、behavior、route、route_mode | 角色。controller 为 directInput / formatInput / behaviorTree |
-| camera | dynamicEntity | name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、detection_action | 摄像头。detection_action 是循环播放的帧，每帧 `{"ticks":…,"cells":[…]}` |
+| camera | dynamicEntity | name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、detection_action | 摄像头。detection_action 是循环播放的帧，每帧 `{"ticks":1,"cells":[[0,0]]}` |
 | detection | semantic | name、cells、faction、collision_mask | 固定检测区，检测敌方进出 |
 | area | semantic | name、cells、collision_mask | 区域，检测所有角色进出 |
 | jump | semantic | name、start、end、quota_cost | 跳点：站在 start 可以 jump 到 end |
 | rule | rule | name、max_runs、when、conditions、actions | 场景规则：当…如果…执行（开门、关门、发信号） |
-| signalFormatOut | signal | name、fields | 对外信号通道，fields 是有序的 `{"key":…,"value":…}` 声明 |
+| signalFormatOut | signal | name、fields | 对外信号通道，fields 是有序的 `{"key":"区域","value":"仓库"}` 声明 |
 | behaviorTree | behavior | name、root | 行为树，供 controller=behaviorTree 的角色引用 |
 
 **占位规则：** 两个对象都 `independent_occupy=true`，且 `collision_layer` 按位与非零时互相阻挡。这适用于角色、camera 和已加载地形；物品不占位。每个属性的取值范围见[场景格式](../scene_format.md#场景导出对外契约)。
@@ -168,20 +278,50 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ## 6. request：决策请求
 
-```jsonc
+<!-- protocol-schema: request -->
+```json
 {
   "type": "request",
-  "episode": 1,            // 回合号，从 1 开始；每次 reset 加 1
-  "time": 180,             // 当前时刻（单位）
+  "episode": 1,
+  "time": 180,
   "world": {
-    "events": [ … ],       // 自上一条 request 以来的全部世界事件，见第 8 节
-    "state": { … }         // 仅当 start 的 world_state=true 时出现，见第 9 节
+    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],
+    "state": {
+      "characters": [{"id": "character", "exists": true, "position": [3, 2], "facing": "right", "carried": ["object"]}],
+      "objects": [{"id": "object", "exists": false, "position": [3, 2]}],
+      "cameras": [],
+      "terrain": {"destroyed": [], "open": []}
+    }
   },
-  "agents": [              // 本时刻需要决策的 formatInput 角色，按 Priority 升序
+  "agents": [
     {
-      "character": "character",   // 角色 id
-      "elapsed": 60,              // 距该角色上一次被请求经过的单位
-      "observation": { … }        // 该角色的观测，见第 7 节
+      "character": "character",
+      "elapsed": 60,
+      "observation": {
+        "time": 180,
+        "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
+        "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
+        "seen": {
+          "characters": [],
+          "objects": [],
+          "cameras": [],
+          "terrain": [
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
+          ]
+        },
+        "actions": [
+          {"name": "up", "cost": 1, "enabled": true},
+          {"name": "down", "cost": 1, "enabled": true},
+          {"name": "left", "cost": 1, "enabled": true},
+          {"name": "right", "cost": 1, "enabled": true},
+          {"name": "wait", "cost": 1, "enabled": true},
+          {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
+        ],
+        "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
+      }
     }
   ]
 }
@@ -195,26 +335,32 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 每个角色的观测只包含它自己能感知的内容。字段顺序固定：
 
-```jsonc
+<!-- protocol-schema: localMapObservation -->
+```json
 {
   "time": 180,
-  "self": {
-    "id": "character", "faction": "red", "position": [3,2], "facing": "right",
-    "quota": 1,
-    // fps 规则下这里多一个 "health": 3
-    "carried": ["object"],                           // 携带物品的 id，按拾取顺序
-    "last_action": {"action": "pick", "success": true}   // 还没有完成过动作时为 {}
-  },
-  "visible_cells": [[5,0],[2,1],[3,1], … ],          // 当前视野内的格子，按 y、x 排序
+  "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
+  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
   "seen": {
-    "characters": [ … ],   // 视野内的其他在场角色
-    "objects":    [ … ],   // 视野内仍存在的物品
-    "cameras":    [ … ],   // 视野内仍存在的 camera
-    "terrain":    [ … ]    // 视野内的已加载地形格
+    "characters": [],
+    "objects": [],
+    "cameras": [],
+    "terrain": [
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
+    ]
   },
-  // 仅 observation_level=global 的角色有 "global": { … }
-  "actions": [ … ],        // 此刻的动作列表与可用性
-  "events":  [ … ]         // 该角色自己的事件，自它上一次被请求以来
+  "actions": [
+    {"name": "up", "cost": 1, "enabled": true},
+    {"name": "down", "cost": 1, "enabled": true},
+    {"name": "left", "cost": 1, "enabled": true},
+    {"name": "right", "cost": 1, "enabled": true},
+    {"name": "wait", "cost": 1, "enabled": true},
+    {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
+  ],
+  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
 }
 ```
 
@@ -231,8 +377,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### 7.2 seen：视野内的东西
 
+<!-- protocol-schema: seen -->
 ```jsonc
-"seen": {
+{
   "characters": [
     // fps 规则下 facing 之后多一个 "health"
     {"id": "character_2", "faction": "blue", "position": [2,2], "facing": "up", "health": 3, "blocked": false}
@@ -259,8 +406,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### 7.3 global：全局信息（仅 global 等级）
 
+<!-- protocol-schema: global -->
 ```jsonc
-"global": {
+{
   "characters": [   // 全部其他在场角色；fps 规则下 carried 之后多 "health"
     {"id": "character_2", "faction": "blue", "position": [2,2], "facing": "up", "carried": [], "blocked": false}
   ],
@@ -274,8 +422,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### 7.4 actions：动作列表与可用性
 
+<!-- protocol-schema: availableActions -->
 ```jsonc
-"actions": [
+[
   {"name": "up",      "cost": 1, "enabled": true},
   {"name": "down",    "cost": 1, "enabled": true},
   {"name": "left",    "cost": 1, "enabled": true},
@@ -295,8 +444,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### 7.5 events：角色自己的事件
 
+<!-- protocol-schema: ownEvents -->
 ```jsonc
-"events": [
+[
   {"time": 360, "kind": "action", "action": "right", "success": true},
   {"time": 360, "kind": "enter", "source": "camera"}
 ]
@@ -316,8 +466,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 `world.events` 是全局事件流：所有角色的动作、检测、规则、信号、出局都在这里，按实际发生顺序排列。每项先 `time`、`kind`，再按下表的字段顺序。
 
+<!-- protocol-schema: worldEvents -->
 ```jsonc
-"events": [
+[
   {"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"},
   {"time": 180, "kind": "rule",   "actor": "character", "source": "rule_1", "cause": "picked_up"},
   {"time": 180, "kind": "open",   "actor": "character", "source": "terrain_3", "rule": "rule_1"}
@@ -338,6 +489,7 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 真实例子：
 
+<!-- protocol-schema: worldEvent -->
 ```jsonc
 // 进入监控范围，触发报警规则，规则发出信号
 {"time": 360, "kind": "enter",  "actor": "character", "source": "camera"}
@@ -367,8 +519,9 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 `start` 的 `world_state=true` 时，每条 request 的 `world` 里多一个 `state`，是不受视野限制的全局真值：
 
+<!-- protocol-schema: worldState -->
 ```jsonc
-"state": {
+{
   "characters": [   // 全部角色，包括已出局的；fps 规则下 carried 之后多 "health"
     {"id": "character",   "exists": true,  "position": [1,2], "facing": "up", "carried": [], "health": 1},
     {"id": "character_2", "exists": false, "position": [2,2], "facing": "up", "carried": [], "health": 0}
@@ -385,11 +538,32 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### ended：回合结束
 
-```jsonc
+<!-- protocol-schema: ended -->
+```json
 {"type": "ended", "episode": 1, "time": 360, "reason": "client"}
 
-{"type": "ended", "episode": 1, "time": 300, "reason": "eliminated",
- "world": {"events": [ …最后时刻的事件… ], "state": { … }}}     // state 仅 world_state=true 时有
+{
+  "type": "ended",
+  "episode": 1,
+  "time": 300,
+  "reason": "eliminated",
+  "world": {
+    "events": [
+      {"time": 300, "kind": "action", "actor": "character", "action": "wait", "success": true},
+      {"time": 300, "kind": "action", "actor": "character_2", "action": "attack", "success": true, "target": "character"},
+      {"time": 300, "kind": "eliminated", "actor": "character", "by": "character_2", "cause": "health"}
+    ],
+    "state": {
+      "characters": [
+        {"id": "character", "exists": false, "position": [1, 2], "facing": "up", "carried": [], "health": 0},
+        {"id": "character_2", "exists": true, "position": [2, 2], "facing": "up", "carried": [], "health": 3}
+      ],
+      "objects": [],
+      "cameras": [],
+      "terrain": {"destroyed": [], "open": []}
+    }
+  }
+}
 ```
 
 | reason | 触发 | 之后 |
@@ -402,14 +576,41 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 ### observation：observe 的回复
 
-```jsonc
-{"type": "observation", "agents": [{"character": "character_2", "observation": { … }}]}
+<!-- protocol-schema: observation -->
+```json
+{
+  "type": "observation",
+  "agents": [
+    {
+      "character": "character_2",
+      "observation": {
+        "time": 0,
+        "self": {"id": "character_2", "faction": "blue", "position": [2, 2], "facing": "up", "quota": 1, "health": 3, "carried": [], "last_action": {}},
+        "visible_cells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4]],
+        "seen": {"characters": [{"id": "character", "faction": "red", "position": [1, 2], "facing": "up", "health": 3, "blocked": false}], "objects": [], "cameras": [], "terrain": []},
+        "actions": [
+          {"name": "up", "cost": 1, "enabled": true},
+          {"name": "down", "cost": 1, "enabled": true},
+          {"name": "left", "cost": 1, "enabled": true},
+          {"name": "right", "cost": 1, "enabled": true},
+          {"name": "wait", "cost": 1, "enabled": true},
+          {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"},
+          {"name": "destroy", "cost": 0, "enabled": false, "reason": "no_target"},
+          {"name": "jump", "cost": 0, "enabled": false, "reason": "not_on_jump"},
+          {"name": "attack", "cost": 1, "enabled": true}
+        ],
+        "events": []
+      }
+    }
+  ]
+}
 ```
 
 按查询列表的顺序返回，每项的 `observation` 结构与第 7 节相同，不含 `elapsed`。
 
 ### error：消息被拒绝
 
+<!-- protocol-schema: error -->
 ```jsonc
 {"type": "error", "code": "invalid_action", "message": "动作当前不可用。",
  "character": "character", "action": "attack", "reason": "unavailable"}
@@ -455,6 +656,7 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 多角色例子：
 
+<!-- protocol-schema: actions -->
 ```jsonc
 // request.agents 里有 red_0 和 red_1
 {"type": "actions", "actions": {"red_0": "up", "red_1": "attack"}}

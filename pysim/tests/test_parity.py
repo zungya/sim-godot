@@ -17,6 +17,7 @@ from conftest import signal_coverage, ROOT, PARITY_COUNT, PHASE_TWO_FIXED
 from pysim import EXPORT_VERSION, PROTOCOL_VERSION, UNITS_PER_TICK, Session, load_scene
 from pysim.json_text import dumps, loads
 from pysim.protocol import encode
+from protocol_contract import Trace
 
 
 ACCEPTED = b'{"type":"link","status":"accepted"}\n'
@@ -28,6 +29,7 @@ class Peer:
     def __init__(self, godot, case):
         self.case, self.records = case, []
         self.session = Session(load_scene(case['export']))
+        self.contract = Trace(self.session.hello()['scene'], 'internal', case['seed'])
         self.listeners, self.links, self.processes, self.errors = {}, {}, {}, {}
         self.stderr_path = Path(case['project']) / 'runner.stderr'
         try:
@@ -55,6 +57,7 @@ class Peer:
                 assert select.select([process.stdout], [], [], 15)[0], f'{name} did not report ready'
                 ready = json.loads(process.stdout.readline())
                 assert ready == {'type': 'ready', 'host': '127.0.0.1', 'port': int(listener.getsockname()[1]), 'scene': case['uid']}, (name, ready)
+            self.contract.server(self.session.hello_line())
             self.records.append({'server_godot': self.session.hello_line(), 'server_pysim': self.session.hello_line()})
         except BaseException:
             self.close()
@@ -74,6 +77,7 @@ class Peer:
             first = next((i for i, (a, b) in enumerate(zip(line, expected.encode())) if a != b), min(len(line), len(expected.encode())))
             (folder / 'first-difference.txt').write_text(f'{name} byte {first}\n{name}: {text}\nsession: {expected}')
             pytest.fail(f"case {self.case['seed']} {self.case['scenario']} {name} differs at byte {first}; records: {folder}\n{name}: {text[:500]}\nsession: {expected[:500]}")
+        self.contract.server(expected)
         return json.loads(actual)
 
     def send(self, message):
@@ -86,7 +90,10 @@ class Peer:
             data = line if isinstance(line, bytes) else line.encode('utf-8')
             raw += data
             self.records.append({'client': data.decode('utf-8', errors='backslashreplace')})
-            expected.extend(self.session.receive_line(data))
+            was_closed = self.session.closed
+            replies = self.session.receive_line(data)
+            self.contract.client(data, replies, was_closed)
+            expected.extend(replies)
         expected.extend(encode(row) for row in self.session.advance())
         # One write per simulation keeps each one's receive-then-advance turn identical.
         for sock, _ in self.links.values(): sock.sendall(raw)

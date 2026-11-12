@@ -1,0 +1,2130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sim-front:sim-protocol:5",
+  "title": "sim-protocol v5 external messages",
+  "description": "Current v5 structure. Strict object fields detect undocumented output. Consumers must ignore future server fields under the compatibility policy in sim_protocol.md. Wire encoding and session-dependent constraints are specified there.",
+  "$defs": {
+    "int64": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807
+    },
+    "nonnegative": {
+      "$ref": "#/$defs/int64",
+      "minimum": 0
+    },
+    "positive": {
+      "$ref": "#/$defs/int64",
+      "minimum": 1
+    },
+    "nodeId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9_.-]+$"
+    },
+    "actorId": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/nodeId"
+        },
+        {
+          "const": ""
+        }
+      ]
+    },
+    "cell": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cell"
+      },
+      "uniqueItems": true
+    },
+    "serverType": {
+      "type": "string",
+      "enum": [
+        "hello",
+        "request",
+        "observation",
+        "ended",
+        "error"
+      ]
+    },
+    "clientType": {
+      "type": "string",
+      "enum": [
+        "start",
+        "actions",
+        "observe",
+        "end",
+        "reset",
+        "close"
+      ]
+    },
+    "actionName": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down",
+        "left",
+        "right",
+        "wait",
+        "pick",
+        "destroy",
+        "jump",
+        "attack"
+      ]
+    },
+    "actionFailure": {
+      "type": "string",
+      "enum": [
+        "out_of_grid",
+        "blocked",
+        "target_missing",
+        "destination_blocked"
+      ]
+    },
+    "availabilityReason": {
+      "type": "string",
+      "enum": [
+        "no_target",
+        "not_on_jump"
+      ]
+    },
+    "rejectionReason": {
+      "type": "string",
+      "enum": [
+        "not_listed",
+        "unavailable"
+      ]
+    },
+    "errorCode": {
+      "type": "string",
+      "enum": [
+        "malformed_json",
+        "unknown_type",
+        "invalid_message",
+        "not_started",
+        "not_waiting",
+        "missing_actions",
+        "unknown_character",
+        "eliminated",
+        "invalid_action",
+        "episode_ended",
+        "busy"
+      ]
+    },
+    "endedReason": {
+      "type": "string",
+      "enum": [
+        "client",
+        "editor",
+        "eliminated"
+      ]
+    },
+    "worldEventKind": {
+      "type": "string",
+      "enum": [
+        "action",
+        "enter",
+        "exit",
+        "area_enter",
+        "area_exit",
+        "rule",
+        "open",
+        "close",
+        "signal",
+        "eliminated",
+        "drop"
+      ]
+    },
+    "ownEventKind": {
+      "type": "string",
+      "enum": [
+        "action",
+        "enter",
+        "exit"
+      ]
+    },
+    "observationLevel": {
+      "type": "string",
+      "enum": [
+        "local",
+        "map",
+        "global"
+      ]
+    },
+    "faction": {
+      "type": "string",
+      "enum": [
+        "red",
+        "blue"
+      ]
+    },
+    "facing": {
+      "type": "string",
+      "enum": [
+        "up",
+        "down",
+        "left",
+        "right"
+      ]
+    },
+    "terrainKind": {
+      "type": "string",
+      "enum": [
+        "ground_preset",
+        "floor_preset",
+        "wall_preset",
+        "entrance_preset"
+      ]
+    },
+    "logicCause": {
+      "type": "string",
+      "enum": [
+        "picked_up",
+        "destroyed",
+        "enemy_enter",
+        "enemy_exit",
+        "area_enter",
+        "area_exit",
+        "eliminated",
+        "every"
+      ]
+    },
+    "eliminationCause": {
+      "type": "string",
+      "enum": [
+        "capture",
+        "health"
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "const": "sim-scene"
+        },
+        "version": {
+          "const": 8
+        }
+      },
+      "required": [
+        "format",
+        "version"
+      ],
+      "additionalProperties": true,
+      "description": "Only the envelope is checked here. Full content follows docs/scene_format.md and the sim-scene loader, not JSON Schema."
+    },
+    "hello": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "protocol": {
+          "const": "sim-protocol"
+        },
+        "version": {
+          "const": 5
+        },
+        "units_per_tick": {
+          "const": 60
+        },
+        "scene": {
+          "$ref": "#/$defs/scene"
+        },
+        "controlled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type",
+        "protocol",
+        "version",
+        "units_per_tick",
+        "scene",
+        "controlled"
+      ],
+      "additionalProperties": false
+    },
+    "actionResult": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/actionName"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/actionFailure"
+        },
+        "by": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "target": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "action",
+        "success"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "success"
+            ],
+            "properties": {
+              "success": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                },
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "blocked",
+                  "destination_blocked"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "by"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "target_missing"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "target"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "lastAction": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/actionResult"
+        }
+      ]
+    },
+    "ownActionEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "action"
+        },
+        "action": {
+          "$ref": "#/$defs/actionName"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/actionFailure"
+        },
+        "by": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "target": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "action",
+        "success"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "success"
+            ],
+            "properties": {
+              "success": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                },
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "blocked",
+                  "destination_blocked"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "by"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "target_missing"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "target"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ownDetectionEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "enum": [
+            "enter",
+            "exit"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "ownEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ownActionEvent"
+        },
+        {
+          "$ref": "#/$defs/ownDetectionEvent"
+        }
+      ]
+    },
+    "worldActionEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "action"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "action": {
+          "$ref": "#/$defs/actionName"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/actionFailure"
+        },
+        "by": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "target": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "cell": {
+          "$ref": "#/$defs/cell"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "action",
+        "success"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "success"
+            ],
+            "properties": {
+              "success": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                },
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "blocked",
+                  "destination_blocked"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "by"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "pick",
+                  "destroy",
+                  "jump",
+                  "attack"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "target"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "target"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "cell"
+            ]
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "const": "destroy"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "enterEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "enter"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "exitEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "exit"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "area_enterEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "area_enter"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "area_exitEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "area_exit"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "dropEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "drop"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "ruleEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "rule"
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "cause": {
+          "$ref": "#/$defs/logicCause"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source",
+        "cause"
+      ],
+      "additionalProperties": false
+    },
+    "openEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "open"
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "rule": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source",
+        "rule"
+      ],
+      "additionalProperties": false
+    },
+    "closeEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "close"
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "rule": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "by": {
+          "$ref": "#/$defs/nodeId"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source",
+        "rule",
+        "success"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "success"
+            ],
+            "properties": {
+              "success": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "by"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "by"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "signalField": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "key",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "signalEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "signal"
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId"
+        },
+        "source": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "rule": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/signalField"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "source",
+        "rule",
+        "name",
+        "fields"
+      ],
+      "additionalProperties": false
+    },
+    "eliminatedEvent": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "kind": {
+          "const": "eliminated"
+        },
+        "actor": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "by": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "cause": {
+          "$ref": "#/$defs/eliminationCause"
+        }
+      },
+      "required": [
+        "time",
+        "kind",
+        "actor",
+        "by",
+        "cause"
+      ],
+      "additionalProperties": false
+    },
+    "worldEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/worldActionEvent"
+        },
+        {
+          "$ref": "#/$defs/enterEvent"
+        },
+        {
+          "$ref": "#/$defs/exitEvent"
+        },
+        {
+          "$ref": "#/$defs/area_enterEvent"
+        },
+        {
+          "$ref": "#/$defs/area_exitEvent"
+        },
+        {
+          "$ref": "#/$defs/ruleEvent"
+        },
+        {
+          "$ref": "#/$defs/openEvent"
+        },
+        {
+          "$ref": "#/$defs/closeEvent"
+        },
+        {
+          "$ref": "#/$defs/signalEvent"
+        },
+        {
+          "$ref": "#/$defs/eliminatedEvent"
+        },
+        {
+          "$ref": "#/$defs/dropEvent"
+        }
+      ]
+    },
+    "terrainChange": {
+      "type": "object",
+      "properties": {
+        "terrain": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "cell": {
+          "$ref": "#/$defs/cell"
+        }
+      },
+      "required": [
+        "terrain",
+        "cell"
+      ],
+      "additionalProperties": false
+    },
+    "terrainChanges": {
+      "type": "object",
+      "properties": {
+        "destroyed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/terrainChange"
+          },
+          "uniqueItems": true
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/terrainChange"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "destroyed",
+        "open"
+      ],
+      "additionalProperties": false
+    },
+    "worldCharacter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        },
+        "facing": {
+          "$ref": "#/$defs/facing"
+        },
+        "carried": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "uniqueItems": true
+        },
+        "health": {
+          "$ref": "#/$defs/nonnegative",
+          "description": "Present exactly under fps, as declared in hello.scene.rule; this is a cross-message constraint."
+        }
+      },
+      "required": [
+        "id",
+        "exists",
+        "position",
+        "facing",
+        "carried"
+      ],
+      "additionalProperties": false
+    },
+    "worldObject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        }
+      },
+      "required": [
+        "id",
+        "exists",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "worldCamera": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "frame": {
+          "$ref": "#/$defs/nonnegative"
+        }
+      },
+      "required": [
+        "id",
+        "exists",
+        "frame"
+      ],
+      "additionalProperties": false
+    },
+    "worldState": {
+      "type": "object",
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/worldCharacter"
+          },
+          "maxItems": 10
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/worldObject"
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/worldCamera"
+          }
+        },
+        "terrain": {
+          "$ref": "#/$defs/terrainChanges"
+        }
+      },
+      "required": [
+        "characters",
+        "objects",
+        "cameras",
+        "terrain"
+      ],
+      "additionalProperties": false
+    },
+    "world": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/worldEvent"
+          }
+        },
+        "state": {
+          "$ref": "#/$defs/worldState"
+        }
+      },
+      "required": [
+        "events"
+      ],
+      "additionalProperties": false
+    },
+    "self": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "faction": {
+          "$ref": "#/$defs/faction"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        },
+        "facing": {
+          "$ref": "#/$defs/facing"
+        },
+        "quota": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "health": {
+          "$ref": "#/$defs/nonnegative",
+          "description": "Present exactly under fps, as declared in hello.scene.rule; this is a cross-message constraint."
+        },
+        "carried": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "uniqueItems": true
+        },
+        "last_action": {
+          "$ref": "#/$defs/lastAction"
+        }
+      },
+      "required": [
+        "id",
+        "faction",
+        "position",
+        "facing",
+        "quota",
+        "carried",
+        "last_action"
+      ],
+      "additionalProperties": false
+    },
+    "seenCharacter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "faction": {
+          "$ref": "#/$defs/faction"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        },
+        "facing": {
+          "$ref": "#/$defs/facing"
+        },
+        "health": {
+          "$ref": "#/$defs/nonnegative",
+          "description": "Present exactly under fps, as declared in hello.scene.rule; this is a cross-message constraint."
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "faction",
+        "position",
+        "facing",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "seenObject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        }
+      },
+      "required": [
+        "id",
+        "position"
+      ],
+      "additionalProperties": false
+    },
+    "seenCamera": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "faction": {
+          "$ref": "#/$defs/faction"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        },
+        "frame": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "faction",
+        "position",
+        "frame",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "seenTerrain": {
+      "type": "object",
+      "properties": {
+        "terrain": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "kind": {
+          "$ref": "#/$defs/terrainKind"
+        },
+        "cell": {
+          "$ref": "#/$defs/cell"
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "terrain",
+        "kind",
+        "cell",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "seen": {
+      "type": "object",
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenCharacter"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenObject"
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenCamera"
+          }
+        },
+        "terrain": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenTerrain"
+          }
+        }
+      },
+      "required": [
+        "characters",
+        "objects",
+        "cameras",
+        "terrain"
+      ],
+      "additionalProperties": false
+    },
+    "globalCharacter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "faction": {
+          "$ref": "#/$defs/faction"
+        },
+        "position": {
+          "$ref": "#/$defs/cell"
+        },
+        "facing": {
+          "$ref": "#/$defs/facing"
+        },
+        "carried": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "uniqueItems": true
+        },
+        "health": {
+          "$ref": "#/$defs/nonnegative",
+          "description": "Present exactly under fps, as declared in hello.scene.rule; this is a cross-message constraint."
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "faction",
+        "position",
+        "facing",
+        "carried",
+        "blocked"
+      ],
+      "additionalProperties": false
+    },
+    "global": {
+      "type": "object",
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/globalCharacter"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenObject"
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenCamera"
+          }
+        },
+        "terrain": {
+          "$ref": "#/$defs/terrainChanges"
+        }
+      },
+      "required": [
+        "characters",
+        "objects",
+        "cameras",
+        "terrain"
+      ],
+      "additionalProperties": false
+    },
+    "availableAction": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/actionName"
+        },
+        "cost": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/availabilityReason"
+        }
+      },
+      "required": [
+        "name",
+        "cost",
+        "enabled"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "enabled"
+            ],
+            "properties": {
+              "enabled": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "availableActions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/availableAction"
+      },
+      "minItems": 1,
+      "maxItems": 9
+    },
+    "localMapObservation": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "self": {
+          "$ref": "#/$defs/self"
+        },
+        "visible_cells": {
+          "$ref": "#/$defs/cells"
+        },
+        "seen": {
+          "$ref": "#/$defs/seen"
+        },
+        "actions": {
+          "$ref": "#/$defs/availableActions"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownEvent"
+          }
+        }
+      },
+      "required": [
+        "time",
+        "self",
+        "visible_cells",
+        "seen",
+        "actions",
+        "events"
+      ],
+      "additionalProperties": false,
+      "description": "local and map share this wire structure; their level is declared by hello.scene, never a new observation field."
+    },
+    "globalObservation": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "self": {
+          "$ref": "#/$defs/self"
+        },
+        "visible_cells": {
+          "$ref": "#/$defs/cells"
+        },
+        "seen": {
+          "$ref": "#/$defs/seen"
+        },
+        "actions": {
+          "$ref": "#/$defs/availableActions"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownEvent"
+          }
+        },
+        "global": {
+          "$ref": "#/$defs/global"
+        }
+      },
+      "required": [
+        "time",
+        "self",
+        "visible_cells",
+        "seen",
+        "actions",
+        "events",
+        "global"
+      ],
+      "additionalProperties": false
+    },
+    "observationValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/localMapObservation"
+        },
+        {
+          "$ref": "#/$defs/globalObservation"
+        }
+      ]
+    },
+    "requestAgent": {
+      "type": "object",
+      "properties": {
+        "character": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "elapsed": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "observation": {
+          "$ref": "#/$defs/observationValue"
+        }
+      },
+      "required": [
+        "character",
+        "elapsed",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "observedAgent": {
+      "type": "object",
+      "properties": {
+        "character": {
+          "$ref": "#/$defs/nodeId"
+        },
+        "observation": {
+          "$ref": "#/$defs/observationValue"
+        }
+      },
+      "required": [
+        "character",
+        "observation"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "request"
+        },
+        "episode": {
+          "$ref": "#/$defs/positive"
+        },
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "world": {
+          "$ref": "#/$defs/world"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/requestAgent"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type",
+        "episode",
+        "time",
+        "world",
+        "agents"
+      ],
+      "additionalProperties": false
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "observation"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observedAgent"
+          },
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "type",
+        "agents"
+      ],
+      "additionalProperties": false
+    },
+    "ended": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ended"
+        },
+        "episode": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "time": {
+          "$ref": "#/$defs/nonnegative"
+        },
+        "reason": {
+          "$ref": "#/$defs/endedReason"
+        },
+        "world": {
+          "$ref": "#/$defs/world"
+        }
+      },
+      "required": [
+        "type",
+        "episode",
+        "time",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "eliminated"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "world"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "world"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "error"
+        },
+        "code": {
+          "$ref": "#/$defs/errorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "character": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "reason": {
+          "$ref": "#/$defs/rejectionReason"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_character",
+                  "eliminated",
+                  "invalid_action"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "character"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "character"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "const": "invalid_action"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "action",
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "action"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "start"
+        },
+        "world_state": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "world_state"
+      ],
+      "additionalProperties": false
+    },
+    "actionChoices": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/nodeId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/actionName"
+      },
+      "description": "Dynamic character-id keys. Their exact equality to the pending request is checked by the kernel."
+    },
+    "actions": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "actions"
+        },
+        "actions": {
+          "$ref": "#/$defs/actionChoices"
+        }
+      },
+      "required": [
+        "type",
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "observe": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "observe"
+        },
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeId"
+          },
+          "uniqueItems": true,
+          "maxItems": 10
+        }
+      },
+      "required": [
+        "type",
+        "characters"
+      ],
+      "additionalProperties": false
+    },
+    "end": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "end"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "reset": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "reset"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "close": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "close"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "serverMessage": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hello"
+        },
+        {
+          "$ref": "#/$defs/request"
+        },
+        {
+          "$ref": "#/$defs/observation"
+        },
+        {
+          "$ref": "#/$defs/ended"
+        },
+        {
+          "$ref": "#/$defs/error"
+        }
+      ]
+    },
+    "clientMessage": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/start"
+        },
+        {
+          "$ref": "#/$defs/actions"
+        },
+        {
+          "$ref": "#/$defs/observe"
+        },
+        {
+          "$ref": "#/$defs/end"
+        },
+        {
+          "$ref": "#/$defs/reset"
+        },
+        {
+          "$ref": "#/$defs/close"
+        }
+      ]
+    },
+    "runnerReady": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "host": {
+          "const": "127.0.0.1"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "scene": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "host",
+        "port",
+        "scene"
+      ],
+      "additionalProperties": false,
+      "description": "Runner stdout, not an external-program message."
+    },
+    "linkResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "link"
+            },
+            "status": {
+              "const": "accepted"
+            }
+          },
+          "required": [
+            "type",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "link"
+            },
+            "status": {
+              "const": "busy"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "status",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Internal simulation/panel handshake, not forwarded to external programs."
+    },
+    "ownEvents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ownEvent"
+      }
+    },
+    "worldEvents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/worldEvent"
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/serverMessage"
+    },
+    {
+      "$ref": "#/$defs/clientMessage"
+    }
+  ]
+}

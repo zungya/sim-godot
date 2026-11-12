@@ -7,7 +7,7 @@ This document is for authors of external programs. Characters whose Controller i
 - **Versions:** protocol `sim-protocol` version 5; the scene information is `sim-scene` version 8.
 - **Normative source:** the formal contract for fields and their order is [仿真外部协议 v5](../sim_protocol.md) (Chinese), which automated parity tests check byte for byte. Where this page disagrees with it, that document wins.
 - **Two identical kernels:** the Godot kernel and the Python kernel (pysim) emit exactly the same bytes, so an external program never needs to know which one it is talking to.
-- **Examples:** every JSON sample here comes from a real run, reformatted and shortened (`…`) for reading. On the wire each message is compact, single-line JSON.
+- **Examples:** Complete messages and structural fragments contain validatable JSON with no omitted fields. Comments in `jsonc` blocks are explanatory; wire messages are compact single-line JSON.
 - **Text:** the application's UI and the human-readable `message` strings are in Chinese. UI labels appear here in the original with an English gloss.
 
 ## 1. Connection and framing
@@ -23,6 +23,31 @@ simulation process ──(sim port 5577)──► panel middleware ◄──(ext
 - **Strict parsing:** invalid JSON, duplicate keys, missing fields, wrong types and unknown fields are all rejected with an error.
 - **No timeout, no heartbeat:** the simulation waits for a reply indefinitely, so the external program may take as long as it needs.
 - **Closing:** to receive the final replies, keep the connection open and keep reading. Shutting down only the write side (a half-close) counts as a disconnect. After sending `close`, read until EOF and then close.
+
+### Machine-readable schema
+
+The [JSON Schema 2020-12 contract](../sim_protocol.schema.json) describes complete current v5 messages. Field order, encoding and compatibility are specified by the [formal protocol](../sim_protocol.md#机器可读规范与兼容策略). Only the format and version of hello.scene are checked here; its full content follows the scene export contract. Strict object fields in this schema detect implementation/documentation drift; clients should still ignore future server fields under the compatibility policy.
+
+After `uv sync --project pysim --locked` at the repository root, the development environment includes the test dependency jsonschema. It is not a pysim runtime dependency. For offline validation (server_line is one received message):
+
+```python
+import json
+from pathlib import Path
+from jsonschema import Draft202012Validator
+
+schema = json.loads(Path("docs/sim_protocol.schema.json").read_text(encoding="utf-8"))
+Draft202012Validator.check_schema(schema)
+validator = Draft202012Validator(schema)
+validator.validate(json.loads(server_line))
+```
+
+The schema cannot check raw framing, duplicate keys, key order or session-dependent references. Apply those boundaries and semantics as specified by the protocol; see the [jsonschema validation API](https://python-jsonschema.readthedocs.io/en/stable/validate/).
+
+### Parsing and performance
+
+The server guarantees standard JSON output. Use the standard-library `json.loads`, check the complete line, top-level object and known type, and handle error as a rejection. Neither per-decision schema validation nor a pure Python strict parser is required. world_state=true adds global state and increases message size and processing cost; use false when character observations and world events are enough.
+
+Measurements on an idle Apple M5 on 2026-11-12, with a standard-library JSON client and world_state=true: key-door through the panel reached about 3,635 decisions/s with one pysim stack, 10,453 total with four, and 13,674 with eight; one Godot runner through the panel reached about 1,974. The fps example reached about 3,547 / 10,125 / 13,337 with pysim and 2,000 with Godot. Each stack owns a separate panel, simulation process and free ports, with one client thread per connection. These rates include JSON round trips and no policy network. See the [method and full comparison](../python_sim.md#传输性能记录2026-11-12). In-process batch training continues to use BatchEnv.
 
 ## 2. Sequence: when output arrives and when input is expected
 
@@ -92,46 +117,131 @@ By content there are four kinds of information, each covered below:
 
 ## 5. hello: scene information
 
-```jsonc
+<!-- protocol-schema: hello -->
+```json
 {
   "type": "hello",
   "protocol": "sim-protocol",
   "version": 5,
   "units_per_tick": 60,
-  "scene": { … },                // complete initial scene, see below
-  "controlled": ["character"]    // ids of all formatInput characters, ascending Priority
+  "scene": {
+    "format": "sim-scene",
+    "version": 8,
+    "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
+    "name": "仓库演示",
+    "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
+    "rule": {"type": "none"},
+    "nodes": [
+      {
+        "id": "terrain_2",
+        "type": "terrain",
+        "parent": "staticEntity",
+        "properties": {
+          "name": "隔墙",
+          "kind": "wall_preset",
+          "cells": [[5, 0], [5, 1], [5, 3], [5, 4], [5, 5]],
+          "collision_layer": 2,
+          "collision_mask": 0,
+          "independent_occupy": true,
+          "can_be_destroyed": true,
+          "destroy_quota_cost": 5
+        }
+      },
+      {
+        "id": "character",
+        "type": "character",
+        "parent": "dynamicEntity",
+        "properties": {
+          "name": "红方队员",
+          "position": [1, 2],
+          "faction": "red",
+          "collision_layer": 2,
+          "collision_mask": 0,
+          "independent_occupy": true,
+          "facing": "right",
+          "vision_range": 5,
+          "vision_angle": 90,
+          "awareness_range": 1,
+          "observation_level": "local",
+          "action_priority": 1,
+          "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 1}],
+          "quota": 1,
+          "controller": "formatInput",
+          "behavior": "",
+          "route": [],
+          "route_mode": "loop"
+        }
+      },
+      {
+        "id": "object",
+        "type": "object",
+        "parent": "staticEntity",
+        "properties": {"name": "钥匙", "position": [3, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true, "custom_properties": []}
+      }
+    ]
+  },
+  "controlled": ["character"]
 }
 ```
 
 `scene` is exactly the content of a scene file exported by the editor:
 
-```jsonc
+<!-- protocol-schema: scene -->
+```json
 {
   "format": "sim-scene",
   "version": 8,
   "uid": "a3b694c3-d1ee-47ea-a206-c85a54c1b710",
   "name": "仓库演示",
-  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},   // columns, rows, cell edge in metres
-  "rule": {"type": "none"},                             // map interaction rule, see below
-  "nodes": [                                            // every object, in document order
-    {"id": "terrain_2", "type": "terrain", "parent": "staticEntity",
-     "properties": {"name": "隔墙", "kind": "wall_preset",
-                    "cells": [[5,0],[5,1],[5,3],[5,4],[5,5]],
-                    "collision_layer": 2, "collision_mask": 0, "independent_occupy": true,
-                    "can_be_destroyed": true, "destroy_quota_cost": 5}},
-    {"id": "character", "type": "character", "parent": "dynamicEntity",
-     "properties": {"name": "红方队员", "position": [1,2], "faction": "red",
-                    "collision_layer": 2, "collision_mask": 0, "independent_occupy": true,
-                    "facing": "right", "vision_range": 5, "vision_angle": 90, "awareness_range": 1,
-                    "observation_level": "local", "action_priority": 1,
-                    "actions": [{"name":"up","quota":1},{"name":"down","quota":1},{"name":"left","quota":1},
-                                {"name":"right","quota":1},{"name":"wait","quota":1},{"name":"pick","quota":1}],
-                    "quota": 1, "controller": "formatInput", "behavior": "", "route": [], "route_mode": "loop"}},
-    {"id": "object", "type": "object", "parent": "staticEntity",
-     "properties": {"name": "钥匙", "position": [3,2], "collision_layer": 2, "collision_mask": 0,
-                    "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true,
-                    "custom_properties": []}},
-    …
+  "grid": {"columns": 10, "rows": 6, "cell_m": 1.0},
+  "rule": {"type": "none"},
+  "nodes": [
+    {
+      "id": "terrain_2",
+      "type": "terrain",
+      "parent": "staticEntity",
+      "properties": {
+        "name": "隔墙",
+        "kind": "wall_preset",
+        "cells": [[5, 0], [5, 1], [5, 3], [5, 4], [5, 5]],
+        "collision_layer": 2,
+        "collision_mask": 0,
+        "independent_occupy": true,
+        "can_be_destroyed": true,
+        "destroy_quota_cost": 5
+      }
+    },
+    {
+      "id": "character",
+      "type": "character",
+      "parent": "dynamicEntity",
+      "properties": {
+        "name": "红方队员",
+        "position": [1, 2],
+        "faction": "red",
+        "collision_layer": 2,
+        "collision_mask": 0,
+        "independent_occupy": true,
+        "facing": "right",
+        "vision_range": 5,
+        "vision_angle": 90,
+        "awareness_range": 1,
+        "observation_level": "local",
+        "action_priority": 1,
+        "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 1}],
+        "quota": 1,
+        "controller": "formatInput",
+        "behavior": "",
+        "route": [],
+        "route_mode": "loop"
+      }
+    },
+    {
+      "id": "object",
+      "type": "object",
+      "parent": "staticEntity",
+      "properties": {"name": "钥匙", "position": [3, 2], "collision_layer": 2, "collision_mask": 0, "can_be_destroyed": false, "destroy_quota_cost": 5, "can_be_picked": true, "custom_properties": []}
+    }
   ]
 }
 ```
@@ -155,12 +265,12 @@ By content there are four kinds of information, each covered below:
 | terrain | staticEntity | name, kind, cells; when kind is non-empty also collision_layer, collision_mask, independent_occupy, can_be_destroyed, destroy_quota_cost | Terrain cells. kind is ground_preset / floor_preset / wall_preset / entrance_preset; an empty kind means not loaded and not simulated |
 | object | staticEntity | name, position, collision_layer, collision_mask, can_be_destroyed, destroy_quota_cost, can_be_picked, custom_properties | An item; never occupies a cell; can be picked up or destroyed |
 | character | dynamicEntity | name, position, faction, collision_layer, collision_mask, independent_occupy, facing, vision_range, vision_angle, awareness_range, observation_level, action_priority, actions, quota, controller, behavior, route, route_mode | A character. controller is directInput / formatInput / behaviorTree |
-| camera | dynamicEntity | name, position, faction, collision_layer, collision_mask, independent_occupy, can_be_destroyed, destroy_quota_cost, detection_action | A camera. detection_action is a looping list of frames, each `{"ticks":…,"cells":[…]}` |
+| camera | dynamicEntity | name, position, faction, collision_layer, collision_mask, independent_occupy, can_be_destroyed, destroy_quota_cost, detection_action | A camera. detection_action is a looping list of frames, each `{"ticks":1,"cells":[[0,0]]}` |
 | detection | semantic | name, cells, faction, collision_mask | A fixed detection zone for enemy entry and exit |
 | area | semantic | name, cells, collision_mask | An area that detects every character entering or leaving |
 | jump | semantic | name, start, end, quota_cost | A jump link: standing on start allows a jump to end |
 | rule | rule | name, max_runs, when, conditions, actions | A scenario rule: when … if … do (open a door, close a door, emit a signal) |
-| signalFormatOut | signal | name, fields | An outbound signal channel; fields is an ordered list of `{"key":…,"value":…}` declarations |
+| signalFormatOut | signal | name, fields | An outbound signal channel; fields is an ordered list of `{"key":"区域","value":"仓库"}` declarations |
 | behaviorTree | behavior | name, root | A behaviour tree referenced by characters with controller=behaviorTree |
 
 **Occupancy:** two objects block each other when both have `independent_occupy=true` and their `collision_layer` values share a bit. This applies to characters, cameras and loaded terrain; items never block. Value ranges for every property are in [场景格式](../scene_format.md#场景导出对外契约).
@@ -169,20 +279,50 @@ hello always contains the complete initial scene, including every character. How
 
 ## 6. request: decision request
 
-```jsonc
+<!-- protocol-schema: request -->
+```json
 {
   "type": "request",
-  "episode": 1,            // episode number, starting at 1; +1 on every reset
-  "time": 180,             // current time in units
+  "episode": 1,
+  "time": 180,
   "world": {
-    "events": [ … ],       // every world event since the previous request, see section 8
-    "state": { … }         // only when start had world_state=true, see section 9
+    "events": [{"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"}],
+    "state": {
+      "characters": [{"id": "character", "exists": true, "position": [3, 2], "facing": "right", "carried": ["object"]}],
+      "objects": [{"id": "object", "exists": false, "position": [3, 2]}],
+      "cameras": [],
+      "terrain": {"destroyed": [], "open": []}
+    }
   },
-  "agents": [              // formatInput characters that must decide now, ascending Priority
+  "agents": [
     {
-      "character": "character",   // character id
-      "elapsed": 60,              // units since this character was last asked
-      "observation": { … }        // this character's observation, see section 7
+      "character": "character",
+      "elapsed": 60,
+      "observation": {
+        "time": 180,
+        "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
+        "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
+        "seen": {
+          "characters": [],
+          "objects": [],
+          "cameras": [],
+          "terrain": [
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
+            {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
+          ]
+        },
+        "actions": [
+          {"name": "up", "cost": 1, "enabled": true},
+          {"name": "down", "cost": 1, "enabled": true},
+          {"name": "left", "cost": 1, "enabled": true},
+          {"name": "right", "cost": 1, "enabled": true},
+          {"name": "wait", "cost": 1, "enabled": true},
+          {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
+        ],
+        "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
+      }
     }
   ]
 }
@@ -196,26 +336,32 @@ hello always contains the complete initial scene, including every character. How
 
 A character's observation contains only what that character can perceive. The field order is fixed:
 
-```jsonc
+<!-- protocol-schema: localMapObservation -->
+```json
 {
   "time": 180,
-  "self": {
-    "id": "character", "faction": "red", "position": [3,2], "facing": "right",
-    "quota": 1,
-    // under the fps rule there is an extra "health": 3 here
-    "carried": ["object"],                               // ids of carried items, in pick-up order
-    "last_action": {"action": "pick", "success": true}   // {} before the first completed action
-  },
-  "visible_cells": [[5,0],[2,1],[3,1], … ],              // cells currently in view, sorted by y, then x
+  "self": {"id": "character", "faction": "red", "position": [3, 2], "facing": "right", "quota": 1, "carried": ["object"], "last_action": {"action": "pick", "success": true}},
+  "visible_cells": [[5, 0], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [2, 3], [3, 3], [4, 3], [5, 3], [5, 4]],
   "seen": {
-    "characters": [ … ],   // other present characters in view
-    "objects":    [ … ],   // items in view that still exist
-    "cameras":    [ … ],   // cameras in view that still exist
-    "terrain":    [ … ]    // loaded terrain cells in view
+    "characters": [],
+    "objects": [],
+    "cameras": [],
+    "terrain": [
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 0], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 1], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 3], "blocked": true},
+      {"terrain": "terrain_2", "kind": "wall_preset", "cell": [5, 4], "blocked": true}
+    ]
   },
-  // characters with observation_level=global also get "global": { … }
-  "actions": [ … ],        // the action list and availability right now
-  "events":  [ … ]         // this character's own events since it was last asked
+  "actions": [
+    {"name": "up", "cost": 1, "enabled": true},
+    {"name": "down", "cost": 1, "enabled": true},
+    {"name": "left", "cost": 1, "enabled": true},
+    {"name": "right", "cost": 1, "enabled": true},
+    {"name": "wait", "cost": 1, "enabled": true},
+    {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"}
+  ],
+  "events": [{"time": 180, "kind": "action", "action": "pick", "success": true}]
 }
 ```
 
@@ -232,8 +378,9 @@ A character's observation contains only what that character can perceive. The fi
 
 ### 7.2 seen: what is in view
 
+<!-- protocol-schema: seen -->
 ```jsonc
-"seen": {
+{
   "characters": [
     // under the fps rule "health" follows facing
     {"id": "character_2", "faction": "blue", "position": [2,2], "facing": "up", "health": 3, "blocked": false}
@@ -260,8 +407,9 @@ The field of view follows from the character's `vision_range`, `vision_angle`, `
 
 ### 7.3 global: global information (global level only)
 
+<!-- protocol-schema: global -->
 ```jsonc
-"global": {
+{
   "characters": [   // all other present characters; under the fps rule "health" follows carried
     {"id": "character_2", "faction": "blue", "position": [2,2], "facing": "up", "carried": [], "blocked": false}
   ],
@@ -275,8 +423,9 @@ The field of view follows from the character's `vision_range`, `vision_angle`, `
 
 ### 7.4 actions: action list and availability
 
+<!-- protocol-schema: availableActions -->
 ```jsonc
-"actions": [
+[
   {"name": "up",      "cost": 1, "enabled": true},
   {"name": "down",    "cost": 1, "enabled": true},
   {"name": "left",    "cost": 1, "enabled": true},
@@ -296,8 +445,9 @@ The field of view follows from the character's `vision_range`, `vision_angle`, `
 
 ### 7.5 events: the character's own events
 
+<!-- protocol-schema: ownEvents -->
 ```jsonc
-"events": [
+[
   {"time": 360, "kind": "action", "action": "right", "success": true},
   {"time": 360, "kind": "enter", "source": "camera"}
 ]
@@ -317,8 +467,9 @@ Rules, signals, areas and eliminations never appear here; they are only in `worl
 
 `world.events` is the global event stream: every character's actions, detections, rules, signals and eliminations, in the order they actually happened. Each entry starts with `time` and `kind`, followed by the fields in the order of this table.
 
+<!-- protocol-schema: worldEvents -->
 ```jsonc
-"events": [
+[
   {"time": 180, "kind": "action", "actor": "character", "action": "pick", "success": true, "target": "object"},
   {"time": 180, "kind": "rule",   "actor": "character", "source": "rule_1", "cause": "picked_up"},
   {"time": 180, "kind": "open",   "actor": "character", "source": "terrain_3", "rule": "rule_1"}
@@ -339,6 +490,7 @@ Rules, signals, areas and eliminations never appear here; they are only in `worl
 
 Real examples:
 
+<!-- protocol-schema: worldEvent -->
 ```jsonc
 // Entering a monitored zone triggers the alarm rule, which emits a signal
 {"time": 360, "kind": "enter",  "actor": "character", "source": "camera"}
@@ -368,8 +520,9 @@ Real examples:
 
 With `world_state=true` in `start`, the `world` of every request also carries `state`, the global ground truth unrestricted by any field of view:
 
+<!-- protocol-schema: worldState -->
 ```jsonc
-"state": {
+{
   "characters": [   // every character, eliminated ones included; under the fps rule "health" follows carried
     {"id": "character",   "exists": true,  "position": [1,2], "facing": "up", "carried": [], "health": 1},
     {"id": "character_2", "exists": false, "position": [2,2], "facing": "up", "carried": [], "health": 0}
@@ -386,11 +539,32 @@ An eliminated character keeps its last position and facing with `exists=false`, 
 
 ### ended: the episode is over
 
-```jsonc
+<!-- protocol-schema: ended -->
+```json
 {"type": "ended", "episode": 1, "time": 360, "reason": "client"}
 
-{"type": "ended", "episode": 1, "time": 300, "reason": "eliminated",
- "world": {"events": [ …events of the final instant… ], "state": { … }}}     // state only with world_state=true
+{
+  "type": "ended",
+  "episode": 1,
+  "time": 300,
+  "reason": "eliminated",
+  "world": {
+    "events": [
+      {"time": 300, "kind": "action", "actor": "character", "action": "wait", "success": true},
+      {"time": 300, "kind": "action", "actor": "character_2", "action": "attack", "success": true, "target": "character"},
+      {"time": 300, "kind": "eliminated", "actor": "character", "by": "character_2", "cause": "health"}
+    ],
+    "state": {
+      "characters": [
+        {"id": "character", "exists": false, "position": [1, 2], "facing": "up", "carried": [], "health": 0},
+        {"id": "character_2", "exists": true, "position": [2, 2], "facing": "up", "carried": [], "health": 3}
+      ],
+      "objects": [],
+      "cameras": [],
+      "terrain": {"destroyed": [], "open": []}
+    }
+  }
+}
 ```
 
 | reason | Trigger | Afterwards |
@@ -403,14 +577,41 @@ An eliminated character keeps its last position and facing with `exists=false`, 
 
 ### observation: reply to observe
 
-```jsonc
-{"type": "observation", "agents": [{"character": "character_2", "observation": { … }}]}
+<!-- protocol-schema: observation -->
+```json
+{
+  "type": "observation",
+  "agents": [
+    {
+      "character": "character_2",
+      "observation": {
+        "time": 0,
+        "self": {"id": "character_2", "faction": "blue", "position": [2, 2], "facing": "up", "quota": 1, "health": 3, "carried": [], "last_action": {}},
+        "visible_cells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4]],
+        "seen": {"characters": [{"id": "character", "faction": "red", "position": [1, 2], "facing": "up", "health": 3, "blocked": false}], "objects": [], "cameras": [], "terrain": []},
+        "actions": [
+          {"name": "up", "cost": 1, "enabled": true},
+          {"name": "down", "cost": 1, "enabled": true},
+          {"name": "left", "cost": 1, "enabled": true},
+          {"name": "right", "cost": 1, "enabled": true},
+          {"name": "wait", "cost": 1, "enabled": true},
+          {"name": "pick", "cost": 1, "enabled": false, "reason": "no_target"},
+          {"name": "destroy", "cost": 0, "enabled": false, "reason": "no_target"},
+          {"name": "jump", "cost": 0, "enabled": false, "reason": "not_on_jump"},
+          {"name": "attack", "cost": 1, "enabled": true}
+        ],
+        "events": []
+      }
+    }
+  ]
+}
 ```
 
 Entries follow the order of the query; each `observation` has the structure of section 7, without `elapsed`.
 
 ### error: a message was rejected
 
+<!-- protocol-schema: error -->
 ```jsonc
 {"type": "error", "code": "invalid_action", "message": "动作当前不可用。",
  "character": "character", "action": "attack", "reason": "unavailable"}
@@ -456,6 +657,7 @@ Every client message must contain exactly the fields listed, no more and no fewe
 
 Example with several characters:
 
+<!-- protocol-schema: actions -->
 ```jsonc
 // request.agents lists red_0 and red_1
 {"type": "actions", "actions": {"red_0": "up", "red_1": "attack"}}

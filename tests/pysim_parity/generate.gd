@@ -46,6 +46,12 @@ func _init() -> void:
 	for value: float in samples:
 		floats.append({"bits": PackedFloat64Array([value]).to_byte_array().hex_encode(), "text": StrictJson.stringify(value)})
 	_write(folder.path_join("floats.json"), NodeCodec.write(floats))
+	var editor_messages: Array = []
+	for start_first in [false, true]:
+		var editor_protocol := SimulationProtocol.new(SceneExport.encode(PysimRlExample.create(SimulationFixture.ASSET)), true)
+		if start_first: editor_protocol.receive('{"type":"start","world_state":true}')
+		editor_messages.append_array(editor_protocol.finish())
+	_write(folder.path_join("editor_messages.json"), NodeCodec.write(editor_messages))
 	_write(folder.path_join("versions.json"), NodeCodec.write({"export": SceneExport.VERSION, "protocol": SimulationProtocol.VERSION, "units": Simulation.UNITS_PER_TICK}))
 	_write(folder.path_join("controls.json"), StrictJson.stringify({"text": JsonControlFixture.text(true), "slashes": ["\\v", "\\\\v", "\\\\\\v"]}) + "\n")
 	_write(folder.path_join("behavior_oracles.json"), NodeCodec.write(PysimBehaviorOracles.cases()))
