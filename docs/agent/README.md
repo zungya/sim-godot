@@ -32,7 +32,7 @@
 | rl-keydoor：钥匙开门示例场景与独立的外部强化学习程序 | [阶段 2 验收单](2026-11-11/006-rl-keydoor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-11/005-rl-keydoor-phase-2-execution.md)、[阶段 1 验收单](2026-11-11/004-rl-keydoor-phase-1-review.md)、[计划](2026-11-11/002-rl-keydoor-plan.md)） | 阶段 1–2 全部验收通过，任务完成；N3–N4 已由 transport-perf 解决，其余遗留项转入 transport-rl-polish |
 | transport-perf：传输吞吐优化与协议的机器可读规范 | [阶段 3 验收单](2026-11-13/005-transport-perf-phase-3-review.md)（[阶段 3 返工汇报](2026-11-13/004-transport-perf-phase-3-rework.md)、[阶段 3 返工计划](2026-11-13/003-transport-perf-phase-3-rework-plan.md)、[阶段 3 执行汇报](2026-11-13/002-transport-perf-phase-3-execution.md)、[阶段 2 验收单](2026-11-13/001-transport-perf-phase-2-review.md)、[阶段 1 验收单](2026-11-12/003-transport-perf-phase-1-review.md)、[计划](2026-11-12/001-transport-perf-plan.md)） | 阶段 1–3 全部验收通过，任务完成；遗留项 N1–N10 转入 transport-rl-polish |
 | transport-rl-polish：transport-perf 与 rl-keydoor 遗留项整理及文档同步 | [验收单](2026-11-13/008-transport-rl-polish-review.md)（[执行汇报](2026-11-13/007-transport-rl-polish-execution.md)、[计划](2026-11-13/006-transport-rl-polish-plan.md)） | 验收通过，任务完成；sim-rl 为 main 分支（67bd461、Claude 文案修正 45a2f4a） |
-| rl-monitor：sim-rl 分包整理与训练监控面板 | [阶段 1 执行汇报](2026-11-13/010-rl-monitor-phase-1-execution.md)（[计划](2026-11-13/009-rl-monitor-plan.md)） | 阶段 1 已完成，待 Claude Code 验收；sim-rl fdb412a；阶段 2 未开始 |
+| rl-monitor：sim-rl 分包整理与训练监控面板 | [阶段 1 验收单](2026-11-13/011-rl-monitor-phase-1-review.md)（[阶段 1 执行汇报](2026-11-13/010-rl-monitor-phase-1-execution.md)、[计划](2026-11-13/009-rl-monitor-plan.md)） | 阶段 1 验收通过（sim-rl fdb412a）；阶段 2 待用户下达执行指令 |
 
 ## 历史任务：refactor
 
@@ -78,4 +78,4 @@
 | [2026-11-10](2026-11-10/) | gateway-hub 阶段 2 验收 |
 | [2026-11-11](2026-11-11/) | instruction-docs 执行；rl-keydoor 计划、阶段 1–2 执行与验收 |
 | [2026-11-12](2026-11-12/) | transport-perf 计划、阶段 1 执行与验收、阶段 2 执行、返工计划与返工 |
-| [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划、执行与验收；rl-monitor 计划与阶段 1 执行汇报 |
+| [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划、执行与验收；rl-monitor 计划、阶段 1 执行与验收 |
