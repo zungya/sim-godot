@@ -184,10 +184,7 @@ def test_evicted_sessions_are_removed_and_fallen_behind_stream_resets(fall_behin
         expected = journal.snapshot()['records']
         assert [row['seq'] for row in delta['records']] == [row['seq'] for row in expected]
         assert all('search' not in row['view'] for row in delta['records'])
-        for row, full in zip(delta['records'], expected):
-            view = row['view']
-            restored = {**row, 'view': {**view, 'search': ' '.join([view['summary'], view['json'], view['origin'], view['status'], row['session']])}}
-            assert restored == full
+        assert delta['records'] == expected
     finally: journal.close()
 
 

@@ -115,7 +115,7 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 命令行运行器同样接入面板：从项目目录选地图，主动连接面板的仿真端口（默认 5577），不监听任何端口；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发、内部链路和观测字段见[仿真外部协议 v5](docs/sim_protocol.md)。
 
-Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
+Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。独立的同级仓库 [sim-rl](../sim-rl/README.md) 提供钥匙开门的 PPO 训练、三路径评估与编辑器演示。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
 
 ```sh
 uv run --project pysim python -m pysim.gateway --mode external
@@ -230,5 +230,7 @@ godot --headless --no-header --path /absolute/editor -s res://tools/dump_schema.
 ./tools/verify.sh
 ./tools/verify.sh --native
 ```
+
+完整验证需要 Godot、uv 和 Node.js；程序路径覆盖和局部验证见[开发与验证](docs/development.md#验证)。
 
 完整资料见[文档导航](docs/README.md)。当前开发资料：[约定](AGENTS.md)、[架构](docs/architecture.md)、[格式](docs/scene_format.md)、[开发与验证](docs/development.md)、[后续规划](docs/roadmap.md)；计划、汇报与验收见[代理交接索引](docs/agent/README.md)。

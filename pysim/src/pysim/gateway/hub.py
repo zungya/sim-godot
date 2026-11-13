@@ -5,7 +5,7 @@ forwarded, and offers controls; it never fabricates a v5 reply.
 """
 from fractions import Fraction
 import json
-from ..protocol import client_message_error, encode, error
+from ..protocol import ERROR_BUSY, client_message_error, encode, error
 from .preflight import Preflight
 
 MANUAL, EXTERNAL = 'manual', 'external'
@@ -13,7 +13,7 @@ MODES = (MANUAL, EXTERNAL)
 MODE_LABELS = {MANUAL: '人工输入', EXTERNAL: '外部程序'}
 LINK_ACCEPTED = (json.dumps({'type': 'link', 'status': 'accepted'}, separators=(',', ':')) + '\n').encode()
 LINK_BUSY = (json.dumps({'type': 'link', 'status': 'busy', 'message': '面板已有仿真接入。'}, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
-EXTERNAL_BUSY = encode(error('busy', '已有客户端连接。')).encode('utf-8')
+EXTERNAL_BUSY = encode(error(ERROR_BUSY, '已有客户端连接。')).encode('utf-8')
 FORWARDED, UNFORWARDED, ABSORBED, SENT = 'forwarded', 'unforwarded', 'absorbed', 'sent'
 CONTROLS = ('start', 'end', 'reset', 'close')
 REQUEST_CONFIRMATION = '这条 request 已过期。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。'

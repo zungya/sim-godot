@@ -48,10 +48,7 @@ static func create(asset: String) -> SceneDocument:
 	tx.commit().apply(doc)
 	return doc
 
-func _init() -> void:
-	var args := OS.get_cmdline_user_args()
-	assert(args.size() == 1 and args[0].is_absolute_path())
-	var folder := args[0]
+static func save_project(folder: String, export_name := "key_door.simscene.json") -> Dictionary:
 	assert(DirAccess.make_dir_recursive_absolute(folder) == OK)
 	var image := Image.create(IMAGE_SIZE.x, IMAGE_SIZE.y, false, Image.FORMAT_RGBA8)
 	image.fill(Color("718db4"))
@@ -64,7 +61,14 @@ func _init() -> void:
 	snapshot.uid = doc.uid
 	snapshot.document = doc
 	assert(ProjectStorage.save_project(folder, [snapshot], doc.uid, ProjectStorage.fingerprint(folder)).ok)
-	var path := folder.path_join("key_door.simscene.json")
-	assert(SceneExport.save(doc, path).is_empty())
-	print(StrictJson.stringify({"project": folder, "uid": doc.uid, "export": path}))
+	var loaded := ProjectStorage.load_project(folder)
+	assert(loaded.manifest_ok and loaded.scenes[0].document != null)
+	var path := folder.path_join(export_name)
+	assert(SceneExport.save(loaded.scenes[0].document, path).is_empty())
+	return {"project": folder, "uid": doc.uid, "export": path}
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	assert(args.size() == 1 and args[0].is_absolute_path())
+	print(StrictJson.stringify(save_project(args[0])))
 	quit()

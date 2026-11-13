@@ -67,7 +67,7 @@
 }
 ```
 
-外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 8；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
+外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 9；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
 
 id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分大小写唯一。对象不能使用下表任何保留 id，包括大小写变体。对象名称在同一场景内按原字符串唯一，改名不改变 id 或引用。
 

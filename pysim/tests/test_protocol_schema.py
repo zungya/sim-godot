@@ -1,11 +1,7 @@
 """Standalone v5 schema, documented examples, negative witnesses and enum drift."""
 
-import ast
 from copy import deepcopy
-import inspect
 import json
-import re
-from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 from pysim import EXPORT_VERSION, PROTOCOL_VERSION, UNITS_PER_TICK, Scene, load_scene
@@ -14,7 +10,7 @@ from pysim.rules import FpsRule
 from pysim.scene import ACTIONS, SCHEMA
 from pysim.logic import IMPLEMENTED_TYPES
 from conftest import ROOT
-from protocol_contract import Trace, schema, validate
+from protocol_contract import Trace, documented_values, schema, validate
 
 
 def test_schema_is_2020_12_and_all_current_objects_are_closed():
@@ -49,7 +45,7 @@ def test_schema_is_2020_12_and_all_current_objects_are_closed():
     assert set(document['$defs']['scene']['properties']) == {'format', 'version'}
 
 
-def test_registered_enums_match_the_schema():
+def test_registered_enums_match_the_schema(generated):
     definitions = schema()['$defs']
 
     def options(kind, name):
@@ -69,44 +65,14 @@ def test_registered_enums_match_the_schema():
         options('terrain', 'kind')
     ) - {''}
     assert set(definitions['logicCause']['enum']) == IMPLEMENTED_TYPES['when']
-    tree = ast.parse(inspect.getsource(protocol.client_message_error))
-    client_types = next(
-        node.comparators[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Compare)
-        and isinstance(node.ops[0], ast.NotIn)
-        and isinstance(node.left, ast.Name)
-        and node.left.id == 'kind'
-    )
-    assert set(definitions['clientType']['enum']) == set(ast.literal_eval(client_types))
-    source = ast.parse(Path(protocol.__file__).read_text())
-    errors = {
-        node.args[0].value
-        for node in ast.walk(source)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == 'error'
-        and isinstance(node.args[0], ast.Constant)
-    }
-    from pysim.gateway.hub import EXTERNAL_BUSY
-
-    errors.add(json.loads(EXTERNAL_BUSY)['code'])
-    assert set(definitions['errorCode']['enum']) == errors
-    gd = (ROOT / 'editor/core/sim/simulation_protocol.gd').read_text()
-    assert set(definitions['endedReason']['enum']) == set(
-        re.findall(r'_end\("([a-z_]+)"\)', gd)
-    )
-    automatic = ast.parse(inspect.getsource(FpsRule))
-    rule_actions = {
-        value.value
-        for node in ast.walk(automatic)
-        if isinstance(node, ast.Dict)
-        for key, value in zip(node.keys, node.values)
-        if isinstance(key, ast.Constant)
-        and key.value == 'name'
-        and isinstance(value, ast.Constant)
-    }
-    assert set(definitions['actionName']['enum']) == set(ACTIONS) | rule_actions
+    registry = json.loads((generated[0] / 'protocol-registry.json').read_text())
+    assert set(definitions['clientType']['enum']) == set(protocol.CLIENT_TYPES)
+    assert (set(definitions['errorCode']['enum'])
+            == set(protocol.ERROR_CODES) == set(registry['error_codes']))
+    assert 'editor' not in protocol.ENDED_REASONS
+    assert (set(definitions['endedReason']['enum'])
+            == set(registry['ended_reasons']) == set(protocol.ENDED_REASONS) | {'editor'})
+    assert set(definitions['actionName']['enum']) == set(ACTIONS) | {FpsRule.ACTION}
     for direction in ('client', 'server'):
         assert definitions[direction + 'Message']['oneOf'] == [
             {'$ref': '#/$defs/' + name}
@@ -114,61 +80,28 @@ def test_registered_enums_match_the_schema():
         ]
 
 
-def jsonc(text):
-    return re.sub(
-        r'"(?:\\.|[^"\\])*"|//[^\n]*',
-        lambda match: '' if match[0].startswith('//') else match[0],
-        text,
-    )
-
-
 def test_all_documented_json_blocks_and_inline_messages():
     count = 0
-    for path in [
-        ROOT / 'docs/sim_protocol.md',
-        *[
-            ROOT / f'docs/instruction/formatinput-interface.{lang}.md'
-            for lang in ('zh', 'en')
-        ],
-    ]:
-        text = path.read_text()
-        blocks = list(re.finditer(r'```(jsonc?)\n(.*?)```', text, re.S))
-        for block in blocks:
-            prefix = text[: block.start()]
-            marker = re.search(
-                r'<!-- protocol-schema: ([A-Za-z]+) -->\s*(?:<!-- protocol-example -->\s*)?$',
-                prefix,
-            )
-            assert marker is not None, (path, text.count('\n', 0, block.start()) + 1)
-            body = jsonc(block[2]) if block[1] == 'jsonc' else block[2]
-            decoder = json.JSONDecoder()
-            while body.strip():
-                value, end = decoder.raw_decode(body.lstrip())
-                definition = marker[1]
-                if definition == 'message':
-                    Draft202012Validator(schema()).validate(value)
-                else:
-                    validate(value, definition)
-                if definition == 'scene':
-                    Scene(value)
-                if isinstance(value, dict) and value.get('type') == 'hello':
-                    Scene(value['scene'])
-                body = body.lstrip()[end:]
-                count += 1
-        # Inline protocol messages are complete examples too; export-rule fragments remain outside v5.
-        for literal in re.findall(r'(?<!`)`([^`\n]+)`(?!`)', text):
-            if not literal.startswith('{'):
-                continue
-            value = json.loads(literal)
-            if (
-                isinstance(value, dict)
-                and value.get('type')
-                in schema()['$defs']['clientType']['enum']
-                + schema()['$defs']['serverType']['enum']
-            ):
-                Draft202012Validator(schema()).validate(value)
-                count += 1
+    for definition, value in documented_values():
+        validate(value, definition)
+        if definition == 'scene':
+            Scene(value)
+        if isinstance(value, dict) and value.get('type') == 'hello':
+            Scene(value['scene'])
+        count += 1
     assert count >= 65
+
+
+def test_protocol_constructors_reject_unregistered_values(monkeypatch):
+    from pysim import Session
+
+    with pytest.raises(AssertionError, match='unregistered'):
+        protocol.error('unregistered', 'test')
+    session = Session(load_scene(ROOT / 'pysim/examples/key_door.simscene.json'))
+    session.start()
+    monkeypatch.setattr(protocol, 'ENDED_REASONS', ('eliminated',))
+    with pytest.raises(AssertionError, match='client'):
+        session.end()
 
 
 def test_negative_examples():

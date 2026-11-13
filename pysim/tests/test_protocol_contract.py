@@ -2,41 +2,10 @@
 
 from collections import Counter
 import json
-import re
 import tomllib
 import pytest
 from conftest import ROOT
-from protocol_contract import Coverage, fast_validator_for, schema, schema_path, validator_for
-from test_protocol_schema import jsonc
-
-
-def documented_values():
-    for path in [
-        ROOT / 'docs/sim_protocol.md',
-        *[ROOT / f'docs/instruction/formatinput-interface.{lang}.md' for lang in ('zh', 'en')],
-    ]:
-        text = path.read_text()
-        for block in re.finditer(r'```(jsonc?)\n(.*?)```', text, re.S):
-            marker = re.search(
-                r'<!-- protocol-schema: ([A-Za-z]+) -->\s*(?:<!-- protocol-example -->\s*)?$', text[: block.start()]
-            )
-            assert marker is not None, path
-            definition = None if marker[1] == 'message' else marker[1]
-            body = jsonc(block[2]) if block[1] == 'jsonc' else block[2]
-            while body.strip():
-                value, end = json.JSONDecoder().raw_decode(body.lstrip())
-                yield definition, value
-                body = body.lstrip()[end:]
-        for literal in re.findall(r'(?<!`)`([^`\n]+)`(?!`)', text):
-            if not literal.startswith('{'):
-                continue
-            value = json.loads(literal)
-            if (
-                isinstance(value, dict)
-                and value.get('type')
-                in schema()['$defs']['clientType']['enum'] + schema()['$defs']['serverType']['enum']
-            ):
-                yield None, value
+from protocol_contract import Coverage, documented_values, fast_validator_for, schema, schema_path, validator_for
 
 
 def test_fast_validator_agrees_on_every_documented_value_and_negative_example():

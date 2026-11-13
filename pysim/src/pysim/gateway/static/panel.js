@@ -175,7 +175,6 @@ function mergeSession(before, patch) {
   return value;
 }
 function merge(value) {
-  if (value.delta) value.records.forEach(row => row.view.search = [row.view.summary, row.view.json, row.view.origin, row.view.status, row.session].join(' '));
   const rows = value.reset ? value.records : [...live.records, ...value.records];
   let sessions = value.sessions;
   if (value.delta) {

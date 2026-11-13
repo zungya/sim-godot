@@ -14,6 +14,7 @@ task_usage() {
   printf '  --native         also run the desktop-window variants of the selected suites\n'
   printf '  --display        also run the window-mode transitions (slow; toggles fullscreen)\n'
   printf 'SIM_FRONT_GODOT selects the Godot executable; SIM_FRONT_JOBS sets parallel headless runs.\n'
+  printf 'Node.js is required for pysim browser tests; SIM_FRONT_NODE overrides the PATH lookup.\n'
   printf 'pysim runs uv/pytest, including at least 120 random real Godot parity sessions.\n'
   printf 'SIM_FRONT_PYSIM_TIMEOUT sets the separate pysim limit (default 600 seconds).\n'
   printf 'Optional torch tests: uv run --project pysim --extra torch --locked pytest pysim/torch_tests\n'
@@ -58,6 +59,12 @@ fi
 
 if [[ " ${task_checks[*]} " == *" pysim "* ]] && ! command -v uv > /dev/null 2>&1; then
   printf 'uv executable not found; install uv to run pysim verification.\n' >&2
+  exit 2
+fi
+
+task_node="${SIM_FRONT_NODE:-$(command -v node || true)}"
+if [[ " ${task_checks[*]} " == *" pysim "* ]] && [[ ! -x "$task_node" ]]; then
+  printf 'Node.js executable not found. Set SIM_FRONT_NODE to its full path for browser verification.\n' >&2
   exit 2
 fi
 
@@ -139,7 +146,7 @@ if [[ " ${task_checks[*]} " == *" pysim "* ]]; then
   if command -v perl > /dev/null 2>&1; then
     task_python_limit=(perl -e 'alarm shift @ARGV; exec @ARGV' "$task_python_timeout")
   fi
-  SIM_FRONT_GODOT="$task_godot" PYSIM_REQUIRE_GODOT=1 \
+  SIM_FRONT_GODOT="$task_godot" PYSIM_REQUIRE_GODOT=1 SIM_FRONT_NODE="$task_node" PYSIM_REQUIRE_NODE=1 \
     ${task_python_limit[@]+"${task_python_limit[@]}"} uv run --project "$task_root/pysim" --locked pytest "$task_root/pysim/tests" \
     > "$task_log_dir/pysim.log" 2>&1 || task_python_status=$?
   printf '%s\n' "$task_python_status" > "$task_log_dir/pysim.status"

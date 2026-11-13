@@ -110,7 +110,7 @@ Right-click a category in the scene tree on the left to create objects, place th
 
 While the editor runs: 「运行 / 暂停 / 结束」 (Run / Pause / End) at the top right, and a 「运行」 tab on the right. Time is frozen while waiting for input and otherwise advances 4 ticks per second. Running never changes the scene, the undo history or files on disk.
 
-Speed reference (measured on this machine on 2026-11-12, the 12×8 key-and-door scene, one decision round trip through the panel with a standard-library JSON client): about 3,600 decisions per second with pysim and about 2,000 with the Godot command-line runner. Larger scenes and slower clients reduce throughput; see the [method and full results](../python_sim.md#传输性能记录2026-11-12).
+Speed reference (this idle Apple M5, the 12×8 key-and-door scene, one decision round trip through the panel with a standard-library JSON client): about 3,600 decisions per second with pysim (2026-11-12) and about 1,900 with the Godot command-line runner (2026-11-13, median of three trials). Larger scenes and slower clients reduce throughput; see the [method and full results](../python_sim.md#传输性能记录2026-11-12).
 
 ## 6. Monitoring panel
 
@@ -286,7 +286,7 @@ The exported file is the official format for outside readers: it holds every sim
 | Scripts that used to connect straight to 5577 stopped working | Simulation processes no longer listen on any port. Connect the external program to the panel's external program port (5578 by default); the message format is unchanged |
 | 「无法运行：…请先停止监控面板，再按新的仿真端口…运行」 | The simulation port was changed while the panel started by the editor is still on the old port. Run →「停止监控面板」, then run again |
 | Running in the editor is slow | The editor is fixed at 4 ticks per second, for watching. Use workflow C or E for training and batch tests |
-| Expected command-line throughput through the panel | On this machine, the small examples reach about 3,500–3,600 decisions/s with pysim and 2,000 with Godot. This benchmark includes JSON round trips and no policy network; larger scenes and client computation reduce throughput |
+| Expected command-line throughput through the panel | On this idle machine, the small examples reach about 3,500–3,600 decisions/s with pysim and 1,900–2,000 with Godot. This benchmark includes JSON round trips and no policy network; larger scenes and client computation reduce throughput |
 | pysim reports `UPDATE_REQUIRED` | The exported file's version does not match the current pysim. Export again with the current editor |
 | close was sent but no ended arrived | The external program closed or half-closed the connection too early. Keep the connection open after sending and read until EOF |
 | The panel is still there after the editor crashed | Stop the leftover `pysim.gateway` process by hand |

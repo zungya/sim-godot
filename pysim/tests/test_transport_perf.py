@@ -1,6 +1,6 @@
 """Transport optimizations preserve canonical bytes and the panel's old presentation/search."""
 import json
-from pathlib import Path
+import os
 import shutil
 import subprocess
 import pytest
@@ -63,6 +63,7 @@ def test_projection_is_compact_without_pretty_calls_and_replay_keeps_raw(tmp_pat
         row, = snapshot['records']
         assert row['view']['json'] == original(json.loads(raw), ensure_ascii=False, separators=(',', ':'))
         assert '\n' not in row['view']['json']
+        assert 'search' not in row['view']
         from base64 import b64decode
         assert b64decode(row['raw_b64']) == raw
         exported = journal.export()
@@ -73,8 +74,11 @@ def test_projection_is_compact_without_pretty_calls_and_replay_keeps_raw(tmp_pat
 
 
 def test_browser_formatter_and_search_equal_previous_python_view():
-    node = shutil.which('node')
-    if node is None: pytest.skip('Node.js is needed for the browser formatting unit test')
+    node = os.environ.get('SIM_FRONT_NODE') or shutil.which('node')
+    if node is None or not os.access(node, os.X_OK):
+        reason = 'Node.js is needed for browser verification; set SIM_FRONT_NODE to its full path'
+        if os.environ.get('PYSIM_REQUIRE_NODE') == '1': pytest.fail(reason)
+        pytest.skip(reason)
     source = ROOT / 'pysim/src/pysim/gateway/static/json_view.js'
     values = [None, 1.0, -0.0, True, '中😀\v\n', {}, [], [1, {}, [], [True, 'a\\"b']],
               {'9': 1e15, '2': 9223372036854775807, '1': {'decimal': 34835025949727.938, 'text': 'a :  b,\nΣΟΣ'}},

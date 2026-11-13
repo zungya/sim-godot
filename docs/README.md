@@ -22,6 +22,7 @@
 | [仿真外部协议](sim_protocol.md) | TCP JSON 行协议 v5、角色观测、回合控制、命令行运行器与示例客户端 |
 | [协议 JSON Schema](sim_protocol.schema.json) | JSON Schema 2020-12：当前 v5 消息与共用结构；[校验反例](sim_protocol.invalid.json) |
 | [Python 原生仿真](python_sim.md) | uv 工程、导出校验、协议接口、中间件 / 监控 / 记录回放、逐字节对拍、PyTorch 张量 / 批量环境、训练与性能 |
+| [sim-rl](../../sim-rl/README.md)（同级独立仓库） | 钥匙开门的 PPO 训练、三路径评估与编辑器演示；兼容 sim-protocol v5 / sim-scene v8 |
 | [行为树与巡逻路线](behavior_tree.md) | 格式 / 校验、四种模板、评估与复位、感知 / 记忆、寻路与巡逻规则 |
 | [后续规划](roadmap.md) | 尚未实现的产品方向，具体执行由新任务计划确定 |
 

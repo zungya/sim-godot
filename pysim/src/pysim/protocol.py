@@ -5,12 +5,20 @@ from . import json_text, observation
 from .kernel import Kernel
 from .scene import Scene, SceneError
 
+CLIENT_TYPES = ('start', 'actions', 'observe', 'end', 'reset', 'close')
+ERROR_BUSY = 'busy'
+ERROR_CODES = ('malformed_json', 'invalid_message', 'unknown_type', 'not_started',
+               'episode_ended', 'not_waiting', 'unknown_character', 'eliminated',
+               'missing_actions', 'invalid_action', ERROR_BUSY)
+ENDED_REASONS = ('client', 'eliminated')
+
 
 def encode(message: dict) -> str:
     return json_text.dumps(message) + '\n'
 
 
 def error(code, message, fields=None):
+    assert code in ERROR_CODES, code
     return {'type': 'error', 'code': code, 'message': message, **(fields or {})}
 
 
@@ -33,7 +41,7 @@ def client_message_error(message):
     if type(message) is not dict or 'type' not in message or type(message['type']) is not str:
         return error('invalid_message', '消息必须是包含字符串 type 的 JSON 对象。')
     kind = message['type']
-    if kind not in ('start', 'actions', 'observe', 'end', 'reset', 'close'):
+    if kind not in CLIENT_TYPES:
         return error('unknown_type', '未知消息类型：' + kind)
     if not _valid_client_fields(message):
         return error('invalid_message', '消息字段缺失、类型错误、重复或包含未知字段。')
@@ -190,6 +198,7 @@ class Session:
         return []
 
     def _end(self, reason='client'):
+        assert reason in ENDED_REASONS, reason
         self.ended = True
         self.pending.clear()
         result = {'type': 'ended', 'episode': self.episode, 'time': self.kernel.time, 'reason': reason}

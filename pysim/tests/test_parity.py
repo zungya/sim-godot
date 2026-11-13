@@ -548,7 +548,18 @@ def test_key_door_optimal_actions_match_both_simulation_processes(godot, key_doo
         peer.close()
 
 
-def test_key_door_has_no_shorter_solution():
+@pytest.mark.parametrize('other_signal', [False, True])
+def test_key_door_has_no_shorter_solution(monkeypatch, other_signal):
+    if other_signal:
+        original = Session.actions
+
+        def actions(session, choices):
+            replies = original(session, choices)
+            replies[0]['world']['events'].append({'kind': 'signal', 'source': 'other-channel'})
+            return replies
+
+        monkeypatch.setattr(Session, 'actions', actions)
+
     def state(request):
         own = request['agents'][0]['observation']['self']
         opened = request['world']['state']['terrain']['open']
@@ -568,7 +579,8 @@ def test_key_door_has_no_shorter_solution():
                 continue
             candidate = deepcopy(previous)
             following = candidate.actions({'character': action['name']})[0]
-            if any(event['kind'] == 'signal' for event in following['world']['events']):
+            if any(event['kind'] == 'signal' and event['source'] == 'signalFormatOut'
+                   for event in following['world']['events']):
                 assert depth + 1 == 21
                 return
             key = state(following)

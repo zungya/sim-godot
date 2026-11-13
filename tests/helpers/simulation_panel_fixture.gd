@@ -35,7 +35,12 @@ func accept(status := "accepted") -> Dictionary:
 	hello = await read()
 	var line := {"type": "link", "status": "accepted"} if status == "accepted" else {"type": "link", "status": "busy", "message": "面板已有仿真接入。"}
 	send_text(StrictJson.stringify(line) + "\n")
-	await pump()
+	if _link != null:
+		start = Time.get_ticks_msec()
+		while not (_link.accepted() if status == "accepted" else _link.ended()) and Time.get_ticks_msec() - start < 5000: await pump()
+		assert(_link.accepted() if status == "accepted" else _link.ended(), "Simulation did not read the panel's link result")
+	else:
+		await pump()
 	return hello
 
 func pump() -> void:

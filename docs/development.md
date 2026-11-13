@@ -95,6 +95,8 @@ CanvasWorkspace 与 NodeScriptPanel 静态常驻，2D / Script 仅互斥显示�
 ./tools/verify.sh --native --display
 ```
 
+完整验证需要 Godot、uv 和 Node.js；缺少任一项直接失败。Node.js 用于网页 JSON 格式化与搜索测试，可用 `SIM_FRONT_NODE=/absolute/path/to/node` 覆盖 PATH 查找；单独 pytest 缺少 Node.js 时仍可跳过并显示原因。
+
 先导入资源，再并行运行 headless 套件。局部开发指定套件；阶段或任务结束运行全套。UI / 输入修改加 --native，窗口控制 / 显示设置修改再加 --display，需要桌面环境。原生测试会激活 Godot 窗口并移动鼠标，macOS 用系统 AppKit 激活当前测试进程。
 
 VerifySuite 的断言失败或脚本 / 运行错误立即结束该套件；无进展与 runner 超时是额外的停止保险。runner 完成其他独立套件后返回非零，导入失败立即停止。即使 Godot 退出码为零，日志出现 SCRIPT ERROR / ERROR 也失败。
@@ -164,7 +166,7 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 外部接口见 [sim_protocol.md](sim_protocol.md)。SimulationObservation 只投影，不持有游标；SimulationProtocol 持有每个角色 / 世界的请求游标，批量动作先完整校验再提交。事件的 kind、reason、actor / source / target 都使用稳定代码和 id；signal 的通道名称和字段值仅进入世界事件。输入 JSON 在 StrictJson 边界校验，不能从中文日志反解析程序字段。SimulationLink 主动连接面板的仿真端口并非阻塞地轮询、缓存分片 / 部分写入；先发 hello，第一行只当作 link 接入结果解析，接受之后才处理 v5 消息。编辑器与命令行都不监听任何端口。
 
-CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。只有没有收到数据且队列排空时休眠 1 ms，等待接入 / 动作不空转。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
+CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非阻塞发送，剩余部分写入仍排队由后续轮询重试；收到 actions 的同轮就发出下一个 request。没有收到数据时，等待 20 µs 加连续空闲时长的 1/14，最长 2 ms；收到输入或成功写出数据（包括部分写入）后重新计时。输出未排空时始终只等 20 µs，等待接入 / 动作时逐渐退避。命令行每个引擎帧最多执行 128 轮空闲轮询，读到输入就返回；等待动作时不重复调用无事可做的 advance / send。此改动不改变消息、协议状态机或编辑器的每秒 4 tick 节奏。自动测试验证同轮送达与空闲状态，不用吞吐耗时断言；吞吐和空闲 CPU 采样在交接汇报记录。
 
 局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。测试夹具 SimulationPanelFixture 扮演面板：监听空闲端口，接受仿真进程接入、读取 hello、回 link 行，再以客户端身份收发。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件经内部链路验证完整回合、所有错误、原子批次、独立 elapsed / 游标、消息逐字节确定性，以及无人监听、busy、接受前收到 v5 行和接受后断开四种链路结果；运行器套件启动真实子进程，覆盖参数 / 项目错误、无法连接与 busy 时 stdout 为空的非零退出、接受后才打印就绪行、只连出不监听（lsof）、非外部角色等待、close 与链路关闭后以 0 退出和项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
 
@@ -190,11 +192,13 @@ CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非�
 
 新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
 
-使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 明确失败；单独 pytest 无 Godot 时才允许跳过对拍。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 35 份定点场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 或 Node.js 明确失败；单独 pytest 无 Godot 时才允许跳过对拍，无 Node.js 时才允许跳过网页格式化 / 搜索测试。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 35 份规则 / 调度定点场景、独立钥匙开门场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
 
 可选测试用 `uv run --project pysim --extra torch --locked pytest pysim/torch_tests`，本机覆盖 CPU / MPS；训练与基准命令、完整张量布局见 [Python 仿真](python_sim.md#pytorch-适配与批量环境)。根 pytest.ini 与 pysim 的配置让默认 pytest 只收集核心 tests，verify.sh 也显式选择核心目录，未安装 torch 的日常验证不受影响。
 
-StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 使用 Grisu2 匹配浮点格式；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。
+协议客户端类型、错误码与 ended 原因由 pysim.protocol 登记，fps 自动动作用 FpsRule.ACTION；Godot 的 SimulationProtocol 登记错误码与 ended 原因，构造器在调试构建中断言登记值。对拍生成器导出 protocol-registry.json，测试直接比较 Schema 与两端登记；文档 JSON 示例提取由测试辅助模块 protocol_contract 共用，不扫描协议源码。
+
+StrictJson.stringify 保留 Godot 的字典 / 浮点格式，并修复非标准控制字符写出；NodeCodec、SceneExport、ProjectStorage 清单和 SimulationProtocol 共用它。Python 编码走标准库 json 快速路径，非整数浮点仍用 Grisu2 匹配 Godot 拼写；更改编码必须扩展两侧对照。公开接口、NUL 既有解码行为、模块与版本对应见 [Python 仿真](python_sim.md)。
 
 ## 面板中间件开发与验证
 

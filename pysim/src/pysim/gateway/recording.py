@@ -114,7 +114,6 @@ class Projection:
                 view['summary'] = '已吸收的重复 start · ' + view['summary']
             if row['partial']:
                 view.update(level='warning', summary='断开时未完成的行 · ' + view['summary'])
-        view['search'] = ' '.join([view['summary'], view['json'], view['origin'], view['status'], key])
         return view
 
     def _message(self, context, row, message, view):
@@ -261,9 +260,7 @@ class StreamUpdates:
             if len(patch) > 1: patches.append(patch)
             self._sessions[context['id']] = context
         self._initial = False
-        # Search text is a concatenation of these exact strings, not another parse.
-        records = [{**row, 'view': {key: value for key, value in row['view'].items() if key != 'search'}} for row in snapshot['records']]
-        return {**snapshot, 'records': records, 'sessions': patches, 'delta': True, 'replace_sessions': replace}
+        return {**snapshot, 'sessions': patches, 'delta': True, 'replace_sessions': replace}
 
 
 class Journal:

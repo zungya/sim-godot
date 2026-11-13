@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 import json
 import os
+import re
 from pathlib import Path
 from time import perf_counter
 from jsonschema import Draft202012Validator
@@ -25,6 +26,36 @@ def schema_at(path):
 
 def schema():
     return schema_at(schema_path())
+
+
+def documented_values():
+    """Read every marked JSON/JSONC value and complete inline v5 message once."""
+    for path in [ROOT / 'docs/sim_protocol.md', *[
+        ROOT / f'docs/instruction/formatinput-interface.{lang}.md' for lang in ('zh', 'en')
+    ]]:
+        text = path.read_text()
+        for block in re.finditer(r'```(jsonc?)\n(.*?)```', text, re.S):
+            marker = re.search(
+                r'<!-- protocol-schema: ([A-Za-z]+) -->\s*(?:<!-- protocol-example -->\s*)?$',
+                text[:block.start()],
+            )
+            assert marker is not None, (path, text.count('\n', 0, block.start()) + 1)
+            definition = None if marker[1] == 'message' else marker[1]
+            body = block[2]
+            if block[1] == 'jsonc':
+                body = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*',
+                              lambda match: '' if match[0].startswith('//') else match[0], body)
+            while body.strip():
+                value, end = json.JSONDecoder().raw_decode(body.lstrip())
+                yield definition, value
+                body = body.lstrip()[end:]
+        for literal in re.findall(r'(?<!`)`([^`\n]+)`(?!`)', text):
+            if not literal.startswith('{'):
+                continue
+            value = json.loads(literal)
+            if (isinstance(value, dict) and value.get('type')
+                    in schema()['$defs']['clientType']['enum'] + schema()['$defs']['serverType']['enum']):
+                yield None, value
 
 
 @lru_cache

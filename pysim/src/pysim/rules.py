@@ -30,6 +30,8 @@ class CaptureRule(NoneRule):
 
 
 class FpsRule(NoneRule):
+    ACTION = 'attack'
+
     def __init__(self, settings):
         self.settings = settings.copy()
         self.health, self.by = {}, {}
@@ -47,7 +49,7 @@ class FpsRule(NoneRule):
             candidate = abs(other['position'][0] - p['position'][0]) + abs(other['position'][1] - p['position'][1])
             if candidate < distance:
                 target, distance = node['id'], candidate
-        return [{'name': 'attack', 'cost': self.settings['attack_quota'], 'enabled': bool(target), 'reason_code': '' if target else 'no_target', 'target': {'id': target} if target else {}}]
+        return [{'name': self.ACTION, 'cost': self.settings['attack_quota'], 'enabled': bool(target), 'reason_code': '' if target else 'no_target', 'target': {'id': target} if target else {}}]
 
     def complete_action(self, kernel, actor, action, target):
         if not kernel.exists(target['id']):

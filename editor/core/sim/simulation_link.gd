@@ -9,6 +9,8 @@ var port := 0
 var state := State.CONNECTING
 ## Why the link is not, or no longer, usable; empty after an orderly close.
 var reason := ""
+## Reads and successful writes, including partial flushes, reset the CLI's idle wait.
+var last_activity_usec := Time.get_ticks_usec()
 var _stream := StreamPeerTCP.new()
 var _incoming := PackedByteArray()
 var _outgoing := PackedByteArray()
@@ -83,6 +85,7 @@ func poll() -> bool:
 			_fail(State.CLOSED, "面板连接已断开。")
 			return true
 		received = true
+		last_activity_usec = Time.get_ticks_usec()
 		_incoming.append_array(read[1])
 		var newline := _incoming.find(10)
 		while newline >= 0 and not ended() and not protocol.closed:
@@ -114,7 +117,9 @@ func _queue(messages: Array[Dictionary]) -> void:
 func _flush() -> void:
 	if _outgoing.is_empty() or _stream.get_status() != StreamPeerTCP.STATUS_CONNECTED: return
 	var sent := _stream.put_partial_data(_outgoing)
-	if sent[0] == OK: _outgoing = _outgoing.slice(sent[1])
+	if sent[0] == OK:
+		if sent[1] > 0: last_activity_usec = Time.get_ticks_usec()
+		_outgoing = _outgoing.slice(sent[1])
 
 func _fail(next: State, message: String) -> void:
 	state = next

@@ -3,6 +3,8 @@ class_name SimulationProtocol extends RefCounted
 
 const NAME := "sim-protocol"
 const VERSION := 5
+const ERROR_CODES := ["malformed_json", "invalid_message", "unknown_type", "not_started", "episode_ended", "not_waiting", "unknown_character", "eliminated", "missing_actions", "invalid_action", "busy"]
+const ENDED_REASONS := ["client", "eliminated", "editor"]
 var kernel: Simulation
 var controlled: PackedStringArray = []
 var pending: PackedStringArray = []
@@ -33,6 +35,7 @@ static func encode(message: Dictionary) -> String:
 	return StrictJson.stringify(message) + "\n"
 
 static func error(code: String, message: String, fields: Dictionary = {}) -> Dictionary:
+	assert(code in ERROR_CODES, "Unregistered protocol error: " + code)
 	var result := {"type": "error", "code": code, "message": message}
 	result.merge(fields)
 	return result
@@ -141,6 +144,7 @@ func _actions(actions: Dictionary) -> Array[Dictionary]:
 	return []
 
 func _end(reason: String) -> Dictionary:
+	assert(reason in ENDED_REASONS, "Unregistered ended reason: " + reason)
 	ended = true
 	pending.clear()
 	var result := {"type": "ended", "episode": episode, "time": kernel.time, "reason": reason}
