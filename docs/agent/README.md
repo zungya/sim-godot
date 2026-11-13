@@ -29,8 +29,9 @@
 | gateway-launcher：设置窗口与一键启动监控面板 | [验收单](2026-11-04/003-gateway-launcher-review.md)（[执行汇报](2026-11-04/002-gateway-launcher-execution.md)、[计划](2026-11-04/001-gateway-launcher-plan.md)） | 验收通过，任务完成 |
 | gateway-hub：面板中间件成为唯一对外枢纽 | [阶段 2 验收单](2026-11-10/001-gateway-hub-phase-2-review.md)（[阶段 2 执行汇报](2026-11-09/003-gateway-hub-phase-2-execution.md)、[阶段 2 计划](2026-11-09/002-gateway-hub-phase-2-plan.md)、[阶段 1 验收单](2026-11-09/001-gateway-hub-phase-1-review.md)、[计划](2026-11-08/001-gateway-hub-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
 | instruction-docs：中英文使用说明与 formatInput 接口规范 | [执行记录](2026-11-11/001-instruction-docs-execution.md) | 用户直接交办，Claude Code 已完成；待用户审阅 |
-| rl-keydoor：钥匙开门示例场景与独立的外部强化学习程序 | [阶段 2 验收单](2026-11-11/006-rl-keydoor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-11/005-rl-keydoor-phase-2-execution.md)、[阶段 1 验收单](2026-11-11/004-rl-keydoor-phase-1-review.md)、[计划](2026-11-11/002-rl-keydoor-plan.md)） | 阶段 1–2 全部验收通过，任务完成 |
-| transport-perf：传输吞吐优化与协议的机器可读规范 | [阶段 3 验收单](2026-11-13/005-transport-perf-phase-3-review.md)（[阶段 3 返工汇报](2026-11-13/004-transport-perf-phase-3-rework.md)、[阶段 3 返工计划](2026-11-13/003-transport-perf-phase-3-rework-plan.md)、[阶段 3 执行汇报](2026-11-13/002-transport-perf-phase-3-execution.md)、[阶段 2 验收单](2026-11-13/001-transport-perf-phase-2-review.md)、[阶段 1 验收单](2026-11-12/003-transport-perf-phase-1-review.md)、[计划](2026-11-12/001-transport-perf-plan.md)） | 阶段 1–3 全部验收通过，任务完成 |
+| rl-keydoor：钥匙开门示例场景与独立的外部强化学习程序 | [阶段 2 验收单](2026-11-11/006-rl-keydoor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-11/005-rl-keydoor-phase-2-execution.md)、[阶段 1 验收单](2026-11-11/004-rl-keydoor-phase-1-review.md)、[计划](2026-11-11/002-rl-keydoor-plan.md)） | 阶段 1–2 全部验收通过，任务完成；N3–N4 已由 transport-perf 解决，其余遗留项转入 transport-rl-polish |
+| transport-perf：传输吞吐优化与协议的机器可读规范 | [阶段 3 验收单](2026-11-13/005-transport-perf-phase-3-review.md)（[阶段 3 返工汇报](2026-11-13/004-transport-perf-phase-3-rework.md)、[阶段 3 返工计划](2026-11-13/003-transport-perf-phase-3-rework-plan.md)、[阶段 3 执行汇报](2026-11-13/002-transport-perf-phase-3-execution.md)、[阶段 2 验收单](2026-11-13/001-transport-perf-phase-2-review.md)、[阶段 1 验收单](2026-11-12/003-transport-perf-phase-1-review.md)、[计划](2026-11-12/001-transport-perf-plan.md)） | 阶段 1–3 全部验收通过，任务完成；遗留项 N1–N10 转入 transport-rl-polish |
+| transport-rl-polish：transport-perf 与 rl-keydoor 遗留项整理及文档同步 | [计划](2026-11-13/006-transport-rl-polish-plan.md) | 已确认，待 Codex 执行 |
 
 ## 历史任务：refactor
 
@@ -76,4 +77,4 @@
 | [2026-11-10](2026-11-10/) | gateway-hub 阶段 2 验收 |
 | [2026-11-11](2026-11-11/) | instruction-docs 执行；rl-keydoor 计划、阶段 1–2 执行与验收 |
 | [2026-11-12](2026-11-12/) | transport-perf 计划、阶段 1 执行与验收、阶段 2 执行、返工计划与返工 |
-| [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收 |
+| [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划 |
