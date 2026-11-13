@@ -28,7 +28,7 @@ Python 原生仿真阶段 1–3 已提供 uv 工程、严格导出加载、完�
 
 signal-gateway 阶段 1–2 已实现对外通道固定字段与本地面板的原始记录、离线浏览。gateway-hub 阶段 1–2 把面板改为唯一枢纽：编辑器宿主、Godot 命令行运行器与 `pysim connect` 都主动接入面板的仿真端口，外部程序只连面板（默认 5578）；面板有人工输入 / 外部程序两种模式、开始 / 结束 / 重置 / 关闭、人工表单、重复 start 吸收、网页启动 pysim 与记录 v2。编辑器的「运行」在面板未运行时自动启动它并接入。内部链路与经面板两类对拍都逐字节一致，见 [面板中间件](python_sim.md#面板中间件)。记录中的手动转发、外部消息预检标注及面板修改 / 保存外部程序端口均已完成。语言等其他偏好可按登记加入设置分类。
 
-钥匙开门示例与外部训练程序 [sim-rl](../../sim-rl/README.md) 已完成：示例经 Godot 事务生成，PPO 支持进程内 BatchEnv 和经面板训练、评估与编辑器演示。rl-monitor 阶段 1 将 sim-rl 分为 uv 工作区的基础工具与 [key_door 场景包](../../sim-rl/scenarios/key_door/README.md)，以 entry points 登记、显式场景命令使用，检查点版本 2 绑定场景 id；训练算法与结果保持不变。训练状态规范和监控面板仍待阶段 2，当前没有实现。transport-perf 已完成运行器等待、Python 编码、面板按需格式化与外部客户端解析优化，协议提供 [JSON Schema 2020-12](sim_protocol.schema.json)、编码规则和兼容策略。使用步骤与接口说明已有[中文](instruction/usage.zh.md)和[英文](instruction/usage.en.md)；性能数据见 [Python 仿真](python_sim.md#传输性能记录2026-11-12)。后续若需提高训练吞吐，应独立研究训练循环。
+钥匙开门示例与外部训练程序 [sim-rl](../../sim-rl/README.md) 已完成：示例经 Godot 事务生成，PPO 支持进程内 BatchEnv 和经面板训练、评估与编辑器演示。rl-monitor 阶段 1 将 sim-rl 分为 uv 工作区的基础工具与 [key_door 场景包](../../sim-rl/scenarios/key_door/README.md)，以 entry points 登记、显式场景命令使用，检查点版本 2 绑定场景 id；训练算法与结果保持不变。阶段 2 提供 [rl-status / rl-control v1](../../sim-rl/packages/rl-monitor/src/rl_monitor/FORMAT.md) 与标准库本机训练监控：PPO 两种后端写状态、支持暂停，独立示例不依赖仿真；evaluate / play 不接入。transport-perf 已完成运行器等待、Python 编码、面板按需格式化与外部客户端解析优化，协议提供 [JSON Schema 2020-12](sim_protocol.schema.json)、编码规则和兼容策略。使用步骤与接口说明已有[中文](instruction/usage.zh.md)和[英文](instruction/usage.en.md)；性能数据见 [Python 仿真](python_sim.md#传输性能记录2026-11-12)。后续若需提高训练吞吐，应独立研究训练循环。
 
 ## 文件工作流
 
