@@ -115,7 +115,7 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 命令行运行器同样接入面板：从项目目录选地图，主动连接面板的仿真端口（默认 5577），不监听任何端口；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发、内部链路和观测字段见[仿真外部协议 v5](docs/sim_protocol.md)。
 
-Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。独立的同级仓库 [sim-rl](../sim-rl/README.md) 提供钥匙开门的 PPO 训练、三路径评估与编辑器演示。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
+Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。同级独立仓库 [sim-rl](../sim-rl/README.md) 使用 uv 工作区划分基础工具与场景包；[key_door 场景](../sim-rl/scenarios/key_door/README.md) 提供 PPO 训练、三路径评估与编辑器演示，命令显式带场景名（如 `sim-rl train key_door`），检查点为版本 2。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
 
 ```sh
 uv run --project pysim python -m pysim.gateway --mode external
