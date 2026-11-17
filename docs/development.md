@@ -111,6 +111,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 | 套件 | 主要性质 |
 | --- | --- |
+| redblue_scenarios | 三族三档各 500 / 100 种子、事务、静态可达性、开局安全、帧 / 巡逻、空间布局去重、清单 / 摘要、规范示例和编辑器项目 |
 | strict_json / scene_model / node_codec | 严格解析、登记与规则、冻结、事务、节点文本往返 / 拒绝 |
 | project_storage | IO、路径、资产、复用、指纹、失败保留、损坏原文 |
 | editor_state | 会话、保存点、undo / redo、合并、草稿 / 冲突、引用与选择回退 |
@@ -192,7 +193,7 @@ CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非�
 
 新功能若影响导出 / schema、调度、动作、占位、视野、检测、事件、定时规则、行为树、规则、观测或协议，同一任务必须修改 pysim 与测试并扩展对拍；纯编辑器改动在计划中注明不涉及。当前已支持行为树、全部 17 种节点和 none / capture / fps 规则；可选 rl 模块提供权限内张量与批量环境；影响策略输入时同时更新通道 / 特征 / 掩码与 torch_tests。
 
-使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 或 Node.js 明确失败；单独 pytest 无 Godot 时才允许跳过对拍，无 Node.js 时才允许跳过网页格式化 / 搜索测试。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 35 份规则 / 调度定点场景、独立钥匙开门场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
+使用 `uv sync --project pysim --locked`；`uv run --project pysim --locked pytest` 运行 Python 测试，`./tools/verify.sh pysim` 要求真实 Godot 对拍，默认全量也包含它。缺少 uv 或 Node.js 明确失败；单独 pytest 无 Godot 时才允许跳过对拍，无 Node.js 时才允许跳过网页格式化 / 搜索测试。PYSIM_PARITY_CASES 默认 120 且不能更小，另有 35 份规则 / 调度定点场景、9 份[红蓝生成图](redblue_scenarios.md)（内部链路与两种进程经面板均对拍）、独立钥匙开门场景与 115 条行为树轨迹；SIM_FRONT_PYSIM_TIMEOUT 默认 600 秒，可适应扩大后的耗时。随机场景改变实体数量、位置、地形与帧，三种规则轮换，保证每份都有行为树角色；完整测试检查覆盖统计，防止场景退化为只换参数。生成器通过事务校验并写真实项目，差异与复现项目留在 .godot/pysim-parity/failures/。
 
 可选测试用 `uv run --project pysim --extra torch --locked pytest pysim/torch_tests`，本机覆盖 CPU / MPS；训练与基准命令、完整张量布局见 [Python 仿真](python_sim.md#pytorch-适配与批量环境)。根 pytest.ini 与 pysim 的配置让默认 pytest 只收集核心 tests，verify.sh 也显式选择核心目录，未安装 torch 的日常验证不受影响。
 

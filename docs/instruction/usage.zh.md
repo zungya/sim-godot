@@ -258,6 +258,16 @@ python3 tools/sim_client_example.py --editor --port 5578 --steps 60
 
 这个客户端用随机动作展示外部控制。通关程序应在 `world.events` 识别「到达目标」通道的 signal 后发送 end，等待 ended。该场景的最短解为 21 次决策，60 tick 回合上限由外部程序自行设置。
 
+### G. 生成红蓝攻防地图
+
+生成器提供入侵（intrusion）、追逃（pursuit）、据点（assault）三个族，各有 easy / medium / hard。九张规范导出在 `pysim/examples/redblue/`。例如生成两张入侵易档地图，并同时写出可在编辑器打开的项目：
+
+```sh
+godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
+```
+
+输出包含 manifest.json、maps 导出和可选 projects。用新的空目录；train / test 的默认种子区间不重叠。同一种子可重建相同导出，红方由外部程序控制，蓝方由行为树控制；外部程序按信号 / 事件结束回合。参数、胜负条件与静态可达性保证见[技术说明](../redblue_scenarios.md)。地图集训练和难度校准属于后续阶段。
+
 ## 8. 导出与命令行工具
 
 | 目的 | 做法 |

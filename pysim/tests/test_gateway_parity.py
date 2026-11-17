@@ -146,7 +146,7 @@ def choices_for(case, request, rng, step):
 @pytest.mark.parametrize('kind', ['godot', 'python'])
 @pytest.mark.parametrize('index', range(RANDOM_CASES + FIXED_CASES))
 def test_both_simulation_processes_through_the_panel(godot, generated, hosts, gateway_results, kind, index):
-    cases = panel_cases(generated[1], RANDOM_CASES)
+    cases = [case for case in panel_cases(generated[1], RANDOM_CASES) if case['phase'] != 4]
     case, through = cases[index], None
     host = hosts('external')
     simulation = Attached(godot, case, kind, host.gateway.sim_port)

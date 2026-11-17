@@ -1,0 +1,856 @@
+{
+	"format": "sim-scene",
+	"version": 8,
+	"uid": "85bd85f2-40fc-40df-8a75-2df0e80a439c",
+	"name": "intrusion_medium_0000000",
+	"grid": {
+		"columns": 16,
+		"rows": 16,
+		"cell_m": 1.0
+	},
+	"rule": {
+		"type": "capture",
+		"catcher": "blue"
+	},
+	"nodes": [
+		{
+			"id": "terrain",
+			"type": "terrain",
+			"parent": "staticEntity",
+			"properties": {
+				"name": "地面",
+				"kind": "ground_preset",
+				"cells": [
+					[0, 0],
+					[1, 0],
+					[2, 0],
+					[3, 0],
+					[4, 0],
+					[5, 0],
+					[6, 0],
+					[7, 0],
+					[8, 0],
+					[9, 0],
+					[10, 0],
+					[11, 0],
+					[12, 0],
+					[13, 0],
+					[14, 0],
+					[15, 0],
+					[0, 1],
+					[1, 1],
+					[2, 1],
+					[3, 1],
+					[4, 1],
+					[5, 1],
+					[6, 1],
+					[7, 1],
+					[8, 1],
+					[9, 1],
+					[10, 1],
+					[11, 1],
+					[12, 1],
+					[13, 1],
+					[14, 1],
+					[15, 1],
+					[0, 2],
+					[1, 2],
+					[2, 2],
+					[3, 2],
+					[4, 2],
+					[5, 2],
+					[6, 2],
+					[7, 2],
+					[8, 2],
+					[9, 2],
+					[10, 2],
+					[11, 2],
+					[12, 2],
+					[13, 2],
+					[14, 2],
+					[15, 2],
+					[0, 3],
+					[1, 3],
+					[2, 3],
+					[3, 3],
+					[4, 3],
+					[5, 3],
+					[6, 3],
+					[7, 3],
+					[8, 3],
+					[9, 3],
+					[10, 3],
+					[11, 3],
+					[12, 3],
+					[13, 3],
+					[14, 3],
+					[15, 3],
+					[0, 4],
+					[1, 4],
+					[2, 4],
+					[3, 4],
+					[4, 4],
+					[5, 4],
+					[6, 4],
+					[7, 4],
+					[8, 4],
+					[9, 4],
+					[10, 4],
+					[11, 4],
+					[12, 4],
+					[13, 4],
+					[14, 4],
+					[15, 4],
+					[0, 5],
+					[1, 5],
+					[2, 5],
+					[3, 5],
+					[4, 5],
+					[5, 5],
+					[6, 5],
+					[7, 5],
+					[8, 5],
+					[9, 5],
+					[10, 5],
+					[11, 5],
+					[12, 5],
+					[13, 5],
+					[14, 5],
+					[15, 5],
+					[0, 6],
+					[1, 6],
+					[2, 6],
+					[3, 6],
+					[4, 6],
+					[5, 6],
+					[6, 6],
+					[7, 6],
+					[8, 6],
+					[9, 6],
+					[10, 6],
+					[11, 6],
+					[12, 6],
+					[13, 6],
+					[14, 6],
+					[15, 6],
+					[0, 7],
+					[1, 7],
+					[2, 7],
+					[3, 7],
+					[4, 7],
+					[5, 7],
+					[6, 7],
+					[7, 7],
+					[8, 7],
+					[9, 7],
+					[10, 7],
+					[11, 7],
+					[12, 7],
+					[13, 7],
+					[14, 7],
+					[15, 7],
+					[0, 8],
+					[1, 8],
+					[2, 8],
+					[3, 8],
+					[4, 8],
+					[5, 8],
+					[6, 8],
+					[7, 8],
+					[8, 8],
+					[9, 8],
+					[10, 8],
+					[11, 8],
+					[12, 8],
+					[13, 8],
+					[14, 8],
+					[15, 8],
+					[0, 9],
+					[1, 9],
+					[2, 9],
+					[3, 9],
+					[4, 9],
+					[5, 9],
+					[6, 9],
+					[7, 9],
+					[8, 9],
+					[9, 9],
+					[10, 9],
+					[11, 9],
+					[12, 9],
+					[13, 9],
+					[14, 9],
+					[15, 9],
+					[0, 10],
+					[1, 10],
+					[2, 10],
+					[3, 10],
+					[4, 10],
+					[5, 10],
+					[6, 10],
+					[7, 10],
+					[8, 10],
+					[9, 10],
+					[10, 10],
+					[11, 10],
+					[12, 10],
+					[13, 10],
+					[14, 10],
+					[15, 10],
+					[0, 11],
+					[1, 11],
+					[2, 11],
+					[3, 11],
+					[4, 11],
+					[5, 11],
+					[6, 11],
+					[7, 11],
+					[8, 11],
+					[9, 11],
+					[10, 11],
+					[11, 11],
+					[12, 11],
+					[13, 11],
+					[14, 11],
+					[15, 11],
+					[0, 12],
+					[1, 12],
+					[2, 12],
+					[3, 12],
+					[4, 12],
+					[5, 12],
+					[6, 12],
+					[7, 12],
+					[8, 12],
+					[9, 12],
+					[10, 12],
+					[11, 12],
+					[12, 12],
+					[13, 12],
+					[14, 12],
+					[15, 12],
+					[0, 13],
+					[1, 13],
+					[2, 13],
+					[3, 13],
+					[4, 13],
+					[5, 13],
+					[6, 13],
+					[7, 13],
+					[8, 13],
+					[9, 13],
+					[10, 13],
+					[11, 13],
+					[12, 13],
+					[13, 13],
+					[14, 13],
+					[15, 13],
+					[0, 14],
+					[1, 14],
+					[2, 14],
+					[3, 14],
+					[4, 14],
+					[5, 14],
+					[6, 14],
+					[7, 14],
+					[8, 14],
+					[9, 14],
+					[10, 14],
+					[11, 14],
+					[12, 14],
+					[13, 14],
+					[14, 14],
+					[15, 14],
+					[0, 15],
+					[1, 15],
+					[2, 15],
+					[3, 15],
+					[4, 15],
+					[5, 15],
+					[6, 15],
+					[7, 15],
+					[8, 15],
+					[9, 15],
+					[10, 15],
+					[11, 15],
+					[12, 15],
+					[13, 15],
+					[14, 15],
+					[15, 15]
+				],
+				"collision_layer": 1,
+				"collision_mask": 0,
+				"independent_occupy": false,
+				"can_be_destroyed": false,
+				"destroy_quota_cost": 5
+			}
+		},
+		{
+			"id": "terrain_2",
+			"type": "terrain",
+			"parent": "staticEntity",
+			"properties": {
+				"name": "障碍",
+				"kind": "wall_preset",
+				"cells": [
+					[0, 0],
+					[1, 0],
+					[2, 0],
+					[3, 0],
+					[4, 0],
+					[5, 0],
+					[6, 0],
+					[7, 0],
+					[8, 0],
+					[9, 0],
+					[10, 0],
+					[11, 0],
+					[12, 0],
+					[13, 0],
+					[14, 0],
+					[15, 0],
+					[0, 1],
+					[1, 1],
+					[15, 1],
+					[0, 2],
+					[3, 2],
+					[15, 2],
+					[0, 3],
+					[1, 3],
+					[2, 3],
+					[6, 3],
+					[10, 3],
+					[15, 3],
+					[0, 4],
+					[2, 4],
+					[4, 4],
+					[10, 4],
+					[14, 4],
+					[15, 4],
+					[0, 5],
+					[2, 5],
+					[9, 5],
+					[15, 5],
+					[0, 6],
+					[3, 6],
+					[7, 6],
+					[15, 6],
+					[0, 7],
+					[6, 7],
+					[15, 7],
+					[0, 8],
+					[3, 8],
+					[15, 8],
+					[0, 9],
+					[8, 9],
+					[12, 9],
+					[15, 9],
+					[0, 10],
+					[13, 10],
+					[15, 10],
+					[0, 11],
+					[8, 11],
+					[10, 11],
+					[15, 11],
+					[0, 12],
+					[10, 12],
+					[15, 12],
+					[0, 13],
+					[4, 13],
+					[12, 13],
+					[15, 13],
+					[0, 14],
+					[4, 14],
+					[15, 14],
+					[0, 15],
+					[1, 15],
+					[2, 15],
+					[3, 15],
+					[4, 15],
+					[5, 15],
+					[6, 15],
+					[7, 15],
+					[8, 15],
+					[9, 15],
+					[10, 15],
+					[11, 15],
+					[12, 15],
+					[13, 15],
+					[14, 15],
+					[15, 15]
+				],
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": true,
+				"can_be_destroyed": false,
+				"destroy_quota_cost": 5
+			}
+		},
+		{
+			"id": "character",
+			"type": "character",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "红方",
+				"position": [1, 14],
+				"faction": "red",
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": true,
+				"facing": "up",
+				"vision_range": 5,
+				"vision_angle": 360,
+				"awareness_range": 1,
+				"observation_level": "map",
+				"action_priority": 1,
+				"actions": [
+					{
+						"name": "up",
+						"quota": 1
+					},
+					{
+						"name": "down",
+						"quota": 1
+					},
+					{
+						"name": "left",
+						"quota": 1
+					},
+					{
+						"name": "right",
+						"quota": 1
+					},
+					{
+						"name": "wait",
+						"quota": 1
+					},
+					{
+						"name": "pick",
+						"quota": 1
+					}
+				],
+				"quota": 1,
+				"controller": "formatInput",
+				"behavior": "",
+				"route": [],
+				"route_mode": "loop"
+			}
+		},
+		{
+			"id": "behaviorTree",
+			"type": "behaviorTree",
+			"parent": "behavior",
+			"properties": {
+				"name": "蓝方行为",
+				"root": {
+					"type": "selector",
+					"children": [
+						{
+							"type": "sequence",
+							"children": [
+								{
+									"type": "see_enemy",
+									"max_distance": 0
+								},
+								{
+									"type": "chase"
+								}
+							]
+						},
+						{
+							"type": "sequence",
+							"children": [
+								{
+									"type": "has_memory",
+									"key": "last_enemy"
+								},
+								{
+									"type": "move_to",
+									"target": "last_enemy"
+								},
+								{
+									"type": "forget",
+									"key": "last_enemy"
+								}
+							]
+						},
+						{
+							"type": "patrol"
+						}
+					]
+				}
+			}
+		},
+		{
+			"id": "character_2",
+			"type": "character",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "蓝方守卫 1",
+				"position": [12, 12],
+				"faction": "blue",
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": true,
+				"facing": "up",
+				"vision_range": 4,
+				"vision_angle": 90,
+				"awareness_range": 1,
+				"observation_level": "map",
+				"action_priority": 2,
+				"actions": [
+					{
+						"name": "up",
+						"quota": 1
+					},
+					{
+						"name": "down",
+						"quota": 1
+					},
+					{
+						"name": "left",
+						"quota": 1
+					},
+					{
+						"name": "right",
+						"quota": 1
+					},
+					{
+						"name": "wait",
+						"quota": 1
+					}
+				],
+				"quota": 1,
+				"controller": "behaviorTree",
+				"behavior": "behaviorTree",
+				"route": [
+					{
+						"cell": [12, 12],
+						"wait": 1
+					},
+					{
+						"cell": [13, 6],
+						"wait": 0
+					}
+				],
+				"route_mode": "pingpong"
+			}
+		},
+		{
+			"id": "character_3",
+			"type": "character",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "蓝方守卫 2",
+				"position": [9, 2],
+				"faction": "blue",
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"independent_occupy": true,
+				"facing": "up",
+				"vision_range": 4,
+				"vision_angle": 90,
+				"awareness_range": 1,
+				"observation_level": "map",
+				"action_priority": 3,
+				"actions": [
+					{
+						"name": "up",
+						"quota": 1
+					},
+					{
+						"name": "down",
+						"quota": 1
+					},
+					{
+						"name": "left",
+						"quota": 1
+					},
+					{
+						"name": "right",
+						"quota": 1
+					},
+					{
+						"name": "wait",
+						"quota": 1
+					}
+				],
+				"quota": 1,
+				"controller": "behaviorTree",
+				"behavior": "behaviorTree",
+				"route": [
+					{
+						"cell": [9, 2],
+						"wait": 2
+					},
+					{
+						"cell": [1, 13],
+						"wait": 0
+					}
+				],
+				"route_mode": "pingpong"
+			}
+		},
+		{
+			"id": "object",
+			"type": "object",
+			"parent": "staticEntity",
+			"properties": {
+				"name": "目标物",
+				"position": [14, 14],
+				"collision_layer": 2,
+				"collision_mask": 0,
+				"can_be_destroyed": false,
+				"destroy_quota_cost": 5,
+				"can_be_picked": true,
+				"custom_properties": []
+			}
+		},
+		{
+			"id": "signalFormatOut",
+			"type": "signalFormatOut",
+			"parent": "signal",
+			"properties": {
+				"name": "目标物已拾取",
+				"fields": []
+			}
+		},
+		{
+			"id": "rule_1",
+			"type": "rule",
+			"parent": "rule",
+			"properties": {
+				"name": "目标物已拾取规则",
+				"max_runs": 1,
+				"when": [
+					{
+						"type": "picked_up",
+						"object": "object"
+					}
+				],
+				"conditions": [
+					{
+						"type": "actor_faction",
+						"faction": "red"
+					}
+				],
+				"actions": [
+					{
+						"type": "signal",
+						"target": "signalFormatOut",
+						"payload": {
+							"fields": []
+						}
+					}
+				]
+			}
+		},
+		{
+			"id": "area",
+			"type": "area",
+			"parent": "semantic",
+			"properties": {
+				"name": "红方撤离区",
+				"cells": [
+					[14, 1]
+				],
+				"collision_mask": 0
+			}
+		},
+		{
+			"id": "signalFormatOut_2",
+			"type": "signalFormatOut",
+			"parent": "signal",
+			"properties": {
+				"name": "红方撤离",
+				"fields": []
+			}
+		},
+		{
+			"id": "rule_2",
+			"type": "rule",
+			"parent": "rule",
+			"properties": {
+				"name": "红方撤离规则",
+				"max_runs": 1,
+				"when": [
+					{
+						"type": "area_enter",
+						"area": "area"
+					}
+				],
+				"conditions": [
+					{
+						"type": "actor_faction",
+						"faction": "red"
+					},
+					{
+						"type": "actor_carries",
+						"object": "object"
+					}
+				],
+				"actions": [
+					{
+						"type": "signal",
+						"target": "signalFormatOut_2",
+						"payload": {
+							"fields": []
+						}
+					}
+				]
+			}
+		},
+		{
+			"id": "camera",
+			"type": "camera",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "蓝方摄像头 1",
+				"position": [7, 2],
+				"faction": "blue",
+				"collision_layer": 4,
+				"collision_mask": 0,
+				"independent_occupy": false,
+				"can_be_destroyed": false,
+				"destroy_quota_cost": 5,
+				"detection_action": [
+					{
+						"ticks": 2,
+						"cells": [
+							[6, 2]
+						]
+					},
+					{
+						"ticks": 3,
+						"cells": [
+							[7, 4]
+						]
+					}
+				]
+			}
+		},
+		{
+			"id": "camera_2",
+			"type": "camera",
+			"parent": "dynamicEntity",
+			"properties": {
+				"name": "蓝方摄像头 2",
+				"position": [4, 2],
+				"faction": "blue",
+				"collision_layer": 4,
+				"collision_mask": 0,
+				"independent_occupy": false,
+				"can_be_destroyed": false,
+				"destroy_quota_cost": 5,
+				"detection_action": [
+					{
+						"ticks": 2,
+						"cells": [
+							[1, 2]
+						]
+					},
+					{
+						"ticks": 3,
+						"cells": [
+							[7, 2]
+						]
+					}
+				]
+			}
+		},
+		{
+			"id": "detection",
+			"type": "detection",
+			"parent": "semantic",
+			"properties": {
+				"name": "蓝方检测区 1",
+				"cells": [
+					[13, 11]
+				],
+				"faction": "blue",
+				"collision_mask": 0
+			}
+		},
+		{
+			"id": "signalFormatOut_3",
+			"type": "signalFormatOut",
+			"parent": "signal",
+			"properties": {
+				"name": "警报",
+				"fields": []
+			}
+		},
+		{
+			"id": "rule_3",
+			"type": "rule",
+			"parent": "rule",
+			"properties": {
+				"name": "警报规则",
+				"max_runs": 0,
+				"when": [
+					{
+						"type": "enemy_enter",
+						"detector": "camera"
+					},
+					{
+						"type": "enemy_enter",
+						"detector": "camera_2"
+					},
+					{
+						"type": "enemy_enter",
+						"detector": "detection"
+					}
+				],
+				"conditions": [
+					{
+						"type": "actor_faction",
+						"faction": "red"
+					}
+				],
+				"actions": [
+					{
+						"type": "signal",
+						"target": "signalFormatOut_3",
+						"payload": {
+							"fields": []
+						}
+					}
+				]
+			}
+		},
+		{
+			"id": "signalFormatOut_4",
+			"type": "signalFormatOut",
+			"parent": "signal",
+			"properties": {
+				"name": "回合时限",
+				"fields": []
+			}
+		},
+		{
+			"id": "rule_4",
+			"type": "rule",
+			"parent": "rule",
+			"properties": {
+				"name": "回合时限规则",
+				"max_runs": 1,
+				"when": [
+					{
+						"type": "every",
+						"ticks": 100
+					}
+				],
+				"conditions": [],
+				"actions": [
+					{
+						"type": "signal",
+						"target": "signalFormatOut_4",
+						"payload": {
+							"fields": []
+						}
+					}
+				]
+			}
+		}
+	]
+}

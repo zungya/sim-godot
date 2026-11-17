@@ -260,6 +260,16 @@ python3 tools/sim_client_example.py --editor --port 5578 --steps 60
 
 This client demonstrates external control with random actions. A program solving the task should identify the 「到达目标」 channel's signal in `world.events`, send end and wait for ended. The shortest solution takes 21 decisions. The external program sets its own 60-tick episode limit.
 
+### G. Generate red/blue scenarios
+
+The generator provides intrusion, pursuit and assault families, each with easy / medium / hard tiers. Nine canonical exports live in `pysim/examples/redblue/`. To generate two easy intrusion maps and editor-ready projects:
+
+```sh
+godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
+```
+
+The output contains manifest.json, maps and optional projects. Choose a new or empty directory. Train / test use disjoint seed ranges; the same seed reproduces identical export bytes. An external program controls red, behavior trees control blue, and the external program ends the episode based on signals and events. See the [technical guide](../redblue_scenarios.md) for parameters, objectives and static reachability guarantees. Dataset training and difficulty calibration belong to the next phase.
+
 ## 8. Export and command-line tools
 
 | Goal | How |
