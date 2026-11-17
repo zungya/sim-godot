@@ -266,7 +266,7 @@ python3 tools/sim_client_example.py --editor --port 5578 --steps 60
 godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
 ```
 
-输出包含 manifest.json、maps 导出和可选 projects。用新的空目录；train / test 的默认种子区间不重叠。当前生成器为 v2：出生点和目标按种子放置，据点守卫在目标附近，多格检测可以迫使绕路；检查保证存在时限内可完成的静态避检测路线。同一种子可重建相同导出，红方由外部程序控制，蓝方由行为树控制；外部程序按信号 / 事件结束回合。参数、胜负条件与静态可达性保证见[技术说明](../redblue_scenarios.md)。地图集训练和正式学习评估属于后续阶段。
+输出包含 manifest.json、maps 导出和可选 projects。用新的空目录；train / test 的默认种子区间不重叠。当前生成器为 v2：出生点和目标按种子放置，据点守卫在目标附近，多格检测可以迫使绕路；检查保证存在时限内可完成的静态避检测路线。同一种子可重建相同导出，红方由外部程序控制，蓝方由行为树控制；外部程序按信号 / 事件结束回合。参数、胜负条件与静态可达性保证见[技术说明](../redblue_scenarios.md)。同级 sim-rl 的[红蓝场景包](../../../sim-rl/scenarios/redblue/README.md)提供九个红方任务、地图集训练、随机 / 直冲基线及逐图 JSON / CSV 评估；运行命令带场景名，例如 `sim-rl generate intrusion_easy`。蓝方任务暂不登记训练。
 
 ## 8. 导出与命令行工具
 

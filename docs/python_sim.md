@@ -407,6 +407,10 @@ uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.js
 
 完整 GPU 内核需要以现有逐字节对拍和错误注入作为验收门槛；本阶段交付的是 CPU 仿真上的张量适配与批量调用。
 
+## 外部红蓝地图集训练
+
+同级 [sim-rl 红蓝场景包](../../sim-rl/scenarios/redblue/README.md)复用公开 BatchEnv 与既有角色观测，在 v2 生成图集上按回合抽图，并逐张测试图评估。三族三档共九个红方任务；蓝方任务与指标已有测试，暂不登记训练。通用工具包括掩码 CNN、静态 BFS 势能、随机 / 直冲基线和含 95% CI 的 JSON / CSV 汇总。检查点 v3 绑定图集身份与两份清单摘要；key_door 保留自身任务与网络。此项不修改 pysim、观测、事件、导出格式或协议；实验结果与局限见[阶段 2 汇报](agent/2026-11-18/006-redblue-scenarios-phase-2-execution.md)。
+
 ## 模块对应与同步
 
 | pysim 模块 | Godot 对应 |

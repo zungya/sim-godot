@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [地图交互规则](interaction_rules.md) · [行为树](behavior_tree.md) · [使用说明](instruction/usage.zh.md)
 
-本工具用现有地形、检测、capture / fps、行为树、拾取和信号搭建物理红蓝对抗场景，不增加仿真语义。生成器位于 `tools/redblue/`，规范示例位于 `pysim/examples/redblue/`。本阶段提供生成、校验、项目与双内核对拍；地图集训练、奖励和正式基线评估属于后续阶段；阶段 1 返工另用审查脚本对测试集做直冲 / 随机摸底。
+本工具用现有地形、检测、capture / fps、行为树、拾取和信号搭建物理红蓝对抗场景，不增加仿真语义。生成器位于 `tools/redblue/`，规范示例位于 `pysim/examples/redblue/`。sim-front 提供生成、校验、项目与双内核对拍；同级 sim-rl 的[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)负责地图集训练、奖励和正式基线评估。阶段 1 返工的审查脚本仅做摸底，与正式任务判定、动作采样顺序不完全相同。
 
 ## 场景族与双方任务
 
@@ -83,7 +83,7 @@
     └── 0000001/
 ```
 
-正式地图集按研究计划放在同级 sim-rl 的 `data/redblue/v2/<族>/<档>/<train或test>/`，不入库。本阶段不修改 sim-rl；生成器测试与开发产物使用 `.godot/redblue-scenarios/`。原有 runs / .godot 产物不移动。
+正式地图集按研究计划放在同级 sim-rl 的 `data/redblue/v2/<族>/<档>/<train或test>/`，不入库。sim-rl 调用同一生成器生成，按清单逐文件校验摘要并隔离划分；生成器测试与开发产物使用 `.godot/redblue-scenarios/`。原有 runs / .godot 产物不移动。
 
 ## 清单与确定性
 
@@ -114,7 +114,7 @@
 
 为防止检测再次退化为无关装饰，默认连续种子集按 seed%10 分层：easy 的余数 0–1、medium 的 0–3、hard 的 0–5 要求安全路径严格更长。相应候选把第一台 camera 的两条扫描段布置在第一个必经目标朝出生点的方向；其他 camera / detection 仍按种子分布。不能满足避检测可达与绕路要求的候选用子种子重试。默认 500 / 100 张集合因此预留 20% / 40% / 60% 必须绕路的地图，其余种子也可能自然产生绕路，清单报告实际比例。该分层只依赖种子，不依赖生成顺序或测试结果。
 
-绕路指标使用全部检测帧的静态并集；内核运行时仍按当前帧检测，相位可能允许额外通行策略。这是静态可达保证，行为树守卫仍会移动、发现和抓捕，不能声称任意策略必胜。正式奖励、PPO 可学习性留给阶段 2；本次测试集直冲 / 随机摸底和难度核对见[返工汇报](agent/2026-11-18/004-redblue-scenarios-phase-1-rework.md)。
+绕路指标使用全部检测帧的静态并集；内核运行时仍按当前帧检测，相位可能允许额外通行策略。这是静态可达保证，行为树守卫仍会移动、发现和抓捕，不能声称任意策略必胜。正式奖励、PPO 固定预算实验与 JSON / CSV 评估见[场景包说明](../../sim-rl/scenarios/redblue/README.md)和[阶段 2 汇报](agent/2026-11-18/006-redblue-scenarios-phase-2-execution.md)；阶段 1 的测试集直冲 / 随机摸底和难度核对见[返工汇报](agent/2026-11-18/004-redblue-scenarios-phase-1-rework.md)。
 
 九份规范示例使用 EXAMPLE_SEEDS 中的训练种子：intrusion_medium 为 2，其余为 0。中档入侵选例用于演示拾取后撤离，参数与其他种子相同；没有为该图调整规则或难度配置。示例和固定对拍直接调用同一生成器及种子表。
 
@@ -130,3 +130,9 @@ SIM_FRONT_NODE=/absolute/path/to/node ./tools/verify.sh
 生成器套件检查九组各 500 个训练种子 / 100 个测试种子、跨划分空间去重、重复生成、九张规范示例、事务、开局安全、据点守卫距离、任务点与路程多样性、全部检测格避让、完成预算、绕路比例、巡逻、帧 / 区格数、摘要、清单、项目回读及真实编辑器打开。Python 默认测试还检查 CLI 非法输入，以及九张生成图的真实 Godot / pysim 内部链路和两种进程经真实面板的字节对拍。
 
 固定图没有为测试改动角色或规则。相同脚本回合在原图 reset 后探测目标、检测区域及对抗，覆盖 capture、attack、camera / detection 的 enemy_enter 警报、pick 和撤离信号。每张图进入协议覆盖的实际用例清单；完整 verify 缺任何一条链路用例会失败。专用事件覆盖汇总在 `.godot/redblue-scenarios/parity-summary.json`；原有随机 / 定点场景的汇总继续独立保留。
+
+## 外部地图集训练与正式评估
+
+sim-rl 的 `sim-rl generate <族>_<档>` 调用本生成器，在 `data/redblue/v2/` 下生成默认 500/100 图。`baseline ... --policy random|greedy` 生成两种基线；`train ... --backend batch --seed <k>` 每回合按独立种子流抽训练图；`evaluate ...` 遍历全部测试图，输出逐图明细及均值与 95% CI 的 JSON / CSV。具体命令、奖励、采样与统计约定见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
+
+外部任务在同刻成功与警报 / 出局同时发生时按失败判定，追逃存活至时限成功，据点可通过消灭全部守卫获胜；这些属于任务定义，生成场景和两内核事件均保持原样。检查点 v3 绑定场景 id、生成器版本、族、档、网格与两份清单 SHA-256，旧版检查点明确拒绝。面板演示仍为图集内单图，Godot 项目仍由本生成器的 --projects 生成。
