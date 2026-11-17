@@ -4,6 +4,19 @@
 
 需求记录、执行计划、汇报、返工和验收文件统一在日期目录。新记录按写入当日的用户时区归档；旧重构记录按首次纳入 Git 的日期归档，来源见[清理汇报中的归档表](2026-10-14/013-project-cleanup-execution.md#重构归档来源)。流程规则与模板以共享 skill 为准。
 
+## 当前主线：红蓝攻防仿真论文
+
+目标：以本项目为基础，写一篇面向物理红蓝攻防的强化学习仿真环境的应用型论文，投稿三、四区期刊。主线与各步的计划见[红蓝攻防场景集计划](2026-11-18/001-redblue-scenarios-plan.md#主线)。
+
+| 步骤 | 内容 | 任务 | 状态 |
+| --- | --- | --- | --- |
+| 1 | 攻防场景集与程序化生成 | [redblue-scenarios](2026-11-18/001-redblue-scenarios-plan.md) | 计划已确认，待 Codex 执行阶段 1 |
+| 2 | 标准接口包装（Gymnasium、PettingZoo） | — | 待规划 |
+| 3 | 多智能体与自博弈训练 | — | 待规划 |
+| 4 | 批量实验与出图 | — | 待规划 |
+| 5 | 开源整理与英文文档 | — | 待规划 |
+| 6 | 写作 | — | 待规划 |
+
 ## 当前任务
 
 | 任务 | 最新交接 | 状态 |
@@ -34,6 +47,7 @@
 | transport-rl-polish：transport-perf 与 rl-keydoor 遗留项整理及文档同步 | [验收单](2026-11-13/008-transport-rl-polish-review.md)（[执行汇报](2026-11-13/007-transport-rl-polish-execution.md)、[计划](2026-11-13/006-transport-rl-polish-plan.md)） | 验收通过，任务完成；sim-rl 为 main 分支（67bd461、Claude 文案修正 45a2f4a） |
 | rl-monitor：sim-rl 分包整理与训练监控面板 | [阶段 2 验收单](2026-11-13/014-rl-monitor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-13/013-rl-monitor-phase-2-execution.md)、[阶段 1 验收单](2026-11-13/011-rl-monitor-phase-1-review.md)、[阶段 1 执行汇报](2026-11-13/010-rl-monitor-phase-1-execution.md)、[计划](2026-11-13/009-rl-monitor-plan.md)） | 阶段 1–2 全部验收通过，任务完成（sim-rl 323d326） |
 | grid-rl-papers：网格强化学习的架构与网络创新论文整理 | [整理记录](2026-11-13/012-grid-rl-papers-execution.md) | 用户直接交办，Claude Code 已完成；待用户审阅 |
+| redblue-scenarios：红蓝攻防场景集与程序化生成（主线第 1 步） | [计划](2026-11-18/001-redblue-scenarios-plan.md) | 已确认，待 Codex 执行阶段 1 |
 
 ## 历史任务：refactor
 
@@ -80,3 +94,4 @@
 | [2026-11-11](2026-11-11/) | instruction-docs 执行；rl-keydoor 计划、阶段 1–2 执行与验收 |
 | [2026-11-12](2026-11-12/) | transport-perf 计划、阶段 1 执行与验收、阶段 2 执行、返工计划与返工 |
 | [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划、执行与验收；rl-monitor 计划、阶段 1–2 执行与验收；grid-rl-papers 论文整理 |
+| [2026-11-18](2026-11-18/) | redblue-scenarios 计划；红蓝攻防论文主线 |
