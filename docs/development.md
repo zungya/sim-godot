@@ -111,7 +111,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 | 套件 | 主要性质 |
 | --- | --- |
-| redblue_scenarios | 三族三档各 500 / 100 种子、事务、静态可达性、开局安全、帧 / 巡逻、空间布局去重、清单 / 摘要、规范示例和编辑器项目 |
+| redblue_scenarios | 三族三档各 500 / 100 种子、事务、静态可达性、开局安全、帧 / 巡逻、空间布局去重、v2 据点守卫 / 任务点多样性 / 检测绕路与完成预算、清单 / 摘要、规范示例和编辑器项目 |
 | strict_json / scene_model / node_codec | 严格解析、登记与规则、冻结、事务、节点文本往返 / 拒绝 |
 | project_storage | IO、路径、资产、复用、指纹、失败保留、损坏原文 |
 | editor_state | 会话、保存点、undo / redo、合并、草稿 / 冲突、引用与选择回退 |

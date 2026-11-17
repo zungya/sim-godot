@@ -1,7 +1,7 @@
 {
 	"format": "sim-scene",
 	"version": 8,
-	"uid": "ace983a1-0801-4a78-84d0-e91aa1274d75",
+	"uid": "728b9b2a-2049-4005-8ad8-10b4a5225e08",
 	"name": "intrusion_hard_0000000",
 	"grid": {
 		"columns": 20,
@@ -458,102 +458,95 @@
 					[18, 0],
 					[19, 0],
 					[0, 1],
-					[6, 1],
-					[10, 1],
-					[11, 1],
-					[16, 1],
-					[17, 1],
 					[19, 1],
 					[0, 2],
-					[4, 2],
-					[5, 2],
 					[13, 2],
 					[19, 2],
 					[0, 3],
-					[5, 3],
-					[14, 3],
+					[2, 3],
+					[12, 3],
 					[19, 3],
 					[0, 4],
+					[1, 4],
+					[5, 4],
+					[6, 4],
+					[11, 4],
 					[19, 4],
 					[0, 5],
-					[2, 5],
 					[7, 5],
-					[10, 5],
-					[18, 5],
+					[13, 5],
 					[19, 5],
 					[0, 6],
-					[2, 6],
 					[3, 6],
-					[8, 6],
-					[10, 6],
-					[15, 6],
-					[16, 6],
+					[12, 6],
 					[18, 6],
 					[19, 6],
 					[0, 7],
-					[4, 7],
-					[14, 7],
 					[19, 7],
 					[0, 8],
 					[2, 8],
-					[5, 8],
-					[6, 8],
-					[11, 8],
-					[13, 8],
+					[3, 8],
 					[17, 8],
 					[19, 8],
 					[0, 9],
 					[1, 9],
 					[2, 9],
 					[3, 9],
+					[5, 9],
+					[7, 9],
 					[9, 9],
+					[11, 9],
 					[16, 9],
 					[19, 9],
 					[0, 10],
-					[6, 10],
+					[3, 10],
+					[7, 10],
 					[19, 10],
 					[0, 11],
 					[2, 11],
-					[3, 11],
-					[9, 11],
+					[4, 11],
+					[7, 11],
+					[15, 11],
+					[16, 11],
+					[18, 11],
 					[19, 11],
 					[0, 12],
-					[4, 12],
-					[14, 12],
-					[18, 12],
+					[5, 12],
+					[13, 12],
 					[19, 12],
 					[0, 13],
-					[9, 13],
-					[15, 13],
+					[4, 13],
+					[12, 13],
+					[16, 13],
 					[19, 13],
 					[0, 14],
 					[4, 14],
-					[6, 14],
+					[12, 14],
+					[14, 14],
 					[15, 14],
 					[18, 14],
 					[19, 14],
 					[0, 15],
-					[8, 15],
-					[10, 15],
+					[13, 15],
 					[14, 15],
-					[16, 15],
 					[19, 15],
 					[0, 16],
-					[2, 16],
+					[1, 16],
 					[6, 16],
-					[9, 16],
+					[7, 16],
 					[13, 16],
 					[19, 16],
 					[0, 17],
-					[5, 17],
-					[8, 17],
+					[1, 17],
+					[3, 17],
+					[11, 17],
+					[12, 17],
+					[16, 17],
 					[19, 17],
 					[0, 18],
-					[2, 18],
-					[4, 18],
-					[5, 18],
-					[6, 18],
-					[15, 18],
+					[1, 18],
+					[8, 18],
+					[11, 18],
 					[19, 18],
 					[0, 19],
 					[1, 19],
@@ -589,7 +582,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "红方",
-				"position": [1, 18],
+				"position": [3, 14],
 				"faction": "red",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -684,7 +677,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 1",
-				"position": [8, 5],
+				"position": [15, 17],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -722,11 +715,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [8, 5],
-						"wait": 0
+						"cell": [15, 17],
+						"wait": 1
 					},
 					{
-						"cell": [11, 2],
+						"cell": [3, 1],
 						"wait": 0
 					}
 				],
@@ -739,7 +732,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 2",
-				"position": [6, 7],
+				"position": [12, 8],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -777,11 +770,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [6, 7],
-						"wait": 1
+						"cell": [12, 8],
+						"wait": 2
 					},
 					{
-						"cell": [1, 12],
+						"cell": [6, 1],
 						"wait": 0
 					}
 				],
@@ -794,7 +787,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 3",
-				"position": [14, 16],
+				"position": [5, 7],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -832,11 +825,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [14, 16],
-						"wait": 1
+						"cell": [5, 7],
+						"wait": 0
 					},
 					{
-						"cell": [13, 4],
+						"cell": [14, 2],
 						"wait": 0
 					}
 				],
@@ -849,7 +842,7 @@
 			"parent": "staticEntity",
 			"properties": {
 				"name": "目标物",
-				"position": [18, 18],
+				"position": [12, 4],
 				"collision_layer": 2,
 				"collision_mask": 0,
 				"can_be_destroyed": false,
@@ -904,7 +897,7 @@
 			"properties": {
 				"name": "红方撤离区",
 				"cells": [
-					[18, 1]
+					[17, 16]
 				],
 				"collision_mask": 0
 			}
@@ -958,7 +951,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 1",
-				"position": [5, 16],
+				"position": [12, 4],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -969,13 +962,15 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[5, 14]
+							[11, 5],
+							[12, 5]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[8, 16]
+							[11, 3],
+							[11, 5]
 						]
 					}
 				]
@@ -987,7 +982,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 2",
-				"position": [8, 3],
+				"position": [9, 14],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -998,13 +993,17 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[7, 1]
+							[8, 15],
+							[9, 15],
+							[10, 15]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[8, 1]
+							[8, 13],
+							[8, 14],
+							[8, 15]
 						]
 					}
 				]
@@ -1016,7 +1015,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 3",
-				"position": [3, 4],
+				"position": [15, 18],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -1027,13 +1026,15 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[3, 2]
+							[14, 17],
+							[15, 17]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[3, 3]
+							[14, 17],
+							[14, 18]
 						]
 					}
 				]
@@ -1046,7 +1047,9 @@
 			"properties": {
 				"name": "蓝方检测区 1",
 				"cells": [
-					[2, 10]
+					[15, 5],
+					[15, 6],
+					[15, 7]
 				],
 				"faction": "blue",
 				"collision_mask": 0
@@ -1059,7 +1062,9 @@
 			"properties": {
 				"name": "蓝方检测区 2",
 				"cells": [
-					[7, 18]
+					[14, 9],
+					[14, 10],
+					[14, 11]
 				],
 				"faction": "blue",
 				"collision_mask": 0

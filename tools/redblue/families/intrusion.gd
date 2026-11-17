@@ -1,6 +1,6 @@
 class_name RedblueIntrusion extends RefCounted
 
-static func build(tx: SceneTransaction, layout: Dictionary, spec: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+static func build(tx: SceneTransaction, layout: Dictionary, spec: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
 	tx.set_value("map", "interaction_rule", "capture")
 	tx.set_value("map", "capture_catcher", "blue")
 	var roles := {"blue": RedblueBuild.guards(tx, layout, spec, BehaviorTemplates.patrol_guard()), "detectors": [], "cameras": []}
@@ -15,22 +15,14 @@ static func build(tx: SceneTransaction, layout: Dictionary, spec: Dictionary, rn
 	var sources: Array = []
 	for index in spec.cameras:
 		var camera := RedblueBuild.node(tx, &"camera", "蓝方摄像头 %d" % (index + 1))
-		var origin := RedblueLayout.choose(rng, layout.camera_spots)
-		tx.set_value(camera, "position", origin)
+		tx.set_value(camera, "position", layout.cameras[index].origin)
 		tx.set_value(camera, "independent_occupy", false)
-		var scanned: Array[Vector2i] = []
-		for cell: Vector2i in layout.off_path:
-			if absi(cell.x - origin.x) + absi(cell.y - origin.y) <= 3: scanned.append(cell)
-		var first := RedblueLayout.choose(rng, scanned)
-		scanned.erase(first)
-		var second := RedblueLayout.choose(rng, scanned)
-		tx.set_value(camera, "detection_action", [{"ticks": 2, "cells": {first: true}}, {"ticks": 3, "cells": {second: true}}])
+		tx.set_value(camera, "detection_action", layout.cameras[index].frames)
 		roles.cameras.append(camera)
 		sources.append({"type": "enemy_enter", "detector": camera})
 	for index in spec.detectors:
 		var detector := RedblueBuild.node(tx, &"detection", "蓝方检测区 %d" % (index + 1))
-		var point := RedblueLayout.choose(rng, layout.off_path)
-		tx.set_value(detector, "cells", {point: true})
+		tx.set_value(detector, "cells", layout.detections[index])
 		roles.detectors.append(detector)
 		sources.append({"type": "enemy_enter", "detector": detector})
 	roles["alarm"] = RedblueBuild.signal_rule(tx, "警报", sources, [{"type": "actor_faction", "faction": "red"}], 0)

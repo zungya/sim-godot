@@ -1,10 +1,11 @@
 ## Public deterministic generation API shared by the CLI, examples and parity cases.
 class_name RedblueGenerator extends RefCounted
 
-const VERSION := 1
+const VERSION := 2
 const FAMILIES := {"intrusion": preload("res://tools/redblue/families/intrusion.gd"), "pursuit": preload("res://tools/redblue/families/pursuit.gd"), "assault": preload("res://tools/redblue/families/assault.gd")}
+const EXAMPLE_SEEDS := {"intrusion": {"easy": 0, "medium": 2, "hard": 0}, "pursuit": {"easy": 0, "medium": 0, "hard": 0}, "assault": {"easy": 0, "medium": 0, "hard": 0}}
 const SPLITS := {"train": [0, 999999], "test": [1000000, 1999999]}
-const MAX_ATTEMPTS := 64
+const MAX_ATTEMPTS := 256
 static var _empty_sources := _sources()
 
 static func validate(family: String, tier: String, split: String, seed: int) -> String:
@@ -23,7 +24,7 @@ static func create(family: String, tier: String, split: String, seed: int) -> Di
 		var digest := identity.sha256_text()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (identity + "/%d" % attempt).sha256_text().substr(0, 15).hex_to_int()
-		var layout := RedblueLayout.create(family, tier, rng)
+		var layout := RedblueLayout.create(family, tier, rng, family == "intrusion" and seed % 10 < spec.detour_buckets)
 		if layout.is_empty(): continue
 		var side: int = spec.side
 		var uid := "%s-%s-4%s-8%s-%s" % [digest.substr(0, 8), digest.substr(8, 4), digest.substr(13, 3), digest.substr(17, 3), digest.substr(20, 12)]
@@ -62,7 +63,15 @@ static func create(family: String, tier: String, split: String, seed: int) -> Di
 		if not issues.is_empty(): return {"ok": false, "error": str(issues.map(func(issue: Diagnostic) -> String: return issue.code + ": " + issue.message))}
 		tx.commit().apply(doc)
 		var exported := SceneExport.encode(doc)
-		var stats := {"shortest_path": layout.witness.size() - 1,
+		var stats := {"shortest_path": layout.shortest.size() - 1, "safe_path": layout.witness.size() - 1,
+			"completion_ticks": layout.witness.size() - 1 + int(layout.has_item),
+			"detour_steps": layout.witness.size() - layout.shortest.size(),
+			"start": [layout.start.x, layout.start.y], "goal": [layout.goal.x, layout.goal.y],
+			"item": [layout.item.x, layout.item.y] if layout.has_item else null,
+			"camera_frame_cells": layout.cameras.reduce(func(counts: Array, camera: Dictionary) -> Array:
+				for frame: Dictionary in camera.frames: counts.append(frame.cells.size())
+				return counts, []),
+			"detection_cells": layout.detections.map(func(cells: Dictionary) -> int: return cells.size()),
 			"obstacle_density": float(layout.walls.size() - (side * 4 - 4)) / ((side - 2) * (side - 2)),
 			"guards": roles.blue.size(), "cameras": spec.cameras if family == "intrusion" else 0,
 			"detectors": spec.detectors if family == "intrusion" else 0}
@@ -121,7 +130,11 @@ static func generate(family: String, tier: String, split: String, first: int, co
 	if io_error != OK: return {"ok": false, "error": "无法创建输出目录：" + error_string(io_error)}
 	var entries: Array = []
 	var layouts := {}
-	var distributions := {"shortest_path": {}, "obstacle_density": {}, "guards": {}, "cameras": {}, "detectors": {}, "retry": {}}
+	var distributions := {"shortest_path": {}, "safe_path": {}, "completion_ticks": {}, "detour_steps": {},
+		"obstacle_density": {}, "guards": {}, "cameras": {}, "detectors": {}, "retry": {},
+		"start": {}, "goal": {}, "item": {}, "camera_frame_cells": {}, "detection_cells": {}}
+	var combinations := {}
+	var detours := 0
 	for seed in range(first, first + count):
 		var result := create(family, tier, split, seed)
 		if not result.ok: return result
@@ -139,14 +152,20 @@ static func generate(family: String, tier: String, split: String, first: int, co
 			if not error.is_empty(): return {"ok": false, "error": error}
 			entry["project"] = project
 		entries.append(entry)
+		combinations[StrictJson.stringify([result.statistics.start, result.statistics.goal, result.statistics.item])] = true
+		if result.statistics.detour_steps > 0: detours += 1
 		for key in distributions:
-			var value: String = str(result.retry) if key == "retry" else ("%.2f" % result.statistics[key] if key == "obstacle_density" else str(result.statistics[key]))
-			distributions[key][value] = distributions[key].get(value, 0) + 1
+			var values: Array = [result.retry] if key == "retry" else [result.statistics[key]]
+			if key in ["camera_frame_cells", "detection_cells"]: values = result.statistics[key]
+			for value in values:
+				var bucket := "%.2f" % value if key == "obstacle_density" else StrictJson.stringify(value)
+				distributions[key][bucket] = distributions[key].get(bucket, 0) + 1
 	var spec: Dictionary = RedblueLayout.TIERS[tier]
 	var manifest := {"format": "redblue-mapset", "version": 1, "generator_version": VERSION, "family": family, "tier": tier,
 		"split": split, "seed_start": first, "count": count, "grid": {"columns": spec.side, "rows": spec.side},
-		"limit_ticks": spec.limit_ticks, "path_range": [spec.path_min, spec.path_max], "maps": entries,
-		"summary": {"unique_layouts": layouts.size(), "unique_ratio": float(layouts.size()) / count, "distributions": distributions}}
+		"limit_ticks": spec.limit_ticks, "min_separation": spec.min_separation, "path_range": [spec.path_min, spec.path_max], "maps": entries,
+		"summary": {"unique_layouts": layouts.size(), "unique_ratio": float(layouts.size()) / count, "position_combinations": combinations.size(),
+			"detour_ratio": float(detours) / count, "distributions": distributions}}
 	var file := FileAccess.open(output.path_join("manifest.json"), FileAccess.WRITE)
 	if file == null: return {"ok": false, "error": "无法写 manifest.json：" + error_string(FileAccess.get_open_error())}
 	file.store_string(NodeCodec.write(manifest))

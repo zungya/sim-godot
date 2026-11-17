@@ -67,6 +67,9 @@ def exercise(peer, case):
                 target = goal
             if action == 'wait' and target is not None:
                 avoid = [tuple(actor['position']) for actor in world if actor['id'] in roles['blue'] and actor['exists']] if purpose != 'combat' else []
+                if purpose == 'goal':
+                    avoid += [tuple(cell) for node in scene['nodes'] if node['type'] == 'detection' for cell in node['properties']['cells']]
+                    avoid += [tuple(cell) for node in scene['nodes'] if node['type'] == 'camera' for frame in node['properties']['detection_action'] for cell in frame['cells']]
                 path = route(scene, own['position'], target, avoid)
                 if path and path[0] in enabled:
                     action = path[0]

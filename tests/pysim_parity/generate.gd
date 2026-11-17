@@ -38,7 +38,7 @@ func _init() -> void:
 		cases.append(case)
 	for family: String in RedblueGenerator.FAMILIES:
 		for tier: String in RedblueLayout.TIERS:
-			var generated := RedblueGenerator.create(family, tier, "train", 0)
+			var generated := RedblueGenerator.create(family, tier, "train", RedblueGenerator.EXAMPLE_SEEDS[family][tier])
 			assert(generated.ok, str(generated))
 			var scenario := "redblue_%s_%s" % [family, tier]
 			var project := folder.path_join(scenario)

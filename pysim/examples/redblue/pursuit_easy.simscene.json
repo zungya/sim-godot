@@ -1,7 +1,7 @@
 {
 	"format": "sim-scene",
 	"version": 8,
-	"uid": "5633c754-6986-43d0-86f3-73a890e7a414",
+	"uid": "fa71629d-08bb-4700-8542-df010bee734c",
 	"name": "pursuit_easy_0000000",
 	"grid": {
 		"columns": 12,
@@ -194,29 +194,29 @@
 					[10, 0],
 					[11, 0],
 					[0, 1],
-					[2, 1],
-					[7, 1],
+					[1, 1],
 					[11, 1],
 					[0, 2],
-					[1, 2],
+					[2, 2],
+					[10, 2],
 					[11, 2],
 					[0, 3],
-					[1, 3],
+					[3, 3],
 					[11, 3],
 					[0, 4],
+					[2, 4],
+					[10, 4],
 					[11, 4],
 					[0, 5],
-					[7, 5],
+					[3, 5],
+					[4, 5],
 					[11, 5],
 					[0, 6],
-					[1, 6],
 					[11, 6],
 					[0, 7],
-					[6, 7],
+					[10, 7],
 					[11, 7],
 					[0, 8],
-					[7, 8],
-					[8, 8],
 					[11, 8],
 					[0, 9],
 					[11, 9],
@@ -248,7 +248,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "红方",
-				"position": [1, 10],
+				"position": [2, 9],
 				"faction": "red",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -299,7 +299,7 @@
 			"properties": {
 				"name": "红方逃脱区",
 				"cells": [
-					[10, 1]
+					[8, 4]
 				],
 				"collision_mask": 0
 			}
@@ -394,7 +394,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 1",
-				"position": [6, 6],
+				"position": [5, 4],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -432,11 +432,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [6, 6],
-						"wait": 0
+						"cell": [5, 4],
+						"wait": 2
 					},
 					{
-						"cell": [9, 7],
+						"cell": [9, 6],
 						"wait": 0
 					}
 				],

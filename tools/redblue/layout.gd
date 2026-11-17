@@ -1,11 +1,14 @@
-## Seeded static geometry and a checked route through the task's required targets.
+## Seeded spatial tasks, nearby defenders and statically feasible detector avoidance.
 class_name RedblueLayout extends RefCounted
 
 const TIERS := {
-	"easy": {"side": 12, "guards": 1, "cameras": 1, "detectors": 0, "density": 0.10, "vision": 3, "limit_ticks": 60, "observation": "map", "path_min": 18, "path_max": 36},
-	"medium": {"side": 16, "guards": 2, "cameras": 2, "detectors": 1, "density": 0.16, "vision": 4, "limit_ticks": 100, "observation": "map", "path_min": 26, "path_max": 64},
-	"hard": {"side": 20, "guards": 3, "cameras": 3, "detectors": 2, "density": 0.20, "vision": 5, "limit_ticks": 160, "observation": "local", "path_min": 34, "path_max": 80}}
+	"easy": {"side": 12, "guards": 1, "cameras": 1, "detectors": 0, "density": 0.10, "vision": 3, "limit_ticks": 60, "observation": "map", "path_min": 10, "path_max": 28, "min_separation": 4, "detour_buckets": 2},
+	"medium": {"side": 16, "guards": 2, "cameras": 2, "detectors": 1, "density": 0.16, "vision": 4, "limit_ticks": 100, "observation": "map", "path_min": 14, "path_max": 44, "min_separation": 5, "detour_buckets": 4},
+	"hard": {"side": 20, "guards": 3, "cameras": 3, "detectors": 2, "density": 0.20, "vision": 5, "limit_ticks": 160, "observation": "local", "path_min": 18, "path_max": 60, "min_separation": 6, "detour_buckets": 6}}
 const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+
+static func manhattan(a: Vector2i, b: Vector2i) -> int:
+	return absi(a.x - b.x) + absi(a.y - b.y)
 
 static func path(side: int, blocked: Dictionary, start: Vector2i, goal: Vector2i) -> Array[Vector2i]:
 	if start in blocked or goal in blocked: return []
@@ -33,13 +36,41 @@ static func _previous(side: int, blocked: Dictionary, start: Vector2i, goal := V
 static func choose(rng: RandomNumberGenerator, cells: Array[Vector2i]) -> Vector2i:
 	return cells[rng.randi_range(0, cells.size() - 1)]
 
-static func create(family: String, tier: String, rng: RandomNumberGenerator) -> Dictionary:
+static func itinerary(side: int, blocked: Dictionary, start: Vector2i, targets: Array[Vector2i]) -> Array[Vector2i]:
+	var result: Array[Vector2i] = [start]
+	for target in targets:
+		var leg := path(side, blocked, result[-1], target)
+		if leg.is_empty(): return []
+		result.append_array(leg.slice(1))
+	return result
+
+static func _segment(center: Vector2i, direction: Vector2i, free: Dictionary, excluded: Array[Vector2i]) -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for offset in range(-1, 2):
+		var cell := center + direction * offset
+		if cell in free and cell not in excluded: cells[cell] = true
+	return cells
+
+static func create(family: String, tier: String, rng: RandomNumberGenerator, require_detour := false) -> Dictionary:
 	var spec: Dictionary = TIERS[tier]
 	var side: int = spec.side
-	var start := Vector2i(1, side - 2)
-	var goal := Vector2i(side - 2, 1)
-	var item := Vector2i(side - 2, side - 2)
+	var interior: Array[Vector2i] = []
+	for y in range(1, side - 1):
+		for x in range(1, side - 1): interior.append(Vector2i(x, y))
+	var start := choose(rng, interior)
 	var has_item := family == "intrusion" and tier != "easy"
+	var goals: Array[Vector2i] = []
+	for cell in interior:
+		if manhattan(start, cell) >= (spec.min_separation if has_item else spec.path_min): goals.append(cell)
+	if goals.is_empty(): return {}
+	var goal := choose(rng, goals)
+	var item := Vector2i(-1, -1)
+	if has_item:
+		var items: Array[Vector2i] = []
+		for cell in interior:
+			if manhattan(start, cell) >= spec.min_separation and manhattan(goal, cell) >= spec.min_separation: items.append(cell)
+		if items.is_empty(): return {}
+		item = choose(rng, items)
 	var walls: Dictionary[Vector2i, bool] = {}
 	for y in side:
 		for x in side:
@@ -49,39 +80,52 @@ static func create(family: String, tier: String, rng: RandomNumberGenerator) -> 
 	var targets: Array[Vector2i] = []
 	if has_item: targets.append(item)
 	targets.append(goal)
-	var witness: Array[Vector2i] = [start]
-	for target in targets:
-		var leg := path(side, walls, witness[-1], target)
-		if leg.is_empty(): return {}
-		witness.append_array(leg.slice(1))
-	var distance := witness.size() - 1
+	var shortest := itinerary(side, walls, start, targets)
+	if shortest.is_empty(): return {}
+	var distance := shortest.size() - 1
 	if distance < spec.path_min or distance > spec.path_max: return {}
 	var connected := _previous(side, walls, start)
 	var free: Array[Vector2i] = []
 	var distant: Array[Vector2i] = []
-	var off_path: Array[Vector2i] = []
-	for y in range(1, side - 1):
-		for x in range(1, side - 1):
-			var cell := Vector2i(x, y)
-			if cell not in connected: continue
-			free.append(cell)
-			if cell not in [start, goal, item] and absi(x - start.x) + absi(y - start.y) > spec.vision + 2:
-				distant.append(cell)
-			if cell not in witness: off_path.append(cell)
-	if distant.size() < spec.guards or off_path.size() < 3: return {}
-	var camera_spots: Array[Vector2i] = []
+	for cell in interior:
+		if cell not in connected: continue
+		free.append(cell)
+		if cell in [start, goal, item]: continue
+		if manhattan(cell, start) <= spec.vision + 2 or cell.distance_squared_to(start) <= (spec.vision + 1) * (spec.vision + 1): continue
+		if family == "assault" and manhattan(cell, goal) > 3: continue
+		distant.append(cell)
+	if distant.size() < spec.guards: return {}
+	var cameras: Array = []
+	var detections: Array = []
+	var detected: Dictionary[Vector2i, bool] = {}
+	var excluded: Array[Vector2i] = [start, goal]
+	if has_item: excluded.append(item)
 	if family == "intrusion":
-		for origin in off_path:
-			for cell in off_path:
-				if cell != origin and absi(cell.x - origin.x) + absi(cell.y - origin.y) <= 3:
-					camera_spots.append(origin)
-					break
-		if camera_spots.is_empty(): return {}
+		for index in spec.cameras:
+			var origin: Vector2i = targets[0] if index == 0 and require_detour else choose(rng, free)
+			var dx := 1 if start.x >= origin.x else -1
+			var dy := 1 if start.y >= origin.y else -1
+			var first := _segment(origin + Vector2i(0, dy), Vector2i.RIGHT, connected, excluded)
+			var second := _segment(origin + Vector2i(dx, 0), Vector2i.DOWN, connected, excluded)
+			if first.size() < 2 or second.size() < 2 or first == second: return {}
+			cameras.append({"origin": origin, "frames": [{"ticks": 2, "cells": first}, {"ticks": 3, "cells": second}]})
+			detected.merge(first)
+			detected.merge(second)
+		for index in spec.detectors:
+			var origin := choose(rng, free)
+			var cells := _segment(origin, DIRECTIONS[rng.randi_range(0, 1)], connected, excluded)
+			if cells.size() < 2: return {}
+			detections.append(cells)
+			detected.merge(cells)
+	var avoided := walls.duplicate()
+	avoided.merge(detected)
+	var witness := itinerary(side, avoided, start, targets)
+	if witness.is_empty() or witness.size() - 1 + int(has_item) >= spec.limit_ticks: return {}
+	if require_detour and witness.size() <= shortest.size(): return {}
 	var guards: Array = []
 	for index in spec.guards:
 		var spawn := choose(rng, distant)
 		distant.erase(spawn)
-		var route_end := choose(rng, free)
-		guards.append({"spawn": spawn, "route": [{"cell": spawn, "wait": rng.randi_range(0, 2)}, {"cell": route_end, "wait": 0}]})
+		guards.append({"spawn": spawn, "route": [{"cell": spawn, "wait": rng.randi_range(0, 2)}, {"cell": choose(rng, free), "wait": 0}]})
 	return {"side": side, "walls": walls, "start": start, "goal": goal, "item": item, "has_item": has_item,
-		"witness": witness, "guards": guards, "off_path": off_path, "camera_spots": camera_spots, "free": free}
+		"shortest": shortest, "witness": witness, "guards": guards, "cameras": cameras, "detections": detections}
