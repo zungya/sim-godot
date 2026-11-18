@@ -22,8 +22,8 @@
 | [仿真外部协议](sim_protocol.md) | TCP JSON 行协议 v5、角色观测、回合控制、命令行运行器与示例客户端 |
 | [协议 JSON Schema](sim_protocol.schema.json) | JSON Schema 2020-12：当前 v5 消息与共用结构；[校验反例](sim_protocol.invalid.json) |
 | [Python 原生仿真](python_sim.md) | uv 工程、导出校验、协议接口、中间件 / 监控 / 记录回放、逐字节对拍、PyTorch 张量 / 批量环境、训练与性能 |
-| [sim-rl](../../sim-rl/README.md)（同级独立仓库） | uv 工作区的基础工具、[标准库训练监控](../../sim-rl/packages/rl-monitor/README.md)、[红蓝攻防场景包](../../sim-rl/scenarios/redblue/README.md)与[钥匙开门场景包](../../sim-rl/scenarios/key_door/README.md)：显式场景命令、PPO 训练、三路径评估与编辑器演示；rl-status / rl-control v1、暂停，检查点 v3（单图或图集绑定），兼容 sim-protocol v5 / sim-scene v8 |
-| [红蓝攻防场景与生成器](redblue_scenarios.md) | 三族三档、确定性种子与划分、清单、规范示例、可达性及双内核对拍；链接 sim-rl 的地图集训练与逐图评估 |
+| [sim-rl](../../sim-rl/README.md)（同级独立仓库） | uv 工作区的基础工具、[标准库训练监控](../../sim-rl/packages/rl-monitor/README.md)、[红蓝攻防场景包](../../sim-rl/scenarios/redblue/README.md)与[钥匙开门场景包](../../sim-rl/scenarios/key_door/README.md)：显式场景命令、PPO 训练、三路径评估与编辑器演示；rl-status / rl-control v1、暂停，检查点 v4（单图或图集、网络、gamma 绑定），兼容 sim-protocol v5 / sim-scene v8 |
+| [红蓝攻防场景与生成器](redblue_scenarios.md) | 三族三档、确定性种子与划分、清单、规范示例、可达性及双内核对拍；链接 v3 地图集训练与逐图评估。追逃以逃脱为红方成功 |
 | [行为树与巡逻路线](behavior_tree.md) | 格式 / 校验、四种模板、评估与复位、感知 / 记忆、寻路与巡逻规则 |
 | [后续规划](roadmap.md) | 尚未实现的产品方向，具体执行由新任务计划确定 |
 

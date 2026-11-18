@@ -266,9 +266,9 @@ python3 tools/sim_client_example.py --editor --port 5578 --steps 60
 godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
 ```
 
-请选择新的空目录。输出包含 manifest.json、maps 导出和可选 projects。生成器 v3 的三档红方均用 map 观测，困难档也可以看到目标区。默认 train 从 0 生成 500 张，validation 从 2000000 生成 100 张，test 从 1000000 生成 100 张。validation 种子限于 2000000–2999999，供选择配置，test 用于最终评估。同一生成器版本、族、档和种子可重建相同导出。参数、种子范围与静态可达性检查见[技术说明](../redblue_scenarios.md)。
+请选择新的空目录。输出包含 manifest.json、maps 导出和可选 projects。生成器 v3 的三档红方均用 map 观测，困难档也可以看到目标区。默认 train 从 0 生成 500 张，validation 从 2000000 生成 100 张，test 从 1000000 生成 100 张。validation 种子限于 2000000–2999999，供选择配置，test 用于基线检查和最终评估。同一生成器版本、族、档和种子可重建相同导出。参数、种子范围与静态可达性检查见[技术说明](../redblue_scenarios.md)。
 
-红方由外部程序控制，蓝方由行为树控制。外部程序按信号和事件结束回合。上面的 Godot 命令生成 v3 地图。同级 sim-rl 的九个红方任务目前仍读取 v2 地图集，相关训练、基线和评估命令见[红蓝场景包](../../../sim-rl/scenarios/redblue/README.md)。
+红方由外部程序控制，蓝方由行为树控制。外部程序按信号和事件结束回合。追逃红方到达出口才算成功，被抓或超时则蓝方成功。同级 sim-rl 的九个红方任务读取 v3 地图集。检查点 v4 绑定三份清单、网络和 gamma，评估同时输出采样和贪心结果。训练、基线和评估命令见[红蓝场景包](../../../sim-rl/scenarios/redblue/README.md)。
 
 ## 8. 导出与命令行工具
 

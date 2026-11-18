@@ -47,3 +47,5 @@ signal-gateway 阶段 1–2 已实现对外通道固定字段与本地面板的�
 正常产品入口保持空项目；开发预览和临时测试项目分别管理。
 
 redblue-scenarios 阶段 2 的[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)增加九个红方任务、独立种子流抽图、正式基线与逐图评估，检查点版本 3 绑定单图或图集清单。蓝方任务已实现，训练暂不登记；不改 key_door 的任务、网络或结果。固定预算可学习性实验的实际结果与待决策项见[阶段 2 执行汇报](agent/2026-11-18/006-redblue-scenarios-phase-2-execution.md)。
+
+redblue-learnability 将红蓝场景包接入 v3 地图集，以 validation 选择配置，逐图报告采样与贪心结果。追逃红方到达出口才算成功，抓捕或超时算蓝方成功。检查点 v4 保存网络、gamma 和三个划分的清单摘要。实施、实验结果与待决策事项见[阶段 2 执行汇报](agent/2026-11-18/011-redblue-learnability-phase-2-execution.md)。

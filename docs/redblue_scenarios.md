@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [地图交互规则](interaction_rules.md) · [行为树](behavior_tree.md) · [使用说明](instruction/usage.zh.md)
 
-生成器 v3 位于 `tools/redblue/`，规范示例位于 `pysim/examples/redblue/`。它通过现有地形、检测、capture / fps、行为树、拾取和信号搭建红蓝场景。sim-front 提供生成、校验、项目与双内核对拍。同级 sim-rl 的红蓝场景包负责地图集训练、奖励和正式基线评估，当前使用 v2 地图集。详见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
+生成器 v3 位于 `tools/redblue/`，规范示例位于 `pysim/examples/redblue/`。它通过现有地形、检测、capture / fps、行为树、拾取和信号搭建红蓝场景。sim-front 提供生成、校验、项目与双内核对拍。同级 sim-rl 的红蓝场景包负责地图集训练、奖励和正式基线评估，当前使用 v3 地图集。详见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
 
 ## 场景族与双方任务
 
@@ -11,7 +11,7 @@
 | 族 | 规则 | 红方目标 | 蓝方任务及行为 |
 | --- | --- | --- | --- |
 | intrusion 入侵与巡逻 | capture，blue 为捕方 | 易档进入目标区；中 / 难档先拾取目标物，再到撤离区。被 camera / detection 报警或被抓则失败，时限内未完成也失败 | 发现 / 抓捕入侵者，或守到时限。巡逻守卫沿两点往返路线巡逻，发现敌人则追击，失去视野后按记忆搜索，再恢复巡逻 |
-| pursuit 追逃 | capture，blue 为捕方 | 到达出口，或存活到时限；被抓失败 | 在红方逃脱或坚持到时限前抓住它；巡逻守卫追捕行为同上 |
+| pursuit 追逃 | capture，blue 为捕方 | 到达出口。被抓或到时限仍未逃脱为失败 | 抓捕红方或守到时限。巡逻守卫追捕行为同上 |
 | assault 据点攻防 | fps | 进入据点区，或消灭全部蓝方守卫；红方出局失败，时限内未完成也失败 | 阻止占领 / 歼灭并击倒红方，或守到时限。自定义树发现敌人后优先 attack，不可攻击则 chase，否则回到 home 等待 |
 
 信号通过现有规则发出：
@@ -19,7 +19,7 @@
 - `红方到达目标` / `红方撤离` / `红方逃脱` / `红方占领`：相应 area_enter，并要求触发者为 red；撤离还要求 actor_carries 目标物。
 - `目标物已拾取`：红方触发 picked_up。easy 入侵没有目标物。
 - `警报`：blue camera / detection 的 enemy_enter；不限制触发次数，停留不重复，离开后再进入会再次报警。
-- `回合时限`：every 在该档时限触发一次。对追逃意味着红方存活成功，对另外两族用于外部超时判定。
+- `回合时限`：every 在该档时限触发一次。外部任务用它判定超时。追逃红方尚未逃脱时按失败结算，reason 为 timeout。
 
 所有信号 fields 为空。捕获使用 eliminated.cause=capture，fps 出局使用 cause=health；全灭判定读取在场角色 / 出局事件。信号与世界事件的先后顺序、同刻攻击及结束边界沿用[现有内核契约](interaction_rules.md)，本生成器不实现任务奖励或外部终止优先级。
 
@@ -71,7 +71,7 @@
 | --- | --- | ---: | ---: | --- |
 | train | 0–999999 | 0 | 500 | 训练 |
 | validation | 2000000–2999999 | 2000000 | 100 | 选择配置 |
-| test | 1000000–1999999 | 1000000 | 100 | 最终评估 |
+| test | 1000000–1999999 | 1000000 | 100 | 基线保护检查和最终评估 |
 
 生成默认验证集时，使用 `--split validation` 并省略 `--seed-start`、`--count` 和 `--seed-end`。
 
@@ -91,7 +91,7 @@
     └── 0000001/
 ```
 
-v3 正式地图集将在可学习性阶段 2 写到同级 sim-rl 的 `data/redblue/v3/<族>/<档>/<划分>/`，由 sim-rl 读取三份清单并逐文件校验摘要。生成器测试与开发产物使用 `.godot/redblue-scenarios/`。已有 v2 地图集和实验产物仍可用于复核历史结果。
+v3 正式地图集保存在同级 sim-rl 的 `data/redblue/v3/<族>/<档>/<划分>/`，由 sim-rl 读取三份清单并逐文件校验摘要。生成器测试与开发产物使用 `.godot/redblue-scenarios/`。已有 v2 地图集和实验产物仍可用于复核历史结果。
 
 ## 清单与确定性
 
@@ -141,6 +141,10 @@ SIM_FRONT_NODE=/absolute/path/to/node ./tools/verify.sh
 
 ## 外部地图集训练与正式评估
 
-当前 sim-rl 场景包与已有实验使用 v2 的 train / test 两份清单。v3 的三份清单接入与追逃胜负定义调整属于可学习性阶段 2。阶段 1 可用上面的 Godot 命令生成 v3 地图。需要重建 v2 地图时，从包含 v2 生成器的 sim-front 提交运行 Godot，例如 `380f431`。v2 的实验命令、奖励与统计约定见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
+同级 sim-rl 用 `sim-rl generate <族>_<档>` 生成 train、validation、test 三份清单。训练每回合从 train 抽图。评估按清单逐图输出 sampled 和 greedy 两份 JSON / CSV 报告，采样为主口径。采样每图用「地图种子 + 评估种子」初始化 torch 随机流。validation 用于选择训练配置，test 用于基线保护检查和最终评估。命令与奖励见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
 
-外部任务在同刻成功与警报 / 出局同时发生时按失败判定，追逃存活至时限成功，据点可通过消灭全部守卫获胜；这些属于任务定义，生成场景和两内核事件均保持原样。检查点 v3 绑定场景 id、生成器版本、族、档、网格与两份清单 SHA-256，旧版检查点明确拒绝。面板演示仍为图集内单图，Godot 项目仍由本生成器的 --projects 生成。
+追逃的外部胜负由 sim-rl 判定。红方收到「红方逃脱」信号时成功。抓捕或超时为红方失败、蓝方成功。其他终止口径沿用既有规则，若同刻收到成功信号和警报或出局，优先按失败结算。据点也可通过消灭全部守卫获胜。面板演示仍为图集内单图，Godot 项目用本生成器的 --projects 生成。
+
+检查点 v4 绑定场景 id、网格、网络、gamma 和三份清单 SHA-256，版本 1–3 需按对应代码读取历史产物或重新训练。重建历史 v2 地图时可从仍含 v2 生成器的 sim-front 提交运行 Godot，例如 `380f431`。
+
+v3 实验按预登记规则选中 c1（MaskedCNN、gamma=.999）作为九个任务默认。追逃和据点三个 seed 均超过最强平凡基线的区间，入侵三个 seed 未达标，按 D7 停止并交 PM。曲线、逐图结果、消融和行为分析见[阶段 2 执行汇报](agent/2026-11-18/011-redblue-learnability-phase-2-execution.md)。

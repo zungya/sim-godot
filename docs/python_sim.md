@@ -409,7 +409,7 @@ uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.js
 
 ## 外部红蓝地图集训练
 
-同级 [sim-rl 红蓝场景包](../../sim-rl/scenarios/redblue/README.md)复用公开 BatchEnv 与既有角色观测，在 v2 生成图集上按回合抽图，并逐张测试图评估。三族三档共九个红方任务；蓝方任务与指标已有测试，暂不登记训练。通用工具包括掩码 CNN、静态 BFS 势能、随机 / 直冲基线和含 95% CI 的 JSON / CSV 汇总。检查点 v3 绑定图集身份与两份清单摘要；key_door 保留自身任务与网络。此项不修改 pysim、观测、事件、导出格式或协议；实验结果与局限见[阶段 2 汇报](agent/2026-11-18/006-redblue-scenarios-phase-2-execution.md)。
+同级 sim-rl 红蓝场景包复用公开 BatchEnv 与角色观测。三族三档共九个红方任务，从 v3 的 train 划分按回合抽图。validation 用于选配置，test 用于基线和最终评估，两者均可逐图输出采样与贪心报告。追逃只有到达出口算红方成功，抓捕或到时限仍未逃脱为蓝方成功。通用工具包括掩码 CNN、自身中心 CNN、静态 BFS 势能、随机 / 直冲 / 固定动作基线和含 95% CI 的 JSON / CSV 汇总。检查点 v4 绑定图集身份、三份清单摘要、网络和 gamma。命令与结果见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
 
 ## 模块对应与同步
 
