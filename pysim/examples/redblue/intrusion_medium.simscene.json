@@ -1,7 +1,7 @@
 {
 	"format": "sim-scene",
 	"version": 8,
-	"uid": "a31c3e81-b83b-4691-8c29-d4831ee7c621",
+	"uid": "e19f407d-386e-450f-88b1-516d73de2e7d",
 	"name": "intrusion_medium_0000002",
 	"grid": {
 		"columns": 16,
@@ -310,60 +310,55 @@
 					[14, 0],
 					[15, 0],
 					[0, 1],
-					[9, 1],
+					[6, 1],
 					[15, 1],
 					[0, 2],
-					[5, 2],
-					[13, 2],
-					[14, 2],
+					[1, 2],
 					[15, 2],
 					[0, 3],
-					[13, 3],
+					[12, 3],
 					[15, 3],
 					[0, 4],
-					[1, 4],
-					[6, 4],
-					[12, 4],
-					[13, 4],
+					[5, 4],
+					[9, 4],
+					[10, 4],
 					[15, 4],
 					[0, 5],
-					[1, 5],
+					[5, 5],
+					[8, 5],
+					[10, 5],
 					[15, 5],
 					[0, 6],
-					[5, 6],
-					[8, 6],
-					[14, 6],
+					[12, 6],
 					[15, 6],
 					[0, 7],
-					[5, 7],
-					[6, 7],
+					[11, 7],
 					[15, 7],
 					[0, 8],
-					[4, 8],
-					[7, 8],
 					[15, 8],
 					[0, 9],
-					[4, 9],
-					[8, 9],
-					[9, 9],
-					[13, 9],
+					[10, 9],
 					[15, 9],
 					[0, 10],
-					[1, 10],
-					[9, 10],
+					[3, 10],
+					[13, 10],
 					[15, 10],
 					[0, 11],
-					[8, 11],
+					[1, 11],
+					[5, 11],
+					[6, 11],
+					[10, 11],
 					[15, 11],
 					[0, 12],
-					[5, 12],
-					[10, 12],
+					[14, 12],
 					[15, 12],
 					[0, 13],
+					[2, 13],
 					[3, 13],
+					[4, 13],
 					[15, 13],
 					[0, 14],
-					[6, 14],
+					[8, 14],
 					[15, 14],
 					[0, 15],
 					[1, 15],
@@ -395,7 +390,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "红方",
-				"position": [9, 2],
+				"position": [4, 7],
 				"faction": "red",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -490,7 +485,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 1",
-				"position": [7, 11],
+				"position": [8, 13],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -528,11 +523,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [7, 11],
-						"wait": 0
+						"cell": [8, 13],
+						"wait": 1
 					},
 					{
-						"cell": [14, 7],
+						"cell": [2, 9],
 						"wait": 0
 					}
 				],
@@ -545,7 +540,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 2",
-				"position": [3, 8],
+				"position": [12, 1],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -583,11 +578,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [3, 8],
-						"wait": 1
+						"cell": [12, 1],
+						"wait": 2
 					},
 					{
-						"cell": [14, 12],
+						"cell": [1, 3],
 						"wait": 0
 					}
 				],
@@ -600,7 +595,7 @@
 			"parent": "staticEntity",
 			"properties": {
 				"name": "目标物",
-				"position": [6, 5],
+				"position": [14, 6],
 				"collision_layer": 2,
 				"collision_mask": 0,
 				"can_be_destroyed": false,
@@ -655,7 +650,7 @@
 			"properties": {
 				"name": "红方撤离区",
 				"cells": [
-					[14, 7]
+					[10, 8]
 				],
 				"collision_mask": 0
 			}
@@ -709,7 +704,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 1",
-				"position": [6, 5],
+				"position": [14, 6],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -720,16 +715,16 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[5, 4],
-							[7, 4]
+							[13, 7],
+							[14, 7]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[7, 4],
-							[7, 5],
-							[7, 6]
+							[13, 5],
+							[13, 6],
+							[13, 7]
 						]
 					}
 				]
@@ -741,7 +736,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 2",
-				"position": [11, 12],
+				"position": [4, 10],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -752,16 +747,16 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[10, 11],
-							[11, 11],
-							[12, 11]
+							[3, 9],
+							[4, 9],
+							[5, 9]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[10, 11],
-							[10, 13]
+							[5, 9],
+							[5, 10]
 						]
 					}
 				]
@@ -774,9 +769,9 @@
 			"properties": {
 				"name": "蓝方检测区 1",
 				"cells": [
-					[5, 9],
-					[5, 10],
-					[5, 11]
+					[9, 1],
+					[9, 2],
+					[9, 3]
 				],
 				"faction": "blue",
 				"collision_mask": 0

@@ -4,7 +4,7 @@ class_name RedblueLayout extends RefCounted
 const TIERS := {
 	"easy": {"side": 12, "guards": 1, "cameras": 1, "detectors": 0, "density": 0.10, "vision": 3, "limit_ticks": 60, "observation": "map", "path_min": 10, "path_max": 28, "min_separation": 4, "detour_buckets": 2},
 	"medium": {"side": 16, "guards": 2, "cameras": 2, "detectors": 1, "density": 0.16, "vision": 4, "limit_ticks": 100, "observation": "map", "path_min": 14, "path_max": 44, "min_separation": 5, "detour_buckets": 4},
-	"hard": {"side": 20, "guards": 3, "cameras": 3, "detectors": 2, "density": 0.20, "vision": 5, "limit_ticks": 160, "observation": "local", "path_min": 18, "path_max": 60, "min_separation": 6, "detour_buckets": 6}}
+	"hard": {"side": 20, "guards": 3, "cameras": 3, "detectors": 2, "density": 0.20, "vision": 5, "limit_ticks": 160, "observation": "map", "path_min": 18, "path_max": 60, "min_separation": 6, "detour_buckets": 6}}
 const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 static func manhattan(a: Vector2i, b: Vector2i) -> int:

@@ -11,7 +11,7 @@
 | 步骤 | 内容 | 任务 | 状态 |
 | --- | --- | --- | --- |
 | 1 | 攻防场景集与程序化生成 | [redblue-scenarios](2026-11-18/001-redblue-scenarios-plan.md) | 交付完成（阶段 1–2 验收）；易档可学习性转入第 1b 步 |
-| 1b | 易档可学习性、验证集与评估口径 | [redblue-learnability](2026-11-18/008-redblue-learnability-plan.md) | 计划已确认；阶段 1 待用户下达执行指令 |
+| 1b | 易档可学习性、验证集与评估口径 | [redblue-learnability](2026-11-18/008-redblue-learnability-plan.md) | 阶段 1 已执行（生成器 v3），待 Claude Code 验收 |
 | 2 | 标准接口包装（Gymnasium、PettingZoo） | — | 待规划 |
 | 3 | 多智能体与自博弈训练 | — | 待规划 |
 | 4 | 批量实验与出图 | — | 待规划 |
@@ -49,7 +49,7 @@
 | rl-monitor：sim-rl 分包整理与训练监控面板 | [阶段 2 验收单](2026-11-13/014-rl-monitor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-13/013-rl-monitor-phase-2-execution.md)、[阶段 1 验收单](2026-11-13/011-rl-monitor-phase-1-review.md)、[阶段 1 执行汇报](2026-11-13/010-rl-monitor-phase-1-execution.md)、[计划](2026-11-13/009-rl-monitor-plan.md)） | 阶段 1–2 全部验收通过，任务完成（sim-rl 323d326） |
 | grid-rl-papers：网格强化学习的架构与网络创新论文整理 | [整理记录](2026-11-13/012-grid-rl-papers-execution.md) | 用户直接交办，Claude Code 已完成；待用户审阅 |
 | redblue-scenarios：红蓝攻防场景集与程序化生成（主线第 1 步） | [阶段 2 验收单](2026-11-18/007-redblue-scenarios-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/006-redblue-scenarios-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/005-redblue-scenarios-phase-1-review.md)、[阶段 1 返工汇报](2026-11-18/004-redblue-scenarios-phase-1-rework.md)、[阶段 1 返工计划](2026-11-18/003-redblue-scenarios-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-18/002-redblue-scenarios-phase-1-execution.md)、[计划](2026-11-18/001-redblue-scenarios-plan.md)） | 阶段 1–2 验收完成，任务结束（sim-rl d6bea24）；AC11 未达标，PM 决定不返工，可学习性转入 redblue-learnability |
-| redblue-learnability：易档可学习性、验证集与评估口径（主线第 1b 步） | [计划](2026-11-18/008-redblue-learnability-plan.md) | 已确认，待执行；阶段 1 待用户下达执行指令 |
+| redblue-learnability：易档可学习性、验证集与评估口径（主线第 1b 步） | [阶段 1 执行汇报](2026-11-18/009-redblue-learnability-phase-1-execution.md)（[计划](2026-11-18/008-redblue-learnability-plan.md)） | 阶段 1 已执行（生成器 v3），待 Claude Code 验收 |
 
 ## 历史任务：refactor
 
@@ -96,4 +96,4 @@
 | [2026-11-11](2026-11-11/) | instruction-docs 执行；rl-keydoor 计划、阶段 1–2 执行与验收 |
 | [2026-11-12](2026-11-12/) | transport-perf 计划、阶段 1 执行与验收、阶段 2 执行、返工计划与返工 |
 | [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划、执行与验收；rl-monitor 计划、阶段 1–2 执行与验收；grid-rl-papers 论文整理 |
-| [2026-11-18](2026-11-18/) | redblue-scenarios 计划、阶段 1 执行、返工与复审验收、阶段 2 执行与验收；redblue-learnability 计划；红蓝攻防论文主线 |
+| [2026-11-18](2026-11-18/) | redblue-scenarios 计划、阶段 1 执行、返工与复审验收、阶段 2 执行与验收；redblue-learnability 计划与阶段 1 执行；红蓝攻防论文主线 |

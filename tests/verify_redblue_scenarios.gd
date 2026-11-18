@@ -5,21 +5,23 @@ func _init() -> void:
 
 func _run() -> void:
 	var started := Time.get_ticks_msec()
+	var maps_checked := 0
 	for family: String in RedblueGenerator.FAMILIES:
 		for tier: String in RedblueLayout.TIERS:
 			var seen := {}
 			var positions := {}
 			var distances := {}
 			for split: String in RedblueGenerator.SPLITS:
-				var count := 500 if split == "train" else 100
-				var first: int = RedblueGenerator.SPLITS[split][0]
+				var range_spec: Dictionary = RedblueGenerator.SPLITS[split]
+				var count: int = range_spec.count
+				var first: int = range_spec.first
 				var detours := 0
 				for seed in range(first, first + count):
 					var result := RedblueGenerator.create(family, tier, split, seed)
 					check(result.ok, "%s/%s/%s/%d generated: %s" % [family, tier, split, seed, result.get("error", "")])
 					_validate(result, family, tier)
-					check(result.layout_sha256 not in seen, "train/test layouts do not repeat, ignoring name and uid")
-					seen[result.layout_sha256] = true
+					check(result.layout_sha256 not in seen, "%s/%s: %s/%d repeats %s" % [family, tier, split, seed, seen.get(result.layout_sha256, "")])
+					seen[result.layout_sha256] = "%s/%d" % [split, seed]
 					if split == "train":
 						positions[StrictJson.stringify([result.statistics.start, result.statistics.goal, result.statistics.item])] = true
 						distances[result.statistics.shortest_path] = true
@@ -30,9 +32,10 @@ func _run() -> void:
 					if split == "train" and seed == RedblueGenerator.EXAMPLE_SEEDS[family][tier]:
 						check(SceneExport.text(result.document) == FileAccess.get_file_as_string("res://pysim/examples/redblue/%s_%s.simscene.json" % [family, tier]), "canonical example matches generator")
 					if seed % 50 == 0: await frames(1)
-				if family == "intrusion": check(float(detours) / count >= (0.1 if tier == "easy" else 0.3), "detectors require detours in enough maps in both splits")
+				if family == "intrusion": check(float(detours) / count >= (0.1 if tier == "easy" else 0.3), "%s/%s: detectors require detours in enough maps" % [tier, split])
 			check(positions.size() >= 100 and distances.size() >= 5, "training task positions and distances are diverse")
-			check(seen.size() == 600, "500 training + 100 held-out distinct layouts")
+			check(seen.size() == 700, "500 train + 100 validation + 100 test distinct layouts")
+			maps_checked += seen.size()
 	var sample := RedblueGenerator.create("pursuit", "easy", "train", 0)
 	var projection := SceneExport.encode(sample.document)
 	projection.uid = "other"
@@ -69,7 +72,7 @@ func _run() -> void:
 	check(ui.row("character") != null and ui.context.diagnostics.all().all(func(issue: Diagnostic) -> bool: return issue.severity != &"error"), "generated nodes and basemap are usable in editor")
 	ui.application.queue_free()
 	await frames()
-	print("Redblue 5400 maps checked in %.2f s" % ((Time.get_ticks_msec() - started) / 1000.0))
+	print("Redblue v%d: %d maps checked in %.2f s" % [RedblueGenerator.VERSION, maps_checked, (Time.get_ticks_msec() - started) / 1000.0])
 	finish("Redblue scenarios")
 
 func _validate(result: Dictionary, family: String, tier: String) -> void:
@@ -99,7 +102,8 @@ func _validate(result: Dictionary, family: String, tier: String) -> void:
 	check(RedblueLayout.manhattan(start, goal) >= spec.min_separation, "goal separated from spawn")
 	check(result.statistics.start == [start.x, start.y] and result.statistics.goal == [goal.x, goal.y], "position statistics match document")
 	check(distance == result.statistics.shortest_path and distance >= spec.path_min and distance <= spec.path_max, "shortest path within tier range")
-	check(doc.grid_size() == Vector2i(spec.side, spec.side) and red.props.observation_level == spec.observation, "fixed dimensions and observation tier")
+	check(doc.grid_size() == Vector2i(spec.side, spec.side), "fixed dimensions by tier")
+	check(red.props.observation_level == "map", "red uses map observation in every tier")
 	var avoided := blocked.duplicate()
 	var frame_counts: Array = []
 	var detection_counts: Array = []

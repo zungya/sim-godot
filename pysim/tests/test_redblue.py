@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import subprocess
 import pytest
 from conftest import ROOT, REDBLUE_FIXED
 from redblue_parity import exercise
@@ -75,11 +76,33 @@ def test_redblue_through_panel(godot, generated, hosts, redblue_results, kind, s
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--seed-start', '1.5'], '整数'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--count', '0'], 'count'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'test', '--output', '/unused', '--seed-start', '0'], '种子'),
+    (['--family', 'intrusion', '--tier', 'easy', '--split', 'validation', '--output', '/unused', '--seed-start', '1999999'], 'validation 种子必须在 2000000–2999999'),
+    (['--family', 'intrusion', '--tier', 'easy', '--split', 'validation', '--output', '/unused', '--seed-start', '3000000'], 'validation 种子必须在 2000000–2999999'),
+    (['--family', 'intrusion', '--tier', 'easy', '--split', 'validation', '--output', '/unused', '--seed-start', '2999999', '--count', '2'], 'validation 种子必须在 2000000–2999999'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--seed-end', '3', '--count', '2'], '不能同时'),
 ])
 def test_generator_cli_invalid_inputs(godot, arguments, reason):
-    import subprocess
     result = subprocess.run([godot, '--headless', '--no-header', '--path', str(ROOT), '-s', 'res://tools/redblue/generate.gd', '--', *arguments],
                             capture_output=True, text=True, timeout=10)
     assert result.returncode != 0 and reason in result.stderr and not result.stdout
     assert 'SCRIPT ERROR' not in result.stderr
+
+
+@pytest.mark.parametrize('seed_arguments,seeds', [
+    ([], range(2000000, 2000100)),
+    (['--seed-start', '2999999', '--seed-end', '3000000'], range(2999999, 3000000)),
+])
+def test_generator_cli_validation_split(godot, tmp_path, seed_arguments, seeds):
+    output = tmp_path / 'validation'
+    result = subprocess.run([godot, '--headless', '--no-header', '--path', str(ROOT), '-s',
+                             'res://tools/redblue/generate.gd', '--', '--family', 'pursuit', '--tier', 'hard',
+                             '--split', 'validation', '--output', str(output), *seed_arguments],
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not result.stderr
+    assert json.loads(result.stdout)['count'] == len(seeds)
+    manifest = json.loads((output / 'manifest.json').read_text())
+    assert (manifest['version'], manifest['generator_version'], manifest['split']) == (1, 3, 'validation')
+    assert (manifest['seed_start'], manifest['count']) == (seeds.start, len(seeds))
+    assert [row['seed'] for row in manifest['maps']] == list(seeds)
+    assert all(row['generator_version'] == 3 and row['split'] == 'validation' for row in manifest['maps'])

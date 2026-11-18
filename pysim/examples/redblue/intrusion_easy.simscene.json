@@ -1,7 +1,7 @@
 {
 	"format": "sim-scene",
 	"version": 8,
-	"uid": "794761d3-6856-492e-8d15-664d9d29d962",
+	"uid": "b11f17f1-00bc-4d06-83b9-dcceca0b0da3",
 	"name": "intrusion_easy_0000000",
 	"grid": {
 		"columns": 12,
@@ -194,31 +194,33 @@
 					[10, 0],
 					[11, 0],
 					[0, 1],
-					[5, 1],
 					[11, 1],
 					[0, 2],
 					[1, 2],
-					[5, 2],
+					[3, 2],
 					[11, 2],
 					[0, 3],
+					[4, 3],
 					[11, 3],
 					[0, 4],
 					[11, 4],
 					[0, 5],
+					[2, 5],
 					[11, 5],
 					[0, 6],
-					[4, 6],
-					[8, 6],
+					[3, 6],
 					[11, 6],
 					[0, 7],
 					[11, 7],
 					[0, 8],
+					[2, 8],
 					[9, 8],
 					[11, 8],
 					[0, 9],
-					[6, 9],
+					[2, 9],
 					[11, 9],
 					[0, 10],
+					[5, 10],
 					[11, 10],
 					[0, 11],
 					[1, 11],
@@ -246,7 +248,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "红方",
-				"position": [3, 9],
+				"position": [3, 1],
 				"faction": "red",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -341,7 +343,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 1",
-				"position": [8, 7],
+				"position": [4, 8],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -379,11 +381,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [8, 7],
+						"cell": [4, 8],
 						"wait": 0
 					},
 					{
-						"cell": [4, 3],
+						"cell": [8, 4],
 						"wait": 0
 					}
 				],
@@ -397,7 +399,7 @@
 			"properties": {
 				"name": "红方到达目标区",
 				"cells": [
-					[9, 4]
+					[9, 7]
 				],
 				"collision_mask": 0
 			}
@@ -447,7 +449,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方摄像头 1",
-				"position": [9, 4],
+				"position": [9, 7],
 				"faction": "blue",
 				"collision_layer": 4,
 				"collision_mask": 0,
@@ -458,17 +460,17 @@
 					{
 						"ticks": 2,
 						"cells": [
-							[8, 5],
-							[9, 5],
-							[10, 5]
+							[8, 6],
+							[9, 6],
+							[10, 6]
 						]
 					},
 					{
 						"ticks": 3,
 						"cells": [
-							[8, 3],
-							[8, 4],
-							[8, 5]
+							[8, 6],
+							[8, 7],
+							[8, 8]
 						]
 					}
 				]

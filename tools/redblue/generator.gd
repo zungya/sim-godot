@@ -1,18 +1,25 @@
 ## Public deterministic generation API shared by the CLI, examples and parity cases.
 class_name RedblueGenerator extends RefCounted
 
-const VERSION := 2
+const VERSION := 3
 const FAMILIES := {"intrusion": preload("res://tools/redblue/families/intrusion.gd"), "pursuit": preload("res://tools/redblue/families/pursuit.gd"), "assault": preload("res://tools/redblue/families/assault.gd")}
-const EXAMPLE_SEEDS := {"intrusion": {"easy": 0, "medium": 2, "hard": 0}, "pursuit": {"easy": 0, "medium": 0, "hard": 0}, "assault": {"easy": 0, "medium": 0, "hard": 0}}
-const SPLITS := {"train": [0, 999999], "test": [1000000, 1999999]}
+# The medium and hard intrusion examples exercise evacuation and detector alarms in parity.
+const EXAMPLE_SEEDS := {"intrusion": {"easy": 0, "medium": 2, "hard": 1}, "pursuit": {"easy": 0, "medium": 0, "hard": 0}, "assault": {"easy": 0, "medium": 0, "hard": 0}}
+const SPLITS := {
+	"train": {"first": 0, "last": 999999, "count": 500},
+	"validation": {"first": 2000000, "last": 2999999, "count": 100},
+	"test": {"first": 1000000, "last": 1999999, "count": 100},
+}
+const SPLIT_ERROR := "split 必须为 train / validation / test"
 const MAX_ATTEMPTS := 256
 static var _empty_sources := _sources()
 
 static func validate(family: String, tier: String, split: String, seed: int) -> String:
 	if family not in FAMILIES: return "family 必须为 intrusion / pursuit / assault"
 	if tier not in RedblueLayout.TIERS: return "tier 必须为 easy / medium / hard"
-	if split not in SPLITS: return "split 必须为 train / test"
-	if seed < SPLITS[split][0] or seed > SPLITS[split][1]: return "%s 种子必须在 %d–%d" % [split, SPLITS[split][0], SPLITS[split][1]]
+	if split not in SPLITS: return SPLIT_ERROR
+	var range_spec: Dictionary = SPLITS[split]
+	if seed < range_spec.first or seed > range_spec.last: return "%s 种子必须在 %d–%d" % [split, range_spec.first, range_spec.last]
 	return ""
 
 static func create(family: String, tier: String, split: String, seed: int) -> Dictionary:

@@ -1,7 +1,7 @@
 {
 	"format": "sim-scene",
 	"version": 8,
-	"uid": "423ec858-1738-48e0-8697-58cc5b2eac5c",
+	"uid": "e47245e3-1180-46ef-84f4-d989eeffda31",
 	"name": "assault_easy_0000000",
 	"grid": {
 		"columns": 12,
@@ -198,28 +198,32 @@
 					[0, 1],
 					[11, 1],
 					[0, 2],
+					[6, 2],
 					[11, 2],
 					[0, 3],
 					[11, 3],
 					[0, 4],
-					[10, 4],
 					[11, 4],
 					[0, 5],
+					[3, 5],
+					[4, 5],
+					[6, 5],
+					[9, 5],
 					[11, 5],
 					[0, 6],
+					[2, 6],
+					[9, 6],
 					[11, 6],
 					[0, 7],
 					[1, 7],
-					[9, 7],
 					[11, 7],
 					[0, 8],
-					[8, 8],
 					[11, 8],
 					[0, 9],
+					[4, 9],
+					[7, 9],
 					[11, 9],
 					[0, 10],
-					[5, 10],
-					[10, 10],
 					[11, 10],
 					[0, 11],
 					[1, 11],
@@ -247,7 +251,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "红方",
-				"position": [8, 3],
+				"position": [2, 4],
 				"faction": "red",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -298,7 +302,7 @@
 			"properties": {
 				"name": "红方占领区",
 				"cells": [
-					[3, 9]
+					[9, 1]
 				],
 				"collision_mask": 0
 			}
@@ -395,7 +399,7 @@
 			"parent": "dynamicEntity",
 			"properties": {
 				"name": "蓝方守卫 1",
-				"position": [3, 7],
+				"position": [9, 2],
 				"faction": "blue",
 				"collision_layer": 2,
 				"collision_mask": 0,
@@ -433,11 +437,11 @@
 				"behavior": "behaviorTree",
 				"route": [
 					{
-						"cell": [3, 7],
-						"wait": 1
+						"cell": [9, 2],
+						"wait": 2
 					},
 					{
-						"cell": [5, 5],
+						"cell": [10, 2],
 						"wait": 0
 					}
 				],
