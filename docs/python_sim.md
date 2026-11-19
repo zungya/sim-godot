@@ -426,6 +426,15 @@ with gym.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0", split="test") as 
 
 任务结局和奖励沿用 BatchTaskEnv。任务超时返回 terminated，纯内核兜底时限返回 truncated。观测含 grid、features 和 action_mask。完整选项、向量化和第三方训练示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
 
+### PettingZoo 多智能体接口
+
+同级 sim-rl 的 `sim_rl_redblue.envs.parallel_env("assault_easy")` 创建 Parallel 环境，
+`env("assault_easy")` 创建 AEC 环境。默认红蓝双方由外部程序控制，指定
+`learners=("red",)` 则由原行为树控制蓝方。控制分配只作用于内存中的场景副本。
+
+Parallel 每步需要存活学习智能体同时提交动作。守卫出局会从下一步的 agents 移除，
+红方出局或任务终局时全局结束。双方按阵营领取奖励，任务的胜负互补。选项与循环示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
+
 ## 模块对应与同步
 
 | pysim 模块 | Godot 对应 |

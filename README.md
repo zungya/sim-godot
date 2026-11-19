@@ -119,6 +119,8 @@ Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同
 
 同级 sim-rl 还提供 Gymnasium 单智能体环境。`gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` 可创建入侵易档。九个红蓝任务共用离散动作、掩码和批量环境接口，支持 Gymnasium 向量化与 SB3。用法见[标准环境包](../sim-rl/packages/sim-rl-env/README.md)。
 
+需要控制两方时，可用 `sim_rl_redblue.envs.parallel_env("intrusion_easy")` 创建 PettingZoo Parallel 环境。同模块的 `env` 工厂提供 AEC 接口。默认双方由调用者控制，也可只控制红方。
+
 ```sh
 uv run --project pysim python -m pysim.gateway --mode external
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --connect 5577

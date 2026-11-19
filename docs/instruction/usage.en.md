@@ -274,6 +274,8 @@ An external program controls red and ends the episode based on signals and event
 
 In the sibling sim-rl workspace, call `gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` to create a single-agent environment. Pass `scene` to use an export that matches the selected family and tier. See the [environment package](../../../sim-rl/packages/sim-rl-env/README.md) for map selection, action masking, and training examples.
 
+To control both teams from Python, create a PettingZoo environment with `sim_rl_redblue.envs.parallel_env("intrusion_easy")`. Pass `learners=("red",)` to keep blue under its original behavior tree.
+
 ## 8. Export and command-line tools
 
 | Goal | How |

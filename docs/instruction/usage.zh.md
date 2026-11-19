@@ -272,6 +272,8 @@ godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --fa
 
 在同级 sim-rl 工作区可用 `gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` 创建入侵易档单智能体环境。也可用 `scene` 传入同族同档的导出文件。地图选择、动作掩码和训练示例见[标准环境包](../../../sim-rl/packages/sim-rl-env/README.md)。
 
+要从 Python 同时控制红蓝双方，可用 `sim_rl_redblue.envs.parallel_env("intrusion_easy")` 创建 PettingZoo 环境。需要蓝方沿用行为树时，传入 `learners=("red",)`。
+
 ## 8. 导出与命令行工具
 
 | 目的 | 做法 |
