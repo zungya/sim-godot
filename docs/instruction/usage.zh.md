@@ -270,6 +270,8 @@ godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --fa
 
 红方由外部程序控制，蓝方由行为树控制。外部程序按信号和事件结束回合。追逃红方到达出口才算成功，被抓或超时则蓝方成功。同级 sim-rl 的九个红方任务读取 v3 地图集。检查点 v4 绑定三份清单、网络和 gamma，评估同时输出采样和贪心结果。训练、基线和评估命令见[红蓝场景包](../../../sim-rl/scenarios/redblue/README.md)。
 
+在同级 sim-rl 工作区可用 `gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` 创建入侵易档单智能体环境。也可用 `scene` 传入同族同档的导出文件。地图选择、动作掩码和训练示例见[标准环境包](../../../sim-rl/packages/sim-rl-env/README.md)。
+
 ## 8. 导出与命令行工具
 
 | 目的 | 做法 |

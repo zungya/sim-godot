@@ -117,6 +117,8 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。同级独立仓库 [sim-rl](../sim-rl/README.md) 使用 uv 工作区划分基础工具、标准库训练监控包与场景包；[key_door 场景](../sim-rl/scenarios/key_door/README.md) 提供 PPO 训练、三路径评估与编辑器演示，命令显式带场景名（如 `sim-rl train key_door`），检查点 v4 绑定单图或地图集清单、网络和 gamma，旧版需重新训练。PPO 两种后端都写 rl-status v1，运行 `uv run --locked rl-monitor --root runs --port 0` 可查看训练计数、曲线、配置并暂停 / 继续（不自动打开浏览器）；规范与独立示例见 [rl-monitor](../sim-rl/packages/rl-monitor/README.md)。evaluate / play 不接入训练状态。[红蓝攻防场景包](../sim-rl/scenarios/redblue/README.md) 提供三族三档九个红方任务，使用 v3 地图集训练，提供随机、直冲和固定动作基线，以及采样和贪心两种逐图评估。追逃红方需到达出口，蓝方抓捕或守到时限成功。蓝方任务暂不登记训练。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
 
+同级 sim-rl 还提供 Gymnasium 单智能体环境。`gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` 可创建入侵易档。九个红蓝任务共用离散动作、掩码和批量环境接口，支持 Gymnasium 向量化与 SB3。用法见[标准环境包](../sim-rl/packages/sim-rl-env/README.md)。
+
 ```sh
 uv run --project pysim python -m pysim.gateway --mode external
 godot --headless --no-header --path /absolute/editor -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-unique-name> --connect 5577

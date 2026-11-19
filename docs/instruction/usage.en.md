@@ -272,6 +272,8 @@ Choose a new or empty directory. The output contains manifest.json, map exports 
 
 An external program controls red and ends the episode based on signals and events. Behavior trees control blue. Red wins pursuit by reaching the exit. Blue wins if red is captured or runs out of time. The nine red tasks in the sibling sim-rl workspace use v3 datasets. Checkpoint v4 binds all three manifests, the network and gamma. Dataset evaluation reports both sampled and greedy results. Training, baseline and evaluation commands are documented in the [red/blue scenario package](../../../sim-rl/scenarios/redblue/README.md).
 
+In the sibling sim-rl workspace, call `gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` to create a single-agent environment. Pass `scene` to use an export that matches the selected family and tier. See the [environment package](../../../sim-rl/packages/sim-rl-env/README.md) for map selection, action masking, and training examples.
+
 ## 8. Export and command-line tools
 
 | Goal | How |

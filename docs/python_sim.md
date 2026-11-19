@@ -411,6 +411,21 @@ uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.js
 
 同级 sim-rl 红蓝场景包复用公开 BatchEnv 与角色观测。三族三档共九个红方任务，从 v3 的 train 划分按回合抽图。validation 用于选配置，test 用于基线和最终评估，两者均可逐图输出采样与贪心报告。追逃只有到达出口算红方成功，抓捕或到时限仍未逃脱为蓝方成功。通用工具包括掩码 CNN、自身中心 CNN、静态 BFS 势能、随机 / 直冲 / 固定动作基线和含 95% CI 的 JSON / CSV 汇总。检查点 v4 绑定图集身份、三份清单摘要、网络和 gamma。命令与结果见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
 
+### Gymnasium 接口
+
+sim-rl-env 将 BatchTaskEnv 适配为 Gymnasium 单智能体环境。红方由调用者控制，蓝方由场景行为树控制。可从图集划分抽图，指定图集种子，或直接加载一张有效的导出地图。
+
+```python
+import gymnasium as gym
+
+with gym.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0", split="test") as env:
+    obs, info = env.reset(seed=7)
+    action = env.action_space.sample(mask=obs["action_mask"])
+    obs, reward, terminated, truncated, info = env.step(action)
+```
+
+任务结局和奖励沿用 BatchTaskEnv。任务超时返回 terminated，纯内核兜底时限返回 truncated。观测含 grid、features 和 action_mask。完整选项、向量化和第三方训练示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
+
 ## 模块对应与同步
 
 | pysim 模块 | Godot 对应 |
