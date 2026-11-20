@@ -13,7 +13,7 @@
 | 1 | 攻防场景集与程序化生成 | [redblue-scenarios](2026-11-18/001-redblue-scenarios-plan.md) | 交付完成（阶段 1–2 验收）；易档可学习性转入第 1b 步 |
 | 1b | 易档可学习性、验证集与评估口径 | [redblue-learnability](2026-11-18/008-redblue-learnability-plan.md) | 交付完成（阶段 1–2 验收）；追逃、据点可学，入侵未达标、留到主线之后；默认网络在规划第 3 步时再定 |
 | 2 | 标准接口包装（Gymnasium、PettingZoo） | [standard-envs](2026-11-19/002-standard-envs-plan.md) | 交付完成（阶段 1–2 验收） |
-| 2b | 内核：带种子的随机游走、阵营共享感知 | [wander-faction-perception](2026-11-20/004-wander-faction-perception-plan.md) | 阶段 1–2 验收通过，阶段 3 sim-rl 接入待验收 |
+| 2b | 内核：带种子的随机游走、阵营共享感知 | [wander-faction-perception](2026-11-20/004-wander-faction-perception-plan.md) | 交付完成（阶段 1–3 验收）；第 3 步待规划 |
 | 3 | 多智能体与自博弈训练 | — | 待规划 |
 | 4 | 批量实验与出图 | — | 待规划 |
 | 5 | 开源整理与英文文档 | — | 待规划 |
@@ -53,7 +53,7 @@
 | redblue-scenarios：红蓝攻防场景集与程序化生成（主线第 1 步） | [阶段 2 验收单](2026-11-18/007-redblue-scenarios-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/006-redblue-scenarios-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/005-redblue-scenarios-phase-1-review.md)、[阶段 1 返工汇报](2026-11-18/004-redblue-scenarios-phase-1-rework.md)、[阶段 1 返工计划](2026-11-18/003-redblue-scenarios-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-18/002-redblue-scenarios-phase-1-execution.md)、[计划](2026-11-18/001-redblue-scenarios-plan.md)） | 阶段 1–2 验收完成，任务结束（sim-rl d6bea24）；AC11 未达标，PM 决定不返工，可学习性转入 redblue-learnability |
 | redblue-learnability：易档可学习性、验证集与评估口径（主线第 1b 步） | [阶段 2 验收单](2026-11-19/001-redblue-learnability-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/011-redblue-learnability-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/010-redblue-learnability-phase-1-review.md)、[阶段 1 执行汇报](2026-11-18/009-redblue-learnability-phase-1-execution.md)、[计划](2026-11-18/008-redblue-learnability-plan.md)） | 阶段 1–2 验收完成，任务结束（sim-rl 66b6bb5）；AC9 入侵未达标，执行者按 D7 正确停止，用户决定不做阶段 3；c1 为登记默认，默认网络在规划第 3 步时再定，入侵可学习性列为主线之后的任务 |
 | standard-envs：Gymnasium 与 PettingZoo 标准接口（主线第 2 步） | [阶段 2 验收单](2026-11-20/003-standard-envs-phase-2-review.md)（[阶段 2 执行汇报](2026-11-20/002-standard-envs-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/001-standard-envs-phase-1-review.md)、[阶段 1 执行汇报](2026-11-19/003-standard-envs-phase-1-execution.md)、[计划](2026-11-19/002-standard-envs-plan.md)） | 阶段 1–2 验收通过，任务完成（sim-rl b105c7e）；AC2、AC9 的检查器提示按 PM 澄清不计为未达标；蓝方结局语义等 N1–N3 转第 3 步 |
-| wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)（[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 阶段 1–2 验收通过，阶段 3 已实现（sim-rl c03d6bc），待 Claude Code 验收 |
+| wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 验收单](2026-11-20/012-wander-faction-perception-phase-3-review.md)（[阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)、[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 阶段 1–3 验收通过，任务完成（sim-front ed3fb5e，sim-rl c03d6bc）；检测区可见物品与共享吞吐两项转第 3 步 |
 
 ## 历史任务：refactor
 
@@ -102,4 +102,4 @@
 | [2026-11-13](2026-11-13/) | transport-perf 阶段 2 复审与验收、阶段 3 执行、返工计划、返工与复审验收；transport-rl-polish 计划、执行与验收；rl-monitor 计划、阶段 1–2 执行与验收；grid-rl-papers 论文整理 |
 | [2026-11-18](2026-11-18/) | redblue-scenarios 计划、阶段 1 执行、返工与复审验收、阶段 2 执行与验收；redblue-learnability 计划、阶段 1 执行与验收、阶段 2 执行；红蓝攻防论文主线 |
 | [2026-11-19](2026-11-19/) | redblue-learnability 阶段 2 验收与任务收尾；standard-envs 计划与阶段 1 执行 |
-| [2026-11-20](2026-11-20/) | standard-envs 阶段 1 验收、阶段 2 执行与验收；wander-faction-perception 计划、阶段 1 执行、返工与验收、阶段 2 执行与验收、阶段 3 执行 |
+| [2026-11-20](2026-11-20/) | standard-envs 阶段 1 验收、阶段 2 执行与验收；wander-faction-perception 计划、阶段 1 执行、返工与验收、阶段 2–3 执行与验收 |
