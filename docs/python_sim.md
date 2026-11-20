@@ -134,7 +134,7 @@ capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被
 
 ## 严格加载、编码与错误
 
-加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须包含必要字段。标记 omit_default 的游走字段缺省时使用规定值；未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
+加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须包含必要字段。标有 `omit_default` 的游走字段和 `faction_sharing` 缺省时使用登记默认值。未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
 
 JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转义控制字符、无效 UTF-8 / Unicode 代理项、超过 64 层嵌套及值后多余内容；区分整数和浮点记号，整数保持 int64。数值属性有限且绝对值不超过 1e15，并受 schema 更严格的范围约束。名称长度按码位计，空白判断裁剪 U+0000–U+0020；custom_properties 的 key 首尾空白与 Godot 的 PCRE2 UCP 相同，固定为 26 个字符：U+0009–U+000D、U+0020、U+0085、U+00A0、U+1680、U+180E、U+2000–U+200A、U+2028、U+2029、U+202F、U+205F、U+3000。这里包含 Python 当前 Unicode 空白分类不含的 U+180E。
 
@@ -296,6 +296,8 @@ N 个环境复制同一个有效 Scene，A 是它的 formatInput 角色数，槽
 ### 权限与网格通道
 
 ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角色的 grid、features、action_mask。只读取网格大小、公共 rule、自身静态属性及该角色观测：local 的初始地图通道为零；map 读取开局非角色地图；global 再读取 observation.global。其他全部角色都不进入初始地图通道。各策略分别处理自己的 [N,A] 切片；拼接其他角色或 infos 中的世界数据属于集中式 critic 的输入。
+
+当观测包含 `faction` 时，共享覆盖格合并进 `visible`，共享角色、物品和摄像头分别合并进 `seen_ally`、`seen_enemy`、`seen_object`、摄像头通道与对应的角色 / 摄像头阻挡通道。fps 的 `seen_health` 仍按格求和，同一角色出现在 `seen` 和 `faction` 时只计一次。策略可见的地形仍来自原有字段。网格通道、特征和动作掩码数量保持原布局，关闭共享的场景编码逐项相同。[协议中的共享观测](sim_protocol.md#阵营共享感知)
 
 通道是固定、有损的策略表示；格子集合用 1 表示存在，多层重合取并集，health 通道为该格其他角色的 health / 初始 health 之和，route_wait 为该格路线停留 tick 之和。字符串、对象 ID、完整事件 payload、camera 帧号和树文本不编码进这些通道；原始消息仍保留。完整通道顺序：
 

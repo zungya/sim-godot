@@ -105,8 +105,17 @@ class ObservationEncoder:
         own, p = observation['self'], self._props
         for cell in observation['visible_cells']: self._put(grid, 'visible', cell)
         self._put(grid, 'self', own['position'])
-        self._entities(grid, 'seen', observation['seen'])
-        for row in observation['seen']['terrain']:
+        seen = observation['seen']
+        entities = seen
+        if 'faction' in observation:
+            faction = observation['faction']
+            for cell in faction['visible_cells']: self._put(grid, 'visible', cell)
+            entities = {}
+            for kind in ('characters', 'objects', 'cameras'):
+                known = {row['id'] for row in seen[kind]}
+                entities[kind] = [*seen[kind], *(row for row in faction[kind] if row['id'] not in known)]
+        self._entities(grid, 'seen', entities)
+        for row in seen['terrain']:
             self._put(grid, 'seen_terrain', row['cell'])
             if row['blocked']: self._put(grid, 'seen_terrain_blocked', row['cell'])
         if self._level == 'global':

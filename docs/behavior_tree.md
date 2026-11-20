@@ -37,7 +37,7 @@ ticks 严格为 1–10000 的整数；max_distance 为 0–10000 的整数（0 �
 
 ## 角色属性
 
-character 的 observation_level 位于 awareness_range 后，默认 local，vision 组标签「观测」。controller 只有 directInput、formatInput、behaviorTree；之后依次为 behavior、route、route_mode、wander_area、wander_inertia。behavior 属 controller 组，标签「行为树」，targets 只允许 behaviorTree，模拟属性始终导出。
+character 的 observation_level 位于 awareness_range 后，默认 local，vision 组标签「观测」。紧接其后的 faction_sharing 标签为「阵营共享感知」，默认关闭。controller 只有 directInput、formatInput、behaviorTree；之后依次为 behavior、route、route_mode、wander_area、wander_inertia。behavior 属 controller 组，标签「行为树」，targets 只允许 behaviorTree，模拟属性始终导出。
 
 route 为 0–100 个点的有序数组，每项恰含 cell、wait，例如：
 
@@ -51,7 +51,7 @@ patrol 组另有「游走区域」`wander_area` 和「游走惯性」`wander_ine
 区域引用 area 节点，默认空。惯性是 0–100 的整数百分比，默认 0，建议 50–80。
 导出各自省略默认值，节点文本保存两项。
 
-三个观测等级对 formatInput 与行为树一致：local 只有自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体观测字段和阻挡语义见[协议 v5](sim_protocol.md)。
+三个观测等级对 formatInput 与行为树一致：local 使用自身每次视野；map 再允许使用开局地图、排除其他全部角色（敌我都排除）；global 每次增加完整 global 投影。独立开启 faction_sharing 后，观测还包含当前的同阵营共享感知。hello.scene 始终完整，供奖励等集中式计算；策略须按角色权限使用。具体字段和阻挡语义见[协议 v5](sim_protocol.md#角色观测)。
 
 ## 编辑与运行查看
 
@@ -96,7 +96,9 @@ fps 的 act(attack) 使用与界面 / 协议相同的可用性与锁定目标；
 
 ## 感知、记忆与寻路
 
-local / map 只感知 seen 内的角色和 camera，global 使用 global 内的完整投影。敌人仅指阵营不同的角色，camera 作为感知到的占位者参与避障。每次行动机会开始时，先确定感知到的角色和 camera、更新地图知识；若有敌人，把最近敌人的位置记入 last_enemy，按曼哈顿距离、平局按观测顺序。这一步每次行动机会只做一次，根结束后的再评估不重复，所以第一遍中被 forget 清除的记忆在再评估时仍为空。敌人消失后保留记忆，只有 forget 清除。home 是自己的初始位置；last_enemy 是记忆位置，cell 是树中的固定目标格。
+local / map 的常规感知来自 seen，global 使用 global 内的完整投影。敌人是阵营不同的角色，常规感知中的 camera 作为占位者参与避障。开启共享后，`see_enemy`、`chase`、`flee` 和 `last_enemy` 记忆还使用 `faction.characters` 中报告的敌人。合并按角色 id 去重，保留常规感知的顺序，再加入仅共享可见的敌人。global 已包含所有在场敌人。
+
+每次行动机会开始时，先确定感知到的角色和 camera、更新地图知识，再把最近敌人的位置记入 last_enemy，按曼哈顿距离、平局按上述观测顺序。这一步每次行动机会只做一次，根结束后的再评估不重复，所以第一遍中被 forget 清除的记忆在再评估时仍为空。敌人消失后保留记忆，只有 forget 清除。home 是自己的初始位置；last_enemy 是记忆位置，cell 是树中的固定目标格。
 
 地图知识按观察者的占位位交集计算是否挡住自己：local 开局全部未知，map 开局知道全部已加载地形，global 每次行动机会从初始地形加 global.terrain 的 destroyed / 当前 open 变化重建真实阻挡，成功关门后重新视为阻挡。local / map 每次行动机会用 visible_cells 更新：该格有任一 blocked=true 地形则阻挡，否则可通行，视野外保持旧知识。未知格与已知空地在寻路时都视为可通行；其他角色不进入初始地图知识。
 

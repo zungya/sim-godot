@@ -47,6 +47,7 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 			props.end = Vector2i(props.end[0], props.end[1])
 		nodes[node.id] = node
 		if node.type == "character":
+			if not props.has("faction_sharing"): props.faction_sharing = false
 			actor_props[node.id] = source.properties
 			actors.append(node.id)
 			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}, "elimination": {}}

@@ -179,6 +179,7 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 | vision_angle | int 1–360 | 90 | true / vision / 视野角度（°） |
 | awareness_range | int 0–5 | 1 | true / vision / 贴身感知（圈） |
 | observation_level | enum local / map / global | local | true / vision / 观测 |
+| faction_sharing | bool | false | true / vision / 阵营共享感知 |
 | action_priority | int 1–10，unique=true | 1，新建取最小空闲值 | true / controller / Priority |
 | actions | action_list | up / down / left / right / wait，各 1 quota | true / controller / Action |
 | quota | int 1–5 | 1 | true / controller / Quota（次 / tick） |
@@ -189,9 +190,9 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 | wander_area | node_ref（仅 area，可空） | "" | true / patrol / 游走区域 |
 | wander_inertia | int 0–100（%） | 0 | true / patrol / 游走惯性 |
 
-v8 导出各自省略 wander_area 与 wander_inertia 的默认值。类型登记导出的 Schema 用 omit_default 标记这两个可省字段。加载旧 v9 项目节点时按登记补默认并报告 PROPERTY_DEFAULTED。两个属性和 wander 节点的运行规则见[行为树](behavior_tree.md#随机游走与种子)。
+v8 导出各自省略 `wander_area`、`wander_inertia` 与 `faction_sharing` 的默认值。类型登记导出的 Schema 用 `omit_default` 标记这些可省字段。加载缺少这些属性的 v9 项目节点时按登记补默认并报告 `PROPERTY_DEFAULTED`。在角色 Inspector 的视野组勾选「阵营共享感知」，即可接收[协议 v5 的共享观测](sim_protocol.md#阵营共享感知)。游走属性的运行规则见[行为树](behavior_tree.md#随机游走与种子)。
 
-Controller 的显示文本依次为 directInput、FormatInput(resp)、行为树。behaviorTree 控制方式要求 behavior 非空，否则报 REQUIRED_REFERENCE（properties.behavior）；必须先选择树再切控制方式。其他控制方式也保留并导出 behavior。观测等级依次显示仅自身观测、开局地图 + 自身观测、全局（上帝视角），路线模式显示循环 / 往返。角色的 visible / opacity / color 不导出，两个游走字段按上述默认值规则省略。无 requires；action_priority 只在同类型 character 之间唯一，每场景最多 10 个（含 NPC）。重复时在每个相关节点的 properties.action_priority 上报 UNIQUE_VALUE；Inspector 选占用值会同事务交换两个角色，文本 / 文件重复则整体拒绝。新建只按范围分配最小空闲值，不能分配时拒绝，不夹取到已有值。camera / detection 也有 faction，默认 blue；不同阵营为敌人，与 Layer / Mask 或显示颜色独立。
+Controller 的显示文本依次为 directInput、FormatInput(resp)、行为树。behaviorTree 控制方式要求 behavior 非空，否则报 REQUIRED_REFERENCE（properties.behavior）；必须先选择树再切控制方式。其他控制方式也保留并导出 behavior。观测等级依次显示仅自身观测、开局地图 + 自身观测、全局（上帝视角），路线模式显示循环 / 往返。角色的 visible / opacity / color 不导出。无 requires；action_priority 只在同类型 character 之间唯一，每场景最多 10 个（含 NPC）。重复时在每个相关节点的 properties.action_priority 上报 UNIQUE_VALUE；Inspector 选占用值会同事务交换两个角色，文本 / 文件重复则整体拒绝。新建只按范围分配最小空闲值，不能分配时拒绝，不夹取到已有值。camera / detection 也有 faction，默认 blue；不同阵营为敌人，与 Layer / Mask 或显示颜色独立。
 
 角色位置参与 Layer / IndependentOccupy 占位，默认不能与墙、门或另一个角色同格，可与 ground、object、camera 同格。编辑器的放置 / 移动只改 position，不执行方向动作，不改变 facing；修改 facing 会改变人形图标的方向指示。vision 参数决定下述可见格。选中且可见的 character 显示视野填充与轮廓，使用角色颜色，填充 Alpha=0.16、轮廓 Alpha=0.65，与角色 opacity 无关；隐藏或取消选择后不显示。高亮只属于画布派生数据，不是可编辑选区，不参与点选，不保存或导出。
 
@@ -428,7 +429,7 @@ nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simno
 
 七个顶层字段必需，顺序为 format、version、uid、name、grid、rule、nodes。rule 先 type（none / capture / fps），再按登记顺序仅含所选规则设置并去掉规则前缀：capture 的 catcher，fps 的 health / attack_quota / attack_damage；类型、范围与 Map 设置相同。无规则为 {"type":"none"}，不允许缺失所选规则的必需设置。当前导出版本为 8；同版本只增字段时读取方可忽略未知字段。uid 是小写 UUID v4；name 遵守 string 名称规则。grid 是 Grid 的 sim=true 属性，当前为 columns / rows / cell_m，类型与限制见固定结构。nodes 是对象数组，顺序与文档一致，不含固定节点或 Basemap；每项必需 id、type、parent、properties。没有纹理、文件路径、视图相机、visible、opacity 或 color。
 
-每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验，除标有 omit_default 的游走字段外，不能把缺失的必要模拟属性当成默认值。
+每个对象 type / parent 按对象表或 schema 校验；id 遵守稳定 id / 保留字 / 不区分大小写唯一规则，所有对象名称按原字符串唯一。properties 只包含 sim=true 且 requires 条件成立的登记属性，按[属性 kind](#通用-json-与属性-kind)与 schema 范围校验。标有 `omit_default` 的模拟属性可缺省并按登记默认值解释，其余必要模拟属性必须提供。
 
 当前所有对象至少导出 name；terrain 额外导出 kind / cells。kind 非空时还必须含 collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost；kind 为空时只有 name、kind、cells。detection 导出 name、cells、faction、collision_mask；jump 导出 name、start、end、quota_cost。camera 导出 name、position、faction、collision_layer、collision_mask、independent_occupy、can_be_destroyed、destroy_quota_cost、detection_action。rule 导出 name、max_runs、when、conditions、actions；signalFormatOut 导出 name、fields。object 导出 name、position、collision_layer、collision_mask、can_be_destroyed、destroy_quota_cost、can_be_picked、custom_properties；area 导出 name、cells、collision_mask。visible、opacity、color 始终不导出。隐藏对象仍导出；编辑器显隐不能用于判断模拟对象是否存在。
 

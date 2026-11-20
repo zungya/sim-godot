@@ -92,6 +92,7 @@ static func _random(tx: SceneTransaction, rng: RandomNumberGenerator, seed: int,
 		var actor := _actor(tx, _free(rng, side, used), "red" if index % 2 == 0 else "blue", "formatInput", (seed + index) % 5 + 1)
 		actors.append(actor)
 		tx.set_value(actor, "controller", "formatInput" if index == 0 else ["behaviorTree", "behaviorTree", "directInput", "formatInput"][0 if index == 1 else rng.randi_range(0, 3)])
+		if seed % 4 == 2 and index < 2: tx.set_value(actor, "faction_sharing", true)
 		tx.set_value(actor, "behavior", trees[(seed / 3 + index) % trees.size()])
 		if rule == "fps" and index == 1 and (seed / 3) % 2 == 0: tx.set_value(actor, "behavior", combat_tree)
 		tx.set_value(actor, "observation_level", ["local", "map", "global"][(seed / 15 + index) % 3])

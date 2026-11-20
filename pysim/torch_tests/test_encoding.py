@@ -80,6 +80,44 @@ def test_runtime_changes_respect_level_and_visible_updates(example_scene, device
     assert original.grid[CHANNELS.index('seen_terrain_blocked'), 3, 3] == 0
 
 
+def test_faction_sharing_merges_existing_channels_without_double_counting(example_scene, device):
+    raw = example_scene.export()
+    own = node('character', 'character', position=[0, 0], facing='right', vision_range=2, vision_angle=1,
+               awareness_range=0, controller='formatInput')
+    raw['nodes'] = [
+        own,
+        node('character', 'visible_enemy', name='visible enemy', position=[1, 0], faction='blue', action_priority=2),
+        node('character', 'ally', name='ally', position=[4, 4], facing='up', vision_range=1, action_priority=3),
+        node('character', 'remote_enemy', name='remote enemy', position=[4, 3], faction='blue', action_priority=4),
+        node('camera', 'ally_camera', name='ally camera', position=[0, 4], faction='red',
+             detection_action=[{'ticks': 1, 'cells': [[2, 4], [3, 4]]}]),
+        node('camera', 'enemy_camera', name='enemy camera', position=[2, 4], independent_occupy=True, collision_layer=2),
+        node('object', 'item', position=[2, 4]),
+        node('terrain', 'wall', kind='wall_preset', cells=[[3, 4]], collision_layer=2),
+    ]
+    disabled = Scene(raw)
+    before = raw_observation(disabled)
+    assert 'faction' not in before
+    base = ObservationEncoder(disabled, 'character', device=device).encode(before)
+
+    own['properties']['faction_sharing'] = True
+    enabled = Scene(raw)
+    observation = raw_observation(enabled)
+    encoder = ObservationEncoder(enabled, 'character', device=device)
+    shared = encoder.encode(observation)
+    assert_same(base, encoder.encode({key: value for key, value in observation.items() if key != 'faction'}))
+    assert torch.equal(base.features, shared.features) and torch.equal(base.action_mask, shared.action_mask)
+    assert shared.grid.shape == (36, 5, 5) and shared.features.shape == (108,)
+    for channel, x, y in [('visible', 3, 4), ('seen_ally', 4, 4), ('seen_enemy', 4, 3),
+                          ('seen_actor_blocked', 4, 3), ('seen_health', 4, 3), ('seen_object', 2, 4),
+                          ('seen_ally_camera', 0, 4), ('seen_enemy_camera', 2, 4), ('seen_camera_blocked', 2, 4)]:
+        index = CHANNELS.index(channel)
+        assert base.grid[index, y, x] == 0 and shared.grid[index, y, x] == 1
+    assert shared.grid[CHANNELS.index('seen_health'), 0, 1] == base.grid[CHANNELS.index('seen_health'), 0, 1] == 1
+    for channel in ('seen_terrain', 'seen_terrain_blocked'):
+        assert torch.equal(base.grid[CHANNELS.index(channel)], shared.grid[CHANNELS.index(channel)])
+
+
 def test_fixed_actions_masks_costs_and_snapshot_independence(example_scene, device):
     assert ACTIONS == ('up', 'down', 'left', 'right', 'wait', 'pick', 'destroy', 'jump', 'attack')
     observation = raw_observation(example_scene)

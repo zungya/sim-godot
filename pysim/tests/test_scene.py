@@ -62,6 +62,16 @@ def test_grid_scalar_boundaries(scene, key, value, code):
     reject(scene, code, 'grid.' + key)
 
 
+def test_export_faction_sharing_is_optional_and_strictly_boolean(scene):
+    index, character = next((i, node) for i, node in enumerate(scene['nodes']) if node['type'] == 'character')
+    properties = character['properties']
+    assert 'faction_sharing' not in Scene(scene).export()['nodes'][index]['properties']
+    properties['faction_sharing'] = True
+    assert Scene(scene).export()['nodes'][index]['properties']['faction_sharing'] is True
+    properties['faction_sharing'] = 1
+    reject(scene, 'PROPERTY_TYPE', f'nodes[{index}].properties.faction_sharing')
+
+
 def test_grid_limit_and_missing_unknown(scene):
     scene['grid'].update(columns=10000, rows=2)
     reject(scene, 'GRID_LIMIT', 'grid.columns')

@@ -156,7 +156,36 @@ func _wander_episodes() -> void:
 		session.receive('{"type":"reset","seed":%d}' % request.episode)
 		check(_wander_trace(session) == default_trace, "Omitted seed uses the new episode number")
 
+func _faction_chase() -> void:
+	for source in ["camera", "detection", "character"]:
+		for enabled in [false, true]:
+			var doc := SimulationFixture.create([Vector2i(1, 1), Vector2i(6, 1), Vector2i(6, 0)], func(tx: SceneTransaction) -> void:
+				tx.set_value("character", "faction_sharing", enabled)
+				tx.set_value("character", "vision_range", 1)
+				tx.set_value("character", "awareness_range", 0)
+				tx.set_value("character_2", "faction", "blue")
+				tx.set_value("character_3", "faction", "red" if source == "character" else "blue")
+				tx.set_value("character_3", "facing", "down")
+				tx.set_value("behaviorTree", "root", {"type": "sequence", "children": [{"type": "see_enemy", "max_distance": 0}, {"type": "chase"}]})
+				if source == "character": return
+				var detector := SimulationFixture.node(tx, StringName(source))
+				tx.set_value(detector, "faction", "red")
+				var cells := {Vector2i(6, 1): true}
+				if source == "camera":
+					tx.set_value(detector, "position", Vector2i(10, 10))
+					tx.set_value(detector, "detection_action", [{"ticks": 1, "cells": cells}, {"ticks": 2, "cells": {}}])
+				else:
+					tx.set_value(detector, "cells", cells), [], ["behaviorTree", "formatInput", "formatInput"])
+			var kernel := Simulation.new(SceneExport.encode(doc), ["formatInput"])
+			check(SimulationObservation.encode(kernel, "character").seen.characters.is_empty(), "Guard has no personal enemy sight: %s / %s" % [source, enabled])
+			SimulationFixture.act(kernel, {})
+			var expected := "right" if enabled else "wait"
+			check(kernel.last_action("character").action == expected, "Guard chases only with sharing enabled: %s / %s" % [source, enabled])
+			var memory: Dictionary = kernel.behavior_state("character").memory
+			check(memory == ({"last_enemy": Vector2i(6, 1)} if enabled else {}), "Guard remembers the enemy reported by %s / %s" % [source, enabled])
+
 func _run() -> void:
+	_faction_chase()
 	_simultaneous()
 	_perception()
 	_protocol()

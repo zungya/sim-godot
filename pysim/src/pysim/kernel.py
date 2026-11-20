@@ -24,6 +24,8 @@ class Kernel:
             p, kind, id = node['properties'], node['type'], node['id']
             if kind in ('character', 'camera', 'object'):
                 p['position'] = tuple(p['position'])
+            if kind == 'character':
+                p.setdefault('faction_sharing', False)
             if kind in ('terrain', 'detection', 'area'):
                 p['cells'] = set(map(tuple, p['cells']))
             if kind == 'terrain':

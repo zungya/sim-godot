@@ -12,7 +12,7 @@ import socket
 import subprocess
 import sys
 import pytest
-from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, PANEL_RANDOM_CASES, signal_coverage
+from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, PANEL_RANDOM_CASES, faction_coverage, signal_coverage, summarize_faction
 from pysim import Session, load_scene
 from pysim.gateway.hub import EXTERNAL_BUSY
 from pysim.protocol import encode
@@ -126,6 +126,7 @@ def gateway_results(generated):
         stats['wander_moves'] = sum(row['wander_moves'] for row in cases)
         stats['seeded_controls'] = sorted({item for row in cases for item in row['seeded_controls']})
         stats['seed_errors'] = sum(row['seed_errors'] for row in cases)
+        stats.update(summarize_faction(cases, panel_cases(generated[1], RANDOM_CASES) if stats['complete'] else None))
         if stats['complete']:
             assert stats['wander_sessions'] == sum(bool(wander_seed(case)) for case in panel_cases(generated[1], RANDOM_CASES))
             assert stats['wander_moves'] > 0 and stats['seeded_controls'] == ['reset', 'start']
@@ -251,6 +252,7 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
         if case['phase'] == 2: check_phase_two_fixed(case['scenario'], messages, events)
         metrics = {'source': kind, 'seed': case['seed'], 'scenario': case['scenario'], 'matched': True, 'messages': through.messages, 'episodes': 2, **signal_coverage(messages)}
         metrics.update(wander_coverage(messages[0]['scene'], messages, [raw for raw, _ in through.inputs]))
+        metrics.update(faction_coverage(messages[0]['scene'], messages))
         (gateway_results / f'{kind}-{case["seed"]}.json').write_text(json.dumps(metrics))
         assert 'ERROR:' not in simulation.stderr_path.read_text() and 'Traceback' not in simulation.stderr_path.read_text()
     finally:

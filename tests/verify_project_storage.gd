@@ -46,6 +46,7 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 		tx.set_value("camera", "position", Vector2i(3, 2))
 		tx.set_value("character", "position", Vector2i(4, 2))
 		tx.set_value("character", "faction", "blue")
+		tx.set_value("character", "faction_sharing", true)
 		tx.set_value("character", "facing", "right")
 		tx.set_value("character", "actions", [{"name": "jump"}, {"name": "destroy"}, {"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}])
 		tx.set_value("character", "quota", 3)
@@ -274,23 +275,24 @@ func _defaults(source: String, original: ProjectSnapshot) -> void:
 	var saved := ProjectStorage.save_project(project, original.scenes, original.current_scene, ProjectStorage.fingerprint(project))
 	check(saved.ok, "Save isolated defaults fixture")
 	var scene := saved.scenes[0]
-	var removed := {"map": ["visible", "interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"], "terrain": ["opacity"]}
+	var removed := {"map": ["visible", "interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"], "terrain": ["opacity"], "character": ["faction_sharing"]}
 	for id: String in removed:
 		var value := NodeCodec.encode(scene.document.node(id))
 		for field: String in removed[id]: value.properties.erase(field)
 		_text(project.path_join(scene.files[id]), NodeCodec.write(value))
 	var loaded := ProjectStorage.load_project(project)
-	check(loaded.manifest_ok and loaded.diagnostics.is_empty() and loaded.scenes[0].document != null and loaded.scenes[0].diagnostics.is_empty() and loaded.scenes[0].warnings.size() == 7, "Missing disk properties produce a normal scene with warnings only")
+	check(loaded.manifest_ok and loaded.diagnostics.is_empty() and loaded.scenes[0].document != null and loaded.scenes[0].diagnostics.is_empty() and loaded.scenes[0].warnings.size() == 8, "Missing disk properties produce a normal scene with warnings only")
+	check(not loaded.scenes[0].document.node("character").props.faction_sharing and loaded.scenes[1].document.node("character").props.faction_sharing, "Missing sharing flag loads disabled while an explicit enabled flag persists")
 	check(loaded.scenes[1].warnings.is_empty() and loaded.scenes[0].texts.map != NodeCodec.text(loaded.scenes[0].document.node("map")), "Disk originals stay exact and warnings belong only to the affected scene")
 	for warning in loaded.scenes[0].warnings:
-		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == scene.uid and warning.file == project.path_join(scene.files[warning.node_id]) and warning.field in ["properties.visible", "properties.opacity", "properties.interaction_rule", "properties.capture_catcher", "properties.fps_health", "properties.fps_attack_quota", "properties.fps_attack_damage"], "Storage preserves precise default warning metadata")
+		check(warning.code == "PROPERTY_DEFAULTED" and warning.severity == &"warning" and warning.scene_uid == scene.uid and warning.file == project.path_join(scene.files[warning.node_id]) and warning.field.trim_prefix("properties.") in removed[warning.node_id], "Storage preserves precise default warning metadata")
 	var normalized := ProjectStorage.save_project(project, loaded.scenes, loaded.current_scene, loaded.fingerprint)
 	check(normalized.ok, "Save default-filled normal documents")
 	var reopened := ProjectStorage.load_project(project)
 	check(reopened.scenes[0].warnings.is_empty() and reopened.scenes[0].diagnostics.is_empty() and reopened.scenes[0].document != null, "Saved canonical disk files no longer need defaults")
 	for id in reopened.scenes[0].texts:
 		check(reopened.scenes[0].texts[id] == NodeCodec.text(reopened.scenes[0].document.node(id)), "Saved disk text equals canonical text after normalization: " + id)
-	check(normalized.scenes[0].files.map != loaded.scenes[0].files.map and normalized.scenes[0].files.terrain != loaded.scenes[0].files.terrain and normalized.scenes[0].files.grid == loaded.scenes[0].files.grid, "Default filling creates new files only for normalized nodes")
+	check(normalized.scenes[0].files.map != loaded.scenes[0].files.map and normalized.scenes[0].files.terrain != loaded.scenes[0].files.terrain and normalized.scenes[0].files.character != loaded.scenes[0].files.character and normalized.scenes[0].files.grid == loaded.scenes[0].files.grid, "Default filling creates new files only for normalized nodes")
 
 func _init() -> void:
 	var controls_project := SimulationFixture.project(self, [JsonControlFixture.document()])

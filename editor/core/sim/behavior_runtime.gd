@@ -72,6 +72,11 @@ func choose(observation: Dictionary) -> String:
 		if actor.blocked: occupants[_cell(actor.position)] = true
 	for camera: Dictionary in sensed.cameras:
 		if camera.blocked: occupants[_cell(camera.position)] = true
+	if _props.observation_level != "global" and observation.has("faction"):
+		var known := {}
+		for enemy in _enemies: known[enemy.id] = true
+		for actor: Dictionary in observation.faction.characters:
+			if actor.faction != _props.faction and not known.has(actor.id): _enemies.append(actor)
 	_update_map(observation)
 	if not _enemies.is_empty():
 		var nearest: Dictionary = _enemies[0]

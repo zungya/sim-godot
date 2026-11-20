@@ -23,7 +23,7 @@ Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进�
 
 [sim_protocol.schema.json](sim_protocol.schema.json) 使用 [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema)，覆盖五种服务端消息和六种客户端消息，以及观测、动作、世界事件、世界状态等共用结构。`$defs.serverMessage` / `$defs.clientMessage` 可分别校验两个方向。`hello.scene` 只检查 format=sim-scene、version=8，完整内容遵循[场景导出契约](scene_format.md#场景导出对外契约)，不在此重复导出 schema。`runnerReady` / `linkResult` 只供说明内部链路与运行器 stdout，未加入外部消息集合。
 
-local 与 map 的观测结构相同，不含 global；global 观测要求 global 字段。观测本身没有等级字段，等级来自 hello.scene。health 只适用于 fps，这个跨消息条件、角色引用、actions 恰好覆盖当前请求、按 character 的唯一性和信号字段与通道声明一致，仍由内核及对拍检查。JSON Schema 的 uniqueItems 可检查字符串列表或完整条目的重复，不能表达任意条目按某个属性唯一。
+local 与 map 的观测结构相同，不含 global；global 观测要求 global 字段。观测本身没有等级字段，等级来自 hello.scene。health 只适用于 fps，faction 取决于角色的 faction_sharing。这些跨消息条件、角色引用、actions 恰好覆盖当前请求、按 character 的唯一性和信号字段与通道声明一致，仍由内核及对拍检查。JSON Schema 的 uniqueItems 可检查字符串列表或完整条目的重复，不能表达任意条目按某个属性唯一。
 
 Schema 校验的是解码后的结构，不能检查 UTF-8、BOM、LF、键顺序、重复键或数字原始记号；标准 JSON Schema 的 integer 也无法区分数学上相等的 `1` 与 `1.0`。编码规则由写出实现与逐字节对拍保证，不能用一次 json.loads 后的 Schema 校验替代行边界检查。
 
@@ -142,7 +142,7 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 
 ## 角色观测
 
-顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`actions`、`events` 排列。
+顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`faction`（仅开启阵营共享感知）、`actions`、`events` 排列。
 
 角色 observation_level 默认为 local。local 策略只使用公共的 hello.scene.rule、网格大小、自身静态属性与每次自身观测；map 策略再可读取 hello.scene 中的开局地图，但排除其他全部角色（敌我都不包含）；global 策略再使用每次的 global 字段。hello.scene 仍为完整初始场景，供奖励或集中式 critic，客户端负责按每个角色等级限制策略输入。[pysim.rl](python_sim.md#权限与网格通道) 的编码器按此权限隔离策略张量，world 仅供奖励或集中式 critic 使用。formatInput 与行为树角色采用同一观测函数。
 
@@ -156,6 +156,7 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 | seen.cameras | 视野内仍存在 camera：id、faction、position、frame（从 0 开始）、blocked |
 | seen.terrain | 当前视野内现有的已加载地形格数组，每项 terrain、kind、cell、blocked；按 y、x，再按地形文档顺序 |
 | global | 仅 global 等级含此字段；按 characters、objects、cameras、terrain 排列，具体见下文 |
+| faction | 开启共享时附带的[阵营观测](#阵营共享感知) |
 | actions | 标准 Action 栏后追加所选规则动作（fps 的 attack）：name、cost（quota）、enabled；不可用才附 reason：no_target 或 not_on_jump |
 | events | 上次向该角色请求之后的 action、enter、exit，按发生顺序；每项先 time、kind，再下述字段 |
 
@@ -173,6 +174,29 @@ last_action 按 action、success 排列；失败时依次附 reason、by 或 tar
 | destination_blocked | by：占据 jump 终点的对象 id |
 
 fps 的 attack 耗时固定来自 rule.attack_quota，视野内有在场敌人才可用；在决策时锁定最近敌人，规则详见[交互规则](interaction_rules.md#fps)。方向和 wait 在 Action 栏内就可用；被挡住的移动和当时 E 被占的 jump 仍可提交，之后按完成时状态决定成败。无目标的 pick / destroy 用 no_target，不位于 jump 起点用 not_on_jump；destroy / jump 缺少目标时 cost=0（没有可确定的目标耗时），不能提交。目标存在时耗时来自其 destroy_quota_cost / quota_cost，pick 用动作行 quota。
+
+### 阵营共享感知
+
+角色开启 `faction_sharing` 时，任意观测等级都附带可选的 `faction`。内核在生成观测时读取所有在场同阵营角色的视野（含接收者自身）、同阵营摄像头的当前扫描格以及同阵营检测区的覆盖格。提供者无需开启共享，覆盖按采样时刻即时计算。角色自己的 `visible_cells`、`seen` 和 `global` 仍由原规则生成。关闭共享或省略开关时，协议 v5 的观测省略 `faction`。
+
+| 字段 | 内容 |
+| --- | --- |
+| visible_cells | 所有提供者覆盖格的并集，去重后按 y、x 排序 |
+| characters | 并集格内所有在场的其他角色，加上所有在场队友 |
+| objects | 并集格内的现存物品 |
+| cameras | 所有在场同阵营摄像头，以及并集格内的在场敌方摄像头 |
+
+三个实体数组按文档顺序，每个实体只出现一次。条目结构与 `seen` 对应类别相同，包括 fps 的 `health`、摄像头当前 `frame`，以及相对接收者计算的 `blocked`。地形继续通过原观测字段报告。
+
+<!-- protocol-schema: factionObservation -->
+```json
+{
+  "visible_cells": [[0, 0], [2, 1]],
+  "characters": [{"id": "intruder", "faction": "blue", "position": [2, 1], "facing": "left", "blocked": true}],
+  "objects": [],
+  "cameras": [{"id": "camera", "faction": "red", "position": [4, 1], "frame": 0, "blocked": false}]
+}
+```
 
 ## 世界事件与完整状态
 

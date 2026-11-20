@@ -90,6 +90,41 @@ def godot():
     return candidate
 
 
+def faction_coverage(scene, messages):
+    receivers = {node['id']: node['properties']['controller'] for node in scene['nodes']
+                 if node['type'] == 'character' and node['properties'].get('faction_sharing')}
+    observed, remote_enemies, observations = set(), 0, 0
+    for message in messages:
+        for agent in message.get('agents', []):
+            id, observation = agent['character'], agent['observation']
+            assert ('faction' in observation) == (id in receivers)
+            if id not in receivers:
+                continue
+            observed.add(id)
+            observations += 1
+            seen = {row['id'] for row in observation['seen']['characters']}
+            remote_enemies += sum(row['id'] not in seen and row['faction'] != observation['self']['faction']
+                                  for row in observation['faction']['characters'])
+    assert observed == receivers.keys()
+    return {'faction_controllers': sorted({receivers[id] for id in observed}),
+            'faction_observations': observations, 'faction_remote_enemies': remote_enemies}
+
+
+def summarize_faction(rows, cases):
+    summary = {
+        'faction_sessions': sum(row.get('faction_observations', 0) > 0 for row in rows),
+        'faction_controllers': sorted({kind for row in rows for kind in row.get('faction_controllers', [])}),
+        'faction_observations': sum(row.get('faction_observations', 0) for row in rows),
+        'faction_remote_enemies': sum(row.get('faction_remote_enemies', 0) for row in rows),
+    }
+    if cases is not None:
+        expected = sum(case['scenario'] == 'random' and case['seed'] % 4 == 2 for case in cases)
+        assert summary['faction_sessions'] == expected
+        assert summary['faction_controllers'] == ['behaviorTree', 'formatInput']
+        assert summary['faction_remote_enemies'] > 0
+    return summary
+
+
 @pytest.fixture(scope='session')
 def generated(godot):
     artifacts = ROOT / '.godot/pysim-parity'
@@ -132,6 +167,7 @@ def generated(godot):
             result['random_geometry_counts'] = {kind: sorted({row['geometry'][kind] for row in random_rows}) for kind in ('character', 'camera', 'object', 'terrain', 'jump')}
             result['distinct_random_actor_layouts'] = len({json.dumps(row['actor_positions']) for row in random_rows})
             result['complete'] = {row['seed'] for row in rows} == {case['seed'] for case in ordinary}
+            result.update(summarize_faction(rows, ordinary if result['complete'] else None))
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
                 assert_logic_coverage(result)

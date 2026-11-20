@@ -611,6 +611,14 @@
 					]
 				},
 				{
+					"name": "faction_sharing",
+					"kind": "bool",
+					"default": false,
+					"sim": true,
+					"label": "阵营共享感知",
+					"omit_default": true
+				},
+				{
 					"name": "action_priority",
 					"kind": "int",
 					"default": 1,

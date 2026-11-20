@@ -1434,6 +1434,40 @@
       ],
       "additionalProperties": false
     },
+    "factionObservation": {
+      "type": "object",
+      "properties": {
+        "visible_cells": {
+          "$ref": "#/$defs/cells"
+        },
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenCharacter"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenObject"
+          }
+        },
+        "cameras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/seenCamera"
+          }
+        }
+      },
+      "required": [
+        "visible_cells",
+        "characters",
+        "objects",
+        "cameras"
+      ],
+      "additionalProperties": false,
+      "description": "Present when the receiving character enables faction_sharing in hello.scene."
+    },
     "globalCharacter": {
       "type": "object",
       "properties": {
@@ -1583,6 +1617,9 @@
         "seen": {
           "$ref": "#/$defs/seen"
         },
+        "faction": {
+          "$ref": "#/$defs/factionObservation"
+        },
         "actions": {
           "$ref": "#/$defs/availableActions"
         },
@@ -1618,6 +1655,9 @@
         },
         "seen": {
           "$ref": "#/$defs/seen"
+        },
+        "faction": {
+          "$ref": "#/$defs/factionObservation"
         },
         "actions": {
           "$ref": "#/$defs/availableActions"

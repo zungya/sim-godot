@@ -145,8 +145,21 @@ func _wander_fields() -> void:
 	var old := NodeCodec.parse_node(NodeCodec.write(raw), "", true)
 	check(old.node != null and old.node.props.wander_area == "" and old.node.props.wander_inertia == 0 and old.warnings.size() == 2, "Older v9 character text fills both wander defaults with warnings")
 
+func _faction_sharing() -> void:
+	var raw := NodeCodec.encode(NodeTypes.new_node(&"character", "test", "dynamicEntity"))
+	raw.properties.faction_sharing = true
+	var parsed := NodeCodec.parse_node(NodeCodec.write(raw))
+	check(parsed.node != null and parsed.node.props.faction_sharing and NodeCodec.encode(parsed.node) == raw, "Enabled faction sharing roundtrips through node text")
+	raw.properties.faction_sharing = 1
+	_reject(raw, "PROPERTY_TYPE", "Faction sharing requires a strict boolean")
+	raw.properties.erase("faction_sharing")
+	_reject(raw, "MISSING_PROPERTY", "Normal character drafts must declare faction sharing")
+	parsed = NodeCodec.parse_node(NodeCodec.write(raw), "character.json", true)
+	check(parsed.node != null and not parsed.node.props.faction_sharing and parsed.warnings.size() == 1 and parsed.warnings[0].code == "PROPERTY_DEFAULTED" and parsed.warnings[0].field == "properties.faction_sharing", "Current disk node fills missing faction sharing and locates the warning")
+
 func _init() -> void:
 	_wander_fields()
+	_faction_sharing()
 	var control_doc := JsonControlFixture.document()
 	for id in ["map", "character", "rule_1"]:
 		var source := NodeCodec.text(control_doc.node(id))

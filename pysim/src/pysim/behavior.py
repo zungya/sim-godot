@@ -123,6 +123,10 @@ class Behavior:
         sensed = observation['global'] if self._props['observation_level'] == 'global' else observation['seen']
         self._enemies = [a for a in sensed['characters'] if a['faction'] != self._props['faction']]
         occupants = {tuple(a['position']) for a in [*sensed['characters'], *sensed['cameras']] if a['blocked']}
+        if self._props['observation_level'] != 'global' and 'faction' in observation:
+            known = {actor['id'] for actor in self._enemies}
+            self._enemies.extend(actor for actor in observation['faction']['characters']
+                                 if actor['faction'] != self._props['faction'] and actor['id'] not in known)
         self._update_map(observation)
         if self._enemies:
             nearest = min(self._enemies, key=lambda a: self._manhattan(tuple(a['position'])))

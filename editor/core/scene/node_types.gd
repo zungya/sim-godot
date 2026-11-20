@@ -320,6 +320,10 @@ static func _character_props() -> Array[PropertySpec]:
 	observation.option_labels = {"local": "仅自身观测", "map": "开局地图 + 自身观测", "global": "全局（上帝视角）"}
 	observation.label = "观测"
 	observation.group = "vision"
+	var sharing := PropertySpec.new("faction_sharing", &"bool", false)
+	sharing.label = "阵营共享感知"
+	sharing.group = "vision"
+	sharing.omit_default = true
 	var behavior := PropertySpec.new("behavior", &"node_ref", "")
 	behavior.targets = PackedStringArray(["behaviorTree"])
 	behavior.label = "行为树"
@@ -341,5 +345,5 @@ static func _character_props() -> Array[PropertySpec]:
 	inertia.omit_default = true
 	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "视野范围", "格", "vision"),
 		_integer("vision_angle", 90, 1, 360, "视野角度", "°", "vision"), _integer("awareness_range", 1, 0, 5, "贴身感知", "圈", "vision"),
-		observation, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode, wander_area, inertia])
+		observation, sharing, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode, wander_area, inertia])
 	return properties

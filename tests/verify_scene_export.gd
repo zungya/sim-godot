@@ -290,6 +290,14 @@ func _run() -> void:
 	var exported := SceneExport.encode(doc)
 	var updated: Dictionary = exported.nodes.filter(func(node: Dictionary) -> bool: return node.id == "character")[0].properties
 	check(updated.wander_area == "area" and updated.wander_inertia == 65 and exported.version == 8, "Nondefault wander fields export on v8")
+	var sharing: Dictionary = character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name == "faction_sharing")[0]
+	check(sharing.kind == "bool" and sharing.default == false and sharing.sim and sharing.omit_default and not sharing.has("requires") and not updated.has("faction_sharing"), "Export schema registers the optional sharing flag and export omits its false default")
+	var before := SceneExport.text(doc)
+	_edit(doc, func(edit: SceneTransaction) -> void: edit.set_value("character", "faction_sharing", true))
+	var shared := SceneExport.encode(doc)
+	check(shared.version == 8 and shared.nodes.filter(func(node: Dictionary) -> bool: return node.id == "character")[0].properties.faction_sharing == true, "Enabled faction sharing is serialized on v8")
+	_edit(doc, func(edit: SceneTransaction) -> void: edit.set_value("character", "faction_sharing", false))
+	check(SceneExport.text(doc) == before, "Disabling faction sharing restores the exact export bytes")
 	finish("Scene export")
 
 func _interaction_rules() -> void:

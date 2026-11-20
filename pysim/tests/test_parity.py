@@ -13,7 +13,7 @@ import subprocess
 import sys
 import time
 import pytest
-from conftest import signal_coverage, ROOT, PARITY_COUNT, PHASE_TWO_FIXED
+from conftest import faction_coverage, signal_coverage, ROOT, PARITY_COUNT, PHASE_TWO_FIXED
 from pysim import EXPORT_VERSION, PROTOCOL_VERSION, UNITS_PER_TICK, Session, load_scene
 from pysim.json_text import dumps, loads
 from pysim.protocol import encode
@@ -370,6 +370,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         result.mkdir(parents=True, exist_ok=True)
         metrics['logic_causes'] = sorted({e['cause'] for e in events if e['kind'] == 'rule'})
         metrics.update(wander_coverage(scene, messages, [row['client'] for row in peer.records if 'client' in row]))
+        metrics.update(faction_coverage(scene, messages))
         metrics.update(logic_coverage())
         metrics.update(signal_coverage(messages))
         (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))

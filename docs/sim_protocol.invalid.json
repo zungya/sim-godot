@@ -1,5 +1,35 @@
 [
   {
+    "name": "faction block omits visible cells",
+    "definition": "factionObservation",
+    "message": {
+      "characters": [],
+      "objects": [],
+      "cameras": []
+    }
+  },
+  {
+    "name": "faction block carries terrain",
+    "definition": "factionObservation",
+    "message": {
+      "visible_cells": [],
+      "characters": [],
+      "objects": [],
+      "cameras": [],
+      "terrain": []
+    }
+  },
+  {
+    "name": "shared camera omits current frame",
+    "definition": "factionObservation",
+    "message": {
+      "visible_cells": [[1, 1]],
+      "characters": [],
+      "objects": [],
+      "cameras": [{"id": "camera", "faction": "red", "position": [5, 5], "blocked": false}]
+    }
+  },
+  {
     "name": "unknown client field",
     "definition": "clientMessage",
     "message": {
