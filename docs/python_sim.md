@@ -420,6 +420,8 @@ uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.js
 
 同级 sim-rl 红蓝场景包复用公开 BatchEnv 与角色观测。三族三档共九个红方任务，从 v3 的 train 划分按回合抽图。validation 用于选配置，test 用于基线和最终评估，两者均可逐图输出采样与贪心报告。追逃只有到达出口算红方成功，抓捕或到时限仍未逃脱为蓝方成功。通用工具包括掩码 CNN、自身中心 CNN、静态 BFS 势能、随机 / 直冲 / 固定动作基线和含 95% CI 的 JSON / CSV 汇总。检查点 v4 绑定图集身份、三份清单摘要、网络和 gamma。命令与结果见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
 
+sim-rl 的 BatchTaskEnv、MultiTaskEnv 和 DatasetBatchEnv 可在构造与 reset 时接收内核种子。图集环境构造时用 `kernel_seed` 区分首轮内核种子与原有的抽图 `seed`。CLI 训练用训练种子为每个副本建立独立的内核随机流，每回合显式传入下一项。抽图顺序由原有随机流保持。内核种子只对含随机游走的场景起作用。[工具包接口](../../sim-rl/packages/sim-rl/README.md)
+
 ### Gymnasium 接口
 
 sim-rl-env 将 BatchTaskEnv 适配为 Gymnasium 单智能体环境。红方由调用者控制，蓝方由场景行为树控制。可从图集划分抽图，指定图集种子，或直接加载一张有效的导出地图。
@@ -433,6 +435,8 @@ with gym.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0", split="test") as 
     obs, reward, terminated, truncated, info = env.step(action)
 ```
 
+Gymnasium 与 PettingZoo 的 `reset(seed=...)` 分别初始化抽图与内核随机流。随后每次 reset 都给内核传入下一项种子。同一个 seed 和输入序列可复现回合，红蓝 v3 的 v0 接口与抽图顺序保持原样。
+
 任务结局和奖励沿用 BatchTaskEnv。任务超时返回 terminated，纯内核兜底时限返回 truncated。观测含 grid、features 和 action_mask。完整选项、向量化和第三方训练示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
 
 ### PettingZoo 多智能体接口
@@ -443,6 +447,8 @@ with gym.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0", split="test") as 
 
 Parallel 每步需要存活学习智能体同时提交动作。守卫出局会从下一步的 agents 移除，
 红方出局或任务终局时全局结束。双方按阵营领取奖励，任务的胜负互补。选项与循环示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
+
+自定义场景若启用角色的阵营共享感知，学习智能体可从已有通道读取共享信息。红蓝 v3 正式地图的角色默认关闭共享。
 
 ## 模块对应与同步
 
