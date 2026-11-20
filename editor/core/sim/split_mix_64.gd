@@ -3,6 +3,9 @@ class_name SplitMix64 extends RefCounted
 
 var _state: int
 
+static func actor_state(seed: int, action_priority: int) -> int:
+	return (seed << 32) | action_priority
+
 func _init(seed: int) -> void:
 	_state = seed
 

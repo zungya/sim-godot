@@ -222,12 +222,27 @@ func _random_vectors() -> void:
 	var fixture := StrictJson.parse(FileAccess.get_file_as_string("res://tests/fixtures/splitmix64.json"))
 	check(fixture.ok, "Shared SplitMix64 vectors parse")
 	for sample: Dictionary in fixture.value:
-		var stream := SplitMix64.new(sample.seed)
-		var indexed := SplitMix64.new(sample.seed)
+		var state: int = sample.seed
+		if sample.has("action_priority"):
+			state = SplitMix64.actor_state(sample.seed, sample.action_priority)
+			check(state == sample.state, "The seed and Priority select the reference initial state")
+		var stream := SplitMix64.new(state)
+		var indexed := SplitMix64.new(state)
 		for words: Array in sample.words:
 			var value := stream.next_word()
 			check([value >> 32 & 0xffffffff, value & 0xffffffff] == words and indexed.index(7) == words[0] % 7,
 				"SplitMix64 produces the reference 64-bit word and selects using its high half")
+
+func _distinct_actor_streams() -> void:
+	var states := {}
+	for seed in range(21):
+		for priority in range(1, 11):
+			states[SplitMix64.actor_state(seed, priority)] = true
+	check(states.size() == 210, "All 210 seed and Priority pairs have distinct initial states")
+	var first := SplitMix64.new(SplitMix64.actor_state(5, 2))
+	var second := SplitMix64.new(SplitMix64.actor_state(6, 1))
+	for index in 5:
+		check(first.next_word() != second.next_word(), "(5, 2) and (6, 1) differ at word %d" % index)
 
 func _wander() -> void:
 	var area := {Vector2i(2, 2): true, Vector2i(2, 1): true, Vector2i(3, 2): true, Vector2i(2, 3): true}
@@ -259,5 +274,6 @@ func _run() -> void:
 	_patrols()
 	_contract_regressions()
 	_random_vectors()
+	_distinct_actor_streams()
 	_wander()
 	finish("Behavior runtime")

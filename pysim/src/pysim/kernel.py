@@ -4,6 +4,7 @@ from .cells import MOVES, add, bits, contains, vision
 from .behavior import Behavior
 from .rules import create_rule
 from .logic import dispatch
+from .splitmix64 import SplitMix64
 
 
 class Kernel:
@@ -44,8 +45,9 @@ class Kernel:
                 continue
             area_id = props.get('wander_area', '')
             cells = self.properties(area_id)['cells'] if area_id else frozenset()
+            state = SplitMix64.actor_state(seed, props['action_priority'])
             self._behaviors[id] = Behavior(self.size, props, self.properties(props['behavior'])['root'], terrain,
-                                           cells, seed + props['action_priority'])
+                                           cells, state)
         self._behavior_cursors = {id: 0 for id in self._behaviors}
         self.rule = create_rule(scene['rule'])
         self.rule.setup(self)

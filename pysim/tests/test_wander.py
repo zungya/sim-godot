@@ -16,11 +16,24 @@ from test_scene import example, node, reject
 def test_shared_splitmix64_words():
     vectors = json.loads((ROOT / 'tests/fixtures/splitmix64.json').read_text())
     for sample in vectors:
-        stream = SplitMix64(sample['seed'])
-        indexed = SplitMix64(sample['seed'])
+        state = sample['seed']
+        if 'action_priority' in sample:
+            state = SplitMix64.actor_state(sample['seed'], sample['action_priority'])
+            assert state == sample['state']
+        stream = SplitMix64(state)
+        indexed = SplitMix64(state)
         for high, low in sample['words']:
             assert stream.next_word() == high << 32 | low
             assert indexed.index(7) == high % 7
+
+
+def test_actor_seed_pairs_select_distinct_states_and_streams():
+    states = {SplitMix64.actor_state(seed, priority) for seed in range(21) for priority in range(1, 11)}
+    assert len(states) == 210
+    first = SplitMix64(SplitMix64.actor_state(5, 2))
+    second = SplitMix64(SplitMix64.actor_state(6, 1))
+    for _ in range(5):
+        assert first.next_word() != second.next_word()
 
 
 def test_wander_filters_candidates_and_consumes_words_in_order():
@@ -75,9 +88,9 @@ def wander_scene(second=False):
     return scene
 
 
-def trajectory(session):
-    return [row for _ in range(20) for row in session.actions({'character': 'wait'})[0]['world']['events']
-            if row['kind'] == 'action' and row['actor'] == 'walker']
+def trajectory(session, actor='walker', steps=20):
+    return [row for _ in range(steps) for row in session.actions({'character': 'wait'})[0]['world']['events']
+            if row['kind'] == 'action' and row['actor'] == actor]
 
 
 def test_session_seed_reset_and_actor_stream_independence():
@@ -96,6 +109,28 @@ def test_session_seed_reset_and_actor_stream_independence():
     extra.start(True, seed=2147483647)
     assert trajectory(extra) == original
     assert any(row['action'] != 'wait' for row in original)
+
+
+def test_default_episode_seeds_do_not_repeat_another_guards_wander_trace():
+    scene = example()
+    scene['grid'].update(rows=12, columns=12)
+    scene['nodes'].append(node('behaviorTree', root={'type': 'wander'}))
+    for suffix, center, priority in [('a', 2, 2), ('b', 8, 3)]:
+        area = f'area_{suffix}'
+        cells = [[x, y] for y in range(center - 1, center + 2) for x in range(center - 1, center + 2)]
+        scene['nodes'].extend([
+            node('area', area, name=area, cells=cells),
+            node('character', f'guard_{suffix}', name=f'guard {suffix}', position=[center, center],
+                 action_priority=priority, controller='behaviorTree', behavior='behaviorTree',
+                 wander_area=area, wander_inertia=65),
+        ])
+    session = Session(Scene(scene))
+    assert session.start(True)[0]['episode'] == 1
+    first = [row['action'] for row in trajectory(session, 'guard_b', steps=30)]
+    assert session.reset()[0]['episode'] == 2
+    second = [row['action'] for row in trajectory(session, 'guard_a', steps=30)]
+    assert len(first) == len(second) == 30
+    assert first != second
 
 
 @pytest.mark.parametrize('bad', [-1, 2147483648, False, None, 1.0, '1'])

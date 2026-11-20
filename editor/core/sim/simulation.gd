@@ -56,7 +56,8 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 			var props: Dictionary = actor_props[id]
 			var area_id: String = props.get("wander_area", "")
 			var cells: Dictionary = {} if area_id.is_empty() else properties(area_id).cells
-			_behaviors[id] = BehaviorRuntime.new(size, props, properties(props.behavior).root, terrain, cells, seed + int(props.action_priority))
+			var state := SplitMix64.actor_state(seed, props.action_priority)
+			_behaviors[id] = BehaviorRuntime.new(size, props, properties(props.behavior).root, terrain, cells, state)
 			_behavior_cursors[id] = 0
 	rule = InteractionRules.create(scene.rule)
 	rule.setup(self)

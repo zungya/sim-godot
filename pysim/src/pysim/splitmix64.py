@@ -3,6 +3,10 @@ MASK = (1 << 64) - 1
 
 
 class SplitMix64:
+    @staticmethod
+    def actor_state(seed, action_priority):
+        return (seed << 32) | action_priority
+
     def __init__(self, seed):
         self._state = seed & MASK
 
