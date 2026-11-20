@@ -1821,6 +1821,9 @@
         },
         "reason": {
           "$ref": "#/$defs/rejectionReason"
+        },
+        "field": {
+          "const": "seed"
         }
       },
       "required": [
@@ -1829,6 +1832,15 @@
         "message"
       ],
       "additionalProperties": false,
+      "dependentSchemas": {
+        "field": {
+          "properties": {
+            "code": {
+              "const": "invalid_message"
+            }
+          }
+        }
+      },
       "allOf": [
         {
           "if": {
@@ -1898,6 +1910,12 @@
         }
       ]
     },
+    "episodeSeed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "description": "An integer token on the wire. When omitted the kernel uses the new episode number."
+    },
     "start": {
       "type": "object",
       "properties": {
@@ -1906,6 +1924,9 @@
         },
         "world_state": {
           "type": "boolean"
+        },
+        "seed": {
+          "$ref": "#/$defs/episodeSeed"
         }
       },
       "required": [
@@ -1978,6 +1999,9 @@
       "properties": {
         "type": {
           "const": "reset"
+        },
+        "seed": {
+          "$ref": "#/$defs/episodeSeed"
         }
       },
       "required": [

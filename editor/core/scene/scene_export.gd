@@ -47,7 +47,7 @@ static func schema() -> Dictionary:
 static func _properties(node: SceneNode) -> Dictionary:
 	var properties := {}
 	for spec in NodeTypes.props(node.type):
-		if spec.sim and (spec.requires.is_empty() or node.props[spec.requires] != ""):
+		if spec.sim and (spec.requires.is_empty() or node.props[spec.requires] != "") and (not spec.omit_default or node.props[spec.name] != spec.default):
 			properties[spec.name] = spec.encode(node.props[spec.name])
 	return properties
 
@@ -67,6 +67,7 @@ static func _schema_properties(specs: Array[PropertySpec]) -> Array:
 		if not spec.options.is_empty(): property["options"] = Array(spec.options)
 		if not spec.targets.is_empty(): property["targets"] = Array(spec.targets)
 		if not spec.requires.is_empty(): property["requires"] = spec.requires
+		if spec.omit_default: property["omit_default"] = true
 		if not spec.rule.is_empty(): property["rule"] = spec.rule
 		properties.append(property)
 	return properties

@@ -523,9 +523,9 @@ func _object_properties() -> void:
 
 func _character() -> void:
 	var node := NodeTypes.new_node(&"character", "c", "dynamicEntity")
-	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "observation_level": "local", "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput", "behavior": "", "route": [], "route_mode": "loop"}
+	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "observation_level": "local", "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput", "behavior": "", "route": [], "route_mode": "loop", "wander_area": "", "wander_inertia": 0}
 	check(node.props == expected and node.props.keys() == expected.keys(), "Character has exactly the planned defaults and property order")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range", "observation_level"], "controller": ["action_priority", "actions", "quota", "controller", "behavior"], "patrol": ["route", "route_mode"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range", "observation_level"], "controller": ["action_priority", "actions", "quota", "controller", "behavior"], "patrol": ["route", "route_mode", "wander_area", "wander_inertia"]}
 	for group in groups:
 		var names: Array = []
 		for spec in NodeTypes.props(&"character"):

@@ -30,7 +30,7 @@ class HubError(ValueError):
 
 def valid_start(message):
     """Exactly the kernel's own start shape, so a forwarded start that the kernel rejects is not counted."""
-    return isinstance(message, dict) and set(message) == {'type', 'world_state'} and message['type'] == 'start' and type(message['world_state']) is bool
+    return isinstance(message, dict) and message.get('type') == 'start' and client_message_error(message) is None
 
 
 class Hub:
@@ -120,9 +120,9 @@ class Hub:
         """Route, annotate and account for a complete line at arrival."""
         if self.sim is None or self.mode != EXTERNAL:
             return UNFORWARDED, None
-        if isinstance(message, dict) and message.get('type') == 'start' and self.started:
-            return ABSORBED, None
         issue = decode_issue or client_message_error(message)
+        if isinstance(message, dict) and message.get('type') == 'start' and self.started and not (issue and issue.get('field') == 'seed'):
+            return ABSORBED, None
         predicted = self.preflight.check(message, issue, self.pending, self.actors)
         self.preflight.sent(None if issue else message['type'])
         if valid_start(message): self.started, self.world_state = True, message['world_state']

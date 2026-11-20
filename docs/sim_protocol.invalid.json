@@ -17,6 +17,23 @@
     }
   },
   {
+    "name": "start seed is a boolean",
+    "definition": "clientMessage",
+    "message": {
+      "type": "start",
+      "world_state": true,
+      "seed": true
+    }
+  },
+  {
+    "name": "reset seed exceeds the supported range",
+    "definition": "clientMessage",
+    "message": {
+      "type": "reset",
+      "seed": 2147483648
+    }
+  },
+  {
     "name": "duplicate requested characters",
     "definition": "clientMessage",
     "message": {

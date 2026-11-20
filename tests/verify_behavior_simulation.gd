@@ -121,8 +121,44 @@ func _protocol() -> void:
 		if reference.is_empty(): reference = first
 		else: check(reference == first, "Editor and CLI protocol kernels emit byte-identical deterministic behavior records")
 
+func _wander_trace(protocol: SimulationProtocol) -> Array:
+	var trace: Array = []
+	for index in 20:
+		protocol.receive('{"type":"actions","actions":{"character_3":"wait"}}')
+		var request: Dictionary = protocol.advance()[0]
+		trace.append(request.world.events.filter(func(event: Dictionary) -> bool: return event.kind == "action" and event.actor == "character"))
+	return trace
+
+func _wander_episodes() -> void:
+	var scene := _scene({"type": "wander"}, func(tx: SceneTransaction) -> void:
+		var area := SimulationFixture.node(tx, &"area")
+		var cells := {}
+		for y in range(4):
+			for x in range(4): cells[Vector2i(x, y)] = true
+		tx.set_value(area, "cells", cells)
+		tx.set_value("character", "wander_area", area)
+		tx.set_value("character", "wander_inertia", 65))
+	for editor in [false, true]:
+		var session := SimulationProtocol.new(scene, editor)
+		for value in ['-1', '2147483648', '1.0', 'true', 'null', '"2"']:
+			var rejected := session.receive('{"type":"start","world_state":true,"seed":%s}' % value)
+			check(rejected[0].code == "invalid_message" and rejected[0].field == "seed" and session.episode == 0, "Invalid start seed diagnoses seed and preserves session")
+		session.receive('{"type":"start","world_state":true,"seed":2147483647}')
+		var trace := _wander_trace(session)
+		var reset := session.receive('{"type":"reset","seed":-1}')
+		check(reset[0].field == "seed" and session.episode == 1, "Invalid reset cannot replace the active episode")
+		session.receive('{"type":"reset","seed":2147483647}')
+		check(_wander_trace(session) == trace, "Same explicit seed restores every wander action")
+		session.receive('{"type":"reset","seed":0}')
+		check(_wander_trace(session) != trace, "Different explicit seed changes the wander trajectory")
+		var request := session.receive('{"type":"reset"}')[0]
+		var default_trace := _wander_trace(session)
+		session.receive('{"type":"reset","seed":%d}' % request.episode)
+		check(_wander_trace(session) == default_trace, "Omitted seed uses the new episode number")
+
 func _run() -> void:
 	_simultaneous()
 	_perception()
 	_protocol()
+	_wander_episodes()
 	finish("Behavior simulation")

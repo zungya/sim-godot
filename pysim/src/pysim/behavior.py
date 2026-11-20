@@ -3,6 +3,7 @@ from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 from .cells import MOVES, add, bits, contains
+from .splitmix64 import SplitMix64
 
 
 class Navigation:
@@ -13,11 +14,26 @@ class Navigation:
         self.directions = [name for name in MOVES if name in names]
 
     def path(self, target):
-        result = self._search(target, self.blocked)
-        return self._search(target, self.terrain) if result['distance'] < 0 else result
+        targets = {target}
+        result = self._search(targets, self.blocked, allow_blocked_target=True)
+        return self._search(targets, self.terrain, allow_blocked_target=True) if result['distance'] < 0 else result
 
-    def _search(self, target, blocked):
-        if target == self.origin:
+    def first_into(self, area):
+        if not area:
+            return 'wait'
+        result = self._search(area, self.blocked)
+        return result['action'] if result['distance'] >= 0 else 'wait'
+
+    def legal_moves_in(self, area):
+        result = []
+        for name in self.directions:
+            cell = add(self.origin, MOVES[name])
+            if cell in area and cell not in self.blocked:
+                result.append(name)
+        return result
+
+    def _search(self, targets, blocked, *, allow_blocked_target=False):
+        if self.origin in targets:
             return {'distance': 0, 'action': 'wait'}
         queue = deque([self.origin])
         distances, first = {self.origin: 0}, {}
@@ -25,11 +41,12 @@ class Navigation:
             current = queue.popleft()
             for name in self.directions:
                 cell = add(current, MOVES[name])
-                if not contains(self.size, cell) or cell in distances or (cell != target and cell in blocked):
+                goal = cell in targets
+                if not contains(self.size, cell) or cell in distances or (cell in blocked and not (goal and allow_blocked_target)):
                     continue
                 distances[cell] = distances[current] + 1
                 first[cell] = name if current == self.origin else first[current]
-                if cell == target:
+                if goal:
                     return {'distance': distances[cell], 'action': first[cell]}
                 queue.append(cell)
         return {'distance': -1, 'action': ''}
@@ -71,10 +88,14 @@ class NodeState:
 class Behavior:
     FAILURE, SUCCESS, RUNNING = range(3)
 
-    def __init__(self, size, properties, tree, terrain):
+    def __init__(self, size, properties, tree, terrain, wander_area=frozenset(), seed=0):
         self.memory, self.running_path = {}, []
         self._size, self._props = size, deepcopy(properties)
         self._home = tuple(properties['position'])
+        self._wander_area = wander_area
+        self._wander_inertia = properties.get('wander_inertia', 0)
+        self._wanders = bool(properties.get('wander_area', ''))
+        self._random = SplitMix64(seed)
         self._tree, self._children, self._states = [], [], []
         self._compile(deepcopy(tree))
         self._route = [{'cell': tuple(p['cell']), 'wait': p['wait']} for p in properties['route']]
@@ -195,6 +216,8 @@ class Behavior:
                 return self.SUCCESS
         elif kind == 'patrol':
             return self._patrol(state)
+        elif kind == 'wander':
+            return self._wander()
         elif kind == 'chase':
             best = {'distance': -1, 'action': ''}
             for enemy in self._enemies:
@@ -245,6 +268,19 @@ class Behavior:
                 else:
                     state.route_index = (state.route_index + 1) % len(self._route)
         return self._select('wait') if reached else self.FAILURE
+
+    def _wander(self):
+        if not self._wanders:
+            return self.FAILURE
+        if self._position not in self._wander_area:
+            return self._select(self._navigation.first_into(self._wander_area))
+        moves = self._navigation.legal_moves_in(self._wander_area)
+        if not moves:
+            return self._select('wait')
+        previous = self._observation['self']['last_action'].get('action', '')
+        if previous in moves and self._random.index(100) < self._wander_inertia:
+            return self._select(previous)
+        return self._select(moves[self._random.index(len(moves))])
 
     def _select(self, action):
         self._action = action

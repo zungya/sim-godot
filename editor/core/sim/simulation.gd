@@ -24,7 +24,7 @@ var _pending_logs: Array[Dictionary] = []
 var _behaviors: Dictionary = {}
 var _behavior_cursors: Dictionary = {}
 
-func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInput"]) -> void:
+func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInput"], seed := 1) -> void:
 	_input_controllers = input_controllers
 	size = Vector2i(scene.grid.columns, scene.grid.rows)
 	var terrain: Array[Dictionary] = []
@@ -53,7 +53,10 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 	actors.sort_custom(func(a: String, b: String) -> bool: return properties(a).action_priority < properties(b).action_priority)
 	for id in actors:
 		if properties(id).controller == "behaviorTree":
-			_behaviors[id] = BehaviorRuntime.new(size, actor_props[id], properties(properties(id).behavior).root, terrain)
+			var props: Dictionary = actor_props[id]
+			var area_id: String = props.get("wander_area", "")
+			var cells: Dictionary = {} if area_id.is_empty() else properties(area_id).cells
+			_behaviors[id] = BehaviorRuntime.new(size, props, properties(props.behavior).root, terrain, cells, seed + int(props.action_priority))
 			_behavior_cursors[id] = 0
 	rule = InteractionRules.create(scene.rule)
 	rule.setup(self)

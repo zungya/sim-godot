@@ -696,6 +696,27 @@
 						"loop",
 						"pingpong"
 					]
+				},
+				{
+					"name": "wander_area",
+					"kind": "node_ref",
+					"default": "",
+					"sim": true,
+					"label": "游走区域",
+					"targets": [
+						"area"
+					],
+					"omit_default": true
+				},
+				{
+					"name": "wander_inertia",
+					"kind": "int",
+					"default": 0,
+					"sim": true,
+					"label": "游走惯性",
+					"min": 0,
+					"max": 100,
+					"omit_default": true
 				}
 			],
 			"max_count": 10

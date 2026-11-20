@@ -4,7 +4,7 @@ class_name BehaviorTreeData extends RefCounted
 const PARAMETERS := {"selector": [], "sequence": [], "invert": [], "force_success": [],
 	"timeout": ["ticks"], "cooldown": ["ticks"], "see_enemy": ["max_distance"],
 	"has_memory": ["key"], "at": ["target"], "carrying": [], "move_to": ["target"],
-	"patrol": [], "chase": [], "flee": [], "wait": ["ticks"], "act": ["action"], "forget": ["key"]}
+	"patrol": [], "chase": [], "flee": [], "wait": ["ticks"], "act": ["action"], "forget": ["key"], "wander": []}
 const BRANCHES := ["selector", "sequence", "invert", "force_success", "timeout", "cooldown"]
 const TARGETS := ["cell", "home", "last_enemy"]
 

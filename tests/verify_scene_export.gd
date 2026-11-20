@@ -68,11 +68,11 @@ func _structure(doc: SceneDocument) -> void:
 		var original := doc.node(node.id)
 		var keys: Array = []
 		for spec in NodeTypes.props(original.type):
-			if spec.sim and (spec.requires.is_empty() or original.props[spec.requires] != ""):
+			if spec.sim and (spec.requires.is_empty() or original.props[spec.requires] != "") and (not spec.omit_default or original.props[spec.name] != spec.default):
 				keys.append(spec.name)
 		if node.keys() != ["id", "type", "parent", "properties"] or node.type != String(original.type) or node.parent != original.parent or node.properties.keys() != keys:
 			bad.append(node.id)
-	check(actual_ids == expected_ids and bad.is_empty(), "Every registered object uses exactly the sim/requires properties, in document/spec order: " + str(bad))
+	check(actual_ids == expected_ids and bad.is_empty(), "Every registered object uses exactly the registered export properties, in document/spec order: " + str(bad))
 	var terrain: Dictionary = encoded.nodes[0].properties
 	check(terrain.collision_layer == 1 << 31 and terrain.collision_mask == 4294967295
 		and terrain.cells == [[1, 1], [7, 5]], "Hidden loaded terrain retains 32-bit masks, stable references and sorted coordinates")
@@ -145,6 +145,7 @@ func _schema() -> void:
 			if not spec.options.is_empty(): optional["options"] = Array(spec.options)
 			if not spec.targets.is_empty(): optional["targets"] = Array(spec.targets)
 			if not spec.requires.is_empty(): optional["requires"] = spec.requires
+			if spec.omit_default: optional["omit_default"] = true
 			if not spec.rule.is_empty(): optional["rule"] = spec.rule
 			var actual: Dictionary = property.duplicate()
 			for key in ["name", "kind", "default", "sim"]: actual.erase(key)
@@ -277,6 +278,18 @@ func _run() -> void:
 	check(character == {"name": "character", "position": [4, 2], "faction": "blue", "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "right", "vision_range": 12, "vision_angle": 180, "awareness_range": 2, "observation_level": "global", "action_priority": 7, "actions": [{"name": "wait", "quota": 2}, {"name": "pick", "quota": 7}, {"name": "destroy"}, {"name": "jump"}], "quota": 3, "controller": "behaviorTree", "behavior": "behaviorTree", "route": [{"cell": [3, 4], "wait": 2}, {"cell": [6, 5], "wait": 0}], "route_mode": "pingpong"}, "Character exports every simulation field with canonical actions and no display state")
 	var character_schema: Dictionary = SceneExport.schema().types.character
 	check(character_schema.max_count == 10 and character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name == "action_priority")[0].unique and character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name == "actions")[0].kind == "action_list", "Character schema contains action_list, unique and max_count metadata")
+	var wander_specs: Array = character_schema.properties.filter(func(property: Dictionary) -> bool: return property.name.begins_with("wander_"))
+	check(wander_specs.size() == 2 and wander_specs[0].targets == ["area"] and wander_specs[0].omit_default and wander_specs[1].omit_default and wander_specs[1].min == 0 and wander_specs[1].max == 100, "Schema records both optional wander fields and their constraints")
+	var tx := SceneTransaction.new(doc, "Wander properties")
+	tx.set_value("character", "wander_area", "object")
+	check(tx.validate().any(func(issue: Diagnostic) -> bool: return issue.field == "properties.wander_area"), "Wander area cannot reference an object")
+	tx.set_value("character", "wander_area", "area")
+	tx.set_value("character", "wander_inertia", 65)
+	check(tx.validate().is_empty(), "Wander area accepts area with valid inertia")
+	tx.commit().apply(doc)
+	var exported := SceneExport.encode(doc)
+	var updated: Dictionary = exported.nodes.filter(func(node: Dictionary) -> bool: return node.id == "character")[0].properties
+	check(updated.wander_area == "area" and updated.wander_inertia == 65 and exported.version == 8, "Nondefault wander fields export on v8")
 	finish("Scene export")
 
 func _interaction_rules() -> void:

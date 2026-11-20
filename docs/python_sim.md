@@ -97,7 +97,7 @@ from pysim import Session, load_scene
 
 session = Session(load_scene("scene.simscene.json"))
 hello = session.hello()
-request = session.start(world_state=True)[0]
+request = session.start(world_state=True, seed=7)[0]
 for _ in range(10):
     if request["type"] == "ended":
         break
@@ -120,9 +120,13 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 
 `Scene(data)` 在字典边界执行完整校验；`parse_scene(text_or_bytes)` 解析文本，`load_scene(path)` 读取文件。Scene.export、hello、观测及消息均返回独立快照，不与输入数据或内核共享可变容器。不要直接修改 Session 的内核运行状态。
 
+Session 的 `start(world_state=True, seed=7)` 和 `reset(seed=7)` 可指定回合种子。
+不传时使用新回合号，两者遵循协议 v5 的 0–2147483647 范围。
+相同场景、种子和输入给出相同的游走轨迹。随机数状态不改变观测结构。
+
 ## 行为树与交互规则
 
-每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，无路时忽略临时占位再找路；追击、逃跑和等距选择遵循 Godot 顺序。完整节点契约见[行为树](behavior_tree.md)。
+每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，普通目标无路时忽略临时占位再找路。游走的回区搜索始终避开已知占位，区域内按 SplitMix64 取数。完整节点契约见[行为树](behavior_tree.md)。
 
 capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被占位阻挡也可能抓捕，立即取消出局者动作、掉落携带物并更新检测。fps 共享 attack，以真实视野选最近敌人，等距按文档顺序；提交锁定目标，完成时只检查目标是否仍在场。当前时刻的全部动作结算后按 Priority 统一处理 health 为 0 的角色，允许同刻互相击倒；首次致命攻击者保留。health 按协议固定顺序出现在 self / seen / global / world 字段中。详见[交互规则](interaction_rules.md)。
 
@@ -130,7 +134,7 @@ capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被
 
 ## 严格加载、编码与错误
 
-加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须完整，不补默认值；未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
+加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须包含必要字段。标记 omit_default 的游走字段缺省时使用规定值；未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
 
 JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转义控制字符、无效 UTF-8 / Unicode 代理项、超过 64 层嵌套及值后多余内容；区分整数和浮点记号，整数保持 int64。数值属性有限且绝对值不超过 1e15，并受 schema 更严格的范围约束。名称长度按码位计，空白判断裁剪 U+0000–U+0020；custom_properties 的 key 首尾空白与 Godot 的 PCRE2 UCP 相同，固定为 26 个字符：U+0009–U+000D、U+0020、U+0085、U+00A0、U+1680、U+180E、U+2000–U+200A、U+2028、U+2029、U+202F、U+205F、U+3000。这里包含 Python 当前 Unicode 空白分类不含的 U+180E。
 
@@ -357,7 +361,10 @@ map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrai
 
 `max_time` 是正整数仿真单位或 None，精确截断在该时刻。截断前所有已到期动作、行为树决策和世界事件照常完成，尚未完成的动作不会提前结算。`terminated[N]` 表示全部外部角色自然出局，`truncated[N]` 表示达到时限；同刻自然出局优先。时限保留协议的 client-ended 消息，truncated 单独标记，不增加协议字段。
 
-`StepResult` 包含下一次 observation、rewards[N,A]、terminated[N]、truncated[N] 和 infos。每项 info 有原始 message、world（events / state）及 advanced。自动 reset 时 observation 已是下一回合，info.final_observation 保留 [1,A,…] 的最终张量，info.reset_message 保留完整初始请求；终局奖励与事件只计算一次。关闭自动 reset 后，已结束环境的后续 step 需全 -1，该行 message=None、events=[]、advanced=false，奖励为零；未结束的其他环境继续推进。`reset(indices=None)` 重建全部或指定环境，其他环境不变。
+`StepResult` 包含下一次 observation、rewards[N,A]、terminated[N]、truncated[N] 和 infos。每项 info 有原始 message、world（events / state）及 advanced。自动 reset 时 observation 已是下一回合，info.final_observation 保留 [1,A,…] 的最终张量，info.reset_message 保留完整初始请求；终局奖励与事件只计算一次。关闭自动 reset 后，已结束环境的后续 step 需全 -1，该行 message=None、events=[]、advanced=false，奖励为零；未结束的其他环境继续推进。`reset(indices=None, seed=None)` 重建全部或指定环境，其他环境不变。
+BatchEnv 构造和 reset 的 `seed` 可传一个整数（各副本用同值）或按副本顺序给一个列表 / 元组。
+reset 时列表顺序对应 indices。省略、None 或序列中的 None 使用对应的新回合号。
+种子在重置任何副本之前整体验证，自动 reset 使用新回合号。
 
 用户可传 `reward(context) -> 每个固定槽位一个有限数值`，也可返回一维 torch 张量。RewardContext 含 env_index、controlled、previous / message、world、terminated / truncated；消息与世界均为独立副本。回调只在环境实际推进时调用，异常直接抛出。核心仿真不计算奖励；示例的 fps_reward 对攻击、击倒、受击、出局与耗时给出一种可替换的定义。
 

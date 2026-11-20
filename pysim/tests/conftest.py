@@ -122,6 +122,10 @@ def generated(godot):
             result['random_rules'] = dict(sorted(Counter(row['rule'] for row in random_rows).items()))
             result['random_behavior_sessions'] = sum(row['behavior_actors'] > 0 for row in random_rows)
             result['random_behavior_actors'] = sum(row['behavior_actors'] for row in random_rows)
+            result['wander_sessions'] = sum(row.get('wander_actors', 0) > 0 for row in rows)
+            result['wander_moves'] = sum(row.get('wander_moves', 0) for row in rows)
+            result['seeded_controls'] = sorted({item for row in rows for item in row.get('seeded_controls', [])})
+            result['seed_errors'] = sum(row.get('seed_errors', 0) for row in rows)
             result['behavior_attacks'] = sum(row.get('behavior_attacks', 0) for row in rows)
             for key in ('behavior_levels', 'route_modes', 'templates', 'tree_kinds'):
                 result[key] = sorted({item for row in rows for item in row.get(key, [])})
@@ -140,7 +144,10 @@ def generated(godot):
                 assert result['behavior_attacks'] > 0
                 assert result['behavior_levels'] == ['global', 'local', 'map']
                 assert result['route_modes'] == ['loop', 'pingpong']
-                assert len(result['templates']) == 4 and len(result['tree_kinds']) == 17
+                assert len(result['templates']) == 6 and len(result['tree_kinds']) == 18
+                assert result['wander_sessions'] == sum(case['seed'] % 4 == 1 for case in cases if case['scenario'] == 'random')
+                assert result['wander_moves'] > 0 and result['seeded_controls'] == ['reset', 'start']
+                assert result['seed_errors'] == 2 * result['wander_sessions']
                 assert all(len(counts) > 1 for counts in result['random_geometry_counts'].values())
                 assert result['distinct_random_actor_layouts'] == PARITY_COUNT
                 (artifacts / 'summary.json').write_text(json.dumps({**result, 'results': str(result_folder)}, ensure_ascii=False, indent=2) + '\n')

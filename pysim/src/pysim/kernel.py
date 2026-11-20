@@ -9,7 +9,7 @@ from .logic import dispatch
 class Kernel:
     UNITS_PER_TICK = 60
 
-    def __init__(self, scene):
+    def __init__(self, scene, seed=1):
         self.time = 0
         self.size = scene['grid']['columns'], scene['grid']['rows']
         self.nodes = {n['id']: deepcopy(n) for n in scene['nodes']}
@@ -37,7 +37,15 @@ class Kernel:
                 p['start'], p['end'] = tuple(p['start']), tuple(p['end'])
         terrain = [n for n in scene['nodes'] if n['type'] == 'terrain' and n['properties']['kind']]
         source_props = {n['id']: n['properties'] for n in scene['nodes'] if n['type'] == 'character'}
-        self._behaviors = {id: Behavior(self.size, source_props[id], self.properties(self.properties(id)['behavior'])['root'], terrain) for id in self.actors if self.properties(id)['controller'] == 'behaviorTree'}
+        self._behaviors = {}
+        for id in self.actors:
+            props = source_props[id]
+            if props['controller'] != 'behaviorTree':
+                continue
+            area_id = props.get('wander_area', '')
+            cells = self.properties(area_id)['cells'] if area_id else frozenset()
+            self._behaviors[id] = Behavior(self.size, props, self.properties(props['behavior'])['root'], terrain,
+                                           cells, seed + props['action_priority'])
         self._behavior_cursors = {id: 0 for id in self._behaviors}
         self.rule = create_rule(scene['rule'])
         self.rule.setup(self)

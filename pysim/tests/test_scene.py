@@ -18,7 +18,8 @@ def node(type_name, id=None, **overrides):
     specs = SCHEMA['types'][type_name]
     raw = {s['name']: deepcopy(s['default']) for s in specs['properties'] if s['sim']}
     raw.update(overrides)
-    props = {s['name']: raw[s['name']] for s in specs['properties'] if s['sim'] and ('requires' not in s or raw[s['requires']] != '')}
+    props = {s['name']: raw[s['name']] for s in specs['properties'] if s['sim'] and ('requires' not in s or raw[s['requires']] != '')
+             and (not s.get('omit_default') or raw[s['name']] != s['default'])}
     return {'id': id or type_name, 'type': type_name, 'parent': specs['parent'], 'properties': props}
 
 

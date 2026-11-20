@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 import torch
 from .. import Session
+from ..protocol import valid_seed
 from .. import observation as projection
 from .encoding import ACTIONS, ACTION_INDEX, CHANNELS, FEATURES, ObservationEncoder
 
@@ -44,7 +45,7 @@ class BatchEnv:
     Actions are int64 [N,A]; every slot without a decision must be -1.
     A time limit is an exact positive integer in simulation units (60 per tick).
     """
-    def __init__(self, scene, num_envs=1, *, device='cpu', max_time=None, auto_reset=True, reward=None):
+    def __init__(self, scene, num_envs=1, *, device='cpu', max_time=None, auto_reset=True, reward=None, seed=None):
         if type(num_envs) is not int or num_envs < 1:
             raise ValueError('num_envs must be a positive integer')
         if max_time is not None and (type(max_time) is not int or max_time < 1):
@@ -53,6 +54,7 @@ class BatchEnv:
             raise ValueError('auto_reset must be bool')
         if reward is not None and not callable(reward):
             raise TypeError('reward must be callable or None')
+        seeds = self._seeds(seed, num_envs)
         self.num_envs, self.device = num_envs, torch.device(device)
         self.max_time, self.auto_reset, self.reward = max_time, auto_reset, reward
         self._closed = False
@@ -66,7 +68,22 @@ class BatchEnv:
         self._last_requests = [{id: 0 for id in self.controlled} for _ in range(num_envs)]
         self._world_cursors = [0] * num_envs
         for index, session in enumerate(self._sessions):
-            self._frames.append(self._frame(index, session.start(world_state=True)[0], False, False))
+            self._frames.append(self._frame(index, session.start(world_state=True, seed=seeds[index])[0], False, False))
+
+    @staticmethod
+    def _seeds(seed, count):
+        if isinstance(seed, (list, tuple)):
+            if len(seed) != count:
+                raise ValueError('seed must contain one entry per selected environment')
+            seeds = tuple(seed)
+        else:
+            if seed is not None and not valid_seed(seed):
+                raise ValueError('seed must be an integer in 0..2147483647')
+            return (seed,) * count
+        for index, value in enumerate(seeds):
+            if value is not None and not valid_seed(value):
+                raise ValueError(f'seed[{index}] must be an integer in 0..2147483647')
+        return seeds
 
     def _frame(self, index, message, terminated, truncated):
         session = self._sessions[index]
@@ -89,11 +106,11 @@ class BatchEnv:
                 'pending': set(pending), 'terminated': terminated, 'truncated': truncated,
                 'time': kernel.time, 'episode': session.episode}
 
-    def _reset_one(self, index):
+    def _reset_one(self, index, seed=None):
         self._cursors[index] = {id: 0 for id in self.controlled}
         self._last_requests[index] = {id: 0 for id in self.controlled}
         self._world_cursors[index] = 0
-        message = self._sessions[index].reset()[0]
+        message = self._sessions[index].reset(seed=seed)[0]
         self._frames[index] = self._frame(index, message, False, False)
 
     def _encode(self, frames):
@@ -121,12 +138,12 @@ class BatchEnv:
         """Independent raw messages, world events and state for rewards/critics."""
         return tuple({'message': deepcopy(f['message']), 'world': deepcopy(f['world'])} for f in self._frames)
 
-    def reset(self, indices=None):
+    def reset(self, indices=None, *, seed=None):
         if self._closed: raise RuntimeError('BatchEnv is closed')
         selected = list(range(self.num_envs)) if indices is None else list(indices)
         if any(type(i) is not int or not 0 <= i < self.num_envs for i in selected) or len(set(selected)) != len(selected):
             raise ValueError('reset indices must be distinct valid environment indices')
-        for index in selected: self._reset_one(index)
+        for index, value in zip(selected, self._seeds(seed, len(selected))): self._reset_one(index, value)
         return self.observe()
 
     def _choices(self, actions):

@@ -48,6 +48,9 @@ func receive(line: String) -> Array[Dictionary]:
 	var message: Dictionary = parsed.value
 	if message.type not in ["start", "actions", "observe", "end", "reset", "close"]:
 		return [error("unknown_type", "未知消息类型：" + message.type)]
+	if message.type in ["start", "reset"] and message.has("seed"):
+		if typeof(message.seed) != TYPE_INT or message.seed < 0 or message.seed > 2147483647:
+			return [error("invalid_message", "seed 必须为 0–2147483647 的整数。", {"field": "seed"})]
 	if not _valid_message(message): return [error("invalid_message", "消息字段缺失、类型错误、重复或包含未知字段。")]
 	if message.type == "close":
 		closed = true
@@ -57,8 +60,8 @@ func receive(line: String) -> Array[Dictionary]:
 		if message.type != "start": return [error("not_started", "请先发送 start。")]
 		_world_state = message.world_state
 		started = true
-		return [_start_episode(not _editor)]
-	if message.type == "reset": return [_start_episode()]
+		return [_start_episode(message.get("seed", episode + 1), not _editor or message.has("seed"))]
+	if message.type == "reset": return [_start_episode(message.get("seed", episode + 1))]
 	if ended: return [error("episode_ended", "回合已结束，只接受 reset 或 close。")]
 	match message.type:
 		"start": return [error("invalid_message", "已经开始，请使用 reset 开始新回合。")]
@@ -98,10 +101,10 @@ func finish() -> Array[Dictionary]:
 	if ended: return []
 	return [_end("editor")]
 
-func _start_episode(reset_world := true) -> Dictionary:
+func _start_episode(seed: int, reset_world := true) -> Dictionary:
 	episode += 1
 	ended = false
-	if reset_world: kernel = Simulation.new(_scene, ["directInput", "formatInput"] if _editor else ["formatInput"])
+	if reset_world: kernel = Simulation.new(_scene, ["directInput", "formatInput"] if _editor else ["formatInput"], seed)
 	_world_cursor = 0
 	_agent_cursors.clear()
 	_last_requests.clear()
@@ -156,6 +159,7 @@ func _end(reason: String) -> Dictionary:
 
 static func _valid_message(message: Dictionary) -> bool:
 	var fields := ["type"]
+	if message.type in ["start", "reset"] and message.has("seed"): fields.append("seed")
 	match message.type:
 		"start":
 			fields.append("world_state")

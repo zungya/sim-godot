@@ -18,11 +18,24 @@ func _init(size: Vector2i, origin: Vector2i, actions: Array, terrain: Dictionary
 		if actions.any(func(action: Dictionary) -> bool: return action.name == name): _directions.append(name)
 
 func path(target: Vector2i) -> Dictionary:
-	var result := _search(target, _blocked)
-	return _search(target, _terrain) if result.distance < 0 else result
+	var targets := {target: true}
+	var result := _search(targets, _blocked, true)
+	return _search(targets, _terrain, true) if result.distance < 0 else result
 
-func _search(target: Vector2i, blocked: Dictionary) -> Dictionary:
-	if target == _origin: return {"distance": 0, "action": "wait"}
+func first_into(area: Dictionary) -> String:
+	if area.is_empty(): return "wait"
+	var result := _search(area, _blocked, false)
+	return "wait" if result.distance < 0 else result.action
+
+func legal_moves_in(area: Dictionary) -> Array[String]:
+	var moves: Array[String] = []
+	for direction in _directions:
+		var cell: Vector2i = _origin + MOVES[direction]
+		if area.has(cell) and not _blocked.has(cell): moves.append(direction)
+	return moves
+
+func _search(targets: Dictionary, blocked: Dictionary, allow_blocked_target: bool) -> Dictionary:
+	if targets.has(_origin): return {"distance": 0, "action": "wait"}
 	var count := _size.x * _size.y
 	var distances := PackedInt32Array()
 	var first := PackedInt32Array()
@@ -40,10 +53,11 @@ func _search(target: Vector2i, blocked: Dictionary) -> Dictionary:
 			var next: Vector2i = cell + MOVES[_directions[direction]]
 			if not _inside(next): continue
 			var index := _index(next)
-			if distances[index] >= 0 or (next != target and blocked.has(next)): continue
+			var goal := targets.has(next)
+			if distances[index] >= 0 or (blocked.has(next) and not (goal and allow_blocked_target)): continue
 			distances[index] = distances[current] + 1
 			first[index] = direction if current == queue[0] else first[current]
-			if next == target: return {"distance": distances[index], "action": _directions[first[index]]}
+			if goal: return {"distance": distances[index], "action": _directions[first[index]]}
 			queue.append(index)
 	return {"distance": -1, "action": ""}
 

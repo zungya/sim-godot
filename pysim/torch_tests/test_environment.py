@@ -188,3 +188,42 @@ def test_natural_end_takes_priority_over_limit_and_preserves_terminal_state(exam
         assert all(i['message'] is None and i['world']['events'] == [] and not i['advanced'] for i in repeated.infos)
     env.close()
     with pytest.raises(RuntimeError, match='closed'): env.step(torch.full((2, 2), -1, dtype=torch.int64))
+
+
+def test_per_slot_seeded_wander_and_atomic_reset(device):
+    from conftest import node
+
+    raw = mixed_scene().export()
+    raw['nodes'][2]['properties'].update(controller='behaviorTree', behavior='behaviorTree',
+                                          wander_area='area', wander_inertia=65, quota=1)
+    raw['nodes'].extend([
+        node('behaviorTree', 'behaviorTree', root={'type': 'wander'}),
+        node('area', 'area', cells=[[x, y] for y in range(1, 5) for x in range(1, 5)]),
+    ])
+    scene = Scene(raw)
+    env = BatchEnv(scene, 2, device=device, auto_reset=False, seed=[0, 2147483647])
+    peers = [Session(scene), Session(scene)]
+    for peer, seed in zip(peers, [0, 2147483647]):
+        peer.start(True, seed=seed)
+
+    def check_steps():
+        for _ in range(12):
+            choices = [{a: 'wait' for a in peer.pending} for peer in peers]
+            actions = [[ACTION_INDEX['wait'] if a in row else -1 for a in env.controlled] for row in choices]
+            result = env.step(torch.tensor(actions, device=device))
+            assert [row['message'] for row in result.infos] == [p.actions(c)[0] for p, c in zip(peers, choices)]
+
+    try:
+        check_steps()
+        before = env.info()
+        with pytest.raises(ValueError, match=r'seed\[1\]'):
+            env.reset(seed=[3, True])
+        assert env.info() == before
+        with pytest.raises(ValueError, match='one entry'):
+            env.reset([1], seed=[0, 1])
+        env.reset([1, 0], seed=[123, 321])
+        peers[1].reset(seed=123)
+        peers[0].reset(seed=321)
+        check_steps()
+    finally:
+        env.close()

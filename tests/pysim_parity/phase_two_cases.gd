@@ -55,6 +55,7 @@ static func _tree(tx: SceneTransaction, root: Dictionary) -> String:
 
 static func _random_tree(rng: RandomNumberGenerator, side: int, depth := 0) -> Dictionary:
 	var kinds := BehaviorTreeData.PARAMETERS.keys()
+	kinds.erase("wander") # Wander cases are assigned explicitly, leaving the older random stream intact.
 	if depth >= 3: kinds = kinds.filter(func(kind: String) -> bool: return kind not in BehaviorTreeData.BRANCHES)
 	var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
 	var node := {"type": kind}
@@ -81,7 +82,8 @@ static func _random(tx: SceneTransaction, rng: RandomNumberGenerator, seed: int,
 	tx.set_value("map", "fps_attack_damage", rng.randi_range(1, 4))
 	tx.set_value("grid", "cell_m", [0.1, 1.0 / 3.0, 1e-15, 1e15][seed % 4])
 	var trees: Array[String] = []
-	for root: Dictionary in BehaviorTemplates.all().values(): trees.append(_tree(tx, root))
+	var templates := BehaviorTemplates.all()
+	for label in ["巡逻", "巡逻守卫", "定点守卫", "逃跑者"]: trees.append(_tree(tx, templates[label]))
 	trees.append(_tree(tx, _random_tree(rng, side)))
 	var combat_tree := _tree(tx, {"type": "selector", "children": [{"type": "act", "action": "attack"}, {"type": "chase"}, {"type": "patrol"}]}) if rule == "fps" else ""
 	var used := {}
@@ -158,6 +160,18 @@ static func _random(tx: SceneTransaction, rng: RandomNumberGenerator, seed: int,
 	var area := SimulationFixture.node(tx, &"area")
 	tx.set_value(area, "cells", _cells(rng, side, 5))
 	tx.set_value(area, "collision_mask", 4294967295)
+	if seed % 4 == 1:
+		var wanderer := actors[1]
+		var origin: Vector2i = tx.preview().node(wanderer).props.position
+		var cells := {}
+		for y in range(maxi(0, origin.y - 2), mini(side, origin.y + 3)):
+			for x in range(maxi(0, origin.x - 2), mini(side, origin.x + 3)):
+				cells[Vector2i(x, y)] = true
+		tx.set_value(area, "cells", cells)
+		tx.set_value(wanderer, "wander_area", area)
+		tx.set_value(wanderer, "wander_inertia", [0, 65, 100][(seed / 4) % 3])
+		var tree := _tree(tx, templates["游走" if seed % 8 == 1 else "游走守卫"])
+		tx.set_value(wanderer, "behavior", tree)
 
 static func _fixed(tx: SceneTransaction, scenario: String) -> void:
 	var capture := scenario in ["capture_many", "runner_into_catcher", "runner_into_catchers", "drop_pick", "drop_destroy", "jump_capture", "capture_priority", "capture_blocked"]

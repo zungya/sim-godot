@@ -29,6 +29,8 @@ var loaded := false
 var requires := ""
 var rule := ""
 var sim := true
+## Omit a simulation field at its default to keep older exports byte-stable.
+var omit_default := false
 var unique := false
 var label := ""
 var suffix := ""

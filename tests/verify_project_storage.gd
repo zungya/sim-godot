@@ -51,6 +51,8 @@ func _scene(asset: AssetImportResult, name: String) -> SceneSnapshot:
 		tx.set_value("character", "quota", 3)
 		tx.set_value("character", "action_priority", 7)
 		BehaviorFixture.populate(tx)
+		tx.set_value("character", "wander_area", "area")
+		tx.set_value("character", "wander_inertia", 75)
 		tx.set_value("character", "vision_range", 12)
 		tx.set_value("character", "vision_angle", 180)
 		tx.set_value("character", "awareness_range", 2)

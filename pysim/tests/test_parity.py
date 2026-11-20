@@ -271,6 +271,33 @@ def phase_two_choices(request, rng, scenario):
     return choices
 
 
+def wander_seed(case):
+    if case['phase'] == 2 and case['scenario'] == 'random' and case['seed'] % 4 == 1:
+        return {'seed': 2147483647 if case['seed'] % 8 == 5 else case['seed']}
+    return {}
+
+
+def wander_coverage(scene, messages, inputs):
+    from pysim.protocol import client_message_error, decode_client_line
+
+    actors = {node['id'] for node in scene['nodes'] if node['type'] == 'character'
+              and node['properties'].get('wander_area')}
+    seeded = set()
+    if actors:
+        for raw in inputs:
+            value, issue = decode_client_line(raw)
+            if not issue and not client_message_error(value) and 'seed' in value:
+                seeded.add(value['type'])
+    return {
+        'wander_actors': len(actors),
+        'wander_moves': sum(event['kind'] == 'action' and event['actor'] in actors
+                            and event['action'] in ('up', 'down', 'left', 'right') and event['success']
+                            for row in messages for event in row.get('world', {}).get('events', [])),
+        'seeded_controls': sorted(seeded),
+        'seed_errors': sum(row.get('field') == 'seed' for row in messages),
+    }
+
+
 def _phase_two_parity(godot, folder, case, logic_coverage):
     peer = Peer(godot, case)
     rng = random.Random(case['seed'])
@@ -278,7 +305,10 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         for line in ('{bad\n', '{"type":"unknown"}\n', '{"type":"start"}\n'):
             assert peer.batch([line])[0]['type'] == 'error'
         assert peer.send({'type': 'end'})[0]['code'] == 'not_started'
-        initial = peer.send({'type': 'start', 'world_state': case['seed'] % 2 == 0})[0]
+        seeded = wander_seed(case)
+        if seeded:
+            assert peer.send({'type': 'start', 'world_state': True, 'seed': False})[0]['field'] == 'seed'
+        initial = peer.send({'type': 'start', 'world_state': case['seed'] % 2 == 0, **seeded})[0]
         request = initial
         assert peer.send({'type': 'actions', 'actions': {}})[0]['code'] == 'missing_actions'
         assert peer.send({'type': 'actions', 'actions': {'unknown': 'wait'}})[0]['code'] == 'unknown_character'
@@ -308,7 +338,9 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
                 assert peer.send({'type': 'end'})[0]['reason'] == 'client'
             assert peer.send({'type': 'observe', 'characters': []})[0]['code'] == 'episode_ended'
             if episode == 0:
-                request = peer.send({'type': 'reset'})[0]
+                if seeded:
+                    assert peer.send({'type': 'reset', 'seed': -1})[0]['field'] == 'seed'
+                request = peer.send({'type': 'reset', **seeded})[0]
                 assert {**request, 'episode': 1} == initial
         peer.send({'type': 'close'})
         messages = [json.loads(row['server_godot']) for row in peer.records if 'server_godot' in row]
@@ -337,6 +369,7 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
         result = ROOT / '.godot/pysim-parity/results' / folder.name
         result.mkdir(parents=True, exist_ok=True)
         metrics['logic_causes'] = sorted({e['cause'] for e in events if e['kind'] == 'rule'})
+        metrics.update(wander_coverage(scene, messages, [row['client'] for row in peer.records if 'client' in row]))
         metrics.update(logic_coverage())
         metrics.update(signal_coverage(messages))
         (result / f"case-{case['seed']}.json").write_text(json.dumps(metrics))
