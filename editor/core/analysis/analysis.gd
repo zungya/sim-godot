@@ -1,0 +1,82 @@
+## Public, nonmutating Analyse core. Settings and results are caller-owned memory.
+class_name SceneAnalysis extends RefCounted
+
+var registry: AnalysisRules
+
+func _init(rules := AnalysisRules.new()) -> void:
+	registry = rules
+
+func analyse(document: SceneDocument, options: Dictionary, rules: Variant = []) -> Dictionary:
+	var request := AnalysisRequest.parse(document, options, rules, registry)
+	if not request.ok: return request
+	var settings: Dictionary = request.value
+	var graph := AnalysisGraph.new(document, settings.intruder, rules, registry)
+	var diagnostics := _standing(graph, settings)
+	if not diagnostics.is_empty(): return {"ok": false, "diagnostics": diagnostics}
+	var start := graph.index(settings.start)
+	var goal := graph.index(settings.goal)
+	var source := graph.base[start * 4 + graph.facing]
+	var back := AnalysisSearch.reverse(graph, goal)
+	if back.to_go[source] == AnalysisSearch.UNREACHED:
+		return {"ok": false, "diagnostics": [AnalysisRules.issue("goal", "起点无法到达终点")]}
+	var paths: Array = []
+	var modes := [["selected", settings.pd_weight if settings.use_pd else 0.0, settings.tick_weight if settings.use_ticks else 0.0],
+		["fastest", 0.0, 1.0], ["stealthiest", 1.0, 0.0]]
+	for mode: Array in modes:
+		var found := AnalysisSearch.search(graph, source, goal, mode[1], mode[2], back.to_go, AnalysisGraph.risk(graph.entered(-1, start)))
+		var steps := AnalysisSearch.loopless(start, AnalysisSearch.steps(graph, found.inbound, found.reached))
+		_append(paths, mode[0], AnalysisPath.measure(AnalysisPath.execute(graph, start, steps), settings.response_time))
+	var weakest := AnalysisSearch.weakest(graph, source, start, settings.response_time * 60, back)
+	_append(paths, "weakest", AnalysisPath.measure(AnalysisPath.execute(graph, start, weakest), settings.response_time))
+	if not settings.waypoints.is_empty():
+		var custom := custom_route(document, options, rules)
+		if not custom.ok: return custom
+		_append(paths, "custom", custom.path)
+	return {"ok": true, "diagnostics": [], "paths": paths, "ignored_rules": graph.ignored_rules}
+
+func custom_route(document: SceneDocument, options: Dictionary, rules: Variant = []) -> Dictionary:
+	var request := AnalysisRequest.parse(document, options, rules, registry)
+	if not request.ok: return request
+	var settings: Dictionary = request.value
+	var graph := AnalysisGraph.new(document, settings.intruder, rules, registry)
+	var errors := _standing(graph, settings)
+	if not errors.is_empty(): return {"ok": false, "diagnostics": errors}
+	var state := AnalysisPath.execute(graph, graph.index(settings.start), [])
+	var combined := state.duplicate(true)
+	var current: Vector2i = settings.start
+	var points: Array = settings.waypoints.duplicate()
+	points.append(settings.goal)
+	for index in points.size():
+		graph = AnalysisGraph.new(document, settings.intruder, rules, registry, state.removed)
+		var start := graph.index(current)
+		var goal := graph.index(points[index])
+		var source := graph.base[start * 4 + state.facing]
+		var back := AnalysisSearch.reverse(graph, goal)
+		if back.to_go[source] == AnalysisSearch.UNREACHED:
+			return {"ok": false, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, "自定义路线第 %d 段无法通行" % (index + 1))]}
+		var steps := AnalysisSearch.follow(graph, back.next, source)
+		state = AnalysisPath.execute(graph, start, steps, state)
+		combined.time = state.time
+		combined.cells.append_array(state.cells.slice(1))
+		combined.actions.append_array(state.actions)
+		combined.events.append_array(state.events)
+		combined.steps += state.steps
+		combined.destructions += state.destructions
+		current = points[index]
+	return {"ok": true, "diagnostics": [], "path": AnalysisPath.measure(combined, settings.response_time), "ignored_rules": graph.ignored_rules}
+
+static func _standing(graph: AnalysisGraph, settings: Dictionary) -> Array[Diagnostic]:
+	var errors: Array[Diagnostic] = []
+	for field in ["start", "goal"]:
+		if graph.blocked.has(graph.index(settings[field])): errors.append(AnalysisRules.issue(field, "格子被障碍占据，不能站立"))
+	for index in settings.waypoints.size():
+		if graph.blocked.has(graph.index(settings.waypoints[index])): errors.append(AnalysisRules.issue("waypoints[%d]" % index, "路线点被障碍占据"))
+	return errors
+
+static func _append(paths: Array, label: String, path: Dictionary) -> void:
+	for previous: Dictionary in paths:
+		if previous.actions == path.actions:
+			previous.labels.append(label)
+			return
+	path["labels"] = [label]
+	paths.append(path)

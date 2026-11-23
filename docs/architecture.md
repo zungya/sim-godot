@@ -13,6 +13,7 @@ editor/
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
 │   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
 │   ├── sim/                      独立运行世界、观测投影、协议状态机与 TCP 收发
+│   ├── analysis/                 临时 PD 规则、静态动作图、路径搜索、执行与指标
 │   ├── terrain/                  地形预设
 │   ├── map/                      底图解码与校准计算
 │   ├── settings/                 本机设置登记、表单校验与 user://settings.cfg
@@ -35,6 +36,18 @@ editor/
 core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control，EditorActions 的文本焦点判断是唯一例外。controller 依赖 state / core，只使用 setup 显式传入面板的公共接口。UI 绑定状态、显示数据并发出意图，面板之间不互相查找。Workspace 连接模块，Application 管理导航。静态布局保存在相邻 `.tscn`，跨模块不访问私有成员。
 
 阅读顺序：先看 [application.tscn](../editor/application.tscn)、[workspace.tscn](../editor/workspace.tscn) 和 [viewport_workspace.tscn](../editor/ui/workspace/viewport_workspace.tscn)，再看 [EditorContext](../editor/state/editor_context.gd)、[SceneTransaction](../editor/core/scene/scene_transaction.gd)、两个 controller，最后按功能阅读面板与工具。
+
+## 静态路径分析核心
+
+[SceneAnalysis](../editor/core/analysis/analysis.gd) 的 `analyse(document, options, rules)` 和 `custom_route(document, options, rules)` 只读有效 SceneDocument，返回结果或带字段路径的 Diagnostic。它不持有编辑器状态，不写模型、历史、项目或导出。阶段 2 仅提供核心 API；分析表单和画布叠加属于阶段 3。
+
+[AnalysisRules](../editor/core/analysis/rules.gd) 登记可信规则模块：id、中文 label、适用节点类型、dynamic 标记和事件钩子。经过、从区外进入和破坏分别由 `types/` 模块声明；节点规则覆盖同种类的分类规则。terrain 目标用 `kind:wall_preset` / `entrance_preset` / `ground_preset` / `floor_preset` 或 `node:稳定ID`，area、detection、object 用 `all` 或节点目标。规则行字段为 `node_type`、`target`、`type`、`pd`，规则只存在调用者内存。
+
+[AnalysisRequest](../editor/core/analysis/request.gd) 校验参数和规则。`options` 包含可选的 `intruder`、`start`、`use_pd`、`use_ticks`、`pd_weight`、`tick_weight`、`response_time`、`waypoints`，以及必填 `goal`；格坐标使用 Vector2i，响应时间以整数 tick 表示。只有一名红方时可省略入侵者，起点默认其位置。
+
+[AnalysisGraph](../editor/core/analysis/graph.gd) 复用占位 Layer 口径，状态为格子、朝向和朝向目标的破坏进度，展开转向、按内核顺序破坏及进入格子的独立边。时间用每 tick 60 整数单位，保持 Quota 1–5 的精确分数。它忽略其他角色，不模拟摄像头帧、行为树和逻辑开关门。[AnalysisSearch](../editor/core/analysis/search.gd) 用反向最短时间作 A* 启发，分别求加权、最快、最隐蔽和最低 PI；最低 PI 使用风险最低前缀与响应时间范围内的最快后缀。
+
+[AnalysisPath](../editor/core/analysis/path.gd) 执行动作序列，记录来源、规则、格子与事件时刻，输出 `time`（整数单位）、`ticks`、`steps`、`destructions`、`pd`、`pi`、`cdp`（事件数组索引或 null）、`events`、`actions` 和 `cells`。PD=1 只在搜索代价中裁至 `1-1e-9`，显示指标保留真实值；响应时间与剩余时间相等不计及时。相同动作序列合并 `labels`（selected / fastest / stealthiest / weakest / custom）。自定义路线逐段走最快路径并保留已破坏对象，失败诊断定位到 `segments[i]`；友方 detection 在 `ignored_rules` 中列出。
 
 ## 场景模型与登记表
 
