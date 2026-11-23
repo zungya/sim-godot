@@ -328,7 +328,7 @@ ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角�
 | 22 | map_enemy_detection | 开局敌方 detection 格 |
 | 23 | map_jump_start | 开局 jump 起点 |
 | 24 | map_jump_end | 开局 jump 终点 |
-| 25 | map_area | 开局 area 格 |
+| 25 | map_area | 开局由逻辑规则引用的 area 格 |
 | 26 | global_ally | 全局友方角色 |
 | 27 | global_enemy | 全局敌方角色 |
 | 28 | global_actor_blocked | 全局角色对自己占位 |
@@ -357,7 +357,7 @@ ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角�
 | 90–98 | cost_up … cost_attack | 按 ACTIONS 顺序，当前 cost/100；未列出为 0 |
 | 99–107 | last_up … last_attack | 上一动作 one-hot |
 
-map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉当前 open 地形，成功关门会重新出现阻挡通道。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
+map_* 始终描述开局地图；seen_* 描述当前可见状态。 `map_area` 只合并逻辑规则引用的区域，例如 `area_enter` 或 `area_exit` 的目标。仅供守卫游走的区域不会填入该通道。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉当前 open 地形，成功关门会重新出现阻挡通道。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
 
 ### 回合、时限与奖励
 

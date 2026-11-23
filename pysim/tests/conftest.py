@@ -16,7 +16,9 @@ if PARITY_COUNT < 120:
     raise ValueError('PYSIM_PARITY_CASES must be at least 120')
 LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange', 'signal_fields')
 PHASE_TWO_FIXED = ('runner_into_catchers', 'fps_detection_order', 'mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
-REDBLUE_FIXED = tuple(f'redblue_{family}_{tier}' for family in ('intrusion', 'pursuit', 'assault') for tier in ('easy', 'medium', 'hard'))
+REDBLUE_FAMILIES = ('intrusion', 'pursuit', 'assault')
+REDBLUE_FIXED = tuple(f'redblue_{family}_{tier}' for family in REDBLUE_FAMILIES for tier in ('easy', 'medium', 'hard'))
+REDBLUE_FIXED += tuple(f'redblue_{family}_easy_{variant}' for family in REDBLUE_FAMILIES for variant in ('loop', 'wander'))
 PANEL_RANDOM_CASES = 20
 
 

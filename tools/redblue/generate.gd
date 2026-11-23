@@ -13,7 +13,7 @@ func _init() -> void:
 				_fail("重复参数 --projects")
 				return
 			projects = true
-		elif key in ["--family", "--tier", "--split", "--seed-start", "--seed-end", "--count", "--output"]:
+		elif key in ["--family", "--tier", "--split", "--seed-start", "--seed-end", "--count", "--output", "--variant"]:
 			if key in options or index + 1 >= args.size():
 				_fail("缺少值或重复参数：" + key)
 				return
@@ -42,7 +42,7 @@ func _init() -> void:
 	var first: int = options["--seed-start"].to_int() if "--seed-start" in options else range_spec.first
 	var count: int = options["--count"].to_int() if "--count" in options else range_spec.count
 	if "--seed-end" in options: count = options["--seed-end"].to_int() - first
-	var result := RedblueGenerator.generate(options["--family"], options["--tier"], split, first, count, options["--output"], projects)
+	var result := RedblueGenerator.generate(options["--family"], options["--tier"], split, first, count, options["--output"], projects, options.get("--variant", "patrol"))
 	if not result.ok:
 		_fail(result.error)
 		return

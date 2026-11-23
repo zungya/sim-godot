@@ -2,6 +2,7 @@
 class_name RedblueGenerator extends RefCounted
 
 const VERSION := 3
+const VARIANTS := ["patrol", "loop", "wander"]
 const FAMILIES := {"intrusion": preload("res://tools/redblue/families/intrusion.gd"), "pursuit": preload("res://tools/redblue/families/pursuit.gd"), "assault": preload("res://tools/redblue/families/assault.gd")}
 # The medium and hard intrusion examples exercise evacuation and detector alarms in parity.
 const EXAMPLE_SEEDS := {"intrusion": {"easy": 0, "medium": 2, "hard": 1}, "pursuit": {"easy": 0, "medium": 0, "hard": 0}, "assault": {"easy": 0, "medium": 0, "hard": 0}}
@@ -14,21 +15,23 @@ const SPLIT_ERROR := "split 必须为 train / validation / test"
 const MAX_ATTEMPTS := 256
 static var _empty_sources := _sources()
 
-static func validate(family: String, tier: String, split: String, seed: int) -> String:
+static func validate(family: String, tier: String, split: String, seed: int, variant := "patrol") -> String:
 	if family not in FAMILIES: return "family 必须为 intrusion / pursuit / assault"
 	if tier not in RedblueLayout.TIERS: return "tier 必须为 easy / medium / hard"
 	if split not in SPLITS: return SPLIT_ERROR
+	if variant not in VARIANTS: return "variant 必须为 patrol / loop / wander"
 	var range_spec: Dictionary = SPLITS[split]
 	if seed < range_spec.first or seed > range_spec.last: return "%s 种子必须在 %d–%d" % [split, range_spec.first, range_spec.last]
 	return ""
 
-static func create(family: String, tier: String, split: String, seed: int) -> Dictionary:
-	var error := validate(family, tier, split, seed)
+static func create(family: String, tier: String, split: String, seed: int, variant := "patrol") -> Dictionary:
+	var error := validate(family, tier, split, seed, variant)
 	if not error.is_empty(): return {"ok": false, "error": error}
 	var spec: Dictionary = RedblueLayout.TIERS[tier]
 	for attempt in MAX_ATTEMPTS:
 		var identity := "redblue/v%d/%s/%s/%d" % [VERSION, family, tier, seed]
-		var digest := identity.sha256_text()
+		var variant_identity := identity + "/" + variant if variant != "patrol" else identity
+		var digest := variant_identity.sha256_text()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = (identity + "/%d" % attempt).sha256_text().substr(0, 15).hex_to_int()
 		var layout := RedblueLayout.create(family, tier, rng, family == "intrusion" and seed % 10 < spec.detour_buckets)
@@ -69,7 +72,16 @@ static func create(family: String, tier: String, split: String, seed: int) -> Di
 		var issues := tx.validate()
 		if not issues.is_empty(): return {"ok": false, "error": str(issues.map(func(issue: Diagnostic) -> String: return issue.code + ": " + issue.message))}
 		tx.commit().apply(doc)
-		var exported := SceneExport.encode(doc)
+		var layout_sha256 := layout_digest(SceneExport.encode(doc))
+		if variant != "patrol":
+			var variant_rng := RandomNumberGenerator.new()
+			variant_rng.seed = digest.substr(0, 15).hex_to_int()
+			var variant_edit := SceneTransaction.new(doc, "设置红蓝守方变体")
+			variant_edit.set_value("map", "name", "%s_%s_%07d_%s" % [family, tier, seed, variant])
+			RedblueBuild.guard_variant(variant_edit, layout, roles, family, variant, variant_rng)
+			issues = variant_edit.validate()
+			if not issues.is_empty(): return {"ok": false, "error": str(issues.map(func(issue: Diagnostic) -> String: return issue.code + ": " + issue.message))}
+			variant_edit.commit().apply(doc)
 		var stats := {"shortest_path": layout.shortest.size() - 1, "safe_path": layout.witness.size() - 1,
 			"completion_ticks": layout.witness.size() - 1 + int(layout.has_item),
 			"detour_steps": layout.witness.size() - layout.shortest.size(),
@@ -83,7 +95,7 @@ static func create(family: String, tier: String, split: String, seed: int) -> Di
 			"guards": roles.blue.size(), "cameras": spec.cameras if family == "intrusion" else 0,
 			"detectors": spec.detectors if family == "intrusion" else 0}
 		return {"ok": true, "document": doc, "retry": attempt, "statistics": stats, "roles": roles,
-			"layout_sha256": layout_digest(exported), "witness": layout.witness}
+			"layout_sha256": layout_sha256, "witness": layout.witness}
 	return {"ok": false, "error": "种子 %d 在 %d 次确定性尝试中未生成可解地图" % [seed, MAX_ATTEMPTS]}
 
 static func _sources() -> Dictionary:
@@ -125,10 +137,10 @@ static func save_project(doc: SceneDocument, folder: String) -> String:
 	var result := ProjectStorage.save_project(folder, [snapshot], doc.uid, ProjectStorage.fingerprint(folder))
 	return "" if result.ok else str(result.diagnostics)
 
-static func generate(family: String, tier: String, split: String, first: int, count: int, output: String, projects := false) -> Dictionary:
+static func generate(family: String, tier: String, split: String, first: int, count: int, output: String, projects := false, variant := "patrol") -> Dictionary:
 	if count < 1: return {"ok": false, "error": "count 必须为正整数"}
 	for seed in [first, first + count - 1]:
-		var error := validate(family, tier, split, seed)
+		var error := validate(family, tier, split, seed, variant)
 		if not error.is_empty(): return {"ok": false, "error": error}
 	if not output.is_absolute_path(): return {"ok": false, "error": "output 必须为绝对路径"}
 	if DirAccess.dir_exists_absolute(output) and (not DirAccess.get_files_at(output).is_empty() or not DirAccess.get_directories_at(output).is_empty()):
@@ -143,7 +155,7 @@ static func generate(family: String, tier: String, split: String, first: int, co
 	var combinations := {}
 	var detours := 0
 	for seed in range(first, first + count):
-		var result := create(family, tier, split, seed)
+		var result := create(family, tier, split, seed, variant)
 		if not result.ok: return result
 		if result.layout_sha256 in layouts: return {"ok": false, "error": "布局重复：%d 与 %d；请选其他种子范围" % [seed, layouts[result.layout_sha256]]}
 		layouts[result.layout_sha256] = seed
@@ -153,6 +165,7 @@ static func generate(family: String, tier: String, split: String, first: int, co
 		var entry := {"generator_version": VERSION, "family": family, "tier": tier, "split": split, "seed": seed,
 			"retry": result.retry, "file": relative, "sha256": FileAccess.get_sha256(output.path_join(relative)),
 			"layout_sha256": result.layout_sha256, "statistics": result.statistics, "roles": result.roles}
+		if variant != "patrol": entry["variant"] = variant
 		if projects:
 			var project := "projects/%07d" % seed
 			error = save_project(result.document, output.path_join(project))
@@ -173,6 +186,7 @@ static func generate(family: String, tier: String, split: String, first: int, co
 		"limit_ticks": spec.limit_ticks, "min_separation": spec.min_separation, "path_range": [spec.path_min, spec.path_max], "maps": entries,
 		"summary": {"unique_layouts": layouts.size(), "unique_ratio": float(layouts.size()) / count, "position_combinations": combinations.size(),
 			"detour_ratio": float(detours) / count, "distributions": distributions}}
+	if variant != "patrol": manifest["variant"] = variant
 	var file := FileAccess.open(output.path_join("manifest.json"), FileAccess.WRITE)
 	if file == null: return {"ok": false, "error": "无法写 manifest.json：" + error_string(FileAccess.get_open_error())}
 	file.store_string(NodeCodec.write(manifest))

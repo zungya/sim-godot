@@ -1,9 +1,9 @@
 from copy import deepcopy
 import pytest
 import torch
-from pysim import Scene, Session
+from pysim import Scene, Session, load_scene
 from pysim.rl import ACTIONS, ACTION_INDEX, CHANNELS, FEATURES, ObservationEncoder
-from conftest import node
+from conftest import ROOT, node
 
 
 def raw_observation(scene, actor='character'):
@@ -14,6 +14,45 @@ def assert_same(a, b):
     assert torch.equal(a.grid.cpu(), b.grid.cpu())
     assert torch.equal(a.features.cpu(), b.features.cpu())
     assert torch.equal(a.action_mask.cpu(), b.action_mask.cpu())
+
+
+def test_map_area_includes_only_rule_references(device):
+    path = ROOT / 'pysim/examples/redblue/pursuit_easy_wander.simscene.json'
+    scene = load_scene(path)
+    raw = scene.export()
+    goal_rule = next(item for item in raw['nodes'] if item['type'] == 'rule'
+                     and any(trigger['type'] == 'area_enter' for trigger in item['properties']['when']))
+    goal = goal_rule['properties']['when'][0]['area']
+    goal_cells = next(item['properties']['cells'] for item in raw['nodes'] if item['id'] == goal)
+    guard = next(item for item in raw['nodes'] if item['type'] == 'character' and item['properties']['faction'] == 'blue')
+    wander = guard['properties']['wander_area']
+    wander_cells = next(item['properties']['cells'] for item in raw['nodes'] if item['id'] == wander)
+    channel = CHANNELS.index('map_area')
+
+    def areas(value):
+        grid = ObservationEncoder(value, 'character', device=device).encode(raw_observation(value)).grid
+        return {(x, y) for y, x in torch.nonzero(grid[channel]).tolist()}
+
+    assert areas(scene) == set(map(tuple, goal_cells))
+    goal_rule['properties']['when'] = [{'type': 'area_exit', 'area': wander}]
+    assert areas(Scene(raw)) == set(map(tuple, wander_cells))
+    raw['nodes'].remove(goal_rule)
+    assert areas(Scene(raw)) == set()
+
+
+def test_patrol_and_key_door_map_area_keeps_previous_cells(device):
+    folder = ROOT / 'pysim/examples'
+    patrol = [folder / f'redblue/{family}_{tier}.simscene.json'
+              for family in ('intrusion', 'pursuit', 'assault') for tier in ('easy', 'medium', 'hard')]
+    for path in [*patrol, folder / 'key_door.simscene.json']:
+        scene = load_scene(path)
+        observation = raw_observation(scene)
+        grid = ObservationEncoder(scene, 'character', device=device).encode(observation).grid
+        nodes = scene.export()['nodes']
+        actor = next(item['properties'] for item in nodes if item['id'] == 'character')
+        legacy_cells = {tuple(cell) for item in nodes if item['type'] == 'area'
+                        for cell in item['properties']['cells']} if actor['observation_level'] != 'local' else set()
+        assert {(x, y) for y, x in torch.nonzero(grid[CHANNELS.index('map_area')]).tolist()} == legacy_cells, path.name
 
 
 @pytest.mark.parametrize('level', ['local', 'map', 'global'])

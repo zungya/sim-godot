@@ -24,7 +24,7 @@ def redblue_results(generated):
         complete = actual == expected
         summary[transport] = {'complete': complete, 'scenarios': sorted(actual), 'features': sorted(features), 'messages': sum(row['messages'] for row in selected)}
         if complete:
-            assert {'capture', 'attack', 'camera_alarm', 'detection_alarm', 'pick', 'evacuation'} <= features
+            assert {'capture', 'attack', 'camera_alarm', 'detection_alarm', 'pick', 'evacuation', 'loop_move', 'wander_move'} <= features
     (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     (ROOT / '.godot/redblue-scenarios/parity-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
 
@@ -73,6 +73,7 @@ def test_redblue_through_panel(godot, generated, hosts, redblue_results, kind, s
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'other', '--output', '/unused'], 'split'),
     (['--family', 'wrong', '--tier', 'easy', '--split', 'train', '--output', '/unused'], 'family'),
     (['--family', 'intrusion', '--tier', 'wrong', '--split', 'train', '--output', '/unused'], 'tier'),
+    (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--variant', 'unknown'], 'variant'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--seed-start', '1.5'], '整数'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'train', '--output', '/unused', '--count', '0'], 'count'),
     (['--family', 'intrusion', '--tier', 'easy', '--split', 'test', '--output', '/unused', '--seed-start', '0'], '种子'),

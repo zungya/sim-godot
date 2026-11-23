@@ -260,13 +260,15 @@ python3 tools/sim_client_example.py --editor --port 5578 --steps 60
 
 ### G. 生成红蓝攻防地图
 
-生成器提供入侵（intrusion）、追逃（pursuit）、据点（assault）三个族，各有 easy / medium / hard。九张规范导出在 `pysim/examples/redblue/`。例如生成两张入侵易档地图，并同时写出可在编辑器打开的项目：
+生成器提供入侵（intrusion）、追逃（pursuit）、据点（assault）三个族，各有 easy / medium / hard。十五张规范导出在 `pysim/examples/redblue/`。例如生成两张入侵易档地图，并同时写出可在编辑器打开的项目：
 
 ```sh
 godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
 ```
 
-请选择新的空目录。输出包含 manifest.json、maps 导出和可选 projects。生成器 v3 的三档红方均用 map 观测，困难档也可以看到目标区。默认 train 从 0 生成 500 张，validation 从 2000000 生成 100 张，test 从 1000000 生成 100 张。validation 种子限于 2000000–2999999，供选择配置，test 用于基线检查和最终评估。同一生成器版本、族、档和种子可重建相同导出。参数、种子范围与静态可达性检查见[技术说明](../redblue_scenarios.md)。
+请选择新的空目录。输出包含 manifest.json、maps 导出和可选 projects。生成器 v3 的三档红方均用 map 观测，困难档也可以看到目标区。默认 train 从 0 生成 500 张，validation 从 2000000 生成 100 张，test 从 1000000 生成 100 张。validation 种子限于 2000000–2999999，供选择配置，test 用于基线检查和最终评估。同一生成器版本、族、档、种子和变体可重建相同导出。参数、种子范围与静态可达性检查见[技术说明](../redblue_scenarios.md)。
+
+默认 `--variant patrol` 保留原守卫行为和导出。用 `--variant loop` 改为四点循环巡逻，或用 `--variant wander` 改为连通区域内游走。据点守卫围绕据点移动。同一种子的三个变体共用墙、出生点、目标、物品和探测器布局。额外路线与区域独立派生。同一变体可用原参数重建相同字节。loop 和 wander 的地图集路径为 `data/redblue/v3-<变体>/<族>/<档>/<划分>/`。策略观测的 `map_area` 只展示逻辑规则引用的区域。
 
 红方由外部程序控制，蓝方由行为树控制。外部程序按信号和事件结束回合。追逃红方到达出口才算成功，被抓或超时则蓝方成功。同级 sim-rl 的九个红方任务读取 v3 地图集。检查点 v4 绑定三份清单、网络和 gamma，评估同时输出采样和贪心结果。训练、基线和评估命令见[红蓝场景包](../../../sim-rl/scenarios/redblue/README.md)。
 

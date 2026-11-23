@@ -40,11 +40,18 @@ def exercise(peer, case):
     for camera in roles.get('cameras', []):
         probes.append(('alarm', nodes[camera]['properties']['detection_action'][0]['cells'][0]))
     probes.append(('combat', None))
+    variant = roles.get('variant')
+    if variant:
+        probes.insert(0, ('variant', None))
     messages = []
+    variant_moves = 0
     for index, (purpose, target) in enumerate(probes):
-        request = peer.send({'type': 'start' if index == 0 else 'reset', 'world_state': True} if index == 0 else {'type': 'reset'})[0]
+        control = {'type': 'start', 'world_state': True} if index == 0 else {'type': 'reset'}
+        if variant == 'wander':
+            control['seed'] = case['seed']
+        request = peer.send(control)[0]
         messages.append(request)
-        for step in range(case['limit_ticks'] + 1):
+        for step in range(12 if purpose == 'variant' else case['limit_ticks'] + 1):
             if request['type'] == 'ended':
                 break
             world = request['world']['state']['characters']
@@ -76,6 +83,10 @@ def exercise(peer, case):
             request = peer.send({'type': 'actions', 'actions': {red: action}})[0]
             messages.append(request)
             events = request.get('world', {}).get('events', [])
+            if purpose == 'variant':
+                variant_moves += sum(event['kind'] == 'action' and event['actor'] in roles['blue']
+                                     and event['success'] and event['action'] in ('up', 'down', 'left', 'right')
+                                     for event in events)
             if purpose == 'goal' and any(event['kind'] == 'signal' and event['source'] == roles['success'] for event in events):
                 break
             if purpose == 'alarm' and any(event['kind'] == 'signal' and event['source'] == roles['alarm'] for event in events):
@@ -87,6 +98,9 @@ def exercise(peer, case):
     messages.extend(peer.send({'type': 'close'}))
     events = [event for message in messages for event in message.get('world', {}).get('events', [])]
     kinds = set()
+    if variant:
+        assert variant_moves > 0, case['scenario']
+        kinds.add(f'{variant}_move')
     for index, event in enumerate(events):
         if event['kind'] == 'eliminated':
             kinds.add(event['cause'])

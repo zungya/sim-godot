@@ -262,13 +262,15 @@ This client demonstrates external control with random actions. A program solving
 
 ### G. Generate red/blue scenarios
 
-The generator provides intrusion, pursuit and assault families, each with easy / medium / hard tiers. Nine canonical exports live in `pysim/examples/redblue/`. To generate two easy intrusion maps and editor-ready projects:
+The generator provides intrusion, pursuit and assault families, each with easy / medium / hard tiers. Fifteen canonical exports live in `pysim/examples/redblue/`. To generate two easy intrusion maps and editor-ready projects:
 
 ```sh
 godot --headless --no-header --path . -s res://tools/redblue/generate.gd -- --family intrusion --tier easy --split train --count 2 --output /absolute/new-redblue --projects
 ```
 
-Choose a new or empty directory. The output contains manifest.json, map exports and optional projects. Generator v3 gives red map observation in every tier, so the objective area is visible on hard maps. By default, train generates 500 maps starting at seed 0, validation generates 100 starting at 2000000, and test generates 100 starting at 1000000. Validation accepts seeds 2000000–2999999 for configuration selection. Test is used for baseline checks and final evaluation. The same generator version, family, tier and seed reproduce identical export bytes. See the [technical guide](../redblue_scenarios.md) for parameters, seed ranges and static reachability checks.
+Choose a new or empty directory. The output contains manifest.json, map exports and optional projects. Generator v3 gives red map observation in every tier, so the objective area is visible on hard maps. By default, train generates 500 maps starting at seed 0, validation generates 100 starting at 2000000, and test generates 100 starting at 1000000. Validation accepts seeds 2000000–2999999 for configuration selection. Test is used for baseline checks and final evaluation. The same generator version, family, tier, seed and variant reproduce identical export bytes. See the [technical guide](../redblue_scenarios.md) for parameters, seed ranges and static reachability checks.
+
+The default `--variant patrol` preserves the original guard behavior and export bytes. Choose `--variant loop` for a four-waypoint patrol or `--variant wander` for wandering within a connected area. Assault guards move near the objective. Given the same seed, all variants share the walls, spawns, objective, items and detectors. Extra routes and areas use a separate random stream. Reusing the same variant and inputs reproduces its export bytes. Store loop and wander mapsets under `data/redblue/v3-<variant>/<family>/<tier>/<split>/`. The `map_area` policy channel includes only areas referenced by logic rules.
 
 An external program controls red and ends the episode based on signals and events. Behavior trees control blue. Red wins pursuit by reaching the exit. Blue wins if red is captured or runs out of time. The nine red tasks in the sibling sim-rl workspace use v3 datasets. Checkpoint v4 binds all three manifests, the network and gamma. Dataset evaluation reports both sampled and greedy results. Training, baseline and evaluation commands are documented in the [red/blue scenario package](../../../sim-rl/scenarios/redblue/README.md).
 

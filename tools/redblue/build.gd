@@ -39,3 +39,25 @@ static func guards(tx: SceneTransaction, layout: Dictionary, spec: Dictionary, r
 		tx.set_value(id, "route_mode", "pingpong")
 		ids.append(id)
 	return ids
+
+static func guard_variant(tx: SceneTransaction, layout: Dictionary, roles: Dictionary, family: String, variant: String, rng: RandomNumberGenerator) -> void:
+	var tree: String = tx.node(roles.blue[0]).props.behavior
+	var root: Dictionary = tx.node(tree).props.root.duplicate(true)
+	root.children[-1] = {"type": "patrol"} if variant == "loop" else BehaviorTemplates.all()["游走守卫"].children[-1]
+	tx.set_value(tree, "root", root)
+	roles["variant"] = variant
+	roles["wander_areas"] = {}
+	for index in roles.blue.size():
+		var id: String = roles.blue[index]
+		var spawn: Vector2i = layout.guards[index].spawn
+		var center: Vector2i = layout.goal if family == "assault" else spawn
+		tx.set_value(id, "route_mode", "loop")
+		if variant == "loop":
+			tx.set_value(id, "route", RedblueLayout.loop_route(layout, center, rng))
+		else:
+			var area := node(tx, &"area", "蓝方游走区 %d" % (index + 1))
+			tx.set_value(area, "cells", RedblueLayout.wander_cells(layout, spawn, center, 4 if family == "assault" else 3, rng))
+			tx.set_value(id, "route", [])
+			tx.set_value(id, "wander_area", area)
+			tx.set_value(id, "wander_inertia", 65)
+			roles.wander_areas[id] = area

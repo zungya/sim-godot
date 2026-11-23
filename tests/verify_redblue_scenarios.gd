@@ -36,6 +36,7 @@ func _run() -> void:
 			check(positions.size() >= 100 and distances.size() >= 5, "training task positions and distances are diverse")
 			check(seen.size() == 700, "500 train + 100 validation + 100 test distinct layouts")
 			maps_checked += seen.size()
+	_variants()
 	var sample := RedblueGenerator.create("pursuit", "easy", "train", 0)
 	var projection := SceneExport.encode(sample.document)
 	projection.uid = "other"
@@ -74,6 +75,84 @@ func _run() -> void:
 	await frames()
 	print("Redblue v%d: %d maps checked in %.2f s" % [RedblueGenerator.VERSION, maps_checked, (Time.get_ticks_msec() - started) / 1000.0])
 	finish("Redblue scenarios")
+
+func _spatial_baseline(result: Dictionary) -> Dictionary:
+	var scene := SceneExport.encode(result.document)
+	var changed_areas: Array = result.roles.get("wander_areas", {}).values()
+	scene.erase("uid")
+	scene.erase("name")
+	scene.nodes = scene.nodes.filter(func(node: Dictionary) -> bool: return node.id not in changed_areas)
+	for node: Dictionary in scene.nodes:
+		if node.id in result.roles.blue:
+			for field in ["route", "route_mode", "wander_area", "wander_inertia"]: node.properties.erase(field)
+		elif node.type == "behaviorTree":
+			node.properties.root.children.pop_back()
+	return scene
+
+func _validate_wander(result: Dictionary, guard: SceneNode, center: Vector2i, radius: int) -> void:
+	var doc: SceneDocument = result.document
+	var area := doc.node(result.roles.wander_areas[guard.id])
+	var cells: Dictionary = area.props.cells
+	var walls: Dictionary = doc.node("terrain_2").props.cells
+	check(guard.props.wander_area == area.id and guard.props.wander_inertia == 65 and guard.props.route.is_empty(), "wander guard references only its own area and uses 65% inertia")
+	check(cells.size() > 1 and guard.props.position in cells, "wander area contains the spawn and allows movement")
+	check(cells.keys().all(func(cell: Vector2i) -> bool: return cell not in walls and RedblueLayout.manhattan(cell, center) <= radius), "wander area stays in free cells near its center")
+	var pending: Array = [guard.props.position]
+	var reached: Dictionary = {guard.props.position: true}
+	while not pending.is_empty():
+		var cell: Vector2i = pending.pop_back()
+		for direction: Vector2i in RedblueLayout.DIRECTIONS:
+			var next := cell + direction
+			if next in cells and next not in reached:
+				reached[next] = true
+				pending.append(next)
+	check(reached.size() == cells.size(), "wander area connects every cell to the spawn")
+
+func _variants() -> void:
+	for family: String in RedblueGenerator.FAMILIES:
+		for tier: String in RedblueLayout.TIERS:
+			for split: String in RedblueGenerator.SPLITS:
+				var seed: int = RedblueGenerator.EXAMPLE_SEEDS[family][tier] if split == "train" else RedblueGenerator.SPLITS[split].first
+				var patrol := RedblueGenerator.create(family, tier, split, seed)
+				var uids := {patrol.document.uid: true}
+				for variant in ["loop", "wander"]:
+					var result := RedblueGenerator.create(family, tier, split, seed, variant)
+					check(result.ok, "%s/%s/%s/%s generated" % [family, tier, split, variant])
+					if not result.ok: continue
+					var doc: SceneDocument = result.document
+					check(doc.uid not in uids and result.roles.variant == variant, "variant has its own stable identity")
+					uids[doc.uid] = true
+					check(_spatial_baseline(patrol) == _spatial_baseline(result) and result.layout_sha256 == patrol.layout_sha256 and result.statistics == patrol.statistics and result.witness == patrol.witness, "variant preserves the full base scene and combat branches")
+					var again := RedblueGenerator.create(family, tier, split, seed, variant)
+					check(SceneExport.text(doc) == SceneExport.text(again.document), "variant geometry is byte deterministic")
+					var goal: Vector2i = doc.node(result.roles.goal).props.cells.keys()[0]
+					var walls: Dictionary = doc.node("terrain_2").props.cells
+					for id: String in result.roles.blue:
+						var guard := doc.node(id)
+						var root: Dictionary = doc.node(guard.props.behavior).props.root
+						if variant == "loop":
+							var points: Array = guard.props.route.map(func(row: Dictionary) -> Vector2i: return row.cell)
+							check(root.children[-1].type == "patrol" and guard.props.route_mode == "loop" and points.size() == 4 and points.all(func(point: Vector2i) -> bool: return points.count(point) == 1), "loop guard patrols four distinct waypoints in cyclic mode")
+							check(points.all(func(point: Vector2i) -> bool: return not RedblueLayout.path(doc.grid_size().x, walls, guard.props.position, point).is_empty()), "loop waypoints are reachable")
+						else:
+							check(root.children[-1].type == "wander", "wander guard uses the wander idle branch")
+							_validate_wander(result, guard, goal if family == "assault" else guard.props.position, 4 if family == "assault" else 3)
+					if split == "train" and tier == "easy":
+						check(SceneExport.text(doc) == FileAccess.get_file_as_string("res://pysim/examples/redblue/%s_easy_%s.simscene.json" % [family, variant]), "variant canonical example matches generator")
+	var default_dir := temp_dir("redblue_default")
+	var patrol_dir := temp_dir("redblue_patrol")
+	var default_run := RedblueGenerator.generate("assault", "easy", "train", 0, 2, default_dir)
+	var explicit := RedblueGenerator.generate("assault", "easy", "train", 0, 2, patrol_dir, false, "patrol")
+	check(default_run.ok and explicit.ok and FileAccess.get_file_as_bytes(default_dir.path_join("manifest.json")) == FileAccess.get_file_as_bytes(patrol_dir.path_join("manifest.json")), "omitted and explicit patrol produce identical manifests")
+	for variant in ["loop", "wander"]:
+		var folder := temp_dir("redblue_" + variant)
+		var generated := RedblueGenerator.generate("assault", "easy", "train", 0, 2, folder, true, variant)
+		check(generated.ok and generated.manifest.variant == variant and generated.manifest.generator_version == 3, "manifest records the selected variant on v3")
+		for index in generated.manifest.maps.size():
+			var entry: Dictionary = generated.manifest.maps[index]
+			check(entry.variant == variant and entry.roles.variant == variant and entry.layout_sha256 == default_run.manifest.maps[index].layout_sha256, "variant entry has paired layout digest and its own identity")
+			var project := ProjectStorage.load_project(folder.path_join(entry.project))
+			check(SceneExport.text(project.scenes[0].document) == FileAccess.get_file_as_string(folder.path_join(entry.file)), "variant project and standalone export roundtrip")
 
 func _validate(result: Dictionary, family: String, tier: String) -> void:
 	var doc: SceneDocument = result.document

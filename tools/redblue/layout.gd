@@ -36,6 +36,37 @@ static func _previous(side: int, blocked: Dictionary, start: Vector2i, goal := V
 static func choose(rng: RandomNumberGenerator, cells: Array[Vector2i]) -> Vector2i:
 	return cells[rng.randi_range(0, cells.size() - 1)]
 
+static func loop_route(layout: Dictionary, center: Vector2i, rng: RandomNumberGenerator) -> Array:
+	# All cells returned by the breadth-first search are reachable. Take the closest
+	# eight (or fewer), then sample one waypoint from each quarter of the angular order.
+	var nearby: Array = _previous(layout.side, layout.walls, center).keys().slice(1, 9)
+	assert(nearby.size() >= 4)
+	nearby.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var first := Vector2(a - center).angle()
+		var second := Vector2(b - center).angle()
+		return first < second if first != second else a.distance_squared_to(center) < b.distance_squared_to(center))
+	var route: Array = []
+	for index in 4:
+		var first := index * nearby.size() / 4
+		var last := (index + 1) * nearby.size() / 4 - 1
+		route.append({"cell": nearby[rng.randi_range(first, last)], "wait": 0})
+	return route
+
+static func wander_cells(layout: Dictionary, spawn: Vector2i, center: Vector2i, radius: int, rng: RandomNumberGenerator) -> Dictionary:
+	var area := {}
+	var discovered := {spawn: true}
+	var frontier: Array[Vector2i] = [spawn]
+	var limit := rng.randi_range(7, 10)
+	while not frontier.is_empty() and area.size() < limit:
+		var cell: Vector2i = frontier.pop_at(rng.randi_range(0, frontier.size() - 1))
+		area[cell] = true
+		for direction: Vector2i in DIRECTIONS:
+			var next := cell + direction
+			if next in discovered or next in layout.walls or manhattan(next, center) > radius: continue
+			discovered[next] = true
+			frontier.append(next)
+	return area
+
 static func itinerary(side: int, blocked: Dictionary, start: Vector2i, targets: Array[Vector2i]) -> Array[Vector2i]:
 	var result: Array[Vector2i] = [start]
 	for target in targets:

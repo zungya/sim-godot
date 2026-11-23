@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import torch
 from ..cells import bits
-from ..scene import ACTIONS as STANDARD_ACTIONS
+from ..scene import ACTIONS as STANDARD_ACTIONS, SCHEMA
 
 ACTIONS = (*STANDARD_ACTIONS, 'attack')
 ACTION_INDEX = {name: index for index, name in enumerate(ACTIONS)}
@@ -28,6 +28,11 @@ FEATURES = (
 )
 _CHANNEL = {name: i for i, name in enumerate(CHANNELS)}
 _FEATURE = {name: i for i, name in enumerate(FEATURES)}
+_AREA_PARAMETERS = {
+    spec['type']: tuple(param['name'] for param in spec['parameters']
+                        if param['kind'] == 'node_ref' and 'area' in param['targets'])
+    for category in SCHEMA['logic'].values() for spec in category
+}
 
 
 @dataclass(frozen=True)
@@ -58,6 +63,9 @@ class ObservationEncoder:
         self._terrain = []
         # Other characters never enter initial map features, even for global actors.
         if self._level != 'local':
+            rule_areas = {row[name] for node in exported['nodes'] if node['type'] == 'rule'
+                          for group in ('when', 'conditions', 'actions') for row in node['properties'][group]
+                          for name in _AREA_PARAMETERS[row['type']]}
             for node in exported['nodes']:
                 kind, p = node['type'], node['properties']
                 if kind == 'terrain' and p['kind']:
@@ -78,7 +86,7 @@ class ObservationEncoder:
                 elif kind == 'jump':
                     self._put(self._static, 'map_jump_start', p['start'])
                     self._put(self._static, 'map_jump_end', p['end'])
-                elif kind == 'area':
+                elif kind == 'area' and node['id'] in rule_areas:
                     for cell in p['cells']: self._put(self._static, 'map_area', cell)
 
     @staticmethod
