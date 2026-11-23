@@ -1,10 +1,12 @@
-## The center switches between a retained canvas and node text; the bottom dock is independent.
+## The center retains a shared canvas for 2D and Analyse, and a panel for Script.
 @tool
 class_name ViewportWorkspace
 extends VBoxContainer
 
 signal info_requested
-signal workspace_mode_changed(script_active: bool)
+signal workspace_mode_changed
+
+enum Mode { CANVAS, SCRIPT, ANALYSE }
 
 @onready var toolbar: ToolbarPanel = %Toolbar
 @onready var map_view: MapView = %MapView
@@ -21,7 +23,7 @@ signal workspace_mode_changed(script_active: bool)
 const MAP_ICON = preload("res://editor/ui/icons/file_scene.svg")
 const INFO_ICON = preload("res://editor/ui/icons/help.svg")
 var _bottom_height := 174.0
-var _script_active := false
+var _mode := Mode.CANVAS
 var _context: EditorContext
 var _terrain_return_index := 2
 var _terrain_return_collapsed := false
@@ -70,7 +72,7 @@ func _update_tabs() -> void:
 	map_tabs.set_block_signals(false)
 	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)
 	$SceneHeader/HBox/ScenePath.visible = _context.documents.is_empty()
-	if _context.documents.is_empty(): show_2d()
+	if _context.active == null or (is_analyse_active() and not can_analyse()): show_2d()
 
 func _on_map_tab_selected(index: int) -> void:
 	if index == _context.documents.size():
@@ -102,25 +104,37 @@ func _terrain_context() -> void:
 
 func show_script() -> void:
 	_context.cancel_placement()
-	if not _script_active:
-		map_view.cancel_gestures()
-	_script_active = true
-	_canvas_workspace.hide()
-	script_panel.show()
-	workspace_mode_changed.emit(true)
+	if not is_script_active(): map_view.cancel_gestures()
+	_set_mode(Mode.SCRIPT)
 	script_panel.editor.grab_focus()
 
 func show_2d() -> void:
-	var focus := get_viewport().gui_get_focus_owner()
-	if focus != null and script_panel.is_ancestor_of(focus):
-		focus.release_focus()
-	_script_active = false
-	script_panel.hide()
-	_canvas_workspace.show()
-	workspace_mode_changed.emit(false)
+	_set_mode(Mode.CANVAS)
+
+func show_analyse() -> void:
+	if can_analyse(): _set_mode(Mode.ANALYSE)
+
+func can_analyse() -> bool:
+	return _context.active != null and not _context.active.is_broken() and _context.can_edit()
+
+func _set_mode(mode: Mode) -> void:
+	if _mode == mode: return
+	if is_script_active():
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus != null and script_panel.is_ancestor_of(focus): focus.release_focus()
+	_mode = mode
+	script_panel.visible = is_script_active()
+	_canvas_workspace.visible = not is_script_active()
+	workspace_mode_changed.emit()
+
+func is_2d_active() -> bool:
+	return _mode == Mode.CANVAS
 
 func is_script_active() -> bool:
-	return _script_active
+	return _mode == Mode.SCRIPT
+
+func is_analyse_active() -> bool:
+	return _mode == Mode.ANALYSE
 
 func show_output() -> void:
 	bottom_dock.set_current_index(bottom_dock.get_page_index(output_panel))

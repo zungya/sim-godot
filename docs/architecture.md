@@ -110,7 +110,7 @@ EditorApplication
 
 Application 切换项目管理页与整个项目区域，处理保存 / 放弃 / 取消。Workspace 设置 controller、绑定面板、注册动作、持有对话框并转接 hover / zoom 等视图信号；不持有文档状态。项目页进入时释放 GUI 焦点。默认 F5 入口为 [WorkspacePreview](../tests/scenes/workspace_preview.gd)，它通过公开项目与创建接口准备开发地图；正常 Application 从项目管理页进入。
 
-中心 2D / Script 只切可见性与焦点，两个实例静态常驻。后台 MapView 继续 process / resize，保留纹理、相机与选择；进入 Script 取消手势，隐藏画布拒绝输入。BottomDock 与中心模式独立，切模式不改高度、页签或折叠。地图切换恢复 session.view 并绑定对应文本；没有地图或关闭项目回到 2D 并清理 Script。
+ViewportWorkspace 持有 2D、Script、Analyse 三种互斥的中心模式。2D 和 Analyse 共用常驻 CanvasWorkspace 及 canvas 动作作用域，Script 显示常驻 NodeScriptPanel。进入 Script 取消画布手势，离开时释放代码编辑器焦点。隐藏的 MapView 继续 process / resize，保留纹理、相机和选择。BottomDock 独立保留高度、页签与折叠状态。地图切换恢复 session.view 并绑定对应文本。Analyse 只在当前地图有效且未运行仿真时可用。Analyse 中失去有效地图、关闭项目或开始运行时返回 2D。损坏地图仍可进入 Script 修复。
 
 ## Controller 与面板流程
 
@@ -153,7 +153,7 @@ CellFramesEditor 用静态行模板显示 detectionAction，只持有状态引�
 
 GridInitWindow 持有符合不变式的私有 SceneDocument，使用另一个 MapView 实例。MeasureTool / OffsetTool 只回调端点和偏移，由窗口通过事务写草稿。显示开关控制占位测量 / 网格是否绘制；取消测量回到尚未测量状态，确认把有效草稿与源图片交给 ProjectController。GridCalibration 计算米与原图坐标的关系及行列，BasemapLoader 按内容解码，原图只读。
 
-PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树上选择含 cell 属性的类型时先请求 2D，object / camera / character 单点或 jump 的 S / E 全部确定后以一个事务创建。点击任何工具按钮、切选择 / 地图、Script、编辑、撤销 / 重做、关闭项目都清除待创建。CellMoveTool 对单格对象接受任意目标格的点击或拖动，对多端点对象要求命中标记；只预览位置，松开更新单个属性，不移动帧格子；同格 S / E 依各自图标区域分别命中。对象树菜单和 Delete / Backspace 键共用 node.delete，文本焦点与模态阻断沿用 EditorActions；草稿与引用拒绝通过既有事务规则处理并显示 Output。
+PlacementTool 不进入工具栏，从 EditorContext 读取待创建状态；树上选择含 cell 属性的类型时请求画布。Script 会切回 2D，Analyse 保持当前模式。object / camera / character 单点或 jump 的 S / E 全部确定后以一个事务创建。点击任何工具按钮、切选择 / 地图、Script、编辑、撤销 / 重做、关闭项目都清除待创建。CellMoveTool 对单格对象接受任意目标格的点击或拖动，对多端点对象要求命中标记；只预览位置，松开更新单个属性，不移动帧格子；同格 S / E 依各自图标区域分别命中。对象树菜单和 Delete / Backspace 键共用 node.delete，文本焦点与模态阻断沿用 EditorActions；草稿与引用拒绝通过既有事务规则处理并显示 Output。
 
 rule 是 semantic 与 signal 之间的固定 LogicLayer，规则节点同名但编号从 rule_1 起。LogicTypes 登记可信时机 / 条件 / 动作模块，模块声明 id、category、label、PropertySpec 参数与运行钩子。PropertySpec.logic_rows 从登记表校验、规范编码；SceneRules 验证行内引用与通道 payload。schema.logic 导出同一登记结构。signalFormatOut 在通道实例声明 fields，NodeTypes.signal_payload 的 fields 描述通过 keys_from 指向该实例属性；SceneRules / SignalFields 验证动作 payload 的键与顺序。检测源 detection 与 area 位于 semantic。
 
@@ -167,7 +167,7 @@ MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网�
 
 ## 动作、文件服务与导出
 
-EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 只在 2D、script 只在 Script，global 通用；文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
+EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 作用域在 2D 与 Analyse 生效，script 作用域在 Script 生效，global 通用。文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
 ProjectStorage 管理 sim-project / 9 私有项目目录，节点为 sim-node / 9。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
 

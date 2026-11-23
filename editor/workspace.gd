@@ -60,7 +60,8 @@ func _ready() -> void:
 	clear_workspace()
 
 func _wire() -> void:
-	context.canvas_requested.connect(viewport_workspace.show_2d)
+	context.canvas_requested.connect(func() -> void:
+		if viewport_workspace.is_script_active(): viewport_workspace.show_2d())
 	context.placement_changed.connect(actions.refresh)
 	context.simulation_changed.connect(actions.refresh)
 	context.simulation_changed.connect(_update_simulation_dock)
@@ -70,7 +71,7 @@ func _wire() -> void:
 	gateway_controller.settings_requested.connect(settings_requested.emit)
 	context.simulation_input_requested.connect(func() -> void:
 		inspector_dock.set_current_index(inspector_dock.get_page_index(simulation_panel)))
-	viewport_workspace.workspace_mode_changed.connect(func(_script: bool) -> void: actions.refresh())
+	viewport_workspace.workspace_mode_changed.connect(actions.refresh)
 	viewport_workspace.script_panel.reload_requested.connect(func() -> void: actions.trigger(&"project.revert"))
 	viewport_workspace.script_panel.save_requested.connect(func() -> void: actions.trigger(&"project.save"))
 	menu_bar.window_mode_requested.connect(window_controller.set_window_mode)
@@ -209,13 +210,15 @@ func _register_actions() -> void:
 	actions.add(&"view.fullscreen", window_controller.toggle_fullscreen, EditorActions.key_shortcut(KEY_F11), &"global", Callable(),
 		func() -> bool: return get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN], true, "Fullscreen")
 	actions.add(&"view.maximize", window_controller.toggle_maximize, EditorActions.key_shortcut(KEY_F10), &"global", Callable(), Callable(), true, "Maximize")
-	actions.add(&"mode.canvas", viewport_workspace.show_2d, null, &"global", Callable(), func() -> bool: return not viewport_workspace.is_script_active(), false, "2D")
+	actions.add(&"mode.canvas", viewport_workspace.show_2d, null, &"global", Callable(), viewport_workspace.is_2d_active, false, "2D")
 	actions.add(&"mode.script", viewport_workspace.show_script, null, &"global", func() -> bool: return context.active != null,
-		func() -> bool: return viewport_workspace.is_script_active(), false, "Script")
+		viewport_workspace.is_script_active, false, "Script")
+	actions.add(&"mode.analyse", viewport_workspace.show_analyse, null, &"global", viewport_workspace.can_analyse,
+		viewport_workspace.is_analyse_active, false, "Analyse")
 	actions.add(&"script.apply", script_controller.apply, EditorActions.key_shortcut(KEY_ENTER, true), &"script",
-		func() -> bool: return context.can_edit() and context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
+		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
 	actions.add(&"script.discard", script_controller.discard, null, &"script",
-		func() -> bool: return context.can_edit() and context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
+		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
 	actions.add(&"help.canvas", _show_canvas_help, null, &"global", Callable(), Callable(), false, "Shortcuts")
 	for id in CanvasTools.toolbar_ids():
 		actions.add(StringName("tool." + id), context.set_tool.bind(id), null, &"canvas",

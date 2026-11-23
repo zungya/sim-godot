@@ -169,13 +169,6 @@ button_pressed = true
 text = "2D"
 icon = ExtResource("2_shf2d")
 
-[node name="ThreeDTab" type="Button" parent="HBox/WorkspaceBox"]
-layout_mode = 2
-theme_type_variation = &"WorkspaceTab"
-disabled = true
-toggle_mode = true
-text = "3D"
-
 [node name="ScriptTab" type="Button" parent="HBox/WorkspaceBox"]
 layout_mode = 2
 tooltip_text = "编辑所选节点对应的 JSON 文档"
@@ -184,12 +177,13 @@ disabled = true
 toggle_mode = true
 text = "Script"
 
-[node name="AssetTab" type="Button" parent="HBox/WorkspaceBox"]
+[node name="AnalyseTab" type="Button" parent="HBox/WorkspaceBox"]
 layout_mode = 2
-tooltip_text = "Browse project resources in FileSystem"
+tooltip_text = "分析工作区"
 theme_type_variation = &"WorkspaceTab"
 disabled = true
-text = "AssetLib"
+toggle_mode = true
+text = "Analyse"
 
 [node name="RightSpacer" type="Control" parent="HBox"]
 layout_mode = 2

@@ -81,7 +81,7 @@ ProjectController 在保存前提交输入、应用各场景草稿，失败显�
 
 正常草稿与模型并发变化保留冲突，关联草稿一次应用；带草稿节点不能被移除。损坏文档只保留整场景原文，联合解码修复，失败不建立替代模型。关闭 / 退出按保存 / 放弃 / 取消，保存失败不继续关闭。DiagnosticStore 与活动日志分离，warning 可显示但不标红、不阻止保存。
 
-CanvasWorkspace 与 NodeScriptPanel 静态常驻，2D / Script 仅互斥显示，后台画布继续 process / resize；进入 Script 取消手势并隔离画布输入。BottomDock 独立，切中心模式不调整高度、折叠或页签；切地图恢复 session.view，删除最后地图和关闭项目清理 Script。布局验证检查实际输入、大小窗口、纹理 / 相机保持与 Script 中 resize。
+CanvasWorkspace 与 NodeScriptPanel 静态常驻。顶部三种模式通过 EditorActions 的 `mode.canvas`、`mode.script`、`mode.analyse` 切换，按钮的高亮与可用性跟随 ViewportWorkspace。2D 与 Analyse 共用 canvas 作用域和工具。进入 Script 取消画布手势并隔离画布输入，离开时释放文本焦点。后台画布继续 process / resize，BottomDock 保留高度、折叠和页签。切地图恢复 session.view。Analyse 需要有效地图和编辑状态，失去有效地图或开始运行时回到 2D。删除最后地图和关闭项目也回到 2D 并清理 Script。
 
 维护 `.tscn` 时，自动换行 Label 设正的最小宽度，带 tooltip 控件可接收鼠标，ScrollContainer 只保留一个直接 Control 子节点，ButtonGroup 使用 resource_local_to_scene。资源移动保留 uid，删除脚本一起删除 uid，更新 res:// 引用。
 
@@ -126,6 +126,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
+| analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
 | settings_ui / gateway_launcher_ui | 设置窗口三个入口、登记生成分类、即时保存与拒绝原因、运行锁定、本机存储；监控面板按钮 / 菜单、「运行」自动启动面板与接入、各类失败与拒绝、停止 / 关闭项目 / 退出、真实 uv 面板与示例客户端 |
 
