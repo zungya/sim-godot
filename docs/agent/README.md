@@ -6,7 +6,7 @@
 
 ## 已撤销的主线：红蓝攻防仿真论文
 
-2026-11-23 用户决定撤销这条主线：程序化直接生成的地图不合适，地图集要换方法收集；潜入类场景可能不适合强化学习，不再强求。下表前 5 个任务的代码已全部移除，两个仓库恢复到主线开始前（sim-front 25a234a、sim-rl 323d326），见[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)。这些记录只作历史参考，其中提到的代码和地图已不在当前版本中；原代码可从 Git 历史 sim-front d5ed52b、sim-rl c03d6bc 找回，本地的地图、训练结果和审查产物已按用户确认永久删除。新方向等用户重新规划。
+2026-11-23 用户决定撤销这条主线：程序化直接生成的地图不合适，地图集要换方法收集；潜入类场景可能不适合强化学习，不再强求。下表前 5 个任务的代码已全部移除，两个仓库恢复到主线开始前（sim-front 25a234a、sim-rl 323d326），见[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)。这些记录只作历史参考，其中提到的代码和地图已不在当前版本中；原代码可从 Git 历史 sim-front d5ed52b、sim-rl c03d6bc 找回，本地的地图、训练结果和审查产物已按用户确认永久删除。这条主线先保留、不推进，新方向等用户重新规划；当前另开支线任务 [analyse](2026-11-23/004-analyse-plan.md)。
 
 | 步骤 | 内容 | 任务 | 状态 |
 | --- | --- | --- | --- |
@@ -53,6 +53,7 @@
 | wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 验收单](2026-11-20/012-wander-faction-perception-phase-3-review.md)（[阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)、[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–3 验收通过（sim-front ed3fb5e，sim-rl c03d6bc） |
 | team-selfplay：蓝方团队学习与自博弈训练（主线第 3 步） | [阶段 1 返工计划](2026-11-23/002-team-selfplay-phase-1-rework-plan.md)（[阶段 1 执行汇报](2026-11-23/001-team-selfplay-phase-1-execution.md)、[计划](2026-11-20/013-team-selfplay-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；阶段 1 的 R1 返工取消，阶段 2–3 不再执行 |
 | redblue-rollback：撤销红蓝攻防主线的全部代码 | [Claude 修复记录](2026-11-23/003-redblue-rollback-claude-fix.md) | 用户直接交办，已完成：代码恢复并通过验证（sim-rl 39d9f98），Git 之外的本地数据已按用户确认永久删除 |
+| analyse：Analyse 模式与单入侵者脆弱路径分析（支线） | [计划](2026-11-23/004-analyse-plan.md) | 计划已确认，待 Codex 执行阶段 1（阶段 4 未授权） |
 
 ## 历史任务：refactor
 
@@ -102,4 +103,4 @@
 | [2026-11-18](2026-11-18/) | redblue-scenarios 计划、阶段 1 执行、返工与复审验收、阶段 2 执行与验收；redblue-learnability 计划、阶段 1 执行与验收、阶段 2 执行；红蓝攻防论文主线 |
 | [2026-11-19](2026-11-19/) | redblue-learnability 阶段 2 验收与任务收尾；standard-envs 计划与阶段 1 执行 |
 | [2026-11-20](2026-11-20/) | standard-envs 阶段 1 验收、阶段 2 执行与验收；wander-faction-perception 计划、阶段 1 执行、返工与验收、阶段 2–3 执行与验收；team-selfplay 计划 |
-| [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划；撤销红蓝攻防主线（redblue-rollback） |
+| [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划；撤销红蓝攻防主线（redblue-rollback）；analyse 计划 |
