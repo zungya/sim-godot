@@ -98,6 +98,20 @@ Right-click a category in the scene tree on the left to create objects, place th
 
 **Minimum for attaching an external program:** one character whose Controller is FormatInput(resp).
 
+### 4.1 Analyse: static path analysis
+
+The top bar offers **2D / Script / Analyse**. Analyse shares the retained 2D canvas and opens the right-hand analysis tab (分析); leaving restores the previous Inspector tab.
+
+1. Choose an intruder (the unique red character is selected automatically), then use 选起点 / 选终点 to pick the start and goal on the canvas. The start defaults to the character position. Blocked or out-of-grid points are rejected; Esc cancels a gesture.
+2. Click ＋ 规则. Choose a node type, then an allowed rule and target, and enter PD in 0–1 (default 0.5). Terrain supports passage/destruction; areas and hostile detection zones support entry/per-cell passage; objects support destruction. A node-specific rule overrides the same class rule. Deleted targets remain visibly invalid until repaired or removed.
+3. Select PD and/or tick (at least one), set positive weights and an integer response time, and click 开始分析. Invalid input restores the previous value. Unapplied Script drafts in the current map block analysis: apply or discard them first. Analysis never applies drafts itself.
+4. The result table shows ticks, steps, destructions, total PD, PI and CDP. Identical action paths share labels. Scroll the table horizontally when needed. Selecting a row shows each event's source, rule, time, probability, remaining time and timeliness. The canvas draws a cyan path, red destruction crosses, orange PD rings, a purple CDP ring, and S/G markers.
+5. Use 路线 to click/add, drag/move and right-click/remove waypoints, or select a waypoint in the list and remove it. Esc cancels a drag. Dragging only previews; release updates the metrics. 从角色路线载入 copies coordinates without changing the character route or its waits. Each segment follows a fastest path. An unreachable segment fails only the custom row, leaving searched results available.
+
+Tick-only selection reuses the fastest path; PD-only selection reuses the stealthiest path, regardless of the single weight. With both selected, the weights control the tradeoff. PD and PI combine independent events. An event is timely only when the response time is strictly less than its remaining time to the goal. CDP is the last timely event, or — if none. Ignored friendly detection rules are listed.
+
+This is static analysis: it does not simulate camera scans, moving guards or rule-driven doors, and other characters do not block movement. Blocking targets must be destroyable and have destruction rules. Once breaching starts, search completes it and immediately walks or jumps into that cell; it excludes leaving first and returning later. Settings, rules, routes and results remain in memory per map, survive map switches, and clear on project close. Editing a map marks results stale and hides overlays until analysis is rerun. None of this data enters the model, undo history, saved project or export.
+
 ## 5. Five ways to run
 
 | Way | How to start | Speed | Through the panel | Good for |

@@ -97,6 +97,7 @@ func _draw() -> void:
 		_draw_cell_selection()
 		_draw_markers()
 		_draw_route()
+		_draw_analysis()
 	if view.has_grid():
 		var zero := Vector2(view.grid_axis_position(0, true), view.grid_axis_position(0, false)) - MapView.ORIGIN
 		draw_line(Vector2(0, zero.y), Vector2(size.x, zero.y), Color(0.65, 0.40, 0.44, 0.55))
@@ -323,3 +324,54 @@ func _draw_markers() -> void:
 		var font_size := clampi(roundi(radius * 1.4), 6, 12)
 		var text_size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		draw_string(font, center + Vector2(-text_size.x * 0.5, font_size * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+## Derived analysis geometry uses the retained canvas camera, with no model writes.
+func analysis_geometry() -> Dictionary:
+	if view.context == null or not view.context.analysis_active or view.context.active == null: return {}
+	var state := view.context.active.analysis
+	if state.stale: return {}
+	var settings: Dictionary = AnalysisRequest.parse(document, state.options, [], AnalysisRules.new()).value
+	var endpoints := {}
+	for key in ["start", "goal"]:
+		if settings.has(key): endpoints[key] = settings[key]
+	if view.tool is AnalysisTool: endpoints.merge(view.tool.preview_endpoint(), true)
+	var points: Array = view.tool.preview_route() if view.tool.id == &"analysis_route" else settings.waypoints
+	return {"endpoints": endpoints, "points": points, "path": state.selected_path()}
+
+func analysis_point_at(point: Vector2) -> int:
+	var geometry := analysis_geometry()
+	if geometry.is_empty(): return -1
+	for index in range(geometry.points.size() - 1, -1, -1):
+		if point.distance_to(analysis_center(geometry.points[index])) <= 11: return index
+	return -1
+
+func analysis_center(cell: Vector2i) -> Vector2:
+	return view.cam + (Vector2(cell) + Vector2(0.5, 0.5)) * document.cell_px() * view.zoom
+
+func _draw_analysis() -> void:
+	var geometry := analysis_geometry()
+	if geometry.is_empty(): return
+	var path: Dictionary = geometry.path
+	if not path.is_empty():
+		for index in range(1, path.cells.size()): draw_line(analysis_center(path.cells[index - 1]), analysis_center(path.cells[index]), Color("50e3d2"), 4, true)
+		for action: Dictionary in path.actions:
+			if action.name == "destroy":
+				var at := analysis_center(action.cell)
+				draw_line(at - Vector2(6, 6), at + Vector2(6, 6), Color("ff795b"), 3, true)
+				draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), Color("ff795b"), 3, true)
+		for index in path.events.size():
+			var event: Dictionary = path.events[index]
+			var at := analysis_center(event.cell)
+			draw_arc(at, 8, 0, TAU, 24, Color("ffbf69"), 2, true)
+			if path.cdp == index:
+				draw_arc(at, 13, 0, TAU, 24, Color("e88cff"), 3, true)
+				draw_string(get_theme_default_font(), at + Vector2(14, -10), "CDP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e88cff"))
+	for key in geometry.endpoints:
+		var at := analysis_center(geometry.endpoints[key])
+		draw_circle(at, 7, Color("72ef91") if key == "start" else Color("ff7eae"))
+		draw_string(get_theme_default_font(), at + Vector2(8, 14), "S" if key == "start" else "G", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	for index in geometry.points.size():
+		var at := analysis_center(geometry.points[index])
+		draw_circle(at, 10, Color("22394d"))
+		draw_arc(at, 10, 0, TAU, 24, Color("a7c7ff"), 2, true)
+		draw_string(get_theme_default_font(), at + Vector2(-4, 4), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)

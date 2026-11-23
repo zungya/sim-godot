@@ -20,6 +20,11 @@ signal simulation_changed
 signal simulation_updated
 signal simulation_input_requested
 signal frame_selection_changed
+signal analysis_changed
+signal analysis_point_requested(field: String, cell: Vector2i, index: int)
+signal analysis_remove_requested(index: int)
+var analysis_active := false
+
 signal settings_changed(category: StringName, key: StringName)
 
 class Placement extends RefCounted:

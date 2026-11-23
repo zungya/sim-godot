@@ -1,0 +1,193 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/panels/analysis_panel.gd" id="1"]
+
+[node name="AnalysisPanel" type="VBoxContainer"]
+layout_mode = 2
+script = ExtResource("1")
+metadata/dock_enabled = false
+metadata/dock_title = "分析"
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "请选择终点。"
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="ActorLabel" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+text = "入侵者"
+
+[node name="Actor" type="OptionButton" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+fit_to_longest_item = false
+
+[node name="Tools" type="HBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+
+
+[node name="StartTool" type="Button" parent="Scroll/Content/Tools"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "选起点"
+
+[node name="GoalTool" type="Button" parent="Scroll/Content/Tools"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "选终点"
+
+[node name="RouteTool" type="Button" parent="Scroll/Content/Tools"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "路线"
+
+[node name="Endpoints" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
+[node name="References" type="HBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+
+
+[node name="UsePD" type="CheckBox" parent="Scroll/Content/References"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "PD"
+button_pressed = true
+
+[node name="UseTicks" type="CheckBox" parent="Scroll/Content/References"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "tick"
+button_pressed = true
+
+[node name="Parameters" type="GridContainer" parent="Scroll/Content"]
+layout_mode = 2
+columns = 2
+
+[node name="PDWeightLabel" type="Label" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+text = "PD 权重"
+
+[node name="PDWeight" type="LineEdit" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "1"
+expand_to_text_length = false
+
+[node name="TickWeightLabel" type="Label" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+text = "tick 权重"
+
+[node name="TickWeight" type="LineEdit" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "0.1"
+expand_to_text_length = false
+
+[node name="ResponseLabel" type="Label" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+text = "响应时间 / tick"
+
+[node name="Response" type="LineEdit" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "0"
+expand_to_text_length = false
+
+[node name="RulesHeading" type="HBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+
+
+[node name="Title" type="Label" parent="Scroll/Content/RulesHeading"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PD 规则（临时）"
+
+[node name="AddRule" type="Button" parent="Scroll/Content/RulesHeading"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "＋ 规则"
+
+[node name="Rules" type="VBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_override_constants/separation = 12
+
+[node name="Run" type="Button" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "开始分析"
+
+[node name="Results" type="Tree" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 170)
+columns = 7
+column_titles_visible = true
+hide_root = true
+select_mode = 1
+
+[node name="Events" type="RichTextLabel" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 50)
+fit_content = true
+scroll_active = false
+text = "选中一条路径查看事件明细。"
+
+[node name="CustomHeading" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+text = "自定义路线点"
+
+[node name="RouteActions" type="HBoxContainer" parent="Scroll/Content"]
+layout_mode = 2
+
+
+[node name="LoadRoute" type="Button" parent="Scroll/Content/RouteActions"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "从角色路线载入"
+
+[node name="ClearRoute" type="Button" parent="Scroll/Content/RouteActions"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+text = "清空"
+
+[node name="RouteHint" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "路线工具：点击添加、拖动移动、右键删除；Esc 取消。拖动只预览，松开后更新指标。"
+
+[node name="Points" type="ItemList" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 85)
+
+[node name="RemovePoint" type="Button" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "删除选中路线点"

@@ -52,14 +52,17 @@ func custom_route(document: SceneDocument, options: Dictionary, rules: Variant =
 	var state := AnalysisPath.execute(graph, graph.index(settings.start), [])
 	var combined := state.duplicate(true)
 	var current: Vector2i = settings.start
+	var removed_count := 0
 	var points: Array = settings.waypoints.duplicate()
 	points.append(settings.goal)
 	for index in points.size():
-		graph = AnalysisGraph.new(document, settings.intruder, rules, registry, state.removed)
+		if state.removed.size() != removed_count:
+			graph = AnalysisGraph.new(document, settings.intruder, rules, registry, state.removed)
+			removed_count = state.removed.size()
 		var start := graph.index(current)
 		var goal := graph.index(points[index])
 		var source := graph.base[start * 4 + state.facing]
-		var back := AnalysisSearch.reverse(graph, goal)
+		var back := AnalysisSearch.reverse(graph, goal, source)
 		if back.to_go[source] == AnalysisSearch.UNREACHED:
 			return {"ok": false, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, "自定义路线第 %d 段无法通行" % (index + 1))]}
 		var steps := AnalysisSearch.follow(graph, back.next, source)

@@ -11,6 +11,7 @@ var saved_state := -1
 var selection := "map"
 var selected_frame := -1
 var view: Dictionary = {}
+var analysis := AnalysisState.new()
 
 func is_broken() -> bool:
 	return document == null

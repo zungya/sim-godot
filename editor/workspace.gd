@@ -8,6 +8,8 @@ signal settings_requested(category: StringName)
 @onready var actions: EditorActions = $EditorActions
 @onready var project_controller: ProjectController = $ProjectController
 @onready var script_controller: ScriptController = $ScriptController
+@onready var analysis_controller: AnalysisController = $AnalysisController
+@onready var analysis_panel: AnalysisPanel = %InspectorDock.get_node("%AnalysisPanel")
 @onready var gateway_controller: GatewayController = $GatewayController
 @onready var menu_bar: MenuBarPanel = %TopBar
 @onready var status_bar: StatusBarPanel = %StatusBar
@@ -27,6 +29,8 @@ signal settings_requested(category: StringName)
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
 @onready var export_dialog: FileDialog = $ExportDialog
+var _analysis_return_index := 0
+var _analysis_ui_active := false
 var _simulation_return_index := 0
 var _simulation_ui_active := false
 var _focus_mode := false
@@ -51,6 +55,8 @@ func _ready() -> void:
 	tree_panel.bind(context)
 	inspector.bind(context)
 	simulation_panel.bind(context)
+	analysis_controller.setup(context, analysis_panel)
+	analysis_panel.bind(context)
 	viewport_workspace.output_panel.bind(context)
 	status_bar.bind(context)
 	script_controller.setup(context, viewport_workspace.script_panel)
@@ -72,6 +78,7 @@ func _wire() -> void:
 	context.simulation_input_requested.connect(func() -> void:
 		inspector_dock.set_current_index(inspector_dock.get_page_index(simulation_panel)))
 	viewport_workspace.workspace_mode_changed.connect(actions.refresh)
+	viewport_workspace.workspace_mode_changed.connect(_update_analysis_dock)
 	viewport_workspace.script_panel.reload_requested.connect(func() -> void: actions.trigger(&"project.revert"))
 	viewport_workspace.script_panel.save_requested.connect(func() -> void: actions.trigger(&"project.save"))
 	menu_bar.window_mode_requested.connect(window_controller.set_window_mode)
@@ -238,3 +245,17 @@ func _update_simulation_dock() -> void:
 	else:
 		inspector_dock.set_page_enabled(simulation_panel, false)
 		inspector_dock.set_current_index(_simulation_return_index)
+
+func _update_analysis_dock() -> void:
+	var active := viewport_workspace.is_analyse_active()
+	if active == _analysis_ui_active: return
+	_analysis_ui_active = active
+	analysis_controller.set_active(active)
+	if active:
+		_analysis_return_index = inspector_dock.current_index
+		inspector_dock.set_page_enabled(analysis_panel, true)
+		inspector_dock.set_current_index(inspector_dock.get_page_index(analysis_panel))
+	else:
+		map_view.cancel_gestures()
+		inspector_dock.set_page_enabled(analysis_panel, false)
+		inspector_dock.set_current_index(_analysis_return_index)

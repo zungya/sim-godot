@@ -19,7 +19,7 @@ editor/
 │   ├── settings/                 本机设置登记、表单校验与 user://settings.cfg
 │   └── process/                  非阻塞管道的子进程与 SIGTERM 停止
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
-├── controllers/                  ProjectController、ScriptController、GatewayController
+├── controllers/                  ProjectController、ScriptController、GatewayController、AnalysisController
 └── ui/
     ├── canvas/                   MapView、MapScene、MapRuler
     │   └── tools/                CanvasTool、登记表及格子选区 / 测量 / 偏移工具
@@ -39,7 +39,7 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 ## 静态路径分析核心
 
-[SceneAnalysis](../editor/core/analysis/analysis.gd) 的 `analyse(document, options, rules)` 和 `custom_route(document, options, rules)` 只读有效 SceneDocument，返回结果或带字段路径的 Diagnostic。它不持有编辑器状态，不写模型、历史、项目或导出。阶段 2 仅提供核心 API；分析表单和画布叠加属于阶段 3。
+[SceneAnalysis](../editor/core/analysis/analysis.gd) 的 `analyse(document, options, rules)` 和 `custom_route(document, options, rules)` 只读有效 SceneDocument，返回结果或带字段路径的 Diagnostic。它不持有编辑器状态，不写模型、历史、项目或导出。分析表单、临时会话和画布通过这些公共 API 调用核心。
 
 [AnalysisRules](../editor/core/analysis/rules.gd) 登记可信规则模块：id、中文 label、适用节点类型、dynamic 标记和事件钩子。经过、从区外进入和破坏分别由 `types/` 模块声明；节点规则覆盖同种类的分类规则。terrain 目标用 `kind:wall_preset` / `entrance_preset` / `ground_preset` / `floor_preset` 或 `node:稳定ID`，area、detection、object 用 `all` 或节点目标。规则行字段为 `node_type`、`target`、`type`、`pd`，规则只存在调用者内存。
 
@@ -50,6 +50,14 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 搜索将每次事件的 `-ln(1-pd)` 四舍五入为 `10^-9` 的整数风险单位，再用整数累加；加权代价从累计风险与整数时间总量重新计算，不逐边累加浮点代价。同搜索风险代价优先取到达更早者。只勾 tick 或只勾 PD 时，selected 直接复用 fastest 或 stealthiest 的动作序列，单项权重不改变路径。指标中的 PD / PI 和事件 pd 仍用原始概率计算。
 
 [AnalysisPath](../editor/core/analysis/path.gd) 执行动作序列，记录来源、规则、格子与事件时刻，输出 `time`（整数单位）、`ticks`、`steps`、`destructions`、`pd`、`pi`、`cdp`（事件数组索引或 null）、`events`、`actions` 和 `cells`。PD=1 只在搜索代价中裁至 `1-1e-9`，显示指标保留真实值；响应时间与剩余时间相等不计及时。相同动作序列合并 `labels`（selected / fastest / stealthiest / weakest / custom）。自定义路线逐段走最快路径并保留已破坏对象，失败诊断定位到 `segments[i]`；友方 detection 在 `ignored_rules` 中列出。
+
+## Analyse 编排与临时界面
+
+DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行和过期状态。它不进入 SceneDocument、view、history 或 ProjectSnapshot。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换会使结果过期；切图保留各自状态，关闭项目释放会话。
+
+AnalysisController 经 setup(context, panel) 协调边界校验、搜索与自定义路线；当前地图存在未应用 Script 草稿时拒绝任何求解，不调用 apply_drafts。搜索使用不含路线点的参数单独调用 analyse，自定义路线单独调用 custom_route，失败仅生成自定义错误行。custom_route 在没有新增破坏时复用动作图，只在已移除目标增加后重建；每段的反向最短时间确认当前起点后即可停止，不遍历其余状态，朝向和时间沿各段传递。
+
+AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、PD 与 CDP；退出 Analyse、失效结果或运行时隐藏叠加，画布始终常驻。
 
 ## 场景模型与登记表
 

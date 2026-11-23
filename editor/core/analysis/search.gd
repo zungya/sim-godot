@@ -54,7 +54,7 @@ class Heap extends RefCounted:
 			index = child
 		return top
 
-static func reverse(graph: AnalysisGraph, goal: int) -> Dictionary:
+static func reverse(graph: AnalysisGraph, goal: int, source := -1) -> Dictionary:
 	var states := graph.cell_of.size()
 	var to_go := PackedInt64Array()
 	to_go.resize(states)
@@ -74,6 +74,7 @@ static func reverse(graph: AnalysisGraph, goal: int) -> Dictionary:
 		var v := heap.pop()
 		if done[v] != 0: continue
 		done[v] = 1
+		if v == source: break
 		for index in range(graph.rfirst[v], graph.rfirst[v + 1]):
 			var edge := graph.redge[index]
 			var u := graph.from[edge]

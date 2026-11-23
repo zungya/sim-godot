@@ -3,6 +3,7 @@ class_name AnalysisRules extends RefCounted
 
 const MODULES := [preload("res://editor/core/analysis/types/pass.gd"),
 	preload("res://editor/core/analysis/types/enter.gd"), preload("res://editor/core/analysis/types/destroy.gd")]
+const TERRAIN_TARGETS := {"wall_preset": "全部墙体", "entrance_preset": "全部门", "ground_preset": "全部地面", "floor_preset": "全部地板"}
 var _types := {}
 
 func _init(modules: Array = MODULES) -> void:
@@ -58,7 +59,7 @@ func validate(document: SceneDocument, rules: Variant) -> Array[Diagnostic]:
 			if not document.has(id) or String(document.node(id).type) != row.node_type:
 				issues.append(issue(path + ".target", "规则目标不存在或节点类型不符"))
 		elif row.target.begins_with("kind:"):
-			if row.node_type != "terrain" or row.target.substr(5) not in ["wall_preset", "entrance_preset", "ground_preset", "floor_preset"]:
+			if row.node_type != "terrain" or row.target.substr(5) not in TERRAIN_TARGETS:
 				issues.append(issue(path + ".target", "地形分类目标必须是墙、门、地面或地板"))
 		elif row.target != "all" or row.node_type == "terrain":
 			issues.append(issue(path + ".target", "地形须选择分类或节点；其他类型可选择全部或节点"))
@@ -85,3 +86,30 @@ func resolve(node: SceneNode, rules: Array) -> Array:
 
 static func issue(field: String, message: String) -> Diagnostic:
 	return Diagnostic.create("ANALYSIS_INPUT", message, "", field)
+
+func node_types() -> Array[String]:
+	var result: Array[String] = []
+	for entry: AnalysisRuleType in _types.values():
+		if entry.dynamic: continue
+		for type in entry.node_types:
+			if type not in result: result.append(type)
+	return result
+
+func targets(document: SceneDocument, node_type: String) -> Array:
+	var result: Array = []
+	if node_type == "terrain":
+		for kind in TERRAIN_TARGETS: result.append({"id": "kind:" + kind, "label": TERRAIN_TARGETS[kind]})
+	else: result.append({"id": "all", "label": "全部"})
+	for id in document.ids():
+		var node := document.node(id)
+		if String(node.type) == node_type: result.append({"id": "node:" + id, "label": node.props.name + " · " + id})
+	return result
+
+func new_rule(document: SceneDocument, rules: Array) -> Dictionary:
+	for node_type in node_types():
+		for type: AnalysisRuleType in entries(node_type):
+			if type.dynamic: continue
+			for target: Dictionary in targets(document, node_type):
+				var exists := rules.any(func(row: Dictionary) -> bool: return row.node_type == node_type and row.type == type.id and row.target == target.id)
+				if not exists: return {"node_type": node_type, "type": type.id, "target": target.id, "pd": 0.5}
+	return {}

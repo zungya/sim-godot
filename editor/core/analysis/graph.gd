@@ -32,7 +32,7 @@ var redge := PackedInt32Array()
 var actor: Dictionary
 var destroy_rules := {}
 
-func _init(document: SceneDocument, intruder: String, rules: Array, registry: AnalysisRules, removed: Dictionary = {}) -> void:
+func _init(document: SceneDocument, intruder: String, rules: Array, registry: AnalysisRules, removed: Dictionary = {}, build_states := true) -> void:
 	size = document.grid_size()
 	actor = document.node(intruder).props
 	facing = NAMES.find(actor.facing)
@@ -107,7 +107,7 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 					waiting.erase(target.source)
 					if waiting.is_empty(): break
 			if allowed and waiting.is_empty(): breach[location] = sequence
-	_build()
+	if build_states: _build()
 
 func _blocks(props: Dictionary) -> bool:
 	return CellOccupancy.shared_bits(CellOccupancy.occupancy_bits(actor.independent_occupy, actor.collision_layer), CellOccupancy.occupancy_bits(props.independent_occupy, props.collision_layer)) != 0

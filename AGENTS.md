@@ -69,7 +69,7 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 
 ## 常驻工作区与输入
 
-`ViewportSplit/MainWorkspace` 下的 CanvasWorkspace（Toolbar + MapView）与 NodeScriptPanel 静态常驻，顶部 2D / Script 互斥显示，使用 ViewportWorkspace.show_2d / show_script 并同步动作状态。不得用 queue_free、移除 / 重建画布、重复实例化、set_process(false) 或 PROCESS_MODE_DISABLED 切换中心模式。隐藏画布继续 process / resize，保留地图、纹理、相机与选择。
+`ViewportSplit/MainWorkspace` 下的 CanvasWorkspace（Toolbar + MapView）与 NodeScriptPanel 静态常驻，顶部 2D / Script / Analyse 互斥显示，2D 与 Analyse 共用画布，使用 ViewportWorkspace.show_2d / show_script / show_analyse 并同步动作状态。不得用 queue_free、移除 / 重建画布、重复实例化、set_process(false) 或 PROCESS_MODE_DISABLED 切换中心模式。隐藏画布继续 process / resize，保留地图、纹理、相机与选择。
 
 进入 Script 先取消画布手势与预览；隐藏 MapView 先检查可见性再处理输入。G / C / Home 通过 canvas 作用域阻断，菜单快捷键只显示、不分派。文本框保留自身撤销，应用与保存动作在文本焦点下可用；模态窗口阻断全局动作。
 

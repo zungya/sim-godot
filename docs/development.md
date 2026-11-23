@@ -126,6 +126,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
+| analysis_ui | 分析页真实表单与规则、起终点 / 路线手势、结果与事件、原生路径 / PD / CDP 像素、草稿拒绝、每图状态与保存隔离、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | analysis | 静态规则登记与扩展、参数诊断、通行 / 破坏 / 跳跃、事件与 PD / PI / CDP、自定义路线、无 jump / 有 jump 各 100 张小图独立动作穷举与 120 张随机图真实内核回放 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
@@ -241,3 +242,5 @@ LogicRowsEditor 绑定上下文和「节点 id + 属性」；LogicRowEditor 按�
 NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明。Inspector 的同步入口、KeyValuesEditor 的字段名 / 默认值占位与「+ 添加字段」均复用它；物品自定义属性保留「+ 添加属性」与普通事务。SceneOps.set_signal_fields 接收声明属性名，并从同一登记取得声明 / payload 字段名；同步只覆盖这一组 payload 键，保留其他组，目标切换与默认 payload 同样使用登记。通道字段编辑同步所有规则动作并保留明确的原行对应关系；不能凭新旧 key 或位置猜测改名。只改默认值不动已有动作。KeyValuesEditor 用固定字段模式编辑发送值，结构按钮隐藏、key 只读。Script 未同步时返回跨节点 SIGNAL_FIELDS，EditorContext 为未编辑的引用规则同样生成精确行号。signal_gateway / signal_gateway_ui 覆盖该格式、事务与真实用户流程。Godot / pysim 当前同步导出 8、协议 5，对拍有多通道 / 空字段 / 多字段 / 中文与控制字符专用定点；torch 示例也按新格式生成。
 
 局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含九个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带，以及对外信号的多通道、空 / 多字段与字段顺序。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
+
+Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。临时状态由 DocumentSession 持有，面板不写模型；CanvasTool 释放时才提交临时坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。

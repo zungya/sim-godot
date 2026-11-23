@@ -93,6 +93,7 @@ func bind(editor_context: EditorContext) -> void:
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
+	context.analysis_changed.connect(_redraw_all)
 	context.edit_rejected.connect(func(issues: Array[Diagnostic]) -> void:
 		show_notice(issues[0].message))
 	_bind_document()
@@ -300,8 +301,10 @@ func _input(ev: InputEvent) -> void:
 		if ev.pressed: tool.cancel()
 		else: _stop_camera_drag()
 		_update_cursor()
-	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE and (tool.active or (context != null and context.placement != null)):
-		if context != null: context.cancel_placement()
+	if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE and (tool.active or String(tool.id).begins_with("analysis_") or (context != null and context.placement != null)):
+		if context != null:
+			context.cancel_placement()
+			if not tool.active and String(tool.id).begins_with("analysis_"): context.set_tool(&"select")
 		tool.cancel()
 		refresh_hint()
 		_redraw_all()
@@ -329,6 +332,10 @@ func _gui_input(ev: InputEvent) -> void:
 			_panning = true
 			_pan_button = ev.button_index
 			accept_event()
+			return
+		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed and canvas_rect().has_point(ev.position):
+			tool.secondary(scene.canvas_pos_to_cell(screen_to_canvas(ev.position)), image_point(ev.position))
+			_redraw_all()
 			return
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed and canvas_rect().has_point(ev.position):

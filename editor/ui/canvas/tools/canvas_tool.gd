@@ -17,6 +17,7 @@ func cursor() -> Control.CursorShape:
 func press(_cell: Vector2i, _image_point: Vector2) -> void: pass
 func drag(_cell: Vector2i, _image_point: Vector2) -> void: pass
 func release(_cell: Vector2i, _image_point: Vector2) -> void: pass
+func secondary(_cell: Vector2i, _image_point: Vector2) -> void: pass
 func draw(_scene: MapScene) -> void: pass
 func leave_canvas() -> void: pass
 

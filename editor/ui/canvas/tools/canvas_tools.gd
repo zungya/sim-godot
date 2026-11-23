@@ -28,6 +28,11 @@ static var _registry := {
 		"title": "图片偏移", "icon": "", "tooltip": ""},
 }
 
+static func _static_init() -> void:
+	for name in ["start", "goal", "route"]:
+		_registry[StringName("analysis_" + name)] = {"factory": func() -> CanvasTool: return AnalysisTool.new(), "targets": [], "default": false, "toolbar": false, "requires_visible": false,
+			"title": "分析选点", "icon": "", "tooltip": ""}
+
 static func toolbar_ids() -> Array[StringName]:
 	var result: Array[StringName] = []
 	for id: StringName in _registry:

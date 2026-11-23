@@ -18,6 +18,8 @@
 [ext_resource type="Script" path="res://editor/controllers/script_controller.gd" id="script_controller"]
 [ext_resource type="Script" path="res://editor/controllers/gateway_controller.gd" id="gateway_controller"]
 
+[ext_resource type="Script" path="res://editor/controllers/analysis_controller.gd" id="analysis_controller"]
+
 [node name="EditorWorkspace" type="Control" unique_id=277142436]
 layout_mode = 3
 anchors_preset = 15
@@ -137,3 +139,6 @@ theme = ExtResource("editor_theme")
 [node name="GatewayController" type="Node" parent="."]
 process_mode = 3
 script = ExtResource("gateway_controller")
+
+[node name="AnalysisController" type="Node" parent="."]
+script = ExtResource("analysis_controller")
