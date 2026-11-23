@@ -1,9 +1,9 @@
 from copy import deepcopy
 import pytest
 import torch
-from pysim import Scene, Session, load_scene
+from pysim import Scene, Session
 from pysim.rl import ACTIONS, ACTION_INDEX, CHANNELS, FEATURES, ObservationEncoder
-from conftest import ROOT, node
+from conftest import node
 
 
 def raw_observation(scene, actor='character'):
@@ -14,45 +14,6 @@ def assert_same(a, b):
     assert torch.equal(a.grid.cpu(), b.grid.cpu())
     assert torch.equal(a.features.cpu(), b.features.cpu())
     assert torch.equal(a.action_mask.cpu(), b.action_mask.cpu())
-
-
-def test_map_area_includes_only_rule_references(device):
-    path = ROOT / 'pysim/examples/redblue/pursuit_easy_wander.simscene.json'
-    scene = load_scene(path)
-    raw = scene.export()
-    goal_rule = next(item for item in raw['nodes'] if item['type'] == 'rule'
-                     and any(trigger['type'] == 'area_enter' for trigger in item['properties']['when']))
-    goal = goal_rule['properties']['when'][0]['area']
-    goal_cells = next(item['properties']['cells'] for item in raw['nodes'] if item['id'] == goal)
-    guard = next(item for item in raw['nodes'] if item['type'] == 'character' and item['properties']['faction'] == 'blue')
-    wander = guard['properties']['wander_area']
-    wander_cells = next(item['properties']['cells'] for item in raw['nodes'] if item['id'] == wander)
-    channel = CHANNELS.index('map_area')
-
-    def areas(value):
-        grid = ObservationEncoder(value, 'character', device=device).encode(raw_observation(value)).grid
-        return {(x, y) for y, x in torch.nonzero(grid[channel]).tolist()}
-
-    assert areas(scene) == set(map(tuple, goal_cells))
-    goal_rule['properties']['when'] = [{'type': 'area_exit', 'area': wander}]
-    assert areas(Scene(raw)) == set(map(tuple, wander_cells))
-    raw['nodes'].remove(goal_rule)
-    assert areas(Scene(raw)) == set()
-
-
-def test_patrol_and_key_door_map_area_keeps_previous_cells(device):
-    folder = ROOT / 'pysim/examples'
-    patrol = [folder / f'redblue/{family}_{tier}.simscene.json'
-              for family in ('intrusion', 'pursuit', 'assault') for tier in ('easy', 'medium', 'hard')]
-    for path in [*patrol, folder / 'key_door.simscene.json']:
-        scene = load_scene(path)
-        observation = raw_observation(scene)
-        grid = ObservationEncoder(scene, 'character', device=device).encode(observation).grid
-        nodes = scene.export()['nodes']
-        actor = next(item['properties'] for item in nodes if item['id'] == 'character')
-        legacy_cells = {tuple(cell) for item in nodes if item['type'] == 'area'
-                        for cell in item['properties']['cells']} if actor['observation_level'] != 'local' else set()
-        assert {(x, y) for y, x in torch.nonzero(grid[CHANNELS.index('map_area')]).tolist()} == legacy_cells, path.name
 
 
 @pytest.mark.parametrize('level', ['local', 'map', 'global'])
@@ -117,44 +78,6 @@ def test_runtime_changes_respect_level_and_visible_updates(example_scene, device
     changed['seen']['terrain'].append({'terrain': 'wall', 'kind': 'wall_preset', 'cell': [3, 3], 'blocked': True})
     assert encoder.encode(changed).grid[CHANNELS.index('seen_terrain_blocked'), 3, 3] == 1
     assert original.grid[CHANNELS.index('seen_terrain_blocked'), 3, 3] == 0
-
-
-def test_faction_sharing_merges_existing_channels_without_double_counting(example_scene, device):
-    raw = example_scene.export()
-    own = node('character', 'character', position=[0, 0], facing='right', vision_range=2, vision_angle=1,
-               awareness_range=0, controller='formatInput')
-    raw['nodes'] = [
-        own,
-        node('character', 'visible_enemy', name='visible enemy', position=[1, 0], faction='blue', action_priority=2),
-        node('character', 'ally', name='ally', position=[4, 4], facing='up', vision_range=1, action_priority=3),
-        node('character', 'remote_enemy', name='remote enemy', position=[4, 3], faction='blue', action_priority=4),
-        node('camera', 'ally_camera', name='ally camera', position=[0, 4], faction='red',
-             detection_action=[{'ticks': 1, 'cells': [[2, 4], [3, 4]]}]),
-        node('camera', 'enemy_camera', name='enemy camera', position=[2, 4], independent_occupy=True, collision_layer=2),
-        node('object', 'item', position=[2, 4]),
-        node('terrain', 'wall', kind='wall_preset', cells=[[3, 4]], collision_layer=2),
-    ]
-    disabled = Scene(raw)
-    before = raw_observation(disabled)
-    assert 'faction' not in before
-    base = ObservationEncoder(disabled, 'character', device=device).encode(before)
-
-    own['properties']['faction_sharing'] = True
-    enabled = Scene(raw)
-    observation = raw_observation(enabled)
-    encoder = ObservationEncoder(enabled, 'character', device=device)
-    shared = encoder.encode(observation)
-    assert_same(base, encoder.encode({key: value for key, value in observation.items() if key != 'faction'}))
-    assert torch.equal(base.features, shared.features) and torch.equal(base.action_mask, shared.action_mask)
-    assert shared.grid.shape == (36, 5, 5) and shared.features.shape == (108,)
-    for channel, x, y in [('visible', 3, 4), ('seen_ally', 4, 4), ('seen_enemy', 4, 3),
-                          ('seen_actor_blocked', 4, 3), ('seen_health', 4, 3), ('seen_object', 2, 4),
-                          ('seen_ally_camera', 0, 4), ('seen_enemy_camera', 2, 4), ('seen_camera_blocked', 2, 4)]:
-        index = CHANNELS.index(channel)
-        assert base.grid[index, y, x] == 0 and shared.grid[index, y, x] == 1
-    assert shared.grid[CHANNELS.index('seen_health'), 0, 1] == base.grid[CHANNELS.index('seen_health'), 0, 1] == 1
-    for channel in ('seen_terrain', 'seen_terrain_blocked'):
-        assert torch.equal(base.grid[CHANNELS.index(channel)], shared.grid[CHANNELS.index(channel)])
 
 
 def test_fixed_actions_masks_costs_and_snapshot_independence(example_scene, device):

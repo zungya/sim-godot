@@ -1434,40 +1434,6 @@
       ],
       "additionalProperties": false
     },
-    "factionObservation": {
-      "type": "object",
-      "properties": {
-        "visible_cells": {
-          "$ref": "#/$defs/cells"
-        },
-        "characters": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/seenCharacter"
-          }
-        },
-        "objects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/seenObject"
-          }
-        },
-        "cameras": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/seenCamera"
-          }
-        }
-      },
-      "required": [
-        "visible_cells",
-        "characters",
-        "objects",
-        "cameras"
-      ],
-      "additionalProperties": false,
-      "description": "Present when the receiving character enables faction_sharing in hello.scene."
-    },
     "globalCharacter": {
       "type": "object",
       "properties": {
@@ -1617,9 +1583,6 @@
         "seen": {
           "$ref": "#/$defs/seen"
         },
-        "faction": {
-          "$ref": "#/$defs/factionObservation"
-        },
         "actions": {
           "$ref": "#/$defs/availableActions"
         },
@@ -1655,9 +1618,6 @@
         },
         "seen": {
           "$ref": "#/$defs/seen"
-        },
-        "faction": {
-          "$ref": "#/$defs/factionObservation"
         },
         "actions": {
           "$ref": "#/$defs/availableActions"
@@ -1861,9 +1821,6 @@
         },
         "reason": {
           "$ref": "#/$defs/rejectionReason"
-        },
-        "field": {
-          "const": "seed"
         }
       },
       "required": [
@@ -1872,15 +1829,6 @@
         "message"
       ],
       "additionalProperties": false,
-      "dependentSchemas": {
-        "field": {
-          "properties": {
-            "code": {
-              "const": "invalid_message"
-            }
-          }
-        }
-      },
       "allOf": [
         {
           "if": {
@@ -1950,12 +1898,6 @@
         }
       ]
     },
-    "episodeSeed": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 2147483647,
-      "description": "An integer token on the wire. When omitted the kernel uses the new episode number."
-    },
     "start": {
       "type": "object",
       "properties": {
@@ -1964,9 +1906,6 @@
         },
         "world_state": {
           "type": "boolean"
-        },
-        "seed": {
-          "$ref": "#/$defs/episodeSeed"
         }
       },
       "required": [
@@ -2039,9 +1978,6 @@
       "properties": {
         "type": {
           "const": "reset"
-        },
-        "seed": {
-          "$ref": "#/$defs/episodeSeed"
         }
       },
       "required": [

@@ -3,10 +3,10 @@ class_name BehaviorTreePresentation extends RefCounted
 
 const NAMES := {"selector": "选择", "sequence": "顺序", "invert": "取反", "force_success": "强制成功",
 	"timeout": "超时", "cooldown": "冷却", "see_enemy": "发现敌人", "has_memory": "有记忆",
-	"at": "已到达", "carrying": "携带物品", "move_to": "前往", "patrol": "巡逻", "wander": "游走", "chase": "追击",
+	"at": "已到达", "carrying": "携带物品", "move_to": "前往", "patrol": "巡逻", "chase": "追击",
 	"flee": "逃跑", "wait": "等待", "act": "执行动作", "forget": "忘记"}
 const GROUPS := {"组合": ["selector", "sequence"], "装饰": ["invert", "force_success", "timeout", "cooldown"],
-	"条件": ["see_enemy", "has_memory", "at", "carrying"], "动作": ["move_to", "patrol", "wander", "chase", "flee", "wait", "act", "forget"]}
+	"条件": ["see_enemy", "has_memory", "at", "carrying"], "动作": ["move_to", "patrol", "chase", "flee", "wait", "act", "forget"]}
 const TARGET_NAMES := ["指定格子", "初始位置", "最后敌人位置"]
 
 static func create(type: String) -> Dictionary:

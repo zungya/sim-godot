@@ -17,7 +17,7 @@ _RESERVED = {node['id'].lower() for node in SCHEMA['fixed_nodes']}
 _TREE_PARAMS = {'selector': (), 'sequence': (), 'invert': (), 'force_success': (),
                 'timeout': ('ticks',), 'cooldown': ('ticks',), 'see_enemy': ('max_distance',),
                 'has_memory': ('key',), 'at': ('target',), 'carrying': (), 'move_to': ('target',),
-                'patrol': (), 'chase': (), 'flee': (), 'wait': ('ticks',), 'act': ('action',), 'forget': ('key',), 'wander': ()}
+                'patrol': (), 'chase': (), 'flee': (), 'wait': ('ticks',), 'act': ('action',), 'forget': ('key',)}
 _BRANCHES = ('selector', 'sequence', 'invert', 'force_success', 'timeout', 'cooldown')
 _ASCII_EDGES = ''.join(map(chr, range(33)))
 _KEY_EDGE_SPACE = frozenset(map(chr, [*range(9, 14), 0x20, 0x85, 0xa0, 0x1680, 0x180e,
@@ -262,8 +262,6 @@ class _Validator:
         expected, result = [], {}
         for spec in specs:
             if not spec['sim']:
-                continue
-            if spec.get('omit_default') and spec['name'] not in raw:
                 continue
             if 'requires' in spec:
                 condition = spec['requires']

@@ -320,10 +320,6 @@ static func _character_props() -> Array[PropertySpec]:
 	observation.option_labels = {"local": "仅自身观测", "map": "开局地图 + 自身观测", "global": "全局（上帝视角）"}
 	observation.label = "观测"
 	observation.group = "vision"
-	var sharing := PropertySpec.new("faction_sharing", &"bool", false)
-	sharing.label = "阵营共享感知"
-	sharing.group = "vision"
-	sharing.omit_default = true
 	var behavior := PropertySpec.new("behavior", &"node_ref", "")
 	behavior.targets = PackedStringArray(["behaviorTree"])
 	behavior.label = "行为树"
@@ -336,14 +332,7 @@ static func _character_props() -> Array[PropertySpec]:
 	mode.option_labels = {"loop": "循环", "pingpong": "往返"}
 	mode.label = "路线模式"
 	mode.group = "patrol"
-	var wander_area := PropertySpec.new("wander_area", &"node_ref", "")
-	wander_area.targets = PackedStringArray(["area"])
-	wander_area.label = "游走区域"
-	wander_area.group = "patrol"
-	wander_area.omit_default = true
-	var inertia := _integer("wander_inertia", 0, 0, 100, "游走惯性", "%", "patrol")
-	inertia.omit_default = true
 	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "视野范围", "格", "vision"),
 		_integer("vision_angle", 90, 1, 360, "视野角度", "°", "vision"), _integer("awareness_range", 1, 0, 5, "贴身感知", "圈", "vision"),
-		observation, sharing, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode, wander_area, inertia])
+		observation, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode])
 	return properties

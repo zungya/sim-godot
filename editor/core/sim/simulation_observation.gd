@@ -7,9 +7,6 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 	var positions := sorted_cells(visible)
 	var terrain_cells := {}
 	var is_global: bool = props.observation_level == "global"
-	var sharing: bool = props.faction_sharing
-	var shared_cells := _faction_cells(kernel, id, props.faction, visible) if sharing else {}
-	var faction := {"visible_cells": sorted_cells(shared_cells).map(cell), "characters": [], "objects": [], "cameras": []} if sharing else {}
 	var seen := {"characters": [], "objects": [], "cameras": [], "terrain": []}
 	var global := {"characters": [], "objects": [], "cameras": [], "terrain": _terrain_changes(kernel) if is_global else {}}
 	for node: Dictionary in kernel.nodes.values():
@@ -26,16 +23,13 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 					terrain_cells[position].append({"terrain": node.id, "kind": item.kind, "cell": cell(position), "blocked": blocked})
 			"character":
 				if node.id == id: continue
-				var in_sight := visible.has(item.position)
-				var shared: bool = sharing and (item.faction == props.faction or shared_cells.has(item.position))
-				if not (in_sight or shared or is_global): continue
+				if not is_global and not visible.has(item.position): continue
 				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "facing": item.facing}
-				if in_sight or shared:
+				if visible.has(item.position):
 					var local := entry.duplicate()
 					local.merge(kernel.rule.character_fields(node.id, &"seen"))
 					local["blocked"] = _blocked(props, item)
-					if in_sight: seen.characters.append(local)
-					if shared: faction.characters.append(local.duplicate() if in_sight else local)
+					seen.characters.append(local)
 				if is_global:
 					entry["carried"] = kernel.carried(node.id)
 					entry.merge(kernel.rule.character_fields(node.id, &"global"))
@@ -45,15 +39,11 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 				var entry := {"id": node.id, "position": cell(item.position)}
 				if is_global: global.objects.append(entry)
 				if visible.has(item.position): seen.objects.append(entry)
-				if sharing and shared_cells.has(item.position): faction.objects.append(entry.duplicate())
 			"camera":
-				var in_sight := visible.has(item.position)
-				var shared: bool = sharing and (item.faction == props.faction or shared_cells.has(item.position))
-				if not (in_sight or shared or is_global): continue
+				if not is_global and not visible.has(item.position): continue
 				var entry := {"id": node.id, "faction": item.faction, "position": cell(item.position), "frame": kernel.camera_frame(node.id), "blocked": _blocked(props, item)}
 				if is_global: global.cameras.append(entry)
-				if in_sight: seen.cameras.append(entry)
-				if shared: faction.cameras.append(entry.duplicate())
+				if visible.has(item.position): seen.cameras.append(entry)
 	for position: Vector2i in positions:
 		if terrain_cells.has(position): seen.terrain.append_array(terrain_cells[position])
 	var actions: Array = []
@@ -74,18 +64,9 @@ static func encode(kernel: Simulation, id: String, since := 0) -> Dictionary:
 	own["last_action"] = action_result(kernel.last_action(id))
 	var result := {"time": kernel.time, "self": own, "visible_cells": positions.map(cell), "seen": seen}
 	if is_global: result["global"] = global
-	if sharing: result["faction"] = faction
 	result["actions"] = actions
 	result["events"] = events
 	return result
-
-static func _faction_cells(kernel: Simulation, id: String, side: String, visible: Dictionary) -> Dictionary:
-	var cells := visible.duplicate()
-	for node: Dictionary in kernel.nodes.values():
-		if node.id == id or not kernel.exists(node.id): continue
-		if node.type not in ["character", "camera", "detection"] or node.properties.faction != side: continue
-		cells.merge(kernel.vision_cells(node.id) if node.type == "character" else kernel.display_cells(node.id))
-	return cells
 
 static func _blocked(actor: Dictionary, target: Dictionary) -> bool:
 	return CellOccupancy.shared_bits(CellOccupancy.occupancy_bits(actor.independent_occupy, actor.collision_layer), CellOccupancy.occupancy_bits(target.independent_occupy, target.collision_layer)) != 0

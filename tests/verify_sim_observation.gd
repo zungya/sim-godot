@@ -134,51 +134,9 @@ func _levels() -> void:
 	var observed := SimulationObservation.encode(Simulation.new(SceneExport.encode(doc)), "character")
 	check(observed.seen.terrain.all(func(entry: Dictionary) -> bool: return not entry.blocked) and observed.global.characters.all(func(entry: Dictionary) -> bool: return not entry.blocked) and observed.global.cameras.all(func(entry: Dictionary) -> bool: return not entry.blocked), "A nonoccupying observer is not blocked by terrain, characters or cameras")
 
-func _faction_sharing() -> void:
-	var doc := SimulationFixture.create([Vector2i(1, 1), Vector2i(6, 1), Vector2i(6, 2), Vector2i(8, 6), Vector2i(4, 7), Vector2i(13, 12)], func(tx: SceneTransaction) -> void:
-		tx.set_value("character", "faction_sharing", true)
-		for id in ["character", "character_2"]:
-			tx.set_value(id, "facing", "right" if id == "character" else "down")
-			tx.set_value(id, "vision_range", 1)
-			tx.set_value(id, "vision_angle", 1)
-			tx.set_value(id, "awareness_range", 0)
-		for id in ["character_3", "character_4", "character_5", "character_6"]:
-			tx.set_value(id, "faction", "blue")
-		var camera := SimulationFixture.node(tx, &"camera")
-		tx.set_value(camera, "faction", "red")
-		tx.set_value(camera, "position", Vector2i(10, 10))
-		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(8, 6): true, Vector2i(4, 7): true}}, {"ticks": 2, "cells": {Vector2i(8, 7): true}}])
-		var detector := SimulationFixture.node(tx, &"detection")
-		tx.set_value(detector, "faction", "red")
-		tx.set_value(detector, "cells", {Vector2i(3, 7): true, Vector2i(4, 7): true})
-		var enemy_detector := SimulationFixture.node(tx, &"detection")
-		tx.set_value(enemy_detector, "cells", {Vector2i(13, 12): true})
-		for position in [Vector2i(3, 7), Vector2i(12, 9)]:
-			var enemy_camera := SimulationFixture.node(tx, &"camera")
-			tx.set_value(enemy_camera, "position", position)
-			tx.set_value(enemy_camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(13, 12): true}}])
-		for position in [Vector2i(8, 6), Vector2i(4, 7), Vector2i(12, 12)]:
-			var item := SimulationFixture.node(tx, &"object")
-			tx.set_value(item, "position", position))
-	var kernel := Simulation.new(SceneExport.encode(doc))
-	var observation := SimulationObservation.encode(kernel, "character")
-	var shared: Dictionary = observation.faction
-	check(observation.visible_cells == [[1, 1], [2, 1]] and observation.seen.characters.is_empty() and observation.seen.cameras.is_empty(), "Sharing does not expand personal vision or seen")
-	check(shared.keys() == ["visible_cells", "characters", "objects", "cameras"] and shared.visible_cells == [[1, 1], [2, 1], [6, 1], [6, 2], [8, 6], [3, 7], [4, 7]], "Faction cells are the sorted unique union of own and ally vision, the current allied camera frame and allied detection cells")
-	check(shared.characters.map(func(row: Dictionary) -> String: return row.id) == ["character_2", "character_3", "character_4", "character_5"] and shared.characters[0].blocked, "Faction reports the ally and remote enemies, excludes self and unseen enemies, and uses the receiver's blocking layers")
-	check(shared.objects.map(func(row: Dictionary) -> String: return row.id) == ["object", "object_2"] and shared.cameras.map(func(row: Dictionary) -> String: return row.id) == ["camera", "camera_2"] and shared.cameras[0].frame == 0, "Only covered objects and coverable enemy cameras join all allied cameras in document order")
-	check(not SimulationObservation.encode(kernel, "character_2").has("faction") and not SimulationObservation.encode(kernel, "character_3").has("faction"), "Providers and opponents with sharing disabled receive no faction block")
-	SimulationFixture.act(kernel, {})
-	shared = SimulationObservation.encode(kernel, "character").faction
-	check([8, 7] in shared.visible_cells and [8, 6] not in shared.visible_cells and [4, 7] in shared.visible_cells and shared.cameras[0].frame == 1, "Changing frames replaces camera coverage immediately and preserves overlapping detection cells")
-	kernel.eliminate("character_2", "character_3", "attack", "")
-	shared = SimulationObservation.encode(kernel, "character").faction
-	check([6, 2] not in shared.visible_cells and shared.characters.all(func(row: Dictionary) -> bool: return row.id not in ["character_2", "character_3"]), "Eliminated teammates and their sight leave the next projection")
-
 func _run() -> void:
 	_levels()
 	_visibility()
 	_changes()
 	_failures()
-	_faction_sharing()
 	finish("Simulation observation")

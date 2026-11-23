@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 import torch
 from ..cells import bits
-from ..scene import ACTIONS as STANDARD_ACTIONS, SCHEMA
+from ..scene import ACTIONS as STANDARD_ACTIONS
 
 ACTIONS = (*STANDARD_ACTIONS, 'attack')
 ACTION_INDEX = {name: index for index, name in enumerate(ACTIONS)}
@@ -28,11 +28,6 @@ FEATURES = (
 )
 _CHANNEL = {name: i for i, name in enumerate(CHANNELS)}
 _FEATURE = {name: i for i, name in enumerate(FEATURES)}
-_AREA_PARAMETERS = {
-    spec['type']: tuple(param['name'] for param in spec['parameters']
-                        if param['kind'] == 'node_ref' and 'area' in param['targets'])
-    for category in SCHEMA['logic'].values() for spec in category
-}
 
 
 @dataclass(frozen=True)
@@ -63,9 +58,6 @@ class ObservationEncoder:
         self._terrain = []
         # Other characters never enter initial map features, even for global actors.
         if self._level != 'local':
-            rule_areas = {row[name] for node in exported['nodes'] if node['type'] == 'rule'
-                          for group in ('when', 'conditions', 'actions') for row in node['properties'][group]
-                          for name in _AREA_PARAMETERS[row['type']]}
             for node in exported['nodes']:
                 kind, p = node['type'], node['properties']
                 if kind == 'terrain' and p['kind']:
@@ -86,7 +78,7 @@ class ObservationEncoder:
                 elif kind == 'jump':
                     self._put(self._static, 'map_jump_start', p['start'])
                     self._put(self._static, 'map_jump_end', p['end'])
-                elif kind == 'area' and node['id'] in rule_areas:
+                elif kind == 'area':
                     for cell in p['cells']: self._put(self._static, 'map_area', cell)
 
     @staticmethod
@@ -113,17 +105,8 @@ class ObservationEncoder:
         own, p = observation['self'], self._props
         for cell in observation['visible_cells']: self._put(grid, 'visible', cell)
         self._put(grid, 'self', own['position'])
-        seen = observation['seen']
-        entities = seen
-        if 'faction' in observation:
-            faction = observation['faction']
-            for cell in faction['visible_cells']: self._put(grid, 'visible', cell)
-            entities = {}
-            for kind in ('characters', 'objects', 'cameras'):
-                known = {row['id'] for row in seen[kind]}
-                entities[kind] = [*seen[kind], *(row for row in faction[kind] if row['id'] not in known)]
-        self._entities(grid, 'seen', entities)
-        for row in seen['terrain']:
+        self._entities(grid, 'seen', observation['seen'])
+        for row in observation['seen']['terrain']:
             self._put(grid, 'seen_terrain', row['cell'])
             if row['blocked']: self._put(grid, 'seen_terrain_blocked', row['cell'])
         if self._level == 'global':

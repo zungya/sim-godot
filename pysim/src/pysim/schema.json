@@ -611,14 +611,6 @@
 					]
 				},
 				{
-					"name": "faction_sharing",
-					"kind": "bool",
-					"default": false,
-					"sim": true,
-					"label": "阵营共享感知",
-					"omit_default": true
-				},
-				{
 					"name": "action_priority",
 					"kind": "int",
 					"default": 1,
@@ -704,27 +696,6 @@
 						"loop",
 						"pingpong"
 					]
-				},
-				{
-					"name": "wander_area",
-					"kind": "node_ref",
-					"default": "",
-					"sim": true,
-					"label": "游走区域",
-					"targets": [
-						"area"
-					],
-					"omit_default": true
-				},
-				{
-					"name": "wander_inertia",
-					"kind": "int",
-					"default": 0,
-					"sim": true,
-					"label": "游走惯性",
-					"min": 0,
-					"max": 100,
-					"omit_default": true
 				}
 			],
 			"max_count": 10

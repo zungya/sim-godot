@@ -24,7 +24,7 @@ var _pending_logs: Array[Dictionary] = []
 var _behaviors: Dictionary = {}
 var _behavior_cursors: Dictionary = {}
 
-func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInput"], seed := 1) -> void:
+func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInput"]) -> void:
 	_input_controllers = input_controllers
 	size = Vector2i(scene.grid.columns, scene.grid.rows)
 	var terrain: Array[Dictionary] = []
@@ -47,18 +47,13 @@ func _init(scene: Dictionary, input_controllers: PackedStringArray = ["directInp
 			props.end = Vector2i(props.end[0], props.end[1])
 		nodes[node.id] = node
 		if node.type == "character":
-			if not props.has("faction_sharing"): props.faction_sharing = false
 			actor_props[node.id] = source.properties
 			actors.append(node.id)
 			_turns[node.id] = {"due": 0, "action": "", "events": [], "carried": [], "target": {}, "last_action": {}, "elimination": {}}
 	actors.sort_custom(func(a: String, b: String) -> bool: return properties(a).action_priority < properties(b).action_priority)
 	for id in actors:
 		if properties(id).controller == "behaviorTree":
-			var props: Dictionary = actor_props[id]
-			var area_id: String = props.get("wander_area", "")
-			var cells: Dictionary = {} if area_id.is_empty() else properties(area_id).cells
-			var state := SplitMix64.actor_state(seed, props.action_priority)
-			_behaviors[id] = BehaviorRuntime.new(size, props, properties(props.behavior).root, terrain, cells, state)
+			_behaviors[id] = BehaviorRuntime.new(size, actor_props[id], properties(properties(id).behavior).root, terrain)
 			_behavior_cursors[id] = 0
 	rule = InteractionRules.create(scene.rule)
 	rule.setup(self)

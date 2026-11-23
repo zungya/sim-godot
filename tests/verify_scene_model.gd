@@ -523,9 +523,9 @@ func _object_properties() -> void:
 
 func _character() -> void:
 	var node := NodeTypes.new_node(&"character", "c", "dynamicEntity")
-	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "observation_level": "local", "faction_sharing": false, "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput", "behavior": "", "route": [], "route_mode": "loop", "wander_area": "", "wander_inertia": 0}
+	var expected := {"name": "character", "position": Vector2i.ZERO, "faction": "red", "visible": true, "opacity": 1.0, "color": Color(0.9, 0.3, 0.3), "collision_layer": 2, "collision_mask": 0, "independent_occupy": true, "facing": "up", "vision_range": 5, "vision_angle": 90, "awareness_range": 1, "observation_level": "local", "action_priority": 1, "actions": [{"name": "up", "quota": 1}, {"name": "down", "quota": 1}, {"name": "left", "quota": 1}, {"name": "right", "quota": 1}, {"name": "wait", "quota": 1}], "quota": 1, "controller": "directInput", "behavior": "", "route": [], "route_mode": "loop"}
 	check(node.props == expected and node.props.keys() == expected.keys(), "Character has exactly the planned defaults and property order")
-	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range", "observation_level", "faction_sharing"], "controller": ["action_priority", "actions", "quota", "controller", "behavior"], "patrol": ["route", "route_mode", "wander_area", "wander_inertia"]}
+	var groups := {"Visibility": ["visible", "opacity", "color"], "Collision": ["collision_layer", "collision_mask", "independent_occupy"], "vision": ["facing", "vision_range", "vision_angle", "awareness_range", "observation_level"], "controller": ["action_priority", "actions", "quota", "controller", "behavior"], "patrol": ["route", "route_mode"]}
 	for group in groups:
 		var names: Array = []
 		for spec in NodeTypes.props(&"character"):
@@ -553,9 +553,6 @@ func _character() -> void:
 			var added := tx.add_node("dynamicEntity", &"character")
 			tx.set_value(added.id, "position", Vector2i(index - 1, 0)))
 	check(doc.node("character").props.actions == ordered and doc.node("character").props.actions.is_read_only() and doc.node("character").props.actions[0].is_read_only(), "Runtime actions are canonical and deeply frozen")
-	var original := doc.node("character")
-	var invalid_flag := SceneTransaction.new(doc, "Invalid faction sharing flag")
-	check(not invalid_flag.set_value("character", "faction_sharing", 1) and invalid_flag.validate()[0].field == "properties.faction_sharing" and invalid_flag.commit() == null and is_same(doc.node("character"), original), "Invalid faction sharing is rejected without replacing the character")
 	unordered[2].quota = 9
 	var copy := doc.node("character").clone()
 	copy.props.actions[1].quota = 8

@@ -23,10 +23,6 @@ var _states: Array[NodeState] = []
 var _initial: Dictionary = {}
 var _map: Dictionary = {}
 var _route: Array[Dictionary] = []
-var _wander_area: Dictionary
-var _wander_inertia: int
-var _wanders: bool
-var _random: SplitMix64
 var _observation: Dictionary
 var _position: Vector2i
 var _enemies: Array[Dictionary] = []
@@ -34,14 +30,10 @@ var _navigation: BehaviorNavigation
 var _action := ""
 var _next_path: Array[int] = []
 
-func _init(size: Vector2i, properties: Dictionary, tree: Dictionary, terrain: Array[Dictionary], wander_area: Dictionary = {}, seed := 0) -> void:
+func _init(size: Vector2i, properties: Dictionary, tree: Dictionary, terrain: Array[Dictionary]) -> void:
 	_size = size
 	_props = properties.duplicate(true)
 	_home = _cell(properties.position)
-	_wander_area = wander_area
-	_wander_inertia = properties.get("wander_inertia", 0)
-	_wanders = not String(properties.get("wander_area", "")).is_empty()
-	_random = SplitMix64.new(seed)
 	_compile(tree.duplicate(true))
 	for point: Dictionary in properties.route: _route.append({"cell": _cell(point.cell), "wait": point.wait})
 	if properties.observation_level != "local":
@@ -72,11 +64,6 @@ func choose(observation: Dictionary) -> String:
 		if actor.blocked: occupants[_cell(actor.position)] = true
 	for camera: Dictionary in sensed.cameras:
 		if camera.blocked: occupants[_cell(camera.position)] = true
-	if _props.observation_level != "global" and observation.has("faction"):
-		var known := {}
-		for enemy in _enemies: known[enemy.id] = true
-		for actor: Dictionary in observation.faction.characters:
-			if actor.faction != _props.faction and not known.has(actor.id): _enemies.append(actor)
 	_update_map(observation)
 	if not _enemies.is_empty():
 		var nearest: Dictionary = _enemies[0]
@@ -162,7 +149,6 @@ func _visit(index: int) -> Result:
 		"carrying":
 			if not _observation.self.carried.is_empty(): return Result.SUCCESS
 		"patrol": return _patrol(state)
-		"wander": return _wander()
 		"chase":
 			var best := {"distance": -1, "action": ""}
 			for enemy in _enemies:
@@ -212,15 +198,6 @@ func _patrol(state: NodeState) -> Result:
 				state.route_index += state.direction
 			else: state.route_index = (state.route_index + 1) % _route.size()
 	return _select("wait") if reached else Result.FAILURE
-
-func _wander() -> Result:
-	if not _wanders: return Result.FAILURE
-	if not _wander_area.has(_position): return _select(_navigation.first_into(_wander_area))
-	var moves := _navigation.legal_moves_in(_wander_area)
-	if moves.is_empty(): return _select("wait")
-	var previous: String = _observation.self.last_action.get("action", "")
-	if previous in moves and _random.index(100) < _wander_inertia: return _select(previous)
-	return _select(moves[_random.index(moves.size())])
 
 func _select(action: String) -> Result:
 	_action = action

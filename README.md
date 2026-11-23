@@ -87,11 +87,11 @@ fps 场景中，每个角色 Inspector 的 Action 栏末尾显示只读 attack �
 
 ## 行为树与观测等级
 
-右键 Behavior 分类创建 behaviorTree，默认采用巡逻守卫。Inspector 用中文树形列表显示节点和参数，可按组合 / 装饰 / 条件 / 动作分组添加子节点、套父节点、删除子树、调整顺序、更换类型及编辑参数；根不能删除，更换类型不能丢弃子节点。顶部模板菜单可整棵替换为巡逻、巡逻守卫、定点守卫、逃跑者、游走或游走守卫。每次操作可单步撤销；整数和目标格非法时拒绝并恢复显示。Script 仍可编辑完整树。
+右键 Behavior 分类创建 behaviorTree，默认采用巡逻守卫。Inspector 用中文树形列表显示节点和参数，可按组合 / 装饰 / 条件 / 动作分组添加子节点、套父节点、删除子树、调整顺序、更换类型及编辑参数；根不能删除，更换类型不能丢弃子节点。顶部模板菜单可整棵替换为巡逻、巡逻守卫、定点守卫或逃跑者。每次操作可单步撤销；整数和目标格非法时拒绝并恢复显示。Script 仍可编辑完整树。
 
 先在角色的「行为树」选择树，再将 Controller 切到行为树；树可共用，被引用时不能删除。选中角色后，用工具栏「路线」点击格子添加点、拖动已有编号点移动，Esc 取消拖动；Inspector 可修改坐标、停留 tick、删除、上移 / 下移或清空。路线模式选择循环 / 往返，画布绘制带编号的点和连线，循环模式连回起点；隐藏角色同时隐藏路线并禁用工具。
 
-行为树角色运行时自动巡逻、追击、记忆最后敌人位置并按树选择动作；空路线且没有可执行分支时 wait。运行中选中角色，「运行」页签显示引用的树名、当前进行中的中文节点路径与记忆，画布保留路线；树和路线编辑均只读，结束后恢复。格式、带种子的游走规则与六个模板见[行为树](docs/behavior_tree.md)。
+行为树角色运行时自动巡逻、追击、记忆最后敌人位置并按树选择动作；空路线且没有可执行分支时 wait。运行中选中角色，「运行」页签显示引用的树名、当前进行中的中文节点路径与记忆，画布保留路线；树和路线编辑均只读，结束后恢复。格式、确定性执行规则与四个模板见[行为树](docs/behavior_tree.md)。
 
 角色 vision 组的「观测」选择仅自身观测（默认）、开局地图 + 自身观测、全局（上帝视角）。formatInput 与行为树使用同一规则：前两者每次只收到自身视野，map 等级还可使用初始地图但排除其他所有角色；global 额外收到全图其他角色、现存物品 / camera 和地形变化。协议为 v5，详细边界见[协议文档](docs/sim_protocol.md)。
 
@@ -115,11 +115,7 @@ pick 拾取脚下第一个可拾取物品；destroy 按当前朝向，依次优�
 
 命令行运行器同样接入面板：从项目目录选地图，主动连接面板的仿真端口（默认 5577），不监听任何端口；不限速推进到下一次决策。一条 request 合并同时到期的角色，包含各自观测与全局事件，可选择附带完整世界状态。详细消息、错误重发、内部链路和观测字段见[仿真外部协议 v5](docs/sim_protocol.md)。
 
-Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。同级独立仓库 [sim-rl](../sim-rl/README.md) 使用 uv 工作区划分基础工具、标准库训练监控包与场景包；[key_door 场景](../sim-rl/scenarios/key_door/README.md) 提供 PPO 训练、三路径评估与编辑器演示，命令显式带场景名（如 `sim-rl train key_door`），检查点 v4 绑定单图或地图集清单、网络和 gamma，旧版需重新训练。PPO 两种后端都写 rl-status v1，运行 `uv run --locked rl-monitor --root runs --port 0` 可查看训练计数、曲线、配置并暂停 / 继续（不自动打开浏览器）；规范与独立示例见 [rl-monitor](../sim-rl/packages/rl-monitor/README.md)。evaluate / play 不接入训练状态。[红蓝攻防场景包](../sim-rl/scenarios/redblue/README.md) 提供三族三档九个红方任务，使用 v3 地图集训练，提供随机、直冲和固定动作基线，以及采样和贪心两种逐图评估。追逃红方需到达出口，蓝方抓捕或守到时限成功。蓝方任务暂不登记训练。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
-
-同级 sim-rl 还提供 Gymnasium 单智能体环境。`gymnasium.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0")` 可创建入侵易档。九个红蓝任务共用离散动作、掩码和批量环境接口，支持 Gymnasium 向量化与 SB3。用法见[标准环境包](../sim-rl/packages/sim-rl-env/README.md)。
-
-需要控制两方时，可用 `sim_rl_redblue.envs.parallel_env("intrusion_easy")` 创建 PettingZoo Parallel 环境。同模块的 `env` 工厂提供 AEC 接口。默认双方由调用者控制，也可只控制红方。
+Python 工程可用 `pysim/` 直接加载导出文件并在进程内运行相同消息接口，无需启动 Godot；已支持行为树及 none / capture / fps 全部规则，可选 pysim.rl 提供策略张量、批量环境和 PyTorch 训练示例，详见 [Python 仿真](docs/python_sim.md)。同级独立仓库 [sim-rl](../sim-rl/README.md) 使用 uv 工作区划分基础工具、标准库训练监控包与场景包；[key_door 场景](../sim-rl/scenarios/key_door/README.md) 提供 PPO 训练、三路径评估与编辑器演示，命令显式带场景名（如 `sim-rl train key_door`），检查点为版本 2。PPO 两种后端都写 rl-status v1，运行 `uv run --locked rl-monitor --root runs --port 0` 可查看训练计数、曲线、配置并暂停 / 继续（不自动打开浏览器）；规范与独立示例见 [rl-monitor](../sim-rl/packages/rl-monitor/README.md)。evaluate / play 不接入训练状态。批量训练直接在进程内使用 pysim.rl，不经过面板；`python -m pysim connect` 则让导出文件像命令行运行器一样接入面板。以后影响导出或仿真的功能必须同步 pysim 并通过默认对拍验证。
 
 ```sh
 uv run --project pysim python -m pysim.gateway --mode external

@@ -43,8 +43,6 @@ def client_message_error(message):
     kind = message['type']
     if kind not in CLIENT_TYPES:
         return error('unknown_type', '未知消息类型：' + kind)
-    if kind in ('start', 'reset') and 'seed' in message and not valid_seed(message['seed']):
-        return error('invalid_message', 'seed 必须为 0–2147483647 的整数。', {'field': 'seed'})
     if not _valid_client_fields(message):
         return error('invalid_message', '消息字段缺失、类型错误、重复或包含未知字段。')
 
@@ -52,8 +50,6 @@ def client_message_error(message):
 def _valid_client_fields(message):
     fields = ['type']
     kind = message['type']
-    if kind in ('start', 'reset') and 'seed' in message:
-        fields.append('seed')
     if kind == 'start':
         fields.append('world_state')
         if 'world_state' not in message or type(message['world_state']) is not bool:
@@ -72,10 +68,6 @@ def _valid_client_fields(message):
                 return False
             seen.add(id)
     return len(message) == len(fields)
-
-
-def valid_seed(seed):
-    return type(seed) is int and 0 <= seed <= 2147483647
 
 
 class Session:
@@ -130,9 +122,9 @@ class Session:
                 return [error('not_started', '请先发送 start。')]
             self._world_state = message['world_state']
             self.started = True
-            return [self._start_episode(message.get('seed', self.episode + 1))]
+            return [self._start_episode()]
         if kind == 'reset':
-            return [self._start_episode(message.get('seed', self.episode + 1))]
+            return [self._start_episode()]
         if self.ended:
             return [error('episode_ended', '回合已结束，只接受 reset 或 close。')]
         if kind == 'start':
@@ -163,10 +155,10 @@ class Session:
             return [self._end('eliminated')]
         return [self._request()]
 
-    def _start_episode(self, seed):
+    def _start_episode(self):
         self.episode += 1
         self.ended = False
-        self.kernel = Kernel(self._scene, seed)
+        self.kernel = Kernel(self._scene)
         self._world_cursor = 0
         self._agent_cursors = {id: 0 for id in self.kernel.actors}
         self._last_requests = {id: 0 for id in self.kernel.actors}
@@ -217,11 +209,8 @@ class Session:
             self._world_cursor = len(self.kernel.world_events)
         return result
 
-    def start(self, world_state: bool = False, *, seed: int | None = None) -> list[dict]:
-        message = {'type': 'start', 'world_state': world_state}
-        if seed is not None:
-            message['seed'] = seed
-        return self.exchange(message)
+    def start(self, world_state: bool = False) -> list[dict]:
+        return self.exchange({'type': 'start', 'world_state': world_state})
 
     def actions(self, choices: dict[str, str]) -> list[dict]:
         return self.exchange({'type': 'actions', 'actions': choices})
@@ -232,8 +221,8 @@ class Session:
     def end(self) -> list[dict]:
         return self.exchange({'type': 'end'})
 
-    def reset(self, *, seed: int | None = None) -> list[dict]:
-        return self.exchange({'type': 'reset'} if seed is None else {'type': 'reset', 'seed': seed})
+    def reset(self) -> list[dict]:
+        return self.exchange({'type': 'reset'})
 
     def close(self) -> list[dict]:
         return self.exchange({'type': 'close'})

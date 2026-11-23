@@ -1,35 +1,5 @@
 [
   {
-    "name": "faction block omits visible cells",
-    "definition": "factionObservation",
-    "message": {
-      "characters": [],
-      "objects": [],
-      "cameras": []
-    }
-  },
-  {
-    "name": "faction block carries terrain",
-    "definition": "factionObservation",
-    "message": {
-      "visible_cells": [],
-      "characters": [],
-      "objects": [],
-      "cameras": [],
-      "terrain": []
-    }
-  },
-  {
-    "name": "shared camera omits current frame",
-    "definition": "factionObservation",
-    "message": {
-      "visible_cells": [[1, 1]],
-      "characters": [],
-      "objects": [],
-      "cameras": [{"id": "camera", "faction": "red", "position": [5, 5], "blocked": false}]
-    }
-  },
-  {
     "name": "unknown client field",
     "definition": "clientMessage",
     "message": {
@@ -44,23 +14,6 @@
     "message": {
       "type": "start",
       "world_state": "true"
-    }
-  },
-  {
-    "name": "start seed is a boolean",
-    "definition": "clientMessage",
-    "message": {
-      "type": "start",
-      "world_state": true,
-      "seed": true
-    }
-  },
-  {
-    "name": "reset seed exceeds the supported range",
-    "definition": "clientMessage",
-    "message": {
-      "type": "reset",
-      "seed": 2147483648
     }
   },
   {

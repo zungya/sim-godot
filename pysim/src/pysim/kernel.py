@@ -4,13 +4,12 @@ from .cells import MOVES, add, bits, contains, vision
 from .behavior import Behavior
 from .rules import create_rule
 from .logic import dispatch
-from .splitmix64 import SplitMix64
 
 
 class Kernel:
     UNITS_PER_TICK = 60
 
-    def __init__(self, scene, seed=1):
+    def __init__(self, scene):
         self.time = 0
         self.size = scene['grid']['columns'], scene['grid']['rows']
         self.nodes = {n['id']: deepcopy(n) for n in scene['nodes']}
@@ -24,8 +23,6 @@ class Kernel:
             p, kind, id = node['properties'], node['type'], node['id']
             if kind in ('character', 'camera', 'object'):
                 p['position'] = tuple(p['position'])
-            if kind == 'character':
-                p.setdefault('faction_sharing', False)
             if kind in ('terrain', 'detection', 'area'):
                 p['cells'] = set(map(tuple, p['cells']))
             if kind == 'terrain':
@@ -40,16 +37,7 @@ class Kernel:
                 p['start'], p['end'] = tuple(p['start']), tuple(p['end'])
         terrain = [n for n in scene['nodes'] if n['type'] == 'terrain' and n['properties']['kind']]
         source_props = {n['id']: n['properties'] for n in scene['nodes'] if n['type'] == 'character'}
-        self._behaviors = {}
-        for id in self.actors:
-            props = source_props[id]
-            if props['controller'] != 'behaviorTree':
-                continue
-            area_id = props.get('wander_area', '')
-            cells = self.properties(area_id)['cells'] if area_id else frozenset()
-            state = SplitMix64.actor_state(seed, props['action_priority'])
-            self._behaviors[id] = Behavior(self.size, props, self.properties(props['behavior'])['root'], terrain,
-                                           cells, state)
+        self._behaviors = {id: Behavior(self.size, source_props[id], self.properties(self.properties(id)['behavior'])['root'], terrain) for id in self.actors if self.properties(id)['controller'] == 'behaviorTree'}
         self._behavior_cursors = {id: 0 for id in self._behaviors}
         self.rule = create_rule(scene['rule'])
         self.rule.setup(self)

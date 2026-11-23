@@ -18,8 +18,7 @@ def node(type_name, id=None, **overrides):
     specs = SCHEMA['types'][type_name]
     raw = {s['name']: deepcopy(s['default']) for s in specs['properties'] if s['sim']}
     raw.update(overrides)
-    props = {s['name']: raw[s['name']] for s in specs['properties'] if s['sim'] and ('requires' not in s or raw[s['requires']] != '')
-             and (not s.get('omit_default') or raw[s['name']] != s['default'])}
+    props = {s['name']: raw[s['name']] for s in specs['properties'] if s['sim'] and ('requires' not in s or raw[s['requires']] != '')}
     return {'id': id or type_name, 'type': type_name, 'parent': specs['parent'], 'properties': props}
 
 
@@ -60,16 +59,6 @@ def test_name_codepoints_and_exact_ascii_trim(scene, name):
 def test_grid_scalar_boundaries(scene, key, value, code):
     scene['grid'][key] = value
     reject(scene, code, 'grid.' + key)
-
-
-def test_export_faction_sharing_is_optional_and_strictly_boolean(scene):
-    index, character = next((i, node) for i, node in enumerate(scene['nodes']) if node['type'] == 'character')
-    properties = character['properties']
-    assert 'faction_sharing' not in Scene(scene).export()['nodes'][index]['properties']
-    properties['faction_sharing'] = True
-    assert Scene(scene).export()['nodes'][index]['properties']['faction_sharing'] is True
-    properties['faction_sharing'] = 1
-    reject(scene, 'PROPERTY_TYPE', f'nodes[{index}].properties.faction_sharing')
 
 
 def test_grid_limit_and_missing_unknown(scene):

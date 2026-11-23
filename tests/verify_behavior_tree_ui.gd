@@ -140,16 +140,13 @@ func _run() -> void:
 	await _select(f, editor, [1, 0])
 	check(editor.add_button.disabled and c.selected_node().props.root.children[1].children[0].children == [{"type": "patrol"}], "An empty decorator accepts one child and then disables adding another")
 	c.edit("All node presentation fixture", func(tx: SceneTransaction) -> void: tx.set_value(id, "root", BehaviorFixture.all_nodes()))
-	await _select(f, editor, [])
-	await _type(f, editor.add_button, "wander")
-	check(c.selected_node().props.root.children.back() == {"type": "wander"}, "Actions menu adds the parameterless wander leaf")
 	var types := {}
 	var pending := [editor.tree.get_root()]
 	while not pending.is_empty():
 		var item: TreeItem = pending.pop_back()
 		types[item.get_tooltip_text(0)] = item.get_text(0)
 		pending.append_array(item.get_children())
-	check(types.size() == 18 and types.wander == "游走" and types.at == "已到达 · (3, 2)" and types.wait == "等待 · 3 tick" and types.has_memory == "有记忆 · last_enemy", "The tree lists every registered node with Chinese names and parameter summaries")
+	check(types.size() == 17 and types.at == "已到达 · (3, 2)" and types.wait == "等待 · 3 tick" and types.has_memory == "有记忆 · last_enemy", "The tree lists every registered node with Chinese names and parameter summaries")
 	for dimensions in [Vector2i(960, 600), Vector2i(1440, 900)]:
 		root.size = dimensions
 		await frames()
@@ -171,8 +168,6 @@ func _run() -> void:
 	check(is_same(node, c.selected_node()) and history == c.active.history.state_id() and editor.tree.get_root().get_children().size() == 199, "Adding beyond two hundred nodes restores the entire tree")
 	await _template(f, editor, 1)
 	var actor := f.add_node(&"character")
-	await frames()
-	check(w.inspector.row_for("wander_area") != null and w.inspector.row_for("wander_inertia") != null, "Character Inspector displays both wander fields")
 	c.edit("Behavior reference", func(tx: SceneTransaction) -> void:
 		tx.set_value(actor, "behavior", id)
 		tx.set_value(actor, "controller", "behaviorTree"))

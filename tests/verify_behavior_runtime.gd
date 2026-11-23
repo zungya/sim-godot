@@ -218,54 +218,6 @@ func _contract_regressions() -> void:
 	var second := _choose(memory, 60)
 	check(first == "wait" and first_memory.is_empty() and second == "up" and memory.runtime.memory.last_enemy == Vector2i(3, 2), "AC3.6 / R5: a root retry preserves forget; only the next action opportunity records the enemy again during cooldown")
 
-func _random_vectors() -> void:
-	var fixture := StrictJson.parse(FileAccess.get_file_as_string("res://tests/fixtures/splitmix64.json"))
-	check(fixture.ok, "Shared SplitMix64 vectors parse")
-	for sample: Dictionary in fixture.value:
-		var state: int = sample.seed
-		if sample.has("action_priority"):
-			state = SplitMix64.actor_state(sample.seed, sample.action_priority)
-			check(state == sample.state, "The seed and Priority select the reference initial state")
-		var stream := SplitMix64.new(state)
-		var indexed := SplitMix64.new(state)
-		for words: Array in sample.words:
-			var value := stream.next_word()
-			check([value >> 32 & 0xffffffff, value & 0xffffffff] == words and indexed.index(7) == words[0] % 7,
-				"SplitMix64 produces the reference 64-bit word and selects using its high half")
-
-func _distinct_actor_streams() -> void:
-	var states := {}
-	for seed in range(21):
-		for priority in range(1, 11):
-			states[SplitMix64.actor_state(seed, priority)] = true
-	check(states.size() == 210, "All 210 seed and Priority pairs have distinct initial states")
-	var first := SplitMix64.new(SplitMix64.actor_state(5, 2))
-	var second := SplitMix64.new(SplitMix64.actor_state(6, 1))
-	for index in 5:
-		check(first.next_word() != second.next_word(), "(5, 2) and (6, 1) differ at word %d" % index)
-
-func _wander() -> void:
-	var area := {Vector2i(2, 2): true, Vector2i(2, 1): true, Vector2i(3, 2): true, Vector2i(2, 3): true}
-	var tree := {"type": "wander"}
-	var f := _fixture(tree, {"wander_area": "area", "wander_inertia": 100})
-	var props: Dictionary = f.properties
-	f.runtime = BehaviorRuntime.new(Vector2i(7, 7), props, tree, [], area, 0)
-	f.observation.self.last_action = {"action": "right", "success": true}
-	check(_choose(f) == "right" and f.runtime.snapshot().path == ["wander"], "A 100 percent inertia keeps the previous allowed direction and remains running")
-	f.observation.seen.cameras = [{"blocked": true, "position": [3, 2]}]
-	f.observation.seen.terrain = [{"blocked": true, "cell": [2, 1]}]
-	check(_choose(f) == "down", "Wander ignores known terrain, seen occupants and cells outside the area")
-	f.observation.seen.terrain.append({"blocked": true, "cell": [2, 3]})
-	check(_choose(f) == "wait", "No candidate waits")
-	f = _fixture(tree, {"wander_area": "area"})
-	f.runtime = BehaviorRuntime.new(Vector2i(7, 7), f.properties, tree, [], area, 0)
-	check(_choose(f, 0, Vector2i(1, 1)) == "right", "Outside uses the nearest reachable cell")
-	f.observation.self.last_action = {}
-	var moves := ["up", "down", "right"]
-	check(_choose(f, 60, Vector2i(2, 2)) == moves[SplitMix64.new(0).index(3)], "Returning to the area did not consume a random word")
-	f = _fixture(_gate(tree))
-	check(_choose(f) == "left", "Missing wander reference fails the branch")
-
 func _run() -> void:
 	_composites()
 	_leaves()
@@ -273,7 +225,4 @@ func _run() -> void:
 	_maps()
 	_patrols()
 	_contract_regressions()
-	_random_vectors()
-	_distinct_actor_streams()
-	_wander()
 	finish("Behavior runtime")

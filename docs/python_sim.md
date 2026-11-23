@@ -97,7 +97,7 @@ from pysim import Session, load_scene
 
 session = Session(load_scene("scene.simscene.json"))
 hello = session.hello()
-request = session.start(world_state=True, seed=7)[0]
+request = session.start(world_state=True)[0]
 for _ in range(10):
     if request["type"] == "ended":
         break
@@ -120,13 +120,9 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 
 `Scene(data)` 在字典边界执行完整校验；`parse_scene(text_or_bytes)` 解析文本，`load_scene(path)` 读取文件。Scene.export、hello、观测及消息均返回独立快照，不与输入数据或内核共享可变容器。不要直接修改 Session 的内核运行状态。
 
-Session 的 `start(world_state=True, seed=7)` 和 `reset(seed=7)` 可指定回合种子。
-不传时使用新回合号，两者遵循协议 v5 的 0–2147483647 范围。
-相同场景、种子和输入给出相同的游走轨迹。随机数状态不改变观测结构。
-
 ## 行为树与交互规则
 
-每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，普通目标无路时忽略临时占位再找路。游走的回区搜索始终避开已知占位，区域内按 SplitMix64 取数。完整节点契约见[行为树](behavior_tree.md)。
+每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，无路时忽略临时占位再找路；追击、逃跑和等距选择遵循 Godot 顺序。完整节点契约见[行为树](behavior_tree.md)。
 
 capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被占位阻挡也可能抓捕，立即取消出局者动作、掉落携带物并更新检测。fps 共享 attack，以真实视野选最近敌人，等距按文档顺序；提交锁定目标，完成时只检查目标是否仍在场。当前时刻的全部动作结算后按 Priority 统一处理 health 为 0 的角色，允许同刻互相击倒；首次致命攻击者保留。health 按协议固定顺序出现在 self / seen / global / world 字段中。详见[交互规则](interaction_rules.md)。
 
@@ -134,7 +130,7 @@ capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被
 
 ## 严格加载、编码与错误
 
-加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须包含必要字段。标有 `omit_default` 的游走字段和 `faction_sharing` 缺省时使用登记默认值。未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
+加载按[外部读取与校验](scene_format.md#外部读取与校验)检查七个顶层字段、UUID v4、节点身份 / parent、名称、sim / requires 属性集合、全部 kind 与范围、引用 / payload、数量 / unique、格子边界 / 重复 / 排序、路线、行为树结构及跨节点占位。导出必须完整，不补默认值；未经选用的 terrain 条件属性也不能混入。全 32 位掩码保留。对象与数组顺序保留，动作按标准顺序规范化。
 
 JSON 拒绝注释、尾随逗号、解码后重复键、非标准数字、未转义控制字符、无效 UTF-8 / Unicode 代理项、超过 64 层嵌套及值后多余内容；区分整数和浮点记号，整数保持 int64。数值属性有限且绝对值不超过 1e15，并受 schema 更严格的范围约束。名称长度按码位计，空白判断裁剪 U+0000–U+0020；custom_properties 的 key 首尾空白与 Godot 的 PCRE2 UCP 相同，固定为 26 个字符：U+0009–U+000D、U+0020、U+0085、U+00A0、U+1680、U+180E、U+2000–U+200A、U+2028、U+2029、U+202F、U+205F、U+3000。这里包含 Python 当前 Unicode 空白分类不含的 U+180E。
 
@@ -297,8 +293,6 @@ N 个环境复制同一个有效 Scene，A 是它的 formatInput 角色数，槽
 
 ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角色的 grid、features、action_mask。只读取网格大小、公共 rule、自身静态属性及该角色观测：local 的初始地图通道为零；map 读取开局非角色地图；global 再读取 observation.global。其他全部角色都不进入初始地图通道。各策略分别处理自己的 [N,A] 切片；拼接其他角色或 infos 中的世界数据属于集中式 critic 的输入。
 
-当观测包含 `faction` 时，共享覆盖格合并进 `visible`，共享角色、物品和摄像头分别合并进 `seen_ally`、`seen_enemy`、`seen_object`、摄像头通道与对应的角色 / 摄像头阻挡通道。fps 的 `seen_health` 仍按格求和，同一角色出现在 `seen` 和 `faction` 时只计一次。策略可见的地形仍来自原有字段。网格通道、特征和动作掩码数量保持原布局，关闭共享的场景编码逐项相同。[协议中的共享观测](sim_protocol.md#阵营共享感知)
-
 通道是固定、有损的策略表示；格子集合用 1 表示存在，多层重合取并集，health 通道为该格其他角色的 health / 初始 health 之和，route_wait 为该格路线停留 tick 之和。字符串、对象 ID、完整事件 payload、camera 帧号和树文本不编码进这些通道；原始消息仍保留。完整通道顺序：
 
 | 索引 | CHANNELS 名称 | 含义 |
@@ -328,7 +322,7 @@ ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角�
 | 22 | map_enemy_detection | 开局敌方 detection 格 |
 | 23 | map_jump_start | 开局 jump 起点 |
 | 24 | map_jump_end | 开局 jump 终点 |
-| 25 | map_area | 开局由逻辑规则引用的 area 格 |
+| 25 | map_area | 开局 area 格 |
 | 26 | global_ally | 全局友方角色 |
 | 27 | global_enemy | 全局敌方角色 |
 | 28 | global_actor_blocked | 全局角色对自己占位 |
@@ -357,16 +351,13 @@ ObservationEncoder(scene, actor_id).encode(observation, elapsed=0) 返回单角�
 | 90–98 | cost_up … cost_attack | 按 ACTIONS 顺序，当前 cost/100；未列出为 0 |
 | 99–107 | last_up … last_attack | 上一动作 one-hot |
 
-map_* 始终描述开局地图；seen_* 描述当前可见状态。 `map_area` 只合并逻辑规则引用的区域，例如 `area_enter` 或 `area_exit` 的目标。仅供守卫游走的区域不会填入该通道。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉当前 open 地形，成功关门会重新出现阻挡通道。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
+map_* 始终描述开局地图；seen_* 描述当前可见状态。global_terrain 从初始地形减去 global.terrain.destroyed，global_terrain_blocked 再去掉当前 open 地形，成功关门会重新出现阻挡通道。local / map 不读取视野外的运行变化，不在适配器中额外建立历史地形记忆；需要记忆的策略可以使用循环网络。home、route 与 route_wait 来自自身静态属性，所有等级均允许。
 
 ### 回合、时限与奖励
 
 `max_time` 是正整数仿真单位或 None，精确截断在该时刻。截断前所有已到期动作、行为树决策和世界事件照常完成，尚未完成的动作不会提前结算。`terminated[N]` 表示全部外部角色自然出局，`truncated[N]` 表示达到时限；同刻自然出局优先。时限保留协议的 client-ended 消息，truncated 单独标记，不增加协议字段。
 
-`StepResult` 包含下一次 observation、rewards[N,A]、terminated[N]、truncated[N] 和 infos。每项 info 有原始 message、world（events / state）及 advanced。自动 reset 时 observation 已是下一回合，info.final_observation 保留 [1,A,…] 的最终张量，info.reset_message 保留完整初始请求；终局奖励与事件只计算一次。关闭自动 reset 后，已结束环境的后续 step 需全 -1，该行 message=None、events=[]、advanced=false，奖励为零；未结束的其他环境继续推进。`reset(indices=None, seed=None)` 重建全部或指定环境，其他环境不变。
-BatchEnv 构造和 reset 的 `seed` 可传一个整数（各副本用同值）或按副本顺序给一个列表 / 元组。
-reset 时列表顺序对应 indices。省略、None 或序列中的 None 使用对应的新回合号。
-种子在重置任何副本之前整体验证，自动 reset 使用新回合号。
+`StepResult` 包含下一次 observation、rewards[N,A]、terminated[N]、truncated[N] 和 infos。每项 info 有原始 message、world（events / state）及 advanced。自动 reset 时 observation 已是下一回合，info.final_observation 保留 [1,A,…] 的最终张量，info.reset_message 保留完整初始请求；终局奖励与事件只计算一次。关闭自动 reset 后，已结束环境的后续 step 需全 -1，该行 message=None、events=[]、advanced=false，奖励为零；未结束的其他环境继续推进。`reset(indices=None)` 重建全部或指定环境，其他环境不变。
 
 用户可传 `reward(context) -> 每个固定槽位一个有限数值`，也可返回一维 torch 张量。RewardContext 含 env_index、controlled、previous / message、world、terminated / truncated；消息与世界均为独立副本。回调只在环境实际推进时调用，异常直接抛出。核心仿真不计算奖励；示例的 fps_reward 对攻击、击倒、受击、出局与耗时给出一种可替换的定义。
 
@@ -415,40 +406,6 @@ uv run --project pysim python -m pysim check pysim/examples/key_door.simscene.js
 - 核心视野使用双精度计算，MPS 不支持 float64；将其改成 float32 会威胁边界与逐字节一致。CUDA 路径也要验证数值与稳定顺序。JSON 字符串、中文消息与 Grisu2 编码仍需 CPU 端处理。
 
 完整 GPU 内核需要以现有逐字节对拍和错误注入作为验收门槛；本阶段交付的是 CPU 仿真上的张量适配与批量调用。
-
-## 外部红蓝地图集训练
-
-同级 sim-rl 红蓝场景包复用公开 BatchEnv 与角色观测。三族三档共九个红方任务，从 v3 的 train 划分按回合抽图。validation 用于选配置，test 用于基线和最终评估，两者均可逐图输出采样与贪心报告。追逃只有到达出口算红方成功，抓捕或到时限仍未逃脱为蓝方成功。通用工具包括掩码 CNN、自身中心 CNN、静态 BFS 势能、随机 / 直冲 / 固定动作基线和含 95% CI 的 JSON / CSV 汇总。检查点 v4 绑定图集身份、三份清单摘要、网络和 gamma。命令与结果见[红蓝场景包](../../sim-rl/scenarios/redblue/README.md)。
-
-sim-rl 的 BatchTaskEnv、MultiTaskEnv 和 DatasetBatchEnv 可在构造与 reset 时接收内核种子。图集环境构造时用 `kernel_seed` 区分首轮内核种子与原有的抽图 `seed`。CLI 训练用训练种子为每个副本建立独立的内核随机流，每回合显式传入下一项。抽图顺序由原有随机流保持。内核种子只对含随机游走的场景起作用。[工具包接口](../../sim-rl/packages/sim-rl/README.md)
-
-### Gymnasium 接口
-
-sim-rl-env 将 BatchTaskEnv 适配为 Gymnasium 单智能体环境。红方由调用者控制，蓝方由场景行为树控制。可从图集划分抽图，指定图集种子，或直接加载一张有效的导出地图。
-
-```python
-import gymnasium as gym
-
-with gym.make("sim_rl_redblue.envs:redblue/intrusion-easy-v0", split="test") as env:
-    obs, info = env.reset(seed=7)
-    action = env.action_space.sample(mask=obs["action_mask"])
-    obs, reward, terminated, truncated, info = env.step(action)
-```
-
-Gymnasium 与 PettingZoo 的 `reset(seed=...)` 分别初始化抽图与内核随机流。随后每次 reset 都给内核传入下一项种子。同一个 seed 和输入序列可复现回合，红蓝 v3 的 v0 接口与抽图顺序保持原样。
-
-任务结局和奖励沿用 BatchTaskEnv。任务超时返回 terminated，纯内核兜底时限返回 truncated。观测含 grid、features 和 action_mask。完整选项、向量化和第三方训练示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
-
-### PettingZoo 多智能体接口
-
-同级 sim-rl 的 `sim_rl_redblue.envs.parallel_env("assault_easy")` 创建 Parallel 环境，
-`env("assault_easy")` 创建 AEC 环境。默认红蓝双方由外部程序控制，指定
-`learners=("red",)` 则由原行为树控制蓝方。控制分配只作用于内存中的场景副本。
-
-Parallel 每步需要存活学习智能体同时提交动作。守卫出局会从下一步的 agents 移除，
-红方出局或任务终局时全局结束。双方按阵营领取奖励，任务的胜负互补。选项与循环示例见[标准环境包](../../sim-rl/packages/sim-rl-env/README.md)。
-
-自定义场景若启用角色的阵营共享感知，学习智能体可从已有通道读取共享信息。红蓝 v3 正式地图的角色默认关闭共享。
 
 ## 模块对应与同步
 

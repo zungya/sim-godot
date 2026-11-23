@@ -12,14 +12,14 @@ import socket
 import subprocess
 import sys
 import pytest
-from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, PANEL_RANDOM_CASES, faction_coverage, signal_coverage, summarize_faction
+from conftest import ROOT, LOGIC_FIXED, PHASE_TWO_FIXED, PANEL_RANDOM_CASES, signal_coverage
 from pysim import Session, load_scene
 from pysim.gateway.hub import EXTERNAL_BUSY
 from pysim.protocol import encode
 from protocol_contract import Trace, panel_cases
 from test_gateway import hosts
 from test_logic import assert_trace
-from test_parity import phase_two_choices, check_phase_two_fixed, wander_coverage, wander_seed
+from test_parity import phase_two_choices, check_phase_two_fixed
 
 RANDOM_CASES = PANEL_RANDOM_CASES
 FIXED_CASES = 9 + len(LOGIC_FIXED) + len(PHASE_TWO_FIXED)
@@ -121,16 +121,7 @@ def gateway_results(generated):
         cases = [row for row in rows if row['source'] == kind]
         summary[kind] = {'random_sessions': sum(row['scenario'] == 'random' for row in cases), 'fixed_sessions': sum(row['scenario'] != 'random' for row in cases), 'server_messages': sum(row['messages'] for row in cases), 'episodes': sum(row['episodes'] for row in cases), 'matched': all(row['matched'] for row in cases), 'complete': len(cases) == RANDOM_CASES + FIXED_CASES,
                          'scenarios': sorted({row['scenario'] for row in cases}), 'signal_features': sorted({feature for row in cases for feature in row['signal_features']}), 'signal_field_counts': sorted({size for row in cases for size in row['signal_field_counts']})}
-        stats = summary[kind]
-        stats['wander_sessions'] = sum(row['wander_actors'] > 0 for row in cases)
-        stats['wander_moves'] = sum(row['wander_moves'] for row in cases)
-        stats['seeded_controls'] = sorted({item for row in cases for item in row['seeded_controls']})
-        stats['seed_errors'] = sum(row['seed_errors'] for row in cases)
-        stats.update(summarize_faction(cases, panel_cases(generated[1], RANDOM_CASES) if stats['complete'] else None))
-        if stats['complete']:
-            assert stats['wander_sessions'] == sum(bool(wander_seed(case)) for case in panel_cases(generated[1], RANDOM_CASES))
-            assert stats['wander_moves'] > 0 and stats['seeded_controls'] == ['reset', 'start']
-            assert stats['seed_errors'] == 2 * stats['wander_sessions']
+        if summary[kind]['complete']:
             assert summary[kind]['random_sessions'] == 20 and summary[kind]['fixed_sessions'] == 35
             assert len(summary[kind]['signal_features']) == 10
             assert {0, 2, 3} <= set(summary[kind]['signal_field_counts'])
@@ -155,9 +146,8 @@ def choices_for(case, request, rng, step):
 @pytest.mark.parametrize('kind', ['godot', 'python'])
 @pytest.mark.parametrize('index', range(RANDOM_CASES + FIXED_CASES))
 def test_both_simulation_processes_through_the_panel(godot, generated, hosts, gateway_results, kind, index):
-    cases = [case for case in panel_cases(generated[1], RANDOM_CASES) if case['phase'] != 4]
+    cases = panel_cases(generated[1], RANDOM_CASES)
     case, through = cases[index], None
-    seeded = wander_seed(case)
     host = hosts('external')
     simulation = Attached(godot, case, kind, host.gateway.sim_port)
     try:
@@ -189,9 +179,7 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
             choices = {agent['character']: 'absent' for agent in initial['agents']}
             assert through.send({'type': 'actions', 'actions': choices})[0]['code'] == 'invalid_action'
         else:
-            if seeded:
-                assert through.send({'type': 'start', 'world_state': True, 'seed': 'invalid'})[0]['field'] == 'seed'
-            initial = through.send({'type': 'start', 'world_state': True, **seeded})[0]
+            initial = through.send({'type': 'start', 'world_state': True})[0]
         rng = random.Random(case['seed'])
         for episode in range(2):
             request, trace = initial, [initial]
@@ -222,9 +210,7 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
                     assert in_flight['code'] == 'unknown_character'
                     reset_actions = len(through.inputs) - 1
                 else:
-                    if seeded:
-                        assert through.send({'type': 'reset', 'seed': 2147483648})[0]['field'] == 'seed'
-                    initial = through.send({'type': 'reset', **seeded})[0]
+                    initial = through.send({'type': 'reset'})[0]
                 assert initial['episode'] == 2 and initial['time'] == 0
         if index == 0:
             through.batch([b'{"type":"close"}\n', b'{ignored after close\n'])
@@ -242,17 +228,10 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
             assert notes[reset_actions] is None
             assert notes[-2:] == [None, None]
             assert notes.count('episode_ended') == 1  # First ended link was still ambiguous.
-        if seeded:
-            records = [row for row in host.records() if row.get('origin') == 'external']
-            shown = {row['view']['type'] for row in records
-                     if row['status'] == 'forwarded' and f"seed={seeded['seed']}" in row['view']['summary']}
-            assert shown == {'start', 'reset'}
         messages = through.records
         events = [event for message in messages for event in message.get('world', {}).get('events', [])]
         if case['phase'] == 2: check_phase_two_fixed(case['scenario'], messages, events)
         metrics = {'source': kind, 'seed': case['seed'], 'scenario': case['scenario'], 'matched': True, 'messages': through.messages, 'episodes': 2, **signal_coverage(messages)}
-        metrics.update(wander_coverage(messages[0]['scene'], messages, [raw for raw, _ in through.inputs]))
-        metrics.update(faction_coverage(messages[0]['scene'], messages))
         (gateway_results / f'{kind}-{case["seed"]}.json').write_text(json.dumps(metrics))
         assert 'ERROR:' not in simulation.stderr_path.read_text() and 'Traceback' not in simulation.stderr_path.read_text()
     finally:

@@ -135,8 +135,6 @@ class Projection:
                 view['summary'] = '动作 · ' + ', '.join(labels)
             elif kind == 'start' and isinstance(message.get('world_state'), bool):
                 view['summary'] = f"start · world_state={'true' if message['world_state'] else 'false'}"
-            if kind in ('start', 'reset') and type(message.get('seed')) is int:
-                view['summary'] += f" · seed={message['seed']}"
             return
         if kind == 'hello' and isinstance(message.get('scene'), dict):
             scene = message['scene']

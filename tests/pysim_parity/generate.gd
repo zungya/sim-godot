@@ -36,12 +36,6 @@ func _init() -> void:
 		var case := _save(project, doc, 20000 + cases.size(), scenario, 3)
 		case["trace"] = LogicCases.trace(scenario)
 		cases.append(case)
-	for family: String in RedblueGenerator.FAMILIES:
-		for tier: String in RedblueLayout.TIERS:
-			cases.append(_redblue(folder, family, tier, "patrol", 40000 + cases.size()))
-	for family: String in RedblueGenerator.FAMILIES:
-		for variant: String in RedblueGenerator.VARIANTS.slice(1):
-			cases.append(_redblue(folder, family, "easy", variant, 40000 + cases.size()))
 	_write(folder.path_join("cases.json"), NodeCodec.write(cases))
 	_write(folder.path_join("schema.json"), NodeCodec.write(SceneExport.schema()))
 	var floats: Array = []
@@ -70,22 +64,8 @@ func _init() -> void:
 	var saved := PysimKeyDoorExample.save_project(key_door_project, "scene.simscene.json")
 	var key_door_case := {"seed": 30000, "scenario": "key_door", "project": saved.project, "export": saved.export, "uid": saved.uid, "phase": 1}
 	_write(folder.path_join("key-door-case.json"), NodeCodec.write(key_door_case))
-	print("Generated %d random + %d fixed pysim parity cases" % [args[1].to_int(), cases.size() - args[1].to_int()])
+	print("Generated %d random + %d fixed pysim parity cases" % [args[1].to_int(), 9 + PysimPhaseTwoCases.FIXED.size() + LogicCases.CASES.size()])
 	quit()
-
-func _redblue(folder: String, family: String, tier: String, variant: String, case_seed: int) -> Dictionary:
-	var generated := RedblueGenerator.create(family, tier, "train", RedblueGenerator.EXAMPLE_SEEDS[family][tier], variant)
-	assert(generated.ok, str(generated))
-	var scenario := "redblue_%s_%s" % [family, tier]
-	if variant != "patrol": scenario += "_" + variant
-	var project := folder.path_join(scenario)
-	assert(RedblueGenerator.save_project(generated.document, project).is_empty())
-	var export_path := project.path_join("scene.simscene.json")
-	assert(SceneExport.save(generated.document, export_path).is_empty())
-	return {"seed": case_seed, "scenario": scenario, "project": project, "export": export_path,
-		"uid": generated.document.uid, "phase": 4, "roles": generated.roles, "family": family, "tier": tier,
-		"limit_ticks": RedblueLayout.TIERS[tier].limit_ticks,
-		"witness": generated.witness.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])}
 
 func _case(folder: String, source: String, seed: int, scenario: String, phase_two := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()

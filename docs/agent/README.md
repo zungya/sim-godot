@@ -4,21 +4,18 @@
 
 需求记录、执行计划、汇报、返工和验收文件统一在日期目录。新记录按写入当日的用户时区归档；旧重构记录按首次纳入 Git 的日期归档，来源见[清理汇报中的归档表](2026-10-14/013-project-cleanup-execution.md#重构归档来源)。流程规则与模板以共享 skill 为准。
 
-## 当前主线：红蓝攻防仿真论文
+## 已撤销的主线：红蓝攻防仿真论文
 
-目标：以本项目为基础，写一篇面向物理红蓝攻防的强化学习仿真环境的应用型论文，投稿三、四区期刊。主线与各步的计划见[红蓝攻防场景集计划](2026-11-18/001-redblue-scenarios-plan.md#主线)。
+2026-11-23 用户决定撤销这条主线：程序化直接生成的地图不合适，地图集要换方法收集；潜入类场景可能不适合强化学习，不再强求。下表前 5 个任务的代码已全部移除，两个仓库恢复到主线开始前（sim-front 25a234a、sim-rl 323d326），见[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)。这些记录只作历史参考，其中提到的代码和地图已不在当前版本中；原代码可从 Git 历史 sim-front d5ed52b、sim-rl c03d6bc 找回，本地的地图、训练结果和审查产物已按用户确认永久删除。新方向等用户重新规划。
 
 | 步骤 | 内容 | 任务 | 状态 |
 | --- | --- | --- | --- |
-| 1 | 攻防场景集与程序化生成 | [redblue-scenarios](2026-11-18/001-redblue-scenarios-plan.md) | 交付完成（阶段 1–2 验收）；易档可学习性转入第 1b 步 |
-| 1b | 易档可学习性、验证集与评估口径 | [redblue-learnability](2026-11-18/008-redblue-learnability-plan.md) | 交付完成（阶段 1–2 验收）；追逃、据点可学，入侵未达标、留到主线之后；默认网络在规划第 3 步时再定 |
-| 2 | 标准接口包装（Gymnasium、PettingZoo） | [standard-envs](2026-11-19/002-standard-envs-plan.md) | 交付完成（阶段 1–2 验收） |
-| 2b | 内核：带种子的随机游走、阵营共享感知 | [wander-faction-perception](2026-11-20/004-wander-faction-perception-plan.md) | 交付完成（阶段 1–3 验收） |
-| 3 | 多智能体与自博弈训练 | [team-selfplay](2026-11-20/013-team-selfplay-plan.md) | 阶段 1 返工中（R1：循环巡逻守卫相向卡死） |
-| 4 | 批量实验与出图 | — | 待规划 |
-| 5 | 开源整理与英文文档 | — | 待规划 |
-| 6 | 写作 | — | 待规划 |
-| 后续 | 入侵可学习性（优化网络设计，或另用方法实现潜入） | — | 主线完成后规划 |
+| 1 | 攻防场景集与程序化生成 | [redblue-scenarios](2026-11-18/001-redblue-scenarios-plan.md) | 已撤销 |
+| 1b | 易档可学习性、验证集与评估口径 | [redblue-learnability](2026-11-18/008-redblue-learnability-plan.md) | 已撤销 |
+| 2 | 标准接口包装（Gymnasium、PettingZoo） | [standard-envs](2026-11-19/002-standard-envs-plan.md) | 已撤销 |
+| 2b | 内核：带种子的随机游走、阵营共享感知 | [wander-faction-perception](2026-11-20/004-wander-faction-perception-plan.md) | 已撤销 |
+| 3 | 多智能体与自博弈训练 | [team-selfplay](2026-11-20/013-team-selfplay-plan.md) | 已撤销，阶段 1 的 R1 返工取消 |
+| 4–6 及后续 | 批量实验、开源整理、写作、入侵可学习性 | — | 取消 |
 
 ## 当前任务
 
@@ -50,11 +47,12 @@
 | transport-rl-polish：transport-perf 与 rl-keydoor 遗留项整理及文档同步 | [验收单](2026-11-13/008-transport-rl-polish-review.md)（[执行汇报](2026-11-13/007-transport-rl-polish-execution.md)、[计划](2026-11-13/006-transport-rl-polish-plan.md)） | 验收通过，任务完成；sim-rl 为 main 分支（67bd461、Claude 文案修正 45a2f4a） |
 | rl-monitor：sim-rl 分包整理与训练监控面板 | [阶段 2 验收单](2026-11-13/014-rl-monitor-phase-2-review.md)（[阶段 2 执行汇报](2026-11-13/013-rl-monitor-phase-2-execution.md)、[阶段 1 验收单](2026-11-13/011-rl-monitor-phase-1-review.md)、[阶段 1 执行汇报](2026-11-13/010-rl-monitor-phase-1-execution.md)、[计划](2026-11-13/009-rl-monitor-plan.md)） | 阶段 1–2 全部验收通过，任务完成（sim-rl 323d326） |
 | grid-rl-papers：网格强化学习的架构与网络创新论文整理 | [整理记录](2026-11-13/012-grid-rl-papers-execution.md) | 用户直接交办，Claude Code 已完成；待用户审阅 |
-| redblue-scenarios：红蓝攻防场景集与程序化生成（主线第 1 步） | [阶段 2 验收单](2026-11-18/007-redblue-scenarios-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/006-redblue-scenarios-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/005-redblue-scenarios-phase-1-review.md)、[阶段 1 返工汇报](2026-11-18/004-redblue-scenarios-phase-1-rework.md)、[阶段 1 返工计划](2026-11-18/003-redblue-scenarios-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-18/002-redblue-scenarios-phase-1-execution.md)、[计划](2026-11-18/001-redblue-scenarios-plan.md)） | 阶段 1–2 验收完成，任务结束（sim-rl d6bea24）；AC11 未达标，PM 决定不返工，可学习性转入 redblue-learnability |
-| redblue-learnability：易档可学习性、验证集与评估口径（主线第 1b 步） | [阶段 2 验收单](2026-11-19/001-redblue-learnability-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/011-redblue-learnability-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/010-redblue-learnability-phase-1-review.md)、[阶段 1 执行汇报](2026-11-18/009-redblue-learnability-phase-1-execution.md)、[计划](2026-11-18/008-redblue-learnability-plan.md)） | 阶段 1–2 验收完成，任务结束（sim-rl 66b6bb5）；AC9 入侵未达标，执行者按 D7 正确停止，用户决定不做阶段 3；c1 为登记默认，默认网络在规划第 3 步时再定，入侵可学习性列为主线之后的任务 |
-| standard-envs：Gymnasium 与 PettingZoo 标准接口（主线第 2 步） | [阶段 2 验收单](2026-11-20/003-standard-envs-phase-2-review.md)（[阶段 2 执行汇报](2026-11-20/002-standard-envs-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/001-standard-envs-phase-1-review.md)、[阶段 1 执行汇报](2026-11-19/003-standard-envs-phase-1-execution.md)、[计划](2026-11-19/002-standard-envs-plan.md)） | 阶段 1–2 验收通过，任务完成（sim-rl b105c7e）；AC2、AC9 的检查器提示按 PM 澄清不计为未达标；蓝方结局语义等 N1–N3 转第 3 步 |
-| wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 验收单](2026-11-20/012-wander-faction-perception-phase-3-review.md)（[阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)、[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 阶段 1–3 验收通过，任务完成（sim-front ed3fb5e，sim-rl c03d6bc）；检测区可见物品与共享吞吐两项转第 3 步 |
-| team-selfplay：蓝方团队学习与自博弈训练（主线第 3 步） | [阶段 1 返工计划](2026-11-23/002-team-selfplay-phase-1-rework-plan.md)（[阶段 1 执行汇报](2026-11-23/001-team-selfplay-phase-1-execution.md)、[计划](2026-11-20/013-team-selfplay-plan.md)） | 阶段 1 审查：R1 返工（loop 变体 615 / 6,300 张图有守卫相向卡死），AC2–AC4 通过；待 Codex 返工 |
+| redblue-scenarios：红蓝攻防场景集与程序化生成（主线第 1 步） | [阶段 2 验收单](2026-11-18/007-redblue-scenarios-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/006-redblue-scenarios-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/005-redblue-scenarios-phase-1-review.md)、[阶段 1 返工汇报](2026-11-18/004-redblue-scenarios-phase-1-rework.md)、[阶段 1 返工计划](2026-11-18/003-redblue-scenarios-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-18/002-redblue-scenarios-phase-1-execution.md)、[计划](2026-11-18/001-redblue-scenarios-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–2 验收完成（sim-rl d6bea24），AC11 未达标 |
+| redblue-learnability：易档可学习性、验证集与评估口径（主线第 1b 步） | [阶段 2 验收单](2026-11-19/001-redblue-learnability-phase-2-review.md)（[阶段 2 执行汇报](2026-11-18/011-redblue-learnability-phase-2-execution.md)、[阶段 1 验收单](2026-11-18/010-redblue-learnability-phase-1-review.md)、[阶段 1 执行汇报](2026-11-18/009-redblue-learnability-phase-1-execution.md)、[计划](2026-11-18/008-redblue-learnability-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–2 验收完成（sim-rl 66b6bb5），追逃、据点可学，入侵未达标 |
+| standard-envs：Gymnasium 与 PettingZoo 标准接口（主线第 2 步） | [阶段 2 验收单](2026-11-20/003-standard-envs-phase-2-review.md)（[阶段 2 执行汇报](2026-11-20/002-standard-envs-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/001-standard-envs-phase-1-review.md)、[阶段 1 执行汇报](2026-11-19/003-standard-envs-phase-1-execution.md)、[计划](2026-11-19/002-standard-envs-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–2 验收通过（sim-rl b105c7e） |
+| wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 验收单](2026-11-20/012-wander-faction-perception-phase-3-review.md)（[阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)、[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–3 验收通过（sim-front ed3fb5e，sim-rl c03d6bc） |
+| team-selfplay：蓝方团队学习与自博弈训练（主线第 3 步） | [阶段 1 返工计划](2026-11-23/002-team-selfplay-phase-1-rework-plan.md)（[阶段 1 执行汇报](2026-11-23/001-team-selfplay-phase-1-execution.md)、[计划](2026-11-20/013-team-selfplay-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；阶段 1 的 R1 返工取消，阶段 2–3 不再执行 |
+| redblue-rollback：撤销红蓝攻防主线的全部代码 | [Claude 修复记录](2026-11-23/003-redblue-rollback-claude-fix.md) | 用户直接交办，已完成：代码恢复并通过验证（sim-rl 39d9f98），Git 之外的本地数据已按用户确认永久删除 |
 
 ## 历史任务：refactor
 
@@ -104,4 +102,4 @@
 | [2026-11-18](2026-11-18/) | redblue-scenarios 计划、阶段 1 执行、返工与复审验收、阶段 2 执行与验收；redblue-learnability 计划、阶段 1 执行与验收、阶段 2 执行；红蓝攻防论文主线 |
 | [2026-11-19](2026-11-19/) | redblue-learnability 阶段 2 验收与任务收尾；standard-envs 计划与阶段 1 执行 |
 | [2026-11-20](2026-11-20/) | standard-envs 阶段 1 验收、阶段 2 执行与验收；wander-faction-perception 计划、阶段 1 执行、返工与验收、阶段 2–3 执行与验收；team-selfplay 计划 |
-| [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划 |
+| [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划；撤销红蓝攻防主线（redblue-rollback） |

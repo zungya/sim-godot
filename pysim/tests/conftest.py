@@ -16,9 +16,6 @@ if PARITY_COUNT < 120:
     raise ValueError('PYSIM_PARITY_CASES must be at least 120')
 LOGIC_FIXED = ('logic_pick', 'logic_destroy', 'logic_detection', 'logic_close', 'logic_fps', 'logic_capture', 'logic_every', 'logic_nochange', 'signal_fields')
 PHASE_TWO_FIXED = ('runner_into_catchers', 'fps_detection_order', 'mutual_fps', 'capture_many', 'runner_into_catcher', 'drop_pick', 'drop_destroy', 'auto_fraction', 'locked_hidden', 'attack_missing', 'jump_capture', 'equal_target', 'first_fatal', 'capture_priority', 'capture_blocked', 'behavior_memory', 'behavior_patrol')
-REDBLUE_FAMILIES = ('intrusion', 'pursuit', 'assault')
-REDBLUE_FIXED = tuple(f'redblue_{family}_{tier}' for family in REDBLUE_FAMILIES for tier in ('easy', 'medium', 'hard'))
-REDBLUE_FIXED += tuple(f'redblue_{family}_easy_{variant}' for family in REDBLUE_FAMILIES for variant in ('loop', 'wander'))
 PANEL_RANDOM_CASES = 20
 
 
@@ -92,41 +89,6 @@ def godot():
     return candidate
 
 
-def faction_coverage(scene, messages):
-    receivers = {node['id']: node['properties']['controller'] for node in scene['nodes']
-                 if node['type'] == 'character' and node['properties'].get('faction_sharing')}
-    observed, remote_enemies, observations = set(), 0, 0
-    for message in messages:
-        for agent in message.get('agents', []):
-            id, observation = agent['character'], agent['observation']
-            assert ('faction' in observation) == (id in receivers)
-            if id not in receivers:
-                continue
-            observed.add(id)
-            observations += 1
-            seen = {row['id'] for row in observation['seen']['characters']}
-            remote_enemies += sum(row['id'] not in seen and row['faction'] != observation['self']['faction']
-                                  for row in observation['faction']['characters'])
-    assert observed == receivers.keys()
-    return {'faction_controllers': sorted({receivers[id] for id in observed}),
-            'faction_observations': observations, 'faction_remote_enemies': remote_enemies}
-
-
-def summarize_faction(rows, cases):
-    summary = {
-        'faction_sessions': sum(row.get('faction_observations', 0) > 0 for row in rows),
-        'faction_controllers': sorted({kind for row in rows for kind in row.get('faction_controllers', [])}),
-        'faction_observations': sum(row.get('faction_observations', 0) for row in rows),
-        'faction_remote_enemies': sum(row.get('faction_remote_enemies', 0) for row in rows),
-    }
-    if cases is not None:
-        expected = sum(case['scenario'] == 'random' and case['seed'] % 4 == 2 for case in cases)
-        assert summary['faction_sessions'] == expected
-        assert summary['faction_controllers'] == ['behaviorTree', 'formatInput']
-        assert summary['faction_remote_enemies'] > 0
-    return summary
-
-
 @pytest.fixture(scope='session')
 def generated(godot):
     artifacts = ROOT / '.godot/pysim-parity'
@@ -137,8 +99,7 @@ def generated(godot):
         assert 'SCRIPT ERROR' not in result.stderr and 'ERROR:' not in result.stderr, result.stderr
         folder = Path(directory)
         cases = json.loads((folder / 'cases.json').read_text())
-        assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED) + len(LOGIC_FIXED) + len(REDBLUE_FIXED)
-        assert {c['scenario'] for c in cases if c['phase'] == 4} == set(REDBLUE_FIXED)
+        assert len(cases) == PARITY_COUNT + 9 + len(PHASE_TWO_FIXED) + len(LOGIC_FIXED)
         assert {c['scenario'] for c in cases if c['phase'] == 2 and c['scenario'] != 'random'} == set(PHASE_TWO_FIXED)
         from protocol_contract import COVERAGE
         key_door = json.loads((folder / 'key-door-case.json').read_text())
@@ -146,7 +107,6 @@ def generated(godot):
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
         rows = [json.loads(p.read_text()) for p in result_folder.glob('case-*.json')]
-        ordinary = [case for case in cases if case['phase'] != 4]
         if rows:
             result = {'random_sessions': sum(row['scenario'] == 'random' for row in rows), 'fixed_sessions': sum(row['scenario'] != 'random' for row in rows), 'server_messages': sum(row['messages'] for row in rows), 'episodes': sum(row['episodes'] for row in rows), 'matched': all(row['matched'] for row in rows)}
             for key in ('errors', 'event_kinds', 'actions', 'action_failures', 'levels', 'quotas', 'controllers'):
@@ -159,17 +119,12 @@ def generated(godot):
             result['random_rules'] = dict(sorted(Counter(row['rule'] for row in random_rows).items()))
             result['random_behavior_sessions'] = sum(row['behavior_actors'] > 0 for row in random_rows)
             result['random_behavior_actors'] = sum(row['behavior_actors'] for row in random_rows)
-            result['wander_sessions'] = sum(row.get('wander_actors', 0) > 0 for row in rows)
-            result['wander_moves'] = sum(row.get('wander_moves', 0) for row in rows)
-            result['seeded_controls'] = sorted({item for row in rows for item in row.get('seeded_controls', [])})
-            result['seed_errors'] = sum(row.get('seed_errors', 0) for row in rows)
             result['behavior_attacks'] = sum(row.get('behavior_attacks', 0) for row in rows)
             for key in ('behavior_levels', 'route_modes', 'templates', 'tree_kinds'):
                 result[key] = sorted({item for row in rows for item in row.get(key, [])})
             result['random_geometry_counts'] = {kind: sorted({row['geometry'][kind] for row in random_rows}) for kind in ('character', 'camera', 'object', 'terrain', 'jump')}
             result['distinct_random_actor_layouts'] = len({json.dumps(row['actor_positions']) for row in random_rows})
-            result['complete'] = {row['seed'] for row in rows} == {case['seed'] for case in ordinary}
-            result.update(summarize_faction(rows, ordinary if result['complete'] else None))
+            result['complete'] = len(rows) == len(cases)
             (result_folder / 'summary.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
             if result['complete']:
                 assert_logic_coverage(result)
@@ -182,10 +137,7 @@ def generated(godot):
                 assert result['behavior_attacks'] > 0
                 assert result['behavior_levels'] == ['global', 'local', 'map']
                 assert result['route_modes'] == ['loop', 'pingpong']
-                assert len(result['templates']) == 6 and len(result['tree_kinds']) == 18
-                assert result['wander_sessions'] == sum(case['seed'] % 4 == 1 for case in cases if case['scenario'] == 'random')
-                assert result['wander_moves'] > 0 and result['seeded_controls'] == ['reset', 'start']
-                assert result['seed_errors'] == 2 * result['wander_sessions']
+                assert len(result['templates']) == 4 and len(result['tree_kinds']) == 17
                 assert all(len(counts) > 1 for counts in result['random_geometry_counts'].values())
                 assert result['distinct_random_actor_layouts'] == PARITY_COUNT
                 (artifacts / 'summary.json').write_text(json.dumps({**result, 'results': str(result_folder)}, ensure_ascii=False, indent=2) + '\n')

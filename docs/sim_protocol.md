@@ -23,14 +23,14 @@ Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进�
 
 [sim_protocol.schema.json](sim_protocol.schema.json) 使用 [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/schema)，覆盖五种服务端消息和六种客户端消息，以及观测、动作、世界事件、世界状态等共用结构。`$defs.serverMessage` / `$defs.clientMessage` 可分别校验两个方向。`hello.scene` 只检查 format=sim-scene、version=8，完整内容遵循[场景导出契约](scene_format.md#场景导出对外契约)，不在此重复导出 schema。`runnerReady` / `linkResult` 只供说明内部链路与运行器 stdout，未加入外部消息集合。
 
-local 与 map 的观测结构相同，不含 global；global 观测要求 global 字段。观测本身没有等级字段，等级来自 hello.scene。health 只适用于 fps，faction 取决于角色的 faction_sharing。这些跨消息条件、角色引用、actions 恰好覆盖当前请求、按 character 的唯一性和信号字段与通道声明一致，仍由内核及对拍检查。JSON Schema 的 uniqueItems 可检查字符串列表或完整条目的重复，不能表达任意条目按某个属性唯一。
+local 与 map 的观测结构相同，不含 global；global 观测要求 global 字段。观测本身没有等级字段，等级来自 hello.scene。health 只适用于 fps，这个跨消息条件、角色引用、actions 恰好覆盖当前请求、按 character 的唯一性和信号字段与通道声明一致，仍由内核及对拍检查。JSON Schema 的 uniqueItems 可检查字符串列表或完整条目的重复，不能表达任意条目按某个属性唯一。
 
 Schema 校验的是解码后的结构，不能检查 UTF-8、BOM、LF、键顺序、重复键或数字原始记号；标准 JSON Schema 的 integer 也无法区分数学上相等的 `1` 与 `1.0`。编码规则由写出实现与逐字节对拍保证，不能用一次 json.loads 后的 Schema 校验替代行边界检查。
 
 兼容策略如下：
 
 - **服务端只新增字段：** 不增加协议版本。外部程序应忽略未知字段；已有字段继续按其约定解释。
-- **客户端消息：** 可新增可省字段，接收端按当前严格字段集合校验，缺失、类型错误和未知字段都拒绝，不静默忽略。
+- **客户端消息：** 保持严格字段集合，缺失、类型错误和未知字段都拒绝，不静默忽略。
 - **不兼容变更：** 删除字段、改名、改变含义或收紧范围时增加协议版本；开发阶段不预建迁移或兼容分支。
 - **同步维护：** 规范、文档和实现必须在同一任务内更新。当前 Schema 的对象使用 additionalProperties=false，是已发布结构的精确快照，用于发现未登记的输出；它不表示外部程序应拒绝未来同版本的服务端新增字段。使用严格 Schema 校验时应配套当前实现的规范版本，不把旧快照当作运行时的向前兼容过滤器。
 
@@ -81,13 +81,13 @@ Godot 命令行运行器在 headless 模式关闭引擎默认的每帧休眠，�
 | --- | --- | --- |
 | 内核输出（request / observation / ended / error） | 只记录；request 生成人工表单 | 记录并转发给外部程序；没有外部程序时标为「未转发」 |
 | 外部程序的 start（会话未开始） | 只记录，「未转发」 | 原样转发 |
-| 外部程序的 start（会话已开始） | 只记录，「未转发」 | 吸收：不转发也不回复，标为「已吸收」，它的 world_state 与 seed 不生效。seed 非法的重复 start 仍交内核拒绝 |
+| 外部程序的 start（会话已开始） | 只记录，「未转发」 | 吸收：不转发也不回复，标为「已吸收」，它的 world_state 不生效 |
 | 外部程序的其他消息 | 只记录，「未转发」 | 原样转发，一次读到的多行一起转发。能确定会被拒绝时在记录中附预检标注 |
 | 面板的「开始 / 结束 / 重置 / 关闭」与人工提交 | 转给内核 | 控制按钮转给内核；人工提交不可用 |
 
 切换到外部程序模式后自动转发之后到达的内核输出。外部程序已连接时，可在实时记录中选择当前仿真接入的内核消息，点「转发给外部程序」补发原始字节。正在等待回复的 request 标为「当前待回复」，同一次接入的其他 request 标为「已过期」。发送已过期的 request 要确认。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。
 
-预检检查消息是否是合法的 JSON 对象和已知类型、回合是否已开始或已结束，以及有明确待回复 request 时的角色和可用动作。只有内核必然回 error 时才标「预计被拒」并显示代码与原因。消息照常按原字节、原顺序转发，内核照常裁决。在外部程序模式下，面板仅在重复 start 的 seed 合法或缺省时吸收。面板记录显示显式 seed，面板自身的开始 / 重置按钮省略 seed。批量发送后正在推进、请求在途、或链路可能已经结束时，面板只标注仍能确定的错误。
+预检检查消息是否是合法的 JSON 对象和已知类型、回合是否已开始或已结束，以及有明确待回复 request 时的角色和可用动作。只有内核必然回 error 时才标「预计被拒」并显示代码与原因。消息照常按原字节、原顺序转发，内核照常裁决。在外部程序模式下，面板唯一吸收的是重复 start。批量发送后正在推进、请求在途、或链路可能已经结束时，面板只标注仍能确定的错误。
 
 外部程序断开后仿真继续等待，之后的内核输出标为「未转发」，新连上的外部程序只收到 hello。只关闭写方向（半关闭）同样算断开：面板读到 EOF 就记录外部程序断开并关闭这条连接，之后到达的内核输出不再转发，因此不能指望收到刚发出的 close / end 的 ended 回复。需要这些回复的程序应保持连接继续读：end 读到 ended，close 一直读到 EOF，再关闭连接。仿真进程断开时，面板先按当前模式处理完最后的内核输出，再关闭外部程序连接，因此 end / close 之后客户端照样会看到断开。所有回复都由内核按协议给出，面板不伪造协议消息。
 
@@ -125,14 +125,12 @@ hello / start / request / actions / observe 使用下方相同字段与错误代
 
 | type | 额外必需字段 | 效果 |
 | --- | --- | --- |
-| start | world_state：bool，seed：可选整数 | 收到 hello 后开始第 1 回合，立即发第一条 request；true 才在每条 request 中附带 world.state |
+| start | world_state：bool | 收到 hello 后开始第 1 回合，立即发第一条 request；true 才在每条 request 中附带 world.state |
 | actions | actions：对象，角色 id → 动作名字符串 | 必须恰好覆盖当前 request 全部角色；全部校验通过才调度任何动作 |
 | observe | characters：角色 id 字符串数组 | 仅有待回复 request 时可查询任意角色，包括非 formatInput；回复 observation，不消耗事件 |
 | end | 无 | 活跃回合结束，回复 ended，连接保留；之后只接受 reset 或 close |
-| reset | seed：可选整数 | start 后任何时候丢弃当前回合，episode 加 1，从完整初始场景重新开始并发第一条 request；保留 world_state 选择 |
+| reset | 无 | start 后任何时候丢弃当前回合，episode 加 1，从完整初始场景重新开始并发第一条 request；保留 world_state 选择 |
 | close | 无 | 任意时刻关闭运行器；活跃回合先回复 reason=client 的 ended，随后断开并以 0 退出；尚未 start 或已 ended 时不重复发 ended |
-
-在合法 JSON 行中，seed 须用 0–2147483647 的整数记号。布尔值、浮点记号、字符串、null 或越界值均返回 invalid_message，附 `field="seed"`，原回合不变。省略时使用新回合号。seed 用于每个行为树角色的私有随机流，详见[游走规则](behavior_tree.md#随机游走与种子)。编辑器收到带 seed 的首次 start 时以该值从初始场景建立回合；面板按钮开始时沿用本地准备的默认回合。
 
 end 可以在等待动作或动作执行期间发送。已结束后不得重新 start，应使用 reset。链路断开时命令行运行器以 0 退出。start / reset 后第一条 request 的 time、elapsed 都为 0，动作结果为空，规则执行次数、检测 / 区域状态、携带物品、目标移除和所有事件游标都重置。
 
@@ -142,7 +140,7 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 
 ## 角色观测
 
-顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`faction`（仅开启阵营共享感知）、`actions`、`events` 排列。
+顶层按 `time`、`self`、`visible_cells`、`seen`、`global`（仅 global 等级）、`actions`、`events` 排列。
 
 角色 observation_level 默认为 local。local 策略只使用公共的 hello.scene.rule、网格大小、自身静态属性与每次自身观测；map 策略再可读取 hello.scene 中的开局地图，但排除其他全部角色（敌我都不包含）；global 策略再使用每次的 global 字段。hello.scene 仍为完整初始场景，供奖励或集中式 critic，客户端负责按每个角色等级限制策略输入。[pysim.rl](python_sim.md#权限与网格通道) 的编码器按此权限隔离策略张量，world 仅供奖励或集中式 critic 使用。formatInput 与行为树角色采用同一观测函数。
 
@@ -156,7 +154,6 @@ end 可以在等待动作或动作执行期间发送。已结束后不得重新 
 | seen.cameras | 视野内仍存在 camera：id、faction、position、frame（从 0 开始）、blocked |
 | seen.terrain | 当前视野内现有的已加载地形格数组，每项 terrain、kind、cell、blocked；按 y、x，再按地形文档顺序 |
 | global | 仅 global 等级含此字段；按 characters、objects、cameras、terrain 排列，具体见下文 |
-| faction | 开启共享时附带的[阵营观测](#阵营共享感知) |
 | actions | 标准 Action 栏后追加所选规则动作（fps 的 attack）：name、cost（quota）、enabled；不可用才附 reason：no_target 或 not_on_jump |
 | events | 上次向该角色请求之后的 action、enter、exit，按发生顺序；每项先 time、kind，再下述字段 |
 
@@ -174,29 +171,6 @@ last_action 按 action、success 排列；失败时依次附 reason、by 或 tar
 | destination_blocked | by：占据 jump 终点的对象 id |
 
 fps 的 attack 耗时固定来自 rule.attack_quota，视野内有在场敌人才可用；在决策时锁定最近敌人，规则详见[交互规则](interaction_rules.md#fps)。方向和 wait 在 Action 栏内就可用；被挡住的移动和当时 E 被占的 jump 仍可提交，之后按完成时状态决定成败。无目标的 pick / destroy 用 no_target，不位于 jump 起点用 not_on_jump；destroy / jump 缺少目标时 cost=0（没有可确定的目标耗时），不能提交。目标存在时耗时来自其 destroy_quota_cost / quota_cost，pick 用动作行 quota。
-
-### 阵营共享感知
-
-角色开启 `faction_sharing` 时，任意观测等级都附带可选的 `faction`。内核在生成观测时读取所有在场同阵营角色的视野（含接收者自身）、同阵营摄像头的当前扫描格以及同阵营检测区的覆盖格。提供者无需开启共享，覆盖按采样时刻即时计算。角色自己的 `visible_cells`、`seen` 和 `global` 仍由原规则生成。关闭共享或省略开关时，协议 v5 的观测省略 `faction`。
-
-| 字段 | 内容 |
-| --- | --- |
-| visible_cells | 所有提供者覆盖格的并集，去重后按 y、x 排序 |
-| characters | 并集格内所有在场的其他角色，加上所有在场队友 |
-| objects | 并集格内的现存物品 |
-| cameras | 所有在场同阵营摄像头，以及并集格内的在场敌方摄像头 |
-
-三个实体数组按文档顺序，每个实体只出现一次。条目结构与 `seen` 对应类别相同，包括 fps 的 `health`、摄像头当前 `frame`，以及相对接收者计算的 `blocked`。地形继续通过原观测字段报告。
-
-<!-- protocol-schema: factionObservation -->
-```json
-{
-  "visible_cells": [[0, 0], [2, 1]],
-  "characters": [{"id": "intruder", "faction": "blue", "position": [2, 1], "facing": "left", "blocked": true}],
-  "objects": [],
-  "cameras": [{"id": "camera", "faction": "red", "position": [4, 1], "frame": 0, "blocked": false}]
-}
-```
 
 ## 世界事件与完整状态
 
