@@ -45,7 +45,9 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 [AnalysisRequest](../editor/core/analysis/request.gd) 校验参数和规则。`options` 包含可选的 `intruder`、`start`、`use_pd`、`use_ticks`、`pd_weight`、`tick_weight`、`response_time`、`waypoints`，以及必填 `goal`；格坐标使用 Vector2i，响应时间以整数 tick 表示。只有一名红方时可省略入侵者，起点默认其位置。
 
-[AnalysisGraph](../editor/core/analysis/graph.gd) 复用占位 Layer 口径，状态为格子、朝向和朝向目标的破坏进度，展开转向、按内核顺序破坏及进入格子的独立边。时间用每 tick 60 整数单位，保持 Quota 1–5 的精确分数。它忽略其他角色，不模拟摄像头帧、行为树和逻辑开关门。[AnalysisSearch](../editor/core/analysis/search.gd) 用反向最短时间作 A* 启发，分别求加权、最快、最隐蔽和最低 PI；最低 PI 使用风险最低前缀与响应时间范围内的最快后缀。
+[AnalysisGraph](../editor/core/analysis/graph.gd) 复用占位 Layer 口径，状态为格子、朝向和朝向目标的破坏进度，展开转向、按内核顺序破坏及进入格子的独立边。当前格的 jump 终点就是被破开格时，也可在破开后直接跳入；障碍按跳跃发生时的状态判断。时间用每 tick 60 整数单位，保持 Quota 1–5 的精确分数。它忽略其他角色，不模拟摄像头帧、行为树和逻辑开关门。[AnalysisSearch](../editor/core/analysis/search.gd) 用反向最短时间作 A* 启发，分别求加权、最快、最隐蔽和最低 PI；最低 PI 使用风险最低前缀与响应时间范围内的最快后缀。搜索口径要求开始破开一格后继续破坏至清空，并在下一步走入或跳入该格；不搜索先离开、以后再回来进入已破开格子的走法，也不把整张图的已破坏集合加入搜索状态，避免状态数随可破开格数指数增长。自定义路线仍在各段之间保留真实破坏结果。
+
+搜索将每次事件的 `-ln(1-pd)` 四舍五入为 `10^-9` 的整数风险单位，再用整数累加；加权代价从累计风险与整数时间总量重新计算，不逐边累加浮点代价。同搜索风险代价优先取到达更早者。只勾 tick 或只勾 PD 时，selected 直接复用 fastest 或 stealthiest 的动作序列，单项权重不改变路径。指标中的 PD / PI 和事件 pd 仍用原始概率计算。
 
 [AnalysisPath](../editor/core/analysis/path.gd) 执行动作序列，记录来源、规则、格子与事件时刻，输出 `time`（整数单位）、`ticks`、`steps`、`destructions`、`pd`、`pi`、`cdp`（事件数组索引或 null）、`events`、`actions` 和 `cells`。PD=1 只在搜索代价中裁至 `1-1e-9`，显示指标保留真实值；响应时间与剩余时间相等不计及时。相同动作序列合并 `labels`（selected / fastest / stealthiest / weakest / custom）。自定义路线逐段走最快路径并保留已破坏对象，失败诊断定位到 `segments[i]`；友方 detection 在 `ignored_rules` 中列出。
 

@@ -6,6 +6,8 @@ const NAMES := ["up", "down", "left", "right"]
 const JUMP := 4
 const TURN := 5
 const BREAK := 6
+# Quantize each event once, so risk addition is independent of visitation order.
+const RISK_SCALE := 1000000000
 var size: Vector2i
 var blocked := {}
 var breach := {}
@@ -23,7 +25,7 @@ var first := PackedInt32Array()
 var from := PackedInt32Array()
 var to := PackedInt32Array()
 var cost := PackedInt32Array()
-var risks := PackedFloat64Array()
+var risks := PackedInt64Array()
 var via := PackedByteArray()
 var rfirst := PackedInt32Array()
 var redge := PackedInt32Array()
@@ -129,16 +131,16 @@ func entered(previous: int, location: int, removed: Dictionary = {}) -> Array:
 		if event.type.accepts_entry(inside): result.append(event)
 	return result
 
-static func risk(events: Array) -> float:
-	var result := 0.0
-	for event: Dictionary in events: result += -log(1.0 - minf(event.pd, 1.0 - 1e-9))
+static func risk_units(events: Array) -> int:
+	var result := 0
+	for event: Dictionary in events: result += roundi(-log(1.0 - minf(event.pd, 1.0 - 1e-9)) * RISK_SCALE)
 	return result
 
 func _link(source: int, target: int, duration: int, events: Array, action: int) -> void:
 	from.append(source)
 	to.append(target)
 	cost.append(duration)
-	risks.append(risk(events))
+	risks.append(risk_units(events))
 	via.append(action)
 
 func _build() -> void:
@@ -148,7 +150,8 @@ func _build() -> void:
 		for face in 4:
 			base[location * 4 + face] = cell_of.size()
 			var ahead := front(location, face)
-			var stages: int = breach[ahead].size() if breach.has(ahead) and moves[face] > 0 else 0
+			var enters: bool = moves[face] > 0 or (jumps.has(location) and jumps[location][0] == ahead)
+			var stages: int = breach[ahead].size() if breach.has(ahead) and enters else 0
 			for stage in stages + 1:
 				cell_of.append(location)
 				face_of.append(face)
@@ -159,13 +162,16 @@ func _build() -> void:
 		var face := face_of[state]
 		var stage := stage_of[state]
 		var ahead := front(location, face)
-		var sequence: Array = breach.get(ahead, []) if moves[face] > 0 else []
+		var enters: bool = moves[face] > 0 or (jumps.has(location) and jumps[location][0] == ahead)
+		var sequence: Array = breach.get(ahead, []) if enters else []
 		if stage > 0:
 			if stage < sequence.size(): _link(state, state + 1, sequence[stage].cost, sequence[stage].events, BREAK)
 			else:
 				var removed := {}
 				for target: Dictionary in sequence: removed[[target.source, cell(ahead)]] = true
-				_link(state, base[ahead * 4 + face], moves[face], entered(location, ahead, removed), face)
+				if moves[face] > 0: _link(state, base[ahead * 4 + face], moves[face], entered(location, ahead, removed), face)
+				if jumps.has(location) and jumps[location][0] == ahead:
+					_link(state, base[ahead * 4 + face], jumps[location][1], entered(location, ahead, removed), JUMP)
 			continue
 		for direction in 4:
 			if moves[direction] == 0: continue

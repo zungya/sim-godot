@@ -14,23 +14,24 @@ static func execute(graph: AnalysisGraph, start: int, steps: Array, state: Dicti
 	for step: Array in steps:
 		var next: int = step[0]
 		var direction: int = step[1]
+		var sequence: Array = graph.breach.get(next, [])
+		var pending := sequence.filter(func(target: Dictionary) -> bool: return not removed.has([target.source, graph.cell(next)]))
+		if graph.blocked.has(next) and not pending.is_empty():
+			var breach_direction: int = AnalysisGraph.MOVES.find(graph.cell(next) - graph.cell(current))
+			if facing != breach_direction:
+				time += graph.moves[breach_direction]
+				actions.append({"name": AnalysisGraph.NAMES[breach_direction], "time": time, "from": graph.cell(current), "to": graph.cell(current)})
+				facing = breach_direction
+			for target: Dictionary in pending:
+				time += target.cost
+				actions.append({"name": "destroy", "time": time, "from": graph.cell(current), "to": graph.cell(current), "source": target.source, "cell": graph.cell(next)})
+				_collect(target.events, time, graph.cell(next), events)
+				removed[[target.source, graph.cell(next)]] = true
+				destructions += 1
 		if direction == AnalysisGraph.JUMP:
 			time += graph.jumps[current][1]
 			actions.append({"name": "jump", "time": time, "from": graph.cell(current), "to": graph.cell(next)})
 		else:
-			var sequence: Array = graph.breach.get(next, [])
-			var pending := sequence.filter(func(target: Dictionary) -> bool: return not removed.has([target.source, graph.cell(next)]))
-			if graph.blocked.has(next) and not pending.is_empty():
-				if facing != direction:
-					time += graph.moves[direction]
-					actions.append({"name": AnalysisGraph.NAMES[direction], "time": time, "from": graph.cell(current), "to": graph.cell(current)})
-					facing = direction
-				for target: Dictionary in pending:
-					time += target.cost
-					actions.append({"name": "destroy", "time": time, "from": graph.cell(current), "to": graph.cell(current), "source": target.source, "cell": graph.cell(next)})
-					_collect(target.events, time, graph.cell(next), events)
-					removed[[target.source, graph.cell(next)]] = true
-					destructions += 1
 			time += graph.moves[direction]
 			facing = direction
 			actions.append({"name": AnalysisGraph.NAMES[direction], "time": time, "from": graph.cell(current), "to": graph.cell(next)})

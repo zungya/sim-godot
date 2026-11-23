@@ -128,30 +128,6 @@ static func random_scene(rng: RandomNumberGenerator, columns: int, rows: int, wa
 	extra.commit().apply(doc)
 	return {"document": doc, "scene": SceneExport.encode(doc), "intruder": intruder, "start": start, "goal": goal, "rules": rules}
 
-static func all_paths(graph: AnalysisGraph, goal: int, current: int, steps: Array, seen: Dictionary, response: int, truth: Dictionary) -> void:
-	if current == goal:
-		var path := AnalysisPath.measure(AnalysisPath.execute(graph, 0, steps), response)
-		truth.paths += 1
-		truth.time = mini(truth.time, path.time)
-		truth.pd = minf(truth.pd, path.pd)
-		truth.pi = minf(truth.pi, path.pi)
-		truth.selected = minf(truth.selected, path.risk + 0.1 * path.ticks)
-		return
-	var choices: Array = []
-	for direction in 4:
-		if graph.moves[direction] == 0: continue
-		var next := graph.front(current, direction)
-		if next < 0 or (graph.blocked.has(next) and not graph.breach.has(next)): continue
-		choices.append([next, direction])
-	if graph.jumps.has(current) and not graph.blocked.has(graph.jumps[current][0]): choices.append([graph.jumps[current][0], AnalysisGraph.JUMP])
-	for choice: Array in choices:
-		if seen.has(choice[0]): continue
-		seen[choice[0]] = true
-		steps.append(choice)
-		all_paths(graph, goal, choice[0], steps, seen, response, truth)
-		steps.pop_back()
-		seen.erase(choice[0])
-
 ## Read actual positions, remaining terrain cells and destruction records, without using the action graph.
 static func kernel_replay(document: SceneDocument, intruder: String, path: Dictionary, rules: Array) -> Dictionary:
 	var kernel := Simulation.new(SceneExport.encode(document), PackedStringArray(["directInput"]))

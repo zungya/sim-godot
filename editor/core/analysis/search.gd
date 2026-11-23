@@ -85,11 +85,13 @@ static func reverse(graph: AnalysisGraph, goal: int) -> Dictionary:
 				heap.push(float(value), 0, u)
 	return {"to_go": to_go, "next": next}
 
-static func search(graph: AnalysisGraph, source: int, goal: int, risk_weight: float, time_weight: float, to_go: PackedInt64Array, opening: float) -> Dictionary:
+static func search(graph: AnalysisGraph, source: int, goal: int, risk_weight: float, time_weight: float, to_go: PackedInt64Array, opening: int) -> Dictionary:
 	var states := graph.cell_of.size()
 	var best := PackedFloat64Array()
 	best.resize(states)
 	best.fill(INF)
+	var totals := PackedInt64Array()
+	totals.resize(states)
 	var times := PackedInt64Array()
 	times.resize(states)
 	times.fill(UNREACHED)
@@ -101,7 +103,8 @@ static func search(graph: AnalysisGraph, source: int, goal: int, risk_weight: fl
 	done.fill(0)
 	var heap := Heap.new()
 	var guided := goal >= 0
-	best[source] = risk_weight * opening
+	totals[source] = opening
+	best[source] = risk_weight * opening / AnalysisGraph.RISK_SCALE
 	times[source] = 0
 	heap.push(best[source], 0, source)
 	var reached := -1
@@ -115,15 +118,18 @@ static func search(graph: AnalysisGraph, source: int, goal: int, risk_weight: fl
 		for edge in range(graph.first[u], graph.first[u + 1]):
 			var v := graph.to[edge]
 			if done[v] != 0 or to_go[v] == UNREACHED: continue
-			var value := best[u] + time_weight * graph.cost[edge] / 60.0
-			if graph.risks[edge] != 0: value += risk_weight * graph.risks[edge]
+			var risk := totals[u] + graph.risks[edge]
 			var arrive := times[u] + graph.cost[edge]
+			# Recompute from path totals; never accumulate weighted floating edge costs.
+			var value := risk_weight * risk / AnalysisGraph.RISK_SCALE + time_weight * arrive / 60.0
 			if value < best[v] or (value == best[v] and arrive < times[v]):
 				best[v] = value
+				totals[v] = risk
 				times[v] = arrive
 				inbound[v] = edge
-				heap.push(value + (time_weight * to_go[v] / 60.0 if guided else 0.0), arrive, v)
-	return {"best": best, "times": times, "inbound": inbound, "reached": reached}
+				var estimate := risk_weight * risk / AnalysisGraph.RISK_SCALE + time_weight * (arrive + (to_go[v] if guided else 0)) / 60.0
+				heap.push(estimate, arrive, v)
+	return {"best": best, "risks": totals, "times": times, "inbound": inbound, "reached": reached}
 
 static func steps(graph: AnalysisGraph, inbound: PackedInt32Array, state: int) -> Array:
 	var steps: Array = []
@@ -160,17 +166,17 @@ static func weakest(graph: AnalysisGraph, source: int, start: int, response: int
 	var to_go: PackedInt64Array = back.to_go
 	var next: PackedInt32Array = back.next
 	if to_go[source] <= response: return follow(graph, next, source)
-	var forward := search(graph, source, -1, 1.0, 0.0, to_go, AnalysisGraph.risk(graph.entered(-1, start)))
+	var forward := search(graph, source, -1, 1.0, 0.0, to_go, AnalysisGraph.risk_units(graph.entered(-1, start)))
 	var times: PackedInt64Array = forward.times
-	var best: PackedFloat64Array = forward.best
-	var best_risk := INF
+	var totals: PackedInt64Array = forward.risks
+	var best_risk := UNREACHED
 	var best_time := UNREACHED
 	var chosen := -1
 	for edge in graph.to.size():
 		var u := graph.from[edge]
 		var c := graph.to[edge]
 		if times[u] == UNREACHED or to_go[c] > response: continue
-		var risk := best[u]
+		var risk := totals[u]
 		var arrive := times[u] + graph.cost[edge] + to_go[c]
 		if risk < best_risk or (risk == best_risk and arrive < best_time):
 			best_risk = risk

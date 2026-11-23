@@ -164,29 +164,127 @@ func _breach_and_geometry() -> void:
 	var failed := solver.custom_route(disconnected, {"goal": Vector2i(3, 0), "waypoints": [Vector2i(1, 0)]})
 	check(not failed.ok and failed.diagnostics[0].field == "segments[1]", "Unreachable custom route locates its second segment")
 
+func _opened_jump() -> void:
+	for extra in [false, true]:
+		var doc := F.document(3, 1, func(tx: SceneTransaction) -> void:
+			tx.set_value("character", "facing", "up" if extra else "right")
+			tx.set_value("character", "actions", [{"name": "right", "quota": 2}, {"name": "left", "quota": 1}, {"name": "wait", "quota": 1}, {"name": "destroy"}, {"name": "jump"}])
+			if extra:
+				var camera := SimulationFixture.node(tx, &"camera")
+				tx.set_value(camera, "position", Vector2i(1, 0))
+				tx.set_value(camera, "can_be_destroyed", true)
+				tx.set_value(camera, "destroy_quota_cost", 2)
+				for cost in [1, 2]:
+					var object := SimulationFixture.node(tx, &"object")
+					tx.set_value(object, "position", Vector2i(1, 0))
+					tx.set_value(object, "can_be_destroyed", true)
+					tx.set_value(object, "destroy_quota_cost", cost)
+				var ground := SimulationFixture.terrain(tx, "ground_preset", {Vector2i(1, 0): true})
+				tx.set_value(ground, "can_be_destroyed", true)
+				tx.set_value(ground, "destroy_quota_cost", 1)
+			SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 0): true})
+			var jump := SimulationFixture.node(tx, &"jump")
+			tx.set_value(jump, "start", Vector2i.ZERO)
+			tx.set_value(jump, "end", Vector2i(1, 0))
+			tx.set_value(jump, "quota_cost", 1))
+		var rules := [F.rule("terrain", "kind:wall_preset", "destroy", 0.2), F.rule("object", "all", "destroy", 0.3)]
+		var result := solver.analyse(doc, {"goal": Vector2i(2, 0)}, rules)
+		check(result.ok, "Opened jump end is reachable")
+		var path := F.labelled(result, "fastest")
+		var names: Array = path.actions.map(func(row: Dictionary) -> String: return row.name)
+		check(names == (["right", "destroy", "destroy", "destroy", "destroy", "destroy", "jump", "right"] if extra else ["destroy", "jump", "right"]), "R1 turn, ordered destruction and direct jump: " + str(names))
+		check(path.time == (960 if extra else 480), "R1 precise opening + jump time")
+		check(F.kernel_replay(doc, "character", path, rules).ok, "R1 opened jump and PD events agree with kernel")
+		var custom := solver.custom_route(doc, {"goal": Vector2i(2, 0), "waypoints": [Vector2i(2, 0), Vector2i.ZERO]}, rules)
+		check(custom.ok and custom.path.destructions == path.destructions, "Custom route jumps in after opening, then preserves destruction")
+		check(F.kernel_replay(doc, "character", custom.path, rules).ok, "Custom opened jump replays in kernel")
+	var jump_only := F.document(3, 1, func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "facing", "right")
+		tx.set_value("character", "actions", [{"name": "wait", "quota": 1}, {"name": "destroy"}, {"name": "jump"}])
+		SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 0): true})
+		for x in 2:
+			var jump := SimulationFixture.node(tx, &"jump")
+			tx.set_value(jump, "start", Vector2i(x, 0))
+			tx.set_value(jump, "end", Vector2i(x + 1, 0))
+			tx.set_value(jump, "quota_cost", 1))
+	var rules := [F.rule("terrain", "kind:wall_preset", "destroy", 0.0)]
+	var result := solver.analyse(jump_only, {"goal": Vector2i(2, 0)}, rules)
+	check(result.ok and F.labelled(result, "fastest").time == 420, "Opening and jumping need no movement action when already facing the wall")
+	check(F.kernel_replay(jump_only, "character", F.labelled(result, "fastest"), rules).ok, "Jump-only opening matches kernel")
+
+func _risk_ties() -> void:
+	var doc := F.document(4, 4, func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "position", Vector2i(0, 1))
+		SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 1): true, Vector2i(2, 1): true, Vector2i(1, 2): true, Vector2i(2, 2): true})
+		for cells in [{Vector2i(0, 1): true}, {Vector2i(1, 0): true, Vector2i(2, 3): true}, {Vector2i(2, 0): true, Vector2i(1, 3): true}]:
+			var area := SimulationFixture.node(tx, &"area")
+			tx.set_value(area, "cells", cells))
+	var rules := [F.rule("area", "node:area", "pass", 0.1), F.rule("area", "node:area_2", "pass", 0.7), F.rule("area", "node:area_3", "pass", 0.5)]
+	var result := solver.analyse(doc, {"goal": Vector2i(3, 1)}, rules)
+	var quiet := F.labelled(result, "stealthiest")
+	check(quiet.time == 300 and is_equal_approx(quiet.pd, 0.865), "R2 equal event sets in opposite orders choose the earlier corridor")
+	var slow := solver.custom_route(doc, {"goal": Vector2i(3, 1), "waypoints": [Vector2i(0, 3), Vector2i(3, 3)]}, rules)
+	check(slow.path.time == 420 and is_equal_approx(slow.path.pd, quiet.pd), "Longer corridor has the same real PD")
+	check(AnalysisOracle.new().path_risk(slow.path) == AnalysisOracle.new().path_risk(quiet), "Risk sums are identical regardless of event order")
+	for weight in [0.1, 0.3, 1.0, 7.0, 1000.0]:
+		var empty := solver.analyse(F.document(4, 4), {"goal": Vector2i(3, 3), "use_pd": false, "tick_weight": weight})
+		check(F.labelled(empty, "selected").actions == F.labelled(empty, "fastest").actions, "R2 blank 4x4 single-tick reference at weight " + str(weight))
+
 func _random_oracles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261123
-	var exact := 0
-	var count := 0
-	while exact < 120:
-		var data := F.random_scene(rng, 4, 4, 0.4)
-		var response := rng.randi_range(0, 6)
-		var options := {"goal": data.goal, "response_time": response}
-		var result := solver.analyse(data.document, options, data.rules)
-		if not result.ok: continue
-		var graph := AnalysisGraph.new(data.document, data.intruder, data.rules, solver.registry)
-		var truth := {"paths": 0, "time": AnalysisSearch.UNREACHED, "pd": 2.0, "pi": 2.0, "selected": INF}
-		F.all_paths(graph, graph.index(data.goal), 0, [], {0: true}, response, truth)
-		check(F.labelled(result, "fastest").time == truth.time, "Exhaustive fastest map %d" % exact)
-		check(absf(F.labelled(result, "stealthiest").pd - truth.pd) < 1e-9, "Exhaustive stealthiest map %d" % exact)
-		check(absf(F.labelled(result, "weakest").pi - truth.pi) < 1e-9, "Exhaustive lowest PI map %d" % exact)
-		var mixed := F.labelled(result, "selected")
-		check(absf(mixed.risk + 0.1 * mixed.ticks - truth.selected) < 1e-9, "Exhaustive weighted map %d" % exact)
-		check(result == solver.analyse(data.document, options, data.rules), "Repeated solve is deterministic map %d" % exact)
-		count += truth.paths
-		exact += 1
-	print("Analysis exhaustive: ", exact, " maps, ", count, " complete simple routes; all four optimal values agree")
+	var oracle := AnalysisOracle.new()
+	for with_jump in [false, true]:
+		var exact := 0
+		var attempts := 0
+		var states := 0
+		while exact < 100 and attempts < 2000:
+			attempts += 1
+			var data := F.random_scene(rng, 3 + attempts % 2, 3, 0.3)
+			var tx := SceneTransaction.new(data.document, "Oracle action selection")
+			if not with_jump:
+				tx.set_value(data.intruder, "actions", data.document.node(data.intruder).props.actions.filter(func(row: Dictionary) -> bool: return row.name != "jump"))
+			elif not data.document.ids().has("jump"):
+				var jump := SimulationFixture.node(tx, &"jump")
+				tx.set_value(jump, "start", Vector2i.ZERO)
+				tx.set_value(jump, "end", Vector2i(1, 0))
+				tx.set_value(jump, "quota_cost", 1)
+			check(tx.validate().is_empty(), "Independent oracle fixture is valid")
+			var edit := tx.commit()
+			if edit != null: edit.apply(data.document)
+			var model := oracle.model(data.document, data.intruder, data.rules)
+			if model.bits > 10: continue
+			var goal: int = data.goal.y * model.w + data.goal.x
+			var graph := oracle.explore(model, 0, model.facing, 0, goal, with_jump)
+			if not graph.ok: continue
+			var opening := oracle.opening(model, 0)
+			var fastest := oracle.best(graph, goal, oracle.solve(graph, 0, opening))
+			var response := rng.randi_range(0, 6)
+			var options := {"goal": data.goal, "response_time": response}
+			var result := solver.analyse(data.document, options, data.rules)
+			check(result.ok == (fastest[1] < 1 << 60), "Independent real-action reachability")
+			if not result.ok: continue
+			var quiet := oracle.best(graph, goal, oracle.solve(graph, 1, opening))
+			var mixed := oracle.best(graph, goal, oracle.solve(graph, 2, opening))
+			var stealth := F.labelled(result, "stealthiest")
+			check(F.labelled(result, "fastest").time == fastest[1], "Independent fastest map %d, jump=%s" % [exact, with_jump])
+			check(oracle.path_risk(stealth) == int(quiet[0]) and stealth.time == quiet[1], "Equal-risk paths prefer earliest arrival map %d" % exact)
+			var selected := F.labelled(result, "selected")
+			check(absf(oracle.path_risk(selected) / oracle.SCALE + 0.1 * selected.ticks - mixed[0]) < 1e-8, "Independent weighted optimum map %d" % exact)
+			check(absf(F.labelled(result, "weakest").pi - oracle.lowest_pi(graph, goal, response * 60, opening)) < 1e-8, "Independent lowest PI map %d" % exact)
+			check(result == solver.analyse(data.document, options, data.rules), "Repeated solve is deterministic map %d" % exact)
+			for label in ["fastest", "stealthiest", "selected", "weakest"]:
+				check(F.kernel_replay(data.document, data.intruder, F.labelled(result, label), data.rules).ok, "Independent optimum replays in kernel: " + label)
+			for weight in [0.1, 0.3, 7.0]:
+				for ticks in [false, true]:
+					var only := {"goal": data.goal, "use_pd": not ticks, "use_ticks": ticks, "pd_weight": weight, "tick_weight": weight}
+					var single := solver.analyse(data.document, only, data.rules)
+					var label := "fastest" if ticks else "stealthiest"
+					check(F.labelled(single, "selected").actions == F.labelled(single, label).actions, "Single reference reuses %s at weight %s" % [label, weight])
+			states += graph.cells.size()
+			exact += 1
+		check(exact == 100, "Independent enumeration completes 100 maps per policy")
+		print("Analysis independent actions: ", exact, " maps, ", states, " states, jump=", with_jump, "; four objectives and earliest equal-risk arrival agree")
 	var replayed := 0
 	var covered := {}
 	var quotas := {}
@@ -200,8 +298,8 @@ func _random_oracles() -> void:
 		if not result.ok: continue
 		var label: String = ["fastest", "stealthiest", "selected", "weakest"][replayed % 4]
 		var path := F.labelled(result, label)
-		var oracle := F.kernel_replay(data.document, data.intruder, path, data.rules)
-		check(oracle.ok, "Real-kernel replay %d (%s): %s" % [replayed, label, str(oracle)])
+		var replay := F.kernel_replay(data.document, data.intruder, path, data.rules)
+		check(replay.ok, "Real-kernel replay %d (%s): %s" % [replayed, label, str(replay)])
 		check(SceneExport.text(data.document) == before, "Analysis preserves scene/export map %d" % replayed)
 		for event: Dictionary in path.events: covered[data.rules[event.rule].node_type + ":" + data.rules[event.rule].type] = true
 		var actor: Dictionary = data.document.node(data.intruder).props
@@ -218,5 +316,7 @@ func _run() -> void:
 	_registry()
 	_rules_and_metrics()
 	_breach_and_geometry()
+	_opened_jump()
+	_risk_ties()
 	_random_oracles()
 	finish("Analysis")

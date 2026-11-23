@@ -127,13 +127,13 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
-| analysis | 静态规则登记与扩展、参数诊断、通行 / 破坏 / 跳跃、事件与 PD / PI / CDP、自定义路线、120 张小图穷举与 120 张随机图真实内核回放 |
+| analysis | 静态规则登记与扩展、参数诊断、通行 / 破坏 / 跳跃、事件与 PD / PI / CDP、自定义路线、无 jump / 有 jump 各 100 张小图独立动作穷举与 120 张随机图真实内核回放 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
 | settings_ui / gateway_launcher_ui | 设置窗口三个入口、登记生成分类、即时保存与拒绝原因、运行锁定、本机存储；监控面板按钮 / 菜单、「运行」自动启动面板与接入、各类失败与拒绝、停止 / 关闭项目 / 退出、真实 uv 面板与示例客户端 |
 
 新数据变更验证完整属性往返、第二次保存字节稳定、失败不改节点身份 / 历史、范围 / 引用、补默认值与未知 / 缺失拒绝；UI 修改覆盖真实输入与需要的布局。已有检查通过后，仅因新增变化或未解决问题补跑。
 
-静态分析局部验证用 `./tools/verify.sh analysis`。夹具仅创建内存场景；穷举所有无重复格子的完整路线，对照四种目标最优值，真实内核回放则独立读取实际位置、剩余地形格与破坏事件，核对动作完成时间和每次 PD 来源 / 时刻。固定随机种子保证用例可复现；测试另覆盖 0 / 1 的 PD、Quota 1–5、初始朝向和跳跃。分析规则扩展只添加可信模块并在 AnalysisRules.MODULES 登记，新增测试与核心保持分离，不向场景格式或 Python 仿真写入分析属性。
+静态分析局部验证用 `./tools/verify.sh analysis`。夹具仅创建内存场景；测试专用 AnalysisOracle 不调用生产动作图、搜索或路径执行代码，独立建立格子、朝向与已破坏对象集合的全部可达动作状态：无 jump 时枚举全部真实动作，有 jump 时强制完成破坏后立即进入被破开格。它对照四种目标最优值及同风险时的最早到达时间，另在各 100 张可达地图上用多种权重验证单项勾选的动作完全复用对应路径。真实内核回放独立读取实际位置、剩余地形格与破坏事件，核对动作完成时间和每次 PD 来源 / 时刻；定点覆盖破开后跳入、转向、多破坏目标和相反事件顺序的同风险路线。固定随机种子保证用例可复现；测试另覆盖 0 / 1 的 PD、Quota 1–5、初始朝向和跳跃。分析规则扩展只添加可信模块并在 AnalysisRules.MODULES 登记，新增测试与核心保持分离，不向场景格式或 Python 仿真写入分析属性。
 
 ## 命令行与开发工具
 
