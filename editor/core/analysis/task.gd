@@ -236,9 +236,10 @@ func _work() -> void:
 	value.paths = []
 	for mode: String in MODES + ["custom"]:
 		if not _best.has(mode): continue
-		var run: AnalysisKernelReview = _best[mode]
+		var chosen: Dictionary = _best[mode]
+		var run: AnalysisKernelReview = chosen.run
 		var path: Dictionary = run.result.path.duplicate()
-		var verification := {"consistent": run.result.consistent, "deviation": run.deviation, "corrections": _corrections.get(mode, 0)}
+		var verification: Dictionary = chosen.verification.duplicate(true)
 		path.verification = {mode: verification}
 		var merged := false
 		for previous: Dictionary in value.paths:
@@ -319,7 +320,7 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 				var suffixes: Dictionary = await _search_plans(repair_graph, forecast, seed_fix, penalties, 1, 1, first, last, "repair:" + method, mode)
 				if cancelled: return
 				if suffixes[mode].is_empty(): continue
-				var checked: AnalysisKernelReview = await _review(mode, prefix + suffixes[mode][0], observed if method == "observed" else _timeline, first, last)
+				var checked: AnalysisKernelReview = await _review(mode, prefix + suffixes[mode][0], observed if method == "observed" else _timeline, first, last, _corrections[mode])
 				if cancelled: return
 				record.outcome = "verified" if checked.result.ok else "failed"
 				record.consistent = checked.result.consistent
@@ -342,7 +343,7 @@ func _search_plans(graph: AnalysisGraph, costs: AnalysisDynamicCosts, seed: Dict
 		if cancelled: return {}
 	return result
 
-func _review(mode: String, plan: Array, forecast: AnalysisTimeline, first: float, last: float) -> AnalysisKernelReview:
+func _review(mode: String, plan: Array, forecast: AnalysisTimeline, first: float, last: float, correction_round := 0) -> AnalysisKernelReview:
 	_phase("review:%s:%d" % [mode, review_count + 1], "review", first, last)
 	var canonical: Array = []
 	for action: Dictionary in plan:
@@ -351,21 +352,29 @@ func _review(mode: String, plan: Array, forecast: AnalysisTimeline, first: float
 		canonical.append(item)
 	var key := str(canonical) + str(forecast.get_instance_id())
 	var run: AnalysisKernelReview
-	if _verified.has(key): run = _verified[key]
+	var candidate: Dictionary
+	if _verified.has(key):
+		candidate = _verified[key]
+		run = candidate.run
 	else:
 		run = AnalysisKernelReview.new()
 		review_count += 1
 		await run.run(_scene, document, settings, rules, solver.registry, _sources, plan, forecast, self)
 		if cancelled: return run
-		_verified[key] = run
+		candidate = {"run": run, "verification": {"consistent": run.result.consistent, "deviation": run.deviation,
+			"corrections": correction_round, "source_mode": mode, "review": review_count}}
+		_verified[key] = candidate
 	_latest[mode] = run
 	if not run.result.ok:
 		var failure: Dictionary = run.result.failure.duplicate()
 		failure.mode = mode
 		failure.actions = plan
 		_failures.append(failure)
-	elif not _best.has(mode) or AnalysisObjective.before(AnalysisObjective.measured(mode, run.result.path, settings), AnalysisObjective.measured(mode, _best[mode].result.path, settings)):
-		_best[mode] = run
+	else:
+		# Every successful native run competes for every automatic objective, including custom runs.
+		for target: String in MODES + (["custom"] if mode == "custom" else []):
+			if not _best.has(target) or AnalysisObjective.before(AnalysisObjective.measured(target, run.result.path, settings), AnalysisObjective.measured(target, _best[target].run.result.path, settings)):
+				_best[target] = candidate
 	return run
 
 func _custom_plan() -> Dictionary:

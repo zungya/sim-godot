@@ -77,9 +77,7 @@ func build(document: SceneDocument, intruder: String, rules: Array, registry: An
 		for rule: int in matched:
 			var row: Dictionary = rules[rule]
 			var type := registry.find(row.type)
-			if type.dynamic:
-				if node.type == &"camera" and props.faction != actor.faction: destroy_rules[id] = []
-				continue
+			if type.dynamic: continue
 			var event := {"rule": rule, "source": id, "kind": type.event, "pd": float(row.pd), "type": type}
 			if type.event == "destroy":
 				if not destroy_rules.has(id): destroy_rules[id] = []

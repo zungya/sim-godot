@@ -42,6 +42,52 @@ func _compare(doc: SceneDocument, settings: Dictionary, path: Dictionary, rules:
 	check(replay.ok and replay.time == path.time and replay.events == expected, "Independent kernel replay matches actions, event sources/times/order/cells")
 	check(absf(replay.metrics.pd - path.pd) < 1e-12 and absf(replay.metrics.pi - path.pi) < 1e-12 and replay.metrics.cdp == path.cdp, "Independent PD/PI/CDP match native reported metrics")
 
+func _selection(result: Dictionary, settings: Dictionary) -> void:
+	if not result.ok: return
+	for mode: String in AnalysisTask.MODES:
+		var chosen := F.labelled(result, mode)
+		check(not chosen.is_empty(), "Every successful candidate competes for all four objectives")
+		var own := AnalysisObjective.measured(mode, chosen, settings)
+		for other: Dictionary in result.paths:
+			check(not AnalysisObjective.before(AnalysisObjective.measured(mode, other, settings), own), "No reported route is better for another route's automatic label: " + mode)
+	for path: Dictionary in result.paths:
+		var selected: Dictionary = path.verification[path.labels[0]]
+		for mode: String in path.labels:
+			var info: Dictionary = path.verification[mode]
+			check(info == selected and info.consistent == info.deviation.is_empty() and info.review >= 1 and info.source_mode in AnalysisTask.MODES + ["custom"], "Merged labels retain the actual selected native review and its provenance")
+
+func _readable_failure(run: AnalysisKernelReview, code: String, step: int, time: int, names: Array, detail: String) -> void:
+	check(not run.result.ok, "Readable diagnostic is still a failed native review")
+	var failure: Dictionary = run.result.failure
+	check(failure.code == code and failure.step == step and failure.time == time and failure.tick == time / 60.0, "Readable failure preserves code, step and native time")
+	check(failure.reason.contains("第 %d 步" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem in Chinese: " + failure.reason)
+	check(names.all(func(name: String) -> bool: return failure.reason.contains("「%s」" % name)), "Failure names the related scene objects")
+	check(["{", "}", "actor_id", "target_missing", "success", "cause", "character_2"].all(func(token: String) -> bool: return not failure.reason.contains(token)), "Failure does not print dictionaries or internal fields")
+
+func _camera_permissions() -> void:
+	var doc := F.document(3, 2, func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "facing", "right")
+		tx.set_value("character", "collision_layer", 2)
+		var solid := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(0, 1): true, Vector2i(1, 1): true, Vector2i(2, 1): true})
+		tx.set_value(solid, "can_be_destroyed", false)
+		var camera := SimulationFixture.node(tx, &"camera")
+		tx.set_value(camera, "position", Vector2i(1, 0))
+		tx.set_value(camera, "collision_layer", 2)
+		tx.set_value(camera, "can_be_destroyed", true)
+		var guard := SimulationFixture.node(tx, &"character")
+		tx.set_value(guard, "position", Vector2i(2, 1))
+		tx.set_value(guard, "faction", "blue")
+		tx.set_value(guard, "collision_layer", 4))
+	var baseline := AnalysisGraph.new(doc, "character", [], solver.registry)
+	check(not solver.analyse(doc, {"goal": Vector2i(2, 0)}, []).ok, "Static analysis cannot breach a camera without a destruction rule")
+	for rules: Array in [[F.rule("camera", "all", "camera_enter", 0.4)], [F.rule("character", "all", "vision_enter", 0.4)], [F.rule("camera", "all", "camera_enter", 0.4), F.rule("character", "all", "vision_enter", 0.4)]]:
+		var graph := AnalysisGraph.new(doc, "character", rules, solver.registry)
+		check(graph.blocked == baseline.blocked and graph.breach == baseline.breach and graph.destroy_rules == baseline.destroy_rules and graph.to == baseline.to, "Dynamic rules never change static traversal or destruction permission")
+		for strength in ["low", "medium", "high"]:
+			var task := solver.create_task(doc, {"goal": Vector2i(2, 0), "strength": strength}, rules)
+			var result := await _drive(task)
+			check(not result.ok and task.review_count == 0, "All strengths reject the blocking camera before preplay or review")
+
 func _registry() -> void:
 	check(solver.registry.entries("character", true).map(func(type: AnalysisRuleType) -> String: return type.id) == ["vision_enter"], "Character has only the registered dynamic vision rule")
 	check(solver.registry.entries("camera", true).map(func(type: AnalysisRuleType) -> String: return type.id) == ["camera_enter"], "Camera has only the registered dynamic detector rule")
@@ -140,6 +186,7 @@ func _events_failures() -> void:
 		tx.set_value(camera, "position", Vector2i(4, 1))
 		tx.set_value(camera, "collision_layer", 4)
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {Vector2i(1, 0): true}}, {"ticks": 1, "cells": {Vector2i(2, 0): true}}]))
+	_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("character", "name", "入侵者"))
 	var rules := [F.rule("camera", "all", "camera_enter", 0.5)]
 	var settings := _settings(doc, {"goal": Vector2i(2, 0), "time_limit": 8}, rules)
 	var actions: Array = []
@@ -155,35 +202,69 @@ func _events_failures() -> void:
 	bad[0].name = "attack"
 	run = await _review(doc, settings, rules, bad)
 	check(not run.result.ok and run.result.failure.step == 1 and run.result.failure.code == "unavailable" and run.result.failure.time == 0, "Unavailable action records first step and native time")
+	_readable_failure(run, "unavailable", 1, 0, ["入侵者"], "攻击不可用")
 	settings.time_limit = 1
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "time_limit" and run.result.failure.time == 60, "Horizon failure records its native deadline")
+	_readable_failure(run, "time_limit", 2, 60, ["入侵者"], "时间上限")
+	settings.time_limit = 8
+	bad = actions.duplicate(true)
+	bad[0].time = 120
+	run = await _review(doc, settings, rules, bad)
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "预计在 tick 2 完成，实际在 tick 1 完成")
+	bad = actions.duplicate(true)
+	bad[0].to = Vector2i(2, 0)
+	run = await _review(doc, settings, rules, bad)
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "预计到达格子")
+	bad = actions.duplicate(true)
+	bad[0].source = "camera"
+	run = await _review(doc, settings, rules, bad)
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", doc.node("camera").props.name], "预计目标")
+	run = await _review(doc, settings, rules, actions.slice(0, 1))
+	_readable_failure(run, "goal", 2, 60, ["入侵者"], "未到达终点")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		var guard := SimulationFixture.node(tx, &"character")
 		tx.set_value(guard, "position", Vector2i(1, 0))
+		tx.set_value(guard, "name", "拦路守卫")
 		tx.set_value(guard, "faction", "blue"))
 	settings.time_limit = 8
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "mismatch" and run.result.failure.step == 1, "Unexpected character blocking rejects the candidate")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "拦路守卫"], "挡住")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		tx.set_value("character_2", "collision_layer", 4)
 		tx.set_value("map", "interaction_rule", "capture")
 		tx.set_value("map", "capture_catcher", "blue"))
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "eliminated" and run.result.failure.step == 1, "Capture rejects even a nonblocking destination")
+	_readable_failure(run, "eliminated", 1, 60, ["入侵者", "拦路守卫"], "抓捕")
 	# Destruction at a frame-switch tick retains the prior enter, never later camera events.
 	doc = F.document(3, 2, func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "facing", "right")
+		tx.set_value("character", "name", "入侵者")
+		var wall := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 0): true})
+		tx.set_value(wall, "destroy_quota_cost", 1)
+		tx.set_value(wall, "name", "通道墙")
+		var solid := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(0, 1): true, Vector2i(1, 1): true, Vector2i(2, 1): true})
+		tx.set_value(solid, "can_be_destroyed", false)
 		var camera := SimulationFixture.node(tx, &"camera")
 		tx.set_value(camera, "position", Vector2i(1, 0))
-		tx.set_value(camera, "collision_layer", 2)
+		tx.set_value(camera, "name", "门前摄像头")
+		tx.set_value(camera, "collision_layer", 4)
 		tx.set_value(camera, "can_be_destroyed", true)
 		tx.set_value(camera, "destroy_quota_cost", 1)
 		tx.set_value(camera, "detection_action", [{"ticks": 1, "cells": {}}, {"ticks": 1, "cells": {Vector2i.ZERO: true}}]))
+	rules.append(F.rule("terrain", "kind:wall_preset", "destroy", 0.3))
 	settings = _settings(doc, {"goal": Vector2i(2, 0), "time_limit": 8}, rules)
 	var result := await _drive(solver.create_task(doc, settings, rules, null, true))
-	check(result.ok and result.path.destructions == 1 and result.path.events.size() == 1 and result.path.events[0].time == 60, "Native camera enter before destruction is retained and destroyed cameras stop producing events")
+	check(result.ok and result.path.destructions == 2 and result.path.events.map(func(event: Dictionary) -> Array: return [event.kind, event.time]) == [["camera_enter", 60], ["destroy", 120]], "Native camera enter before destruction is retained and destroyed cameras stop producing events")
+	check(result.path.actions.filter(func(action: Dictionary) -> bool: return action.name == "destroy").map(func(action: Dictionary) -> String: return action.source) == ["camera", "terrain"], "Camera is only a prerequisite before destroying the blocking wall")
 	_compare(doc, settings, result.path, rules)
+
+	bad = result.path.actions.duplicate(true)
+	bad[0].source = "terrain"
+	run = await _review(doc, settings, rules, bad)
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "通道墙", "门前摄像头"], "预计目标为「通道墙」，实际目标为「门前摄像头」")
 
 func _reaction_history() -> void:
 	var doc := F.document(4, 2, func(tx: SceneTransaction) -> void:
@@ -264,6 +345,7 @@ func _exhaustive() -> void:
 			options.strength = level
 			var result := await _drive(solver.create_task(data.doc, options, data.rules))
 			check(result.ok, "Accurate forecast returns a verified route")
+			_selection(result, settings)
 			for mode in AnalysisTask.MODES:
 				var path := F.labelled(result, mode)
 				check(not path.is_empty(), "Every mode has a result in an accurate forecast")
@@ -278,16 +360,26 @@ func _exhaustive() -> void:
 func _random() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026112508
+	var inherited_after_repair := false
 	for trial in 100:
 		var data := D.small(rng, trial)
 		var original := SceneExport.text(data.doc)
 		var rules := D.rules()
 		var previous := {}
+		var known_reviews := {}
 		for level in ["low", "medium", "high"]:
 			var task := solver.create_task(data.doc, {"intruder": data.intruder, "goal": data.goal, "strength": level, "time_limit": 10 + trial % 4}, rules)
 			var result := await _drive(task)
 			var settings := _settings(data.doc, {"intruder": data.intruder, "goal": data.goal, "time_limit": 10 + trial % 4}, rules)
 			if result.ok:
+				_selection(result, settings)
+				for path: Dictionary in result.paths:
+					var key := str(path.actions)
+					var info: Dictionary = path.verification[path.labels[0]]
+					if known_reviews.has(key):
+						check(info == known_reviews[key], "Inherited paths keep their selected review metadata across later levels and repairs")
+						inherited_after_repair = inherited_after_repair or result.corrections[info.source_mode] > info.corrections
+					else: known_reviews[key] = info.duplicate(true)
 				for path: Dictionary in result.paths: _compare(data.doc, settings, path, rules)
 				for mode in AnalysisTask.MODES:
 					var path := F.labelled(result, mode)
@@ -302,6 +394,7 @@ func _random() -> void:
 				check(failure.step >= 1 and not failure.reason.is_empty() and failure.time <= settings.time_limit * 60, "Failed native candidates identify step/reason/time")
 		check(SceneExport.text(data.doc) == original, "Random reactive analysis is nonmutating")
 		await frames(1)
+	check(inherited_after_repair, "Review provenance regression covers an inherited winner after its source category ran more repairs")
 
 func _determinism_cancel() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -444,6 +537,7 @@ func _many_sources() -> void:
 
 func _run() -> void:
 	await _registry()
+	await _camera_permissions()
 	await _copies_cache()
 	await _events_failures()
 	await _reaction_history()
