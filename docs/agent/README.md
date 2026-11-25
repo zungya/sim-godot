@@ -53,7 +53,7 @@
 | wander-faction-perception：带种子的随机游走与阵营共享感知（主线第 2b 步） | [阶段 3 验收单](2026-11-20/012-wander-faction-perception-phase-3-review.md)（[阶段 3 执行汇报](2026-11-20/011-wander-faction-perception-phase-3-execution.md)、[阶段 2 验收单](2026-11-20/010-wander-faction-perception-phase-2-review.md)、[阶段 2 执行汇报](2026-11-20/009-wander-faction-perception-phase-2-execution.md)、[阶段 1 验收单](2026-11-20/008-wander-faction-perception-phase-1-review.md)、[阶段 1 返工汇报](2026-11-20/007-wander-faction-perception-phase-1-rework.md)、[阶段 1 返工计划](2026-11-20/006-wander-faction-perception-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-20/005-wander-faction-perception-phase-1-execution.md)、[计划](2026-11-20/004-wander-faction-perception-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；撤销前阶段 1–3 验收通过（sim-front ed3fb5e，sim-rl c03d6bc） |
 | team-selfplay：蓝方团队学习与自博弈训练（主线第 3 步） | [阶段 1 返工计划](2026-11-23/002-team-selfplay-phase-1-rework-plan.md)（[阶段 1 执行汇报](2026-11-23/001-team-selfplay-phase-1-execution.md)、[计划](2026-11-20/013-team-selfplay-plan.md)） | 已撤销（[撤销记录](2026-11-23/003-redblue-rollback-claude-fix.md)）；阶段 1 的 R1 返工取消，阶段 2–3 不再执行 |
 | redblue-rollback：撤销红蓝攻防主线的全部代码 | [Claude 修复记录](2026-11-23/003-redblue-rollback-claude-fix.md) | 用户直接交办，已完成：代码恢复并通过验证（sim-rl 39d9f98），Git 之外的本地数据已按用户确认永久删除 |
-| analyse：Analyse 模式与单入侵者脆弱路径分析（支线） | [阶段 3 返工计划](2026-11-24/006-analyse-phase-3-rework-plan.md)（[阶段 3 执行汇报](2026-11-24/005-analyse-phase-3-execution.md)、[阶段 2 验收单](2026-11-24/004-analyse-phase-2-review.md)、[阶段 2 返工汇报](2026-11-24/003-analyse-phase-2-rework.md)、[阶段 1 验收单](2026-11-23/006-analyse-phase-1-review.md)、[计划](2026-11-23/004-analyse-plan.md)） | 阶段 1–2 已验收；阶段 3 验收结论为返工，R1–R7 待 Codex 修复；阶段 4 未授权 |
+| analyse：Analyse 模式与单入侵者脆弱路径分析（支线） | [阶段 3 返工汇报](2026-11-25/001-analyse-phase-3-rework.md)（[阶段 3 返工单](2026-11-24/006-analyse-phase-3-rework-plan.md)、[阶段 3 执行汇报](2026-11-24/005-analyse-phase-3-execution.md)、[阶段 2 验收单](2026-11-24/004-analyse-phase-2-review.md)、[计划](2026-11-23/004-analyse-plan.md)） | 阶段 1–2 已验收；阶段 3 R1–R7 已修复，全量 native 验证通过，待 Claude Code 复审；N5–N7 本轮不做，阶段 4 未授权 |
 
 ## 历史任务：refactor
 
@@ -105,3 +105,4 @@
 | [2026-11-20](2026-11-20/) | standard-envs 阶段 1 验收、阶段 2 执行与验收；wander-faction-perception 计划、阶段 1 执行、返工与验收、阶段 2–3 执行与验收；team-selfplay 计划 |
 | [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划；撤销红蓝攻防主线（redblue-rollback）；analyse 计划、阶段 1 执行与验收 |
 | [2026-11-24](2026-11-24/) | analyse 阶段 2 执行、返工与复审验收；阶段 3 与 N1–N4 执行汇报及返工计划 |
+| [2026-11-25](2026-11-25/) | analyse 阶段 3 R1–R7 返工汇报 |

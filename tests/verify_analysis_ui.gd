@@ -98,7 +98,7 @@ func _run() -> void:
 	for index in state.rows().size():
 		var path: Dictionary = state.rows()[index]
 		var item := panel.results.get_root().get_children()[index]
-		check(item.get_text(1) == "%.3f" % path.ticks and item.get_text(2) == str(path.steps) and item.get_text(3) == str(path.destructions) and item.get_text(4) == "%.3f" % path.pd and item.get_text(5) == "%.3f" % path.pi and item.get_text(6) == ("—" if path.cdp == null else str(path.cdp + 1)), "Result table contains every metric")
+		check(item.get_tooltip_text(1) == str(path.ticks) and item.get_tooltip_text(2) == str(path.steps) and item.get_tooltip_text(3) == str(path.destructions) and item.get_tooltip_text(4) == str(path.pd) and item.get_tooltip_text(5) == str(path.pi) and item.get_tooltip_text(6) == ("—" if path.cdp == null else str(path.cdp + 1)), "Result table contains every metric")
 		await _select_row(f, index)
 		check(state.selected == index and w.map_view.scene.analysis_geometry().path == state.rows()[index], "Real row selection switches overlay data")
 		if not path.events.is_empty(): check(panel.events.text.contains("pd=") and panel.events.text.contains("剩余="), "Events include source/rule/time/pd/remaining/timeliness")
@@ -171,9 +171,9 @@ func _run() -> void:
 	await f.click(w.menu_bar.script_tab)
 	await f.click(script_panel.discard_button)
 	await f.click(w.menu_bar.analyse_tab)
-	# Document edits hide every analysis overlay and leave results explicitly stale.
+	# Expiry hides derived results while retaining editable inputs.
 	c.edit("Invalidate results", func(tx: SceneTransaction) -> void: tx.set_value(actor, "name", "Changed"))
-	check(state.stale and w.map_view.scene.analysis_geometry().is_empty() and state.notice.contains("过期"), "Document edit invalidates results and hides overlays")
+	check(state.stale and w.map_view.scene.analysis_geometry().path.is_empty() and w.map_view.scene.analysis_geometry().endpoints.has("goal") and w.map_view.scene.analysis_geometry().points == state.options.waypoints and state.notice.contains("过期"), "Document edit hides results but retains endpoints and waypoints")
 	# Delete a rule target; it must remain visible as an invalid stable reference.
 	c.select(area)
 	c.delete_selected()
@@ -203,4 +203,6 @@ func _run() -> void:
 	check(not exported.contains("pd_weight") and not FileAccess.get_file_as_string(f.folder.path_join("project.sim.json")).contains("analysis"), "Saved/exported files contain no analysis state")
 	c.close_project()
 	check(c.documents.is_empty() and not c.analysis_active and w.inspector_dock.get_page_index(panel) == -1, "Close clears per-map state and the analysis page")
-	await f.finish("Analysis UI")
+	f.application.queue_free()
+	await frames()
+	await AnalysisReworkCases.new(self).run()

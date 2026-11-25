@@ -1,6 +1,7 @@
 class_name AnalysisPanel extends VBoxContainer
 signal option_requested(field: String, value: Variant)
 signal rule_requested(index: int, row: Dictionary)
+signal rule_type_requested(index: int, node_type: String)
 signal run_requested
 signal tool_requested(field: String)
 signal load_route_requested
@@ -8,10 +9,13 @@ signal clear_route_requested
 signal row_requested(index: int)
 
 const RULE_ROW := preload("res://editor/ui/panels/analysis_rule_row.tscn")
+const SHORT_LABELS := {"selected": "选", "fastest": "快", "stealthiest": "隐", "weakest": "脆", "custom": "自"}
+const COLUMN_WIDTHS := [44, 36, 28, 28, 44, 44, 32]
 const LABELS := {"selected": "按勾选", "fastest": "最快", "stealthiest": "最隐蔽", "weakest": "最脆弱", "custom": "自定义"}
 var context: EditorContext
 var registry := AnalysisRules.new()
 var _rendering := false
+var _session: DocumentSession
 @onready var actor: OptionButton = %Actor
 @onready var rules_box: VBoxContainer = %Rules
 @onready var results: Tree = %Results
@@ -19,10 +23,12 @@ var _rendering := false
 @onready var run_button: Button = %Run
 
 func _ready() -> void:
+	results.add_theme_font_size_override("font_size", 12)
+	results.add_theme_font_size_override("title_button_font_size", 12)
 	for index in 7:
-		results.set_column_title(index, ["路径", "tick", "步数", "破坏", "PD", "PI", "CDP"][index])
+		results.set_column_title(index, ["路径", "tick", "步", "破", "PD", "PI", "CDP"][index])
 		results.set_column_expand(index, false)
-		results.set_column_custom_minimum_width(index, 150 if index == 0 else 60)
+		results.set_column_custom_minimum_width(index, COLUMN_WIDTHS[index])
 	actor.item_selected.connect(func(index: int) -> void: option_requested.emit("intruder", actor.get_item_metadata(index)))
 	for entry in [["StartTool", "start"], ["GoalTool", "goal"], ["RouteTool", "route"]]:
 		get_node("%" + entry[0]).pressed.connect(func() -> void: tool_requested.emit(entry[1]))
@@ -50,16 +56,31 @@ func bind(value: EditorContext) -> void:
 	context = value
 	context.analysis_changed.connect(refresh, CONNECT_DEFERRED)
 	context.active_document_changed.connect(refresh)
+	context.commit_pending_requested.connect(commit_pending)
 	context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: refresh())
 	context.documents_changed.connect(refresh)
 	refresh()
 
 func _number(field: LineEdit, key: String) -> void:
-	if _rendering or context.active == null or field.text == str(context.active.analysis.options[key]): return
+	if _rendering or _session == null or field.text == str(_session.analysis.options[key]): return
 	var parsed := StrictJson.parse(field.text)
 	option_requested.emit(key, parsed.value if parsed.ok else null)
 
+func commit_pending() -> void:
+	if _session == null or _session.is_broken(): return
+	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"]]:
+		_number(get_node("%" + entry[0]), entry[1])
+	for row: AnalysisRuleRow in rules_box.get_children(): row.commit()
+	# Normalize rejected/accepted text while the original map is still active.
+	refresh()
+
 func refresh() -> void:
+	if _session != context.active:
+		for field in [%PDWeight, %TickWeight, %Response]:
+			field.set_block_signals(true)
+			field.release_focus()
+		for row: AnalysisRuleRow in rules_box.get_children(): row.clear_binding()
+		_session = context.active
 	if context.active == null or context.active.is_broken(): return
 	_rendering = true
 	var state := context.active.analysis
@@ -79,12 +100,14 @@ func refresh() -> void:
 	%UseTicks.button_pressed = state.options.use_ticks
 	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"]]:
 		get_node("%" + entry[0]).text = str(state.options[entry[1]])
+		get_node("%" + entry[0]).set_block_signals(false)
 	run_button.disabled = not (state.options.use_pd or state.options.use_ticks) or not context.can_edit()
 	var errors := registry.validate(doc, state.rules)
 	%AddRule.disabled = registry.new_rule(doc, state.rules).is_empty()
 	# Rows are retained while editing; their controls never own a scene-data copy.
 	while rules_box.get_child_count() > state.rules.size():
 		var row := rules_box.get_child(-1)
+		row.clear_binding()
 		rules_box.remove_child(row)
 		row.queue_free()
 	for index in state.rules.size():
@@ -93,6 +116,7 @@ func refresh() -> void:
 			row = RULE_ROW.instantiate()
 			rules_box.add_child(row)
 			row.submitted.connect(func(value: Dictionary) -> void: rule_requested.emit(row.get_index(), value))
+			row.type_requested.connect(func(type: String) -> void: rule_type_requested.emit(row.get_index(), type))
 			row.removed.connect(func() -> void: rule_requested.emit(row.get_index(), {}))
 		else: row = rules_box.get_child(index)
 		var error := ""
@@ -106,13 +130,18 @@ func refresh() -> void:
 		var path: Dictionary = rows[index]
 		var item := results.create_item(root)
 		item.set_metadata(0, index)
-		item.set_text(0, " / ".join(path.labels.map(func(label: String) -> String: return LABELS[label])))
+		item.set_text(0, "".join(path.labels.map(func(label: String) -> String: return SHORT_LABELS[label])))
+		item.set_autowrap_mode(0, TextServer.AUTOWRAP_ARBITRARY)
+		var full_labels := " / ".join(path.labels.map(func(label: String) -> String: return LABELS[label]))
+		item.set_tooltip_text(0, full_labels)
 		if path.has("error"):
-			item.set_text(1, "不可通行")
-			item.set_tooltip_text(0, path.error)
+			item.set_text(1, "失败")
+			item.set_tooltip_text(0, full_labels + "\n" + path.error)
 		else:
-			var fields := ["%.3f" % path.ticks, str(path.steps), str(path.destructions), "%.3f" % path.pd, "%.3f" % path.pi, "—" if path.cdp == null else str(path.cdp + 1)]
-			for column in 6: item.set_text(column + 1, fields[column])
+			var values := [path.ticks, path.steps, path.destructions, path.pd, path.pi, path.cdp + 1 if path.cdp != null else null]
+			for column in 6:
+				item.set_text(column + 1, "—" if values[column] == null else _compact(values[column]))
+				item.set_tooltip_text(column + 1, "—" if values[column] == null else str(values[column]))
 		if index == state.selected: item.select(0)
 	events.text = "选中一条路径查看事件明细。"
 	if not rows.is_empty() and state.selected < rows.size():
@@ -123,10 +152,22 @@ func refresh() -> void:
 			for index in path.events.size():
 				var event: Dictionary = path.events[index]
 				var node_name: String = doc.node(event.source).props.name if doc.has(event.source) else event.source
-				lines.append("%d. %s · %s%s\nt=%.3f  pd=%.3f  剩余=%.3f  %s" % [index + 1, node_name, registry.find(state.rules[event.rule].type).label, " · CDP" if path.cdp == index else "", event.tick, event.pd, event.remaining_ticks, "及时" if event.timely else "不及时"])
+				lines.append("%d. %s · %s%s\nt=%s  pd=%s  剩余=%s  %s" % [index + 1, node_name, registry.find(state.rules[event.rule].type).label, " · CDP" if path.cdp == index else "", event.tick, event.pd, event.remaining_ticks, "及时" if event.timely else "不及时"])
 			events.text = "\n".join(lines)
 	for ignored: Dictionary in state.ignored_rules:
 		events.text += "\n忽略规则 %d · %s：与入侵者同阵营的检测区。" % [ignored.rule + 1, ignored.source]
 	%Points.clear()
 	for index in state.options.waypoints.size(): %Points.add_item("%d. %s" % [index + 1, state.options.waypoints[index]])
 	_rendering = false
+
+func _compact(value: float) -> String:
+	if value == 0: return "0"
+	if value >= 0.01 and value < 1000:
+		var text := String.num(value, 3 if value < 10 else 1).trim_suffix(".0")
+		return text.substr(1) if text.begins_with("0.") else text
+	var exponent := floori(log(value) / log(10.0))
+	var mantissa := roundi(value / pow(10.0, exponent))
+	if mantissa == 10:
+		mantissa = 1
+		exponent += 1
+	return str(mantissa) + "e" + str(exponent)

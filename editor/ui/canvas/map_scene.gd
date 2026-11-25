@@ -329,7 +329,6 @@ func _draw_markers() -> void:
 func analysis_geometry() -> Dictionary:
 	if view.context == null or not view.context.analysis_active or view.context.active == null: return {}
 	var state := view.context.active.analysis
-	if state.stale: return {}
 	var settings: Dictionary = AnalysisRequest.parse(document, state.options, [], AnalysisRules.new()).value
 	var endpoints := {}
 	for key in ["start", "goal"]:

@@ -57,7 +57,9 @@ DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索�
 
 AnalysisController 经 setup(context, panel) 协调边界校验、搜索与自定义路线；当前地图存在未应用 Script 草稿时拒绝任何求解，不调用 apply_drafts。搜索使用不含路线点的参数单独调用 analyse，自定义路线单独调用 custom_route，失败仅生成自定义错误行。custom_route 在没有新增破坏时复用动作图，只在已移除目标增加后重建；每段的反向最短时间确认当前起点后即可停止，不遍历其余状态，朝向和时间沿各段传递。
 
-AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、PD 与 CDP；退出 Analyse、失效结果或运行时隐藏叠加，画布始终常驻。
+AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、PD 与 CDP；退出 Analyse 或运行时隐藏分析叠加；结果过期时仅隐藏路径、破坏、PD 与 CDP，起终点和路线点继续显示并参与命中。画布始终常驻。
+
+分析表单在 commit_pending_requested 时同步提交原地图的未提交字段并规范化文本；会话切换前阻断控件的 focus_exited，再释放焦点，移除规则行同样先清除绑定，避免旧行提交到新地图。路线修改在写入前统一检查 Script 草稿，空路线清除自定义结果，未选终点只保留输入。切换规则类型按登记顺序选择该类型未占用的静态组合。结果表默认七列可见，紧凑标签与数值另有完整 tooltip 和事件明细。
 
 ## 场景模型与登记表
 

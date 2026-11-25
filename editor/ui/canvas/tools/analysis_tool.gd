@@ -11,6 +11,10 @@ func cursor() -> Control.CursorShape:
 
 func press(cell: Vector2i, image_point: Vector2) -> void:
 	if not context.analysis_active: return
+	if id == &"analysis_route" and not context.active.drafts.is_empty():
+		# Let the controller report its authoritative refusal without starting a preview.
+		context.analysis_point_requested.emit("route", cell, -1)
+		return
 	_index = view.scene.analysis_point_at(view.image_to_canvas(image_point)) if id == &"analysis_route" else -1
 	_cell = cell
 	active = true
@@ -26,7 +30,7 @@ func release(cell: Vector2i, image_point: Vector2) -> void:
 	cancel()
 
 func secondary(_cell: Vector2i, image_point: Vector2) -> void:
-	if id != &"analysis_route" or not context.analysis_active: return
+	if active or id != &"analysis_route" or not context.analysis_active: return
 	var index := view.scene.analysis_point_at(view.image_to_canvas(image_point))
 	if index >= 0: context.analysis_remove_requested.emit(index)
 

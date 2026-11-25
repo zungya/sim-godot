@@ -244,3 +244,5 @@ NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明
 局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含九个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带，以及对外信号的多通道、空 / 多字段与字段顺序。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
 
 Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。临时状态由 DocumentSession 持有，面板不写模型；CanvasTool 释放时才提交临时坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。
+
+analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。

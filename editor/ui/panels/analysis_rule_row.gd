@@ -1,5 +1,6 @@
 class_name AnalysisRuleRow extends VBoxContainer
 signal submitted(row: Dictionary)
+signal type_requested(node_type: String)
 signal removed
 var registry: AnalysisRules
 var document: SceneDocument
@@ -11,10 +12,7 @@ var _rendering := false
 @onready var pd: LineEdit = $Probability/PD
 
 func _ready() -> void:
-	node_type.item_selected.connect(func(index: int) -> void:
-		var type: String = node_type.get_item_metadata(index)
-		var row := {"node_type": type, "type": registry.entries(type)[0].id, "target": registry.targets(document, type)[0].id, "pd": value.pd}
-		submitted.emit(row))
+	node_type.item_selected.connect(func(index: int) -> void: type_requested.emit(node_type.get_item_metadata(index)))
 	kind.item_selected.connect(func(index: int) -> void: _change("type", kind.get_item_metadata(index)))
 	target.item_selected.connect(func(index: int) -> void: _change("target", target.get_item_metadata(index)))
 	pd.text_submitted.connect(func(_text: String) -> void: _submit_pd())
@@ -40,7 +38,15 @@ func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: S
 	pd.text = str(row.pd)
 	$Invalid.text = error
 	$Invalid.visible = not error.is_empty()
+	pd.set_block_signals(false)
 	_rendering = false
+
+func commit() -> void:
+	_submit_pd()
+
+func clear_binding() -> void:
+	pd.set_block_signals(true)
+	pd.release_focus()
 
 func _item(button: OptionButton, text: String, key: String) -> void:
 	button.add_item(text)

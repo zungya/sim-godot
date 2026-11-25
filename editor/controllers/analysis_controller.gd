@@ -10,6 +10,7 @@ func setup(value: EditorContext, view: AnalysisPanel) -> void:
 	panel = view
 	panel.option_requested.connect(set_option)
 	panel.rule_requested.connect(set_rule)
+	panel.rule_type_requested.connect(set_rule_type)
 	panel.run_requested.connect(run)
 	panel.tool_requested.connect(begin_tool)
 	panel.load_route_requested.connect(load_route)
@@ -98,6 +99,7 @@ func run() -> void:
 	state.paths = result.paths
 	state.ignored_rules = result.ignored_rules
 	state.notice = "分析完成。" if result.ignored_rules.is_empty() else "分析完成；%d 条同阵营检测规则未生效。" % result.ignored_rules.size()
+	state.show_custom = not state.options.waypoints.is_empty()
 	if state.show_custom: _custom()
 	context.analysis_changed.emit()
 
@@ -121,7 +123,7 @@ func set_point(field: String, cell: Vector2i, index: int) -> void:
 	set_route(points)
 
 func set_route(points: Array) -> void:
-	if not _ready_document(): return
+	if not _may_analyse(): return
 	var state := context.active.analysis
 	var options := state.options.duplicate(true)
 	options.waypoints = points
@@ -130,15 +132,24 @@ func set_route(points: Array) -> void:
 		if issue.field.begins_with("waypoints"):
 			_refuse(issue.message)
 			return
-	if not _standable(parsed.value, points): return
+	if not points.is_empty() and not _standable(parsed.value, points): return
 	state.options.waypoints = points
-	state.show_custom = true
-	if not state.stale and _may_analyse():
+	state.custom = {}
+	state.custom_error = ""
+	state.show_custom = not points.is_empty() and options.has("goal")
+	if points.is_empty():
+		if not state.stale: state.notice = "路线已清空。"
+	elif not options.has("goal"):
+		state.notice = "路线点已保存，请先选择终点。"
+	elif state.stale:
+		state.notice = "路线已更新，结果已过期，请重新分析。"
+	else:
 		_custom()
 		state.notice = "自定义路线已更新。" if state.custom_error.is_empty() else "自定义路线不可通行，其他搜索结果保留。"
 		var rows := state.rows()
 		for index in rows.size():
 			if "custom" in rows[index].labels: state.selected = index
+	if state.selected >= state.rows().size(): state.selected = 0
 	context.analysis_changed.emit()
 
 func remove_point(index: int) -> void:
@@ -147,7 +158,7 @@ func remove_point(index: int) -> void:
 	set_route(points)
 
 func load_route() -> void:
-	if not _ready_document(): return
+	if not _may_analyse(): return
 	var parsed := AnalysisRequest.parse(context.active.document, context.active.analysis.options, [], solver.registry)
 	if not context.active.document.has(parsed.value.intruder):
 		_refuse("请先选择入侵者。")
@@ -166,3 +177,14 @@ func _standable(options: Dictionary, points: Array) -> bool:
 			_refuse("格子被障碍占据，不能放置分析点。")
 			return false
 	return true
+
+func set_rule_type(index: int, node_type: String) -> void:
+	if not _ready_document(): return
+	var state := context.active.analysis
+	if state.rules[index].node_type == node_type: return
+	var row := solver.registry.new_rule(context.active.document, state.rules, node_type, index)
+	if row.is_empty():
+		_refuse("该节点类型的静态规则组合已全部占用。")
+		return
+	row.pd = state.rules[index].pd
+	set_rule(index, row)
