@@ -4,7 +4,7 @@ class_name AnalysisRequest extends RefCounted
 static func parse(document: SceneDocument, options: Dictionary, rules: Variant, registry: AnalysisRules) -> Dictionary:
 	var errors := registry.validate(document, rules)
 	var value := {"intruder": "", "use_pd": true, "use_ticks": true, "pd_weight": 1.0,
-		"tick_weight": 0.1, "response_time": 0, "waypoints": []}
+		"tick_weight": 0.1, "response_time": 0, "waypoints": [], "time_limit": null, "strength": "medium"}
 	for key in options:
 		if key not in value and key not in ["start", "goal"]:
 			errors.append(AnalysisRules.issue(str(key), "未知分析参数"))
@@ -32,6 +32,10 @@ static func parse(document: SceneDocument, options: Dictionary, rules: Variant, 
 			errors.append(AnalysisRules.issue(field, "权重必须大于 0 且不超过 1000"))
 	if not value.response_time is int or value.response_time < 0 or value.response_time > 1000000:
 		errors.append(AnalysisRules.issue("response_time", "响应时间必须为 0–1000000 的整数 tick"))
+	if value.time_limit != null and (not value.time_limit is int or value.time_limit < 1 or value.time_limit > 100000):
+		errors.append(AnalysisRules.issue("time_limit", "时间上限必须为空或 1–100000 的整数 tick"))
+	if not value.strength is String or value.strength not in ["low", "medium", "high"]:
+		errors.append(AnalysisRules.issue("strength", "搜索强度必须为 low、medium 或 high"))
 	if not value.waypoints is Array:
 		errors.append(AnalysisRules.issue("waypoints", "路线点必须为数组"))
 	else:

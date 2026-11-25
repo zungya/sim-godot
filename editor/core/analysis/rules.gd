@@ -2,7 +2,8 @@
 class_name AnalysisRules extends RefCounted
 
 const MODULES := [preload("res://editor/core/analysis/types/pass.gd"),
-	preload("res://editor/core/analysis/types/enter.gd"), preload("res://editor/core/analysis/types/destroy.gd")]
+	preload("res://editor/core/analysis/types/enter.gd"), preload("res://editor/core/analysis/types/destroy.gd"),
+	preload("res://editor/core/analysis/types/vision_enter.gd"), preload("res://editor/core/analysis/types/camera_enter.gd")]
 const TERRAIN_TARGETS := {"wall_preset": "全部墙体", "entrance_preset": "全部门", "ground_preset": "全部地面", "floor_preset": "全部地板"}
 var _types := {}
 
@@ -12,8 +13,8 @@ func _init(modules: Array = MODULES) -> void:
 		assert(not _types.has(entry.id))
 		_types[entry.id] = entry
 
-func entries(node_type: String) -> Array:
-	return _types.values().filter(func(entry: AnalysisRuleType) -> bool: return node_type in entry.node_types)
+func entries(node_type: String, include_dynamic := false) -> Array:
+	return _types.values().filter(func(entry: AnalysisRuleType) -> bool: return node_type in entry.node_types and (include_dynamic or not entry.dynamic))
 
 func find(id: String) -> AnalysisRuleType:
 	return _types.get(id)
@@ -43,7 +44,6 @@ func validate(document: SceneDocument, rules: Variant) -> Array[Diagnostic]:
 			issues.append(issue(path + ".type", "未知 PD 规则种类"))
 			continue
 		var entry: AnalysisRuleType = _types[row.type]
-		if entry.dynamic: issues.append(issue(path + ".type", "当前版本只支持静态规则"))
 		if not row.node_type is String or row.node_type not in entry.node_types:
 			issues.append(issue(path + ".node_type", "节点类型不允许使用该规则"))
 			continue
@@ -87,10 +87,10 @@ func resolve(node: SceneNode, rules: Array) -> Array:
 static func issue(field: String, message: String) -> Diagnostic:
 	return Diagnostic.create("ANALYSIS_INPUT", message, "", field)
 
-func node_types() -> Array[String]:
+func node_types(include_dynamic := false) -> Array[String]:
 	var result: Array[String] = []
 	for entry: AnalysisRuleType in _types.values():
-		if entry.dynamic: continue
+		if entry.dynamic and not include_dynamic: continue
 		for type in entry.node_types:
 			if type not in result: result.append(type)
 	return result

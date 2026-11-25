@@ -32,7 +32,11 @@ var redge := PackedInt32Array()
 var actor: Dictionary
 var destroy_rules := {}
 
-func _init(document: SceneDocument, intruder: String, rules: Array, registry: AnalysisRules, removed: Dictionary = {}, build_states := true) -> void:
+func _init(document: SceneDocument = null, intruder := "", rules: Array = [], registry: AnalysisRules = null, removed: Dictionary = {}, build_states := true) -> void:
+	if document != null: build(document, intruder, rules, registry, removed, build_states)
+
+## The optional checkpoint yields only in dynamic tasks; the static constructor stays synchronous.
+func build(document: SceneDocument, intruder: String, rules: Array, registry: AnalysisRules, removed: Dictionary = {}, build_states := true, checkpoint := Callable()) -> void:
 	size = document.grid_size()
 	actor = document.node(intruder).props
 	facing = NAMES.find(actor.facing)
@@ -43,9 +47,11 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 		if direction >= 0: moves[direction] = action.quota * 60 / actor.quota
 		if action.name == "destroy": can_destroy = true
 		if action.name == "jump": can_jump = true
+	var operations := 0
 	var blockers := {}
 	var destroyable := {}
 	for id in document.ids():
+		if checkpoint.is_valid() and not await checkpoint.call(): return
 		var node := document.node(id)
 		var props := node.props
 		var cells: Dictionary = {}
@@ -60,6 +66,8 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 			continue
 		else: continue
 		for cell: Vector2i in cells.keys():
+			operations += 1
+			if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 			if removed.has([id, cell]): cells.erase(cell)
 		source_cells[id] = cells
 		var matched := registry.resolve(node, rules)
@@ -69,17 +77,24 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 		for rule: int in matched:
 			var row: Dictionary = rules[rule]
 			var type := registry.find(row.type)
+			if type.dynamic:
+				if node.type == &"camera" and props.faction != actor.faction: destroy_rules[id] = []
+				continue
 			var event := {"rule": rule, "source": id, "kind": type.event, "pd": float(row.pd), "type": type}
 			if type.event == "destroy":
 				if not destroy_rules.has(id): destroy_rules[id] = []
 				destroy_rules[id].append(event)
 			else:
 				for cell: Vector2i in cells:
+					operations += 1
+					if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 					var location := index(cell)
 					if not entry_rules.has(location): entry_rules[location] = []
 					entry_rules[location].append(event)
 		if node.type in [&"terrain", &"camera"] and _blocks(props):
 			for cell: Vector2i in cells:
+				operations += 1
+				if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 				var location := index(cell)
 				blocked[location] = true
 				if not blockers.has(location): blockers[location] = {}
@@ -87,9 +102,12 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 	# Preserve the kernel's camera, object, terrain target order and document order.
 	for type in [&"camera", &"object", &"terrain"]:
 		for id in document.ids():
+			if checkpoint.is_valid() and not await checkpoint.call(): return
 			var node := document.node(id)
 			if node.type != type or not source_cells.has(id) or not node.props.can_be_destroyed: continue
 			for cell: Vector2i in source_cells[id]:
+				operations += 1
+				if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 				var location := index(cell)
 				if not blocked.has(location): continue
 				if not destroyable.has(location): destroyable[location] = []
@@ -97,6 +115,8 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 					"events": destroy_rules.get(id, [])})
 	if can_destroy:
 		for location: int in blockers:
+			operations += 1
+			if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 			var waiting: Dictionary = blockers[location].duplicate()
 			var sequence: Array = []
 			var allowed := true
@@ -107,7 +127,7 @@ func _init(document: SceneDocument, intruder: String, rules: Array, registry: An
 					waiting.erase(target.source)
 					if waiting.is_empty(): break
 			if allowed and waiting.is_empty(): breach[location] = sequence
-	if build_states: _build()
+	if build_states: await _build(checkpoint)
 
 func _blocks(props: Dictionary) -> bool:
 	return CellOccupancy.shared_bits(CellOccupancy.occupancy_bits(actor.independent_occupy, actor.collision_layer), CellOccupancy.occupancy_bits(props.independent_occupy, props.collision_layer)) != 0
@@ -143,10 +163,11 @@ func _link(source: int, target: int, duration: int, events: Array, action: int) 
 	risks.append(risk_units(events))
 	via.append(action)
 
-func _build() -> void:
+func _build(checkpoint := Callable()) -> void:
 	var count := size.x * size.y
 	base.resize(count * 4)
 	for location in count:
+		if location % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 		for face in 4:
 			base[location * 4 + face] = cell_of.size()
 			var ahead := front(location, face)
@@ -157,6 +178,7 @@ func _build() -> void:
 				face_of.append(face)
 				stage_of.append(stage)
 	for state in cell_of.size():
+		if state % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 		first.append(to.size())
 		var location := cell_of[state]
 		var face := face_of[state]
@@ -185,11 +207,16 @@ func _build() -> void:
 		if not sequence.is_empty(): _link(state, state + 1, sequence[0].cost, sequence[0].events, BREAK)
 	first.append(to.size())
 	rfirst.resize(cell_of.size() + 1)
-	for target in to: rfirst[target + 1] += 1
-	for state in cell_of.size(): rfirst[state + 1] += rfirst[state]
+	for edge in to.size():
+		if edge % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
+		rfirst[to[edge] + 1] += 1
+	for state in cell_of.size():
+		if state % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
+		rfirst[state + 1] += rfirst[state]
 	redge.resize(to.size())
 	var cursor := rfirst.duplicate()
 	for edge in to.size():
+		if edge % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 		var target := to[edge]
 		redge[cursor[target]] = edge
 		cursor[target] += 1

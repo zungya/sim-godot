@@ -6,10 +6,12 @@ var registry: AnalysisRules
 func _init(rules := AnalysisRules.new()) -> void:
 	registry = rules
 
-func analyse(document: SceneDocument, options: Dictionary, rules: Variant = []) -> Dictionary:
+func analyse(document: SceneDocument, options: Dictionary, rules: Variant = [], cache: AnalysisTimelineCache = null) -> Dictionary:
 	var request := AnalysisRequest.parse(document, options, rules, registry)
 	if not request.ok: return request
 	var settings: Dictionary = request.value
+	var dynamic := AnalysisDynamicRules.new(document, settings.intruder, rules, registry)
+	if not dynamic.sources.is_empty(): return create_task(document, options, rules, cache, false).run()
 	var graph := AnalysisGraph.new(document, settings.intruder, rules, registry)
 	var diagnostics := _standing(graph, settings)
 	if not diagnostics.is_empty(): return {"ok": false, "diagnostics": diagnostics}
@@ -40,12 +42,14 @@ func analyse(document: SceneDocument, options: Dictionary, rules: Variant = []) 
 		var custom := custom_route(document, options, rules)
 		if not custom.ok: return custom
 		_append(paths, "custom", custom.path)
-	return {"ok": true, "diagnostics": [], "paths": paths, "ignored_rules": graph.ignored_rules}
+	return {"ok": true, "diagnostics": [], "paths": paths, "ignored_rules": graph.ignored_rules + dynamic.ignored}
 
-func custom_route(document: SceneDocument, options: Dictionary, rules: Variant = []) -> Dictionary:
+func custom_route(document: SceneDocument, options: Dictionary, rules: Variant = [], cache: AnalysisTimelineCache = null) -> Dictionary:
 	var request := AnalysisRequest.parse(document, options, rules, registry)
 	if not request.ok: return request
 	var settings: Dictionary = request.value
+	var dynamic := AnalysisDynamicRules.new(document, settings.intruder, rules, registry)
+	if not dynamic.sources.is_empty(): return create_task(document, options, rules, cache, true).run()
 	var graph := AnalysisGraph.new(document, settings.intruder, rules, registry)
 	var errors := _standing(graph, settings)
 	if not errors.is_empty(): return {"ok": false, "diagnostics": errors}
@@ -74,7 +78,7 @@ func custom_route(document: SceneDocument, options: Dictionary, rules: Variant =
 		combined.steps += state.steps
 		combined.destructions += state.destructions
 		current = points[index]
-	return {"ok": true, "diagnostics": [], "path": AnalysisPath.measure(combined, settings.response_time), "ignored_rules": graph.ignored_rules}
+	return {"ok": true, "diagnostics": [], "path": AnalysisPath.measure(combined, settings.response_time), "ignored_rules": graph.ignored_rules + dynamic.ignored}
 
 static func _standing(graph: AnalysisGraph, settings: Dictionary) -> Array[Diagnostic]:
 	var errors: Array[Diagnostic] = []
@@ -91,3 +95,9 @@ static func _append(paths: Array, label: String, path: Dictionary) -> void:
 			return
 	path["labels"] = [label]
 	paths.append(path)
+
+func create_task(document: SceneDocument, options: Dictionary, rules: Variant = [], cache: AnalysisTimelineCache = null, custom_only := false) -> AnalysisTask:
+	return AnalysisTask.new(self, document, options, rules, cache if cache != null else AnalysisTimelineCache.new(), custom_only)
+
+static func standing(graph: AnalysisGraph, settings: Dictionary) -> Array[Diagnostic]:
+	return _standing(graph, settings)

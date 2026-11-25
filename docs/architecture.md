@@ -61,6 +61,20 @@ AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点�
 
 分析表单在 commit_pending_requested 时同步提交原地图的未提交字段并规范化文本；会话切换前阻断控件的 focus_exited，再释放焦点，移除规则行同样先清除绑定，避免旧行提交到新地图。路线修改在写入前统一检查 Script 草稿，空路线清除自定义结果，未选终点只保留输入。切换规则类型按登记顺序选择该类型未占用的静态组合。结果表默认七列可见，紧凑标签与数值另有完整 tooltip 和事件明细。
 
+## 启发式动态分析核心（阶段 4a）
+
+动态种类 `vision_enter` / `camera_enter` 由 AnalysisRuleType 的 `coverage` / `matches_event` 钩子登记；同阵营和入侵者自身不生效并列出原因。`entries(type, true)` / `node_types(true)` 才包含动态种类，现有界面仍只枚举静态项，动态界面留给阶段 4b。
+
+SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时继续走原静态接口，不预演、不复核。
+
+AnalysisSceneCopy 只在私有 overlay 上通过 SceneTransaction 改动：预演删除入侵者，同时删除引用它的时机行、含引用条件的整条规则和时机为空的规则；复核把入侵者改为唯一 formatInput，其他非行为树角色改为 directInput 并由内核自动等待。模型、历史和磁盘不变。AnalysisTimeline 保存真实内核完成时刻的角色位置 / 朝向 / 视野和摄像头帧 / 存在状态；缓存比较入侵者、节点顺序及冻结节点身份，覆盖更长时限的记录可复用。PD、权重、起终点和响应时间不进入缓存身份。
+
+低档沿四类静态路线逐动作选择等待量，不改变路线；等待只来自角色 Action 栏并使用该动作的 quota。中档增加时间维搜索，每个静态状态（含朝向和破坏进度）与时刻保留一条候选；高档保留最多四条不同破墙记录，且先完成中档的全部工作。破墙集合是持久化记录，指纹相同后仍比较真实集合，已破格可直接再次进入；候选的父链按固定块存放，避免大数组重分配阻塞分帧。时间量子为 `60 / quota`，规模按 `静态状态数 × (上限 tick × quota + 1)` 计算：超过 3000 万只用低档；高档宽度还受 8000 万规模限制。结果包含实际宽度、降级原因和可行的最大上限。
+
+预演只用于候选。AnalysisKernelReview 为每条候选重新运行真实内核，逐动作核对可用性、位置、完成时间和破坏目标；失败记录动作步号、原因和 tick。破墙前原地转向沿用静态阶段的合法准备动作，与意外被角色挡住区分。AnalysisKernelEvents 从该次运行提取摄像头 enter、完成时刻的视野进入，以及按实际位置 / 破坏事件计算的静态规则，最后按原公式计算 PD / PI / CDP；守卫追击、破口视野和逻辑开关门都体现在复核结果中。动态自定义路线也走该复核器。
+
+中档只对偏差 / 失败类别最多修正两轮；高档合计最多五轮，包含继承的中档修正。每轮从偏差 / 失败前最后一个真实决策点接上实际动作前缀，带入实际破坏和开门状态，再用观察轨迹重规划；高档还用原预演加偏差位置惩罚重规划。修正宽度固定为一，惩罚只影响候选，不进入报告概率。每类最终保留所有已复核候选中最好的一条；合并行的 `verification` 按标签保存复核说明，`repair_log` 记录轮次、方法和起始点。复杂场景不保证最优；预演准确且不破墙、不共享占位、无 capture / 入侵者逻辑触发的场景由独立穷举核对。
+
 ## 场景模型与登记表
 
 [SceneDocument](../editor/core/scene/scene_document.gd) 按稳定 id 保存 SceneNode，uid 为 UUID v4；固定节点按登记顺序，对象按插入顺序。节点持有 id、type、parent、props 和运行时 revision。props 的键与类型登记完全一致；已提交的节点及容器被冻结，修改生成新对象，撤销换回原对象。
