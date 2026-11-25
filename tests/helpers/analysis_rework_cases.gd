@@ -1,4 +1,4 @@
-## Real-input regressions for analyse phase 3 R1–R7; shares the authored application.
+## Real-input regressions for analyse phase 3 R1–R8; shares the authored application.
 class_name AnalysisReworkCases extends RefCounted
 var suite: VerifySuite
 var f: UIFixture
@@ -234,4 +234,51 @@ func run() -> void:
 			_check(tree.get_item_area_rect(item, column).end.x <= tree.size.x, "R7 metric column is within default viewport: %d at %s" % [column, dimensions])
 		_check(width <= tree.size.x and tree.get_scroll().x == 0, "R7 all seven columns fit without horizontal scrolling")
 		_check(item.get_tooltip_text(0).contains("按勾选") and item.get_tooltip_text(0).contains("自定义"), "R7 full merged names remain available in tooltip")
+	await _large_metrics(panel)
 	await f.finish("Analysis UI")
+
+func _large_metrics(panel: AnalysisPanel) -> void:
+	# Presentation fixtures reuse a solved path; they never change the document or solver.
+	var state := f.context.active.analysis
+	var base: Dictionary = state.rows()[0].duplicate(true)
+	var samples := [[1049.0, 1012], [1450.5, 1234], [12345.0, 9876], [99999.0, 99999],
+		[0.0, 0], [0.2, 1], [0.5, 5], [9.999, 9], [10.5, 10], [99.95, 99],
+		[999.96, 999], [1000.0, 1000], [9999.5, 9999], [98765.49, 98765], [99998.5, 99998]]
+	var paths: Array = []
+	for index in samples.size():
+		var path := base.duplicate(true)
+		path.labels = base.labels if index == 0 else ["fastest"]
+		path.ticks = samples[index][0]
+		path.steps = samples[index][1]
+		paths.append(path)
+	state.show_custom = false
+	state.paths = paths
+	f.context.analysis_changed.emit()
+	await suite.frames()
+	var tree := panel.results
+	for dimensions in [Vector2i(1440, 900), Vector2i(960, 600)]:
+		suite.root.size = dimensions
+		await suite.frames(8)
+		var failures := PackedStringArray()
+		var font := tree.get_theme_font("font")
+		var font_size := tree.get_theme_font_size("font_size")
+		for index in samples.size():
+			var item := tree.get_root().get_child(index)
+			for column in [1, 2]:
+				var text := item.get_text(column)
+				if not text.is_valid_float() or absf(text.to_float() - float(samples[index][column - 1])) > 0.5:
+					failures.append("precision %d/%d: %s" % [index, column, text])
+				var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+				if text_width + 2 * tree.get_theme_constant("h_separation") > tree.get_item_area_rect(item, column).size.x:
+					failures.append("clipped %d/%d: %s" % [index, column, text])
+				if item.get_tooltip_text(column) != str(samples[index][column - 1]): failures.append("tooltip %d/%d" % [index, column])
+		_check(failures.is_empty(), "R8 ticks/steps retain precision and fit their cells at %s: %s" % [dimensions, failures])
+		var width := 0
+		for column in 7:
+			width += tree.get_column_width(column)
+			_check(tree.get_item_area_rect(tree.get_root().get_child(0), column).end.x <= tree.size.x, "R8 all seven columns remain visible: %d at %s" % [column, dimensions])
+		_check(width <= tree.size.x and tree.get_scroll().x == 0 and state.rows()[0].labels.size() == 5, "R8 five-label row and seven columns fit without horizontal scrolling")
+	var items := tree.get_root().get_children()
+	_check(items[0].get_text(1) == "1049" and items[0].get_text(2) == "1012"
+		and items[1].get_text(1) == "1451" and items[2].get_text(1) == "12345"
+		and items[2].get_text(2) == "9876", "R8 review examples display distinct full values directly in the table")

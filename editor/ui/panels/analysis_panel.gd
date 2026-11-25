@@ -10,7 +10,7 @@ signal row_requested(index: int)
 
 const RULE_ROW := preload("res://editor/ui/panels/analysis_rule_row.tscn")
 const SHORT_LABELS := {"selected": "选", "fastest": "快", "stealthiest": "隐", "weakest": "脆", "custom": "自"}
-const COLUMN_WIDTHS := [44, 36, 28, 28, 44, 44, 32]
+const COLUMN_WIDTHS := [40, 42, 42, 28, 44, 44, 32]
 const LABELS := {"selected": "按勾选", "fastest": "最快", "stealthiest": "最隐蔽", "weakest": "最脆弱", "custom": "自定义"}
 var context: EditorContext
 var registry := AnalysisRules.new()
@@ -140,7 +140,11 @@ func refresh() -> void:
 		else:
 			var values := [path.ticks, path.steps, path.destructions, path.pd, path.pi, path.cdp + 1 if path.cdp != null else null]
 			for column in 6:
-				item.set_text(column + 1, "—" if values[column] == null else _compact(values[column]))
+				var text := "—"
+				if values[column] != null:
+					var value: float = values[column]
+					text = str(roundi(value)) if column < 2 and value >= 1000 and value <= 99999 else _compact(value)
+				item.set_text(column + 1, text)
 				item.set_tooltip_text(column + 1, "—" if values[column] == null else str(values[column]))
 		if index == state.selected: item.select(0)
 	events.text = "选中一条路径查看事件明细。"

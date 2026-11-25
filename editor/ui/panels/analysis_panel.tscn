@@ -143,6 +143,7 @@ text = "开始分析"
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 170)
+theme_override_constants/h_separation = 4
 columns = 7
 column_titles_visible = true
 hide_root = true

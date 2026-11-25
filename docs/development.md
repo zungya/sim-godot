@@ -245,4 +245,4 @@ NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明
 
 Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。临时状态由 DocumentSession 持有，面板不写模型；CanvasTool 释放时才提交临时坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。
 
-analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。
+analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。耗时 / 步数另用 0–99999 的代表值和边界值核对单元格文本误差、完整 tooltip 与实际字体宽度，防止大数值精度丢失或截断。
