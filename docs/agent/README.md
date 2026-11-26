@@ -55,6 +55,7 @@
 | redblue-rollback：撤销红蓝攻防主线的全部代码 | [Claude 修复记录](2026-11-23/003-redblue-rollback-claude-fix.md) | 用户直接交办，已完成：代码恢复并通过验证（sim-rl 39d9f98），Git 之外的本地数据已按用户确认永久删除 |
 | analyse：Analyse 模式与单入侵者脆弱路径分析（支线） | [阶段 5b 验收单](2026-11-26/011-analyse-phase-5b-review.md) · [阶段 5a 验收单](2026-11-26/009-analyse-phase-5a-review.md) · [阶段 5 计划](2026-11-26/007-analyse-phase-5-plan.md)（[阶段 5b 执行汇报](2026-11-26/010-analyse-phase-5b-execution.md)、[阶段 5a 执行汇报](2026-11-26/008-analyse-phase-5a-execution.md)） · [阶段 4b 验收单](2026-11-26/006-analyse-phase-4b-review.md) · [阶段 4a 验收单](2026-11-26/004-analyse-phase-4a-review.md) · [阶段 4 计划修订](2026-11-25/007-analyse-phase-4-plan-revision.md)（[阶段 4b 执行汇报](2026-11-26/005-analyse-phase-4b-execution.md)、[阶段 4a 返工汇报](2026-11-26/003-analyse-phase-4a-rework.md)、[阶段 4a 返工单](2026-11-26/002-analyse-phase-4a-rework-plan.md)、[阶段 4a 执行汇报](2026-11-26/001-analyse-phase-4a-execution.md)、[阶段 4a 执行核对](2026-11-25/006-analyse-phase-4a-execution.md)、[阶段 4 计划](2026-11-25/005-analyse-phase-4-plan.md)、[阶段 3 验收单](2026-11-25/004-analyse-phase-3-review.md)、[阶段 3 第二轮返工汇报](2026-11-25/003-analyse-phase-3-rework-2.md)、[第二轮返工计划](2026-11-25/002-analyse-phase-3-rework-plan-2.md)、[阶段 3 返工汇报](2026-11-25/001-analyse-phase-3-rework.md)、[阶段 3 返工单](2026-11-24/006-analyse-phase-3-rework-plan.md)、[阶段 3 执行汇报](2026-11-24/005-analyse-phase-3-execution.md)、[阶段 2 验收单](2026-11-24/004-analyse-phase-2-review.md)、[计划](2026-11-23/004-analyse-plan.md)） | 阶段 1–5 已验收（sim-front fe40720：只读 Analyse、时间链与断点，AC5.9–AC5.14 通过）；N7、N8、N10 留待后续打磨，由用户决定是否安排 |
 | navigation-perf：守卫寻路与视野提速（行为不变，同步 pysim） | [计划](2026-11-26/012-navigation-perf-plan.md) | 计划已确认，待用户向 Codex 下达执行指令；先于 analyse-polish 执行 |
+| analyse-polish：分析打磨（过期与只读提示、走廊分档、高档门槛） | [计划](2026-11-26/013-analyse-polish-plan.md) | 计划已确认；在 navigation-perf 验收后由用户向 Codex 下达执行指令，分两阶段验收；承接 analyse 的 N7、N8、N10 |
 
 ## 历史任务：refactor
 
@@ -107,4 +108,4 @@
 | [2026-11-23](2026-11-23/) | team-selfplay 阶段 1 执行与返工计划；撤销红蓝攻防主线（redblue-rollback）；analyse 计划、阶段 1 执行与验收 |
 | [2026-11-24](2026-11-24/) | analyse 阶段 2 执行、返工与复审验收；阶段 3 与 N1–N4 执行汇报及返工计划 |
 | [2026-11-25](2026-11-25/) | analyse 阶段 3 R1–R7 返工汇报与复审，第二轮返工计划、R8 返工汇报与阶段 3 验收；阶段 4 动态规则计划、4a 执行核对（B1）与阶段 4 计划修订 |
-| [2026-11-26](2026-11-26/) | analyse 阶段 4a 启发式动态分析核心、内核复核、分档搜索与正式测量执行汇报；R1–R3 返工计划、返工汇报与阶段 4a 验收；阶段 4b 动态界面执行汇报与验收；阶段 5 计划，5a 分析设置持久化执行汇报与验收；5b 只读 Analyse、时间链与断点执行汇报与验收；navigation-perf 计划 |
+| [2026-11-26](2026-11-26/) | analyse 阶段 4a 启发式动态分析核心、内核复核、分档搜索与正式测量执行汇报；R1–R3 返工计划、返工汇报与阶段 4a 验收；阶段 4b 动态界面执行汇报与验收；阶段 5 计划，5a 分析设置持久化执行汇报与验收；5b 只读 Analyse、时间链与断点执行汇报与验收；navigation-perf、analyse-polish 计划 |
