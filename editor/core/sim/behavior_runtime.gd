@@ -22,6 +22,9 @@ var _children: Array[Array] = []
 var _states: Array[NodeState] = []
 var _initial: Dictionary = {}
 var _map: Dictionary = {}
+var _map_version := 0
+var _global_removed := {}
+var _known_counts := PackedInt32Array()
 var _route: Array[Dictionary] = []
 var _observation: Dictionary
 var _position: Vector2i
@@ -36,6 +39,7 @@ func _init(size: Vector2i, properties: Dictionary, tree: Dictionary, terrain: Ar
 	_home = _cell(properties.position)
 	_compile(tree.duplicate(true))
 	for point: Dictionary in properties.route: _route.append({"cell": _cell(point.cell), "wait": point.wait})
+	if properties.observation_level == "global": _known_counts.resize(size.x * size.y)
 	if properties.observation_level != "local":
 		for node in terrain:
 			var cells := {}
@@ -43,6 +47,9 @@ func _init(size: Vector2i, properties: Dictionary, tree: Dictionary, terrain: Ar
 				for cell: Array in node.properties.cells: cells[_cell(cell)] = true
 			_initial[node.id] = cells
 			_map.merge(cells, true)
+			if properties.observation_level == "global":
+				for cell: Vector2i in cells: _known_counts[cell.y * _size.x + cell.x] += 1
+	_navigation = BehaviorNavigation.new(_size, _home, _props.actions, _map, {})
 
 func _compile(node: Dictionary) -> int:
 	var index := _tree.size()
@@ -70,7 +77,7 @@ func choose(observation: Dictionary) -> String:
 		for enemy in _enemies:
 			if _manhattan(_cell(enemy.position)) < _manhattan(_cell(nearest.position)): nearest = enemy
 		memory["last_enemy"] = _cell(nearest.position)
-	_navigation = BehaviorNavigation.new(_size, _position, _props.actions, _map, occupants)
+	_navigation.update(_position, _map_version, occupants)
 	_action = ""
 	_next_path = []
 	for attempt in 2:
@@ -87,20 +94,46 @@ func snapshot() -> Dictionary:
 	return {"path": types, "memory": memory.duplicate(true)}
 
 func _update_map(observation: Dictionary) -> void:
+	var changed := false
 	if _props.observation_level == "global":
-		_map.clear()
 		var changes: Dictionary = observation.global.terrain
 		var removed := {}
 		for entry: Dictionary in changes.destroyed + changes.open:
 			if not removed.has(entry.terrain): removed[entry.terrain] = {}
 			removed[entry.terrain][_cell(entry.cell)] = true
-		for id: String in _initial:
-			for cell: Vector2i in _initial[id]:
-				if not removed.has(id) or not removed[id].has(cell): _map[cell] = true
+		var ids := _global_removed.keys()
+		for id: String in removed:
+			if id not in ids: ids.append(id)
+		var deltas := {}
+		for id: String in ids:
+			if not _initial.has(id): continue
+			var previous: Dictionary = _global_removed.get(id, {})
+			var current: Dictionary = removed.get(id, {})
+			for cell: Vector2i in previous:
+				if not current.has(cell) and _initial[id].has(cell): deltas[cell] = deltas.get(cell, 0) + 1
+			for cell: Vector2i in current:
+				if not previous.has(cell) and _initial[id].has(cell): deltas[cell] = deltas.get(cell, 0) - 1
+		for cell: Vector2i in deltas:
+			var index := cell.y * _size.x + cell.x
+			var before := _known_counts[index]
+			_known_counts[index] += deltas[cell]
+			if (before > 0) == (_known_counts[index] > 0): continue
+			changed = true
+			if _known_counts[index] > 0: _map[cell] = true
+			else: _map.erase(cell)
+		_global_removed = removed
 	else:
-		for cell: Array in observation.visible_cells: _map.erase(_cell(cell))
+		var blocked := {}
 		for entry: Dictionary in observation.seen.terrain:
-			if entry.blocked: _map[_cell(entry.cell)] = true
+			if entry.blocked: blocked[_cell(entry.cell)] = true
+		for point: Array in observation.visible_cells:
+			var cell := _cell(point)
+			if not blocked.has(cell) and _map.erase(cell): changed = true
+		for cell: Vector2i in blocked:
+			if not _map.has(cell):
+				_map[cell] = true
+				changed = true
+	if changed: _map_version += 1
 
 func _evaluate(index: int) -> Result:
 	var result := _visit(index)

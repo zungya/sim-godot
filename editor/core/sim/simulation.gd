@@ -15,6 +15,8 @@ var _turns: Dictionary = {}
 var _input_controllers: PackedStringArray
 var _initial_terrain: Dictionary = {}
 var _vision_cache: Dictionary = {}
+var _vision_obstacles := {}
+var _terrain_version := 0
 var _removed: Dictionary = {}
 var _opened: Dictionary = {}
 var _logic_runs: Dictionary = {}
@@ -301,7 +303,9 @@ func _complete(id: String) -> void:
 				timing = "picked_up"
 				message = "拾取「%s」" % object.name
 			else:
-				if nodes[target.id].type == "terrain": object.cells.erase(target.cell)
+				if nodes[target.id].type == "terrain":
+					object.cells.erase(target.cell)
+					_terrain_changed()
 				else:
 					_removed[target.id] = true
 					_detected.erase(target.id)
@@ -388,6 +392,7 @@ func open_terrain(id: String, actor: String, rule_id: String) -> void:
 	var props := properties(id)
 	if not props.independent_occupy: return
 	props.independent_occupy = false
+	_terrain_changed()
 	_opened[id] = true
 	record_rule_event("open", actor, {"actor": actor, "source": id, "rule": rule_id}, "规则「%s」打开「%s」" % [properties(rule_id).name, props.name])
 
@@ -400,6 +405,7 @@ func close_terrain(id: String, actor: String, rule_id: String) -> void:
 		record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": false, "by": node.id}, "规则「%s」关闭「%s」失败：被「%s」挡住" % [properties(rule_id).name, props.name, node.properties.name])
 		return
 	props.independent_occupy = true
+	_terrain_changed()
 	_opened.erase(id)
 	record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": true}, "规则「%s」关闭「%s」" % [properties(rule_id).name, props.name])
 
@@ -433,19 +439,26 @@ func occupant(actor_id: String, cell: Vector2i) -> String:
 		if CellOccupancy.shared_bits(bits, CellOccupancy.occupancy_bits(props.independent_occupy, props.collision_layer)) != 0: return id
 	return ""
 
+func _terrain_changed() -> void:
+	_terrain_version += 1
+	_vision_obstacles.clear()
+
 func vision_cells(id: String) -> Dictionary[Vector2i, bool]:
 	if not exists(id): return {}
 	var props := properties(id)
-	var blocked: Dictionary[Vector2i, bool] = {}
-	for node: Dictionary in nodes.values():
-		if node.type != "terrain": continue
-		var terrain: Dictionary = node.properties
-		if terrain.kind.is_empty(): continue
-		if CellOccupancy.shared_bits(props.collision_layer, CellOccupancy.occupancy_bits(terrain.independent_occupy, terrain.collision_layer)) == 0: continue
-		for cell: Vector2i in terrain.cells: blocked[cell] = true
-	var inputs: Array = [props.position, props.facing, props.vision_range, props.vision_angle, props.awareness_range, props.collision_layer, blocked]
+	var layer: int = props.collision_layer
+	if not _vision_obstacles.has(layer):
+		var blocked: Dictionary[Vector2i, bool] = {}
+		for node: Dictionary in nodes.values():
+			if node.type != "terrain": continue
+			var terrain: Dictionary = node.properties
+			if terrain.kind.is_empty(): continue
+			if CellOccupancy.shared_bits(layer, CellOccupancy.occupancy_bits(terrain.independent_occupy, terrain.collision_layer)) == 0: continue
+			for cell: Vector2i in terrain.cells: blocked[cell] = true
+		_vision_obstacles[layer] = blocked
+	var inputs: Array = [props.position, props.facing, props.vision_range, props.vision_angle, props.awareness_range, layer, _terrain_version]
 	if not _vision_cache.has(id) or _vision_cache[id].inputs != inputs:
-		_vision_cache[id] = {"inputs": inputs, "cells": CharacterVision.compute(size, props.position, props.facing, props.vision_range, props.vision_angle, props.awareness_range, blocked)}
+		_vision_cache[id] = {"inputs": inputs, "cells": CharacterVision.compute(size, props.position, props.facing, props.vision_range, props.vision_angle, props.awareness_range, _vision_obstacles[layer])}
 	return _vision_cache[id].cells
 
 static func format_time(units: int) -> String:

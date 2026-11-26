@@ -17,6 +17,7 @@ class Kernel:
         self.waiting, self.world_events = [], []
         self._turns = {id: {'due': 0, 'action': '', 'events': [], 'carried': [], 'target': {}, 'last_action': {}, 'elimination': {}} for id in self.actors}
         self._removed, self._opened = set(), set()
+        self._terrain_version, self._vision_obstacles = 0, {}
         self.logic_runs = {id: 0 for id, n in self.nodes.items() if n['type'] == 'rule'}
         self._initial_terrain, self._camera_frames, self._detected, self._vision_cache = {}, {}, {}, {}
         for node in self.nodes.values():
@@ -254,6 +255,7 @@ class Kernel:
             else:
                 if kind == 'terrain':
                     obj['cells'].remove(target['cell'])
+                    self._terrain_changed()
                 else:
                     self._removed.add(target['id'])
                     self._detected.pop(target['id'], None)
@@ -315,6 +317,7 @@ class Kernel:
         if not p['independent_occupy']:
             return
         p['independent_occupy'] = False
+        self._terrain_changed()
         self._opened.add(id)
         self.record_rule_event('open', actor, {'actor': actor, 'source': id, 'rule': rule_id}, '')
 
@@ -331,6 +334,7 @@ class Kernel:
             self.record_rule_event('close', actor, {'actor': actor, 'source': id, 'rule': rule_id, 'success': False, 'by': node['id']}, '')
             return
         p['independent_occupy'] = True
+        self._terrain_changed()
         self._opened.remove(id)
         self.record_rule_event('close', actor, {'actor': actor, 'source': id, 'rule': rule_id, 'success': True}, '')
 
@@ -364,16 +368,25 @@ class Kernel:
                 return id
         return ''
 
+    def _terrain_changed(self):
+        self._terrain_version += 1
+        self._vision_obstacles.clear()
+
     def vision_cells(self, id):
         if not self.exists(id):
             return set()
-        p, blocked = self.properties(id), set()
-        for node in self.nodes.values():
-            if node['type'] == 'terrain':
-                terrain = node['properties']
-                if terrain['kind'] and p['collision_layer'] & bits(terrain):
-                    blocked.update(terrain['cells'])
-        args = (self.size, p['position'], p['facing'], p['vision_range'], p['vision_angle'], p['awareness_range'], frozenset(blocked))
-        if id not in self._vision_cache or self._vision_cache[id][0] != args:
-            self._vision_cache[id] = args, vision(*args)
+        p = self.properties(id)
+        layer = p['collision_layer']
+        if layer not in self._vision_obstacles:
+            blocked = set()
+            for node in self.nodes.values():
+                if node['type'] == 'terrain':
+                    terrain = node['properties']
+                    if terrain['kind'] and layer & bits(terrain):
+                        blocked.update(terrain['cells'])
+            self._vision_obstacles[layer] = frozenset(blocked)
+        key = (p['position'], p['facing'], p['vision_range'], p['vision_angle'], p['awareness_range'], layer, self._terrain_version)
+        if id not in self._vision_cache or self._vision_cache[id][0] != key:
+            self._vision_cache[id] = key, vision(self.size, p['position'], p['facing'], p['vision_range'],
+                                                 p['vision_angle'], p['awareness_range'], self._vision_obstacles[layer])
         return self._vision_cache[id][1]

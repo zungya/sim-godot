@@ -2,6 +2,7 @@
 extends SceneTree
 const F := preload("res://tests/helpers/analysis_dynamic_fixture.gd")
 var _watch := VerifySuite.ErrorWatch.new()
+var _snapshot_path := ""
 
 func _init() -> void:
 	OS.add_logger(_watch)
@@ -31,7 +32,9 @@ func _revision() -> Dictionary:
 		if name.ends_with(".gd"): hashes["editor/core/analysis/" + name] = FileAccess.get_file_as_string("res://editor/core/analysis/" + name).sha256_text()
 	for name in DirAccess.get_files_at("res://editor/core/analysis/types"):
 		if name.ends_with(".gd"): hashes["editor/core/analysis/types/" + name] = FileAccess.get_file_as_string("res://editor/core/analysis/types/" + name).sha256_text()
-	for path in ["tools/measure_analysis_dynamic.gd", "tests/helpers/analysis_dynamic_fixture.gd"]:
+	for path in ["tools/measure_analysis_dynamic.gd", "tests/helpers/analysis_dynamic_fixture.gd",
+		"editor/core/sim/behavior_navigation.gd", "editor/core/sim/behavior_runtime.gd", "editor/core/sim/simulation.gd",
+		"pysim/src/pysim/behavior.py", "pysim/src/pysim/kernel.py"]:
 		hashes[path] = FileAccess.get_file_as_string("res://" + path).sha256_text()
 	return {"revision": String(output[0]).strip_edges(), "source_hashes": hashes}
 
@@ -52,17 +55,58 @@ func _measure(data: Dictionary, strength: String) -> Dictionary:
 		var path := AnalysisFixture.labelled(result, mode) if result.get("ok", false) else {}
 		paths[mode] = {"ok": not path.is_empty()}
 		if not path.is_empty(): paths[mode].merge({"ticks": path.ticks, "pd": path.pd, "pi": path.pi, "cdp": path.cdp, "events": path.events.size()})
-	return {"strength": strength, "ok": result.get("ok", false), "horizon": result.get("time_limit", 0),
+	var report := {"strength": strength, "ok": result.get("ok", false), "horizon": result.get("time_limit", 0),
 		"wall_usec": wall, "timings_usec": task.timings, "corrections": result.get("corrections", {}),
 		"reviews": task.review_count, "searches": task.search_count, "max_step_usec": task.max_step_usec,
 		"max_non_kernel_step_usec": task.max_non_kernel_step_usec, "max_analysis_step_usec": task.max_analysis_step_usec, "max_kernel_usec": task.max_kernel_usec,
 		"max_init_usec": task.max_init_usec, "memory_peak_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC_MAX)),
 		"paths": paths, "warnings": result.get("warnings", []), "failures": result.get("failures", []).size()}
+	if not _snapshot_path.is_empty():
+		var file := FileAccess.open(_snapshot_path, FileAccess.WRITE)
+		assert(file != null, "Cannot write analysis reference")
+		_write_value(file, result)
+		file.store_string("\n")
+		file.close()
+		file = FileAccess.open(_snapshot_path + ".simscene.json", FileAccess.WRITE)
+		assert(file != null)
+		file.store_string(SceneExport.text(data.doc))
+		file.close()
+	return report
+
+## Stream the complete result without constructing another copy of large frame arrays.
+func _write_value(file: FileAccess, value: Variant) -> void:
+	if value is Vector2i:
+		file.store_string("[%d,%d]" % [value.x, value.y])
+	elif value is Dictionary:
+		file.store_string("{")
+		var keys: Array = value.keys()
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+		for index in keys.size():
+			if index > 0: file.store_string(",")
+			file.store_string(StrictJson.stringify(str(keys[index])) + ":")
+			_write_value(file, value[keys[index]])
+		file.store_string("}")
+	elif value is Array or value is PackedInt32Array or value is PackedStringArray:
+		file.store_string("[")
+		for index in value.size():
+			if index > 0: file.store_string(",")
+			_write_value(file, value[index])
+		file.store_string("]")
+	elif value is Diagnostic:
+		_write_value(file, {"severity": str(value.severity), "code": value.code, "message": value.message,
+			"scene_uid": value.scene_uid, "node_id": value.node_id, "file": value.file, "line": value.line, "field": value.field})
+	else: file.store_string(StrictJson.stringify(value))
 
 func _run() -> void:
 	var directory := ProjectSettings.globalize_path("res://.godot/analyse-phase-4a")
 	assert(DirAccess.make_dir_recursive_absolute(directory) == OK)
 	var args := OS.get_cmdline_user_args()
+	for argument: String in args.duplicate():
+		if argument.begins_with("--snapshot="):
+			_snapshot_path = argument.trim_prefix("--snapshot=")
+			assert(_snapshot_path.is_absolute_path(), "Snapshot path must be absolute")
+			assert(DirAccess.make_dir_recursive_absolute(_snapshot_path.get_base_dir()) == OK)
+			args.remove_at(args.find(argument))
 	var rng := RandomNumberGenerator.new()
 	if args.size() == 3 and args[0] == "benchmark" and args[1] in ["small", "large"] and args[2] in ["low", "medium", "high"]:
 		rng.seed = 20261126

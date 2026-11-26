@@ -4,6 +4,7 @@ class_name PysimPhaseTwoCases extends RefCounted
 const FIXED := ["mutual_fps", "capture_many", "runner_into_catcher", "drop_pick", "drop_destroy", "auto_fraction", "locked_hidden", "attack_missing", "jump_capture", "equal_target", "first_fatal", "capture_priority", "capture_blocked", "behavior_memory", "behavior_patrol", "runner_into_catchers", "fps_detection_order"]
 
 static func create(asset: String, seed: int, scenario: String) -> SceneDocument:
+	if scenario == "behavior_navigation": return NavigationParityCase.create(asset, seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed + 29417
 	var side := rng.randi_range(8, 14) if scenario == "random" else 8

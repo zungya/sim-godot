@@ -122,7 +122,9 @@ hello 返回单个字典；start、actions、observe、end、reset、close 返�
 
 ## 行为树与交互规则
 
-每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 从世界地形变化重建。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，无路时忽略临时占位再找路；追击、逃跑和等距选择遵循 Godot 顺序。完整节点契约见[行为树](behavior_tree.md)。
+每个 behaviorTree 角色持有独立的节点状态、运行路径、路线游标、冷却、last_enemy 记忆和地图知识；共享同一棵树也不共享运行状态。local 只更新当前可见地形，map 从开局地形开始且只更新可见变化，global 按世界地形变化的差量维护初始阻挡格的并集（重叠地形用逐格覆盖计数）。评估器只读取角色观测与允许的静态资料。寻路按 up / down / left / right 的固定顺序处理可执行方向，无路时忽略临时占位再找路；追击、逃跑和等距选择遵循 Godot 顺序。完整节点契约见[行为树](behavior_tree.md)。
+
+Godot 与 pysim 都按角色保留最多 16 个目标的反向 BFS 步数表，可以接着向外扩展；每个目标区分含占位 / 仅地形两种表。已知障碍的实际内容变化才递增地图版本，版本或感知占位格集合变化时清空表，其余决策沿用。起点在障碍格上的少见情形仍走原正向搜索；等长首步与 flee 算法不变。视野障碍另按碰撞层缓存，实际破坏地形格、打开或成功关闭地形时失效，普通移动不重建障碍集合。缓存与版本随内核 / 回合重建，不进入导出、观测、协议或 RL 编码。
 
 capture 在移动或 jump 完成后检查尝试到达的格子，即使动作被占位阻挡也可能抓捕，立即取消出局者动作、掉落携带物并更新检测。fps 共享 attack，以真实视野选最近敌人，等距按文档顺序；提交锁定目标，完成时只检查目标是否仍在场。当前时刻的全部动作结算后按 Priority 统一处理 health 为 0 的角色，允许同刻互相击倒；首次致命攻击者保留。health 按协议固定顺序出现在 self / seen / global / world 字段中。详见[交互规则](interaction_rules.md)。
 
@@ -165,6 +167,8 @@ PYSIM_PARITY_CASES=180 ./tools/verify.sh pysim
 默认 120 个随机会话，另有 35 个定点场景，每份含两个回合；PYSIM_PARITY_CASES 只能设为不少于 120 的整数。单独运行 pytest 找不到 Godot 时，对拍标为跳过并说明原因；verify.sh 明确要求 Godot、uv 和 Node.js，缺少时直接失败。Node.js 路径可用 SIM_FRONT_NODE 指定；单独 pytest 找不到它时仅跳过网页格式化 / 搜索测试并显示原因。可用 SIM_FRONT_GODOT 指定可执行文件，规则与 Godot 验证相同。扩大规模或慢环境可调 SIM_FRONT_PYSIM_TIMEOUT（Python 套件默认 600 秒）；Godot 其他套件仍使用 SIM_FRONT_TIMEOUT（默认 120 秒）。torch 测试单独按下文命令运行，不进入默认验证。
 
 Godot 端 [generate.gd](../tests/pysim_parity/generate.gd) 经事务创建有效场景，保存真实项目，再导出场景。随机场景包含 3–7 个随机位置的角色，改变地形格子、camera / 物品 / jump 数量及帧；none / capture / fps 默认各 40 份，每份至少一个 behaviorTree 角色。覆盖四个模板与随机树、三种观测等级、loop / pingpong 路线、混合控制方式、Quota 1–5、分数时刻、地形 / 门、检测、事件 / 定时规则、触发、拾取 / 摧毁 / jump / attack、Unicode / 控制字符及 cell_m 边界。九个规则定点逐字节覆盖所有时机 / 条件 / 动作、重复时机只执行一次、文档 / Priority 顺序、多个 every 间隔与次数上限、关门成功 / 冲突 / 无变化、capture / fps 出局前携带、区域开局进入与出局离开，以及多通道、空 / 多字段和中文 / emoji / 控制字符的对外信号。定点场景验证同时抢格、拾取抢同一目标、目标先被摧毁、跳跃终点被占、越界、切帧 / 定时规则、视野角落、跳过不可拾取物品，以及同格 camera → object → terrain 的摧毁优先级。阶段 2 另加同刻互相击倒、一步多抓、逃方撞捕方、掉落后重拾 / 摧毁并再次触发、分数时刻自动结束、视野外锁定攻击、攻击目标先出局、jump / 阻挡抓捕、等距目标的文档顺序、首次致命攻击者与 Priority、记忆和 pingpong 巡逻；另有逃方进入多个捕方同格时只被文档顺序首个捕方抓捕，以及 fps 同刻多人出局 / 掉落全部完成后才执行检测退出与触发链。定点测试断言关键事件，完整运行再检查随机规则占比、实际模板 / 节点 / 观测覆盖和几何变化统计。
+
+默认对拍新增 `behavior_navigation`，实际核对散布全图的路线、守卫相互挡路、定时开 / 关门、追击与逃跑，并把三条链路与覆盖项写入 `.godot/navigation-perf/parity-summary.json`；新增场景独立登记并加入协议覆盖清单。`navigation` headless 套件与 `test_navigation.py` 各自对冻结旧实现做 100,000 次寻路和 10,000 次逃跑查询；基线流与性能测量方法见[开发文档](development.md#行为树寻路缓存)。
 
 另外使用实际 Godot BehaviorRuntime 产生 115 条各 20 次决策的轨迹，逐字节比较动作、运行路径与记忆，覆盖全部 17 种节点、超时 / 冷却 / 中断、同次重试、地图知识和四个模板。timeout 边界轨迹在 119 单位时仍 wait，恰好到 120 单位时改选 right，直接检验到期中断。
 

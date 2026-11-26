@@ -75,6 +75,24 @@ action_list 限定在 PropertySpec.ACTION_NAMES，编码与解码均规范为固
 
 MapScene.vision_cells 是派生缓存的公共只读入口；比较网格、角色相关字段与实际遮挡集合，仅在输入变化时重算格集合及轮廓。测试用返回字典身份检查复用，用真实画布输入 / 像素检查重绘；不用生产计数器或访问私有缓存。颜色 / 不透明度 / 阵营 / 控制参数、平移缩放不触发视野重算。视野不登记为 CellTarget，不允许笔划修改，也不保存到 session.view。
 
+## 行为树寻路缓存
+
+BehaviorRuntime 持有每角色的 BehaviorNavigation。已知阻挡格集合按原地差量更新，只有实际内容变化才增加版本号；global 用每个地形的移除差量与逐格覆盖计数处理重叠，local / map 只更新可见格。每次决策调用 update(position, version, occupants)，占位按格集合比较，集合顺序与身份变化不使路线失效。不要重新构造 Navigation、复制整张地图或用临时清空再填充制造版本变化。
+
+导航从目标反向续算 BFS，最多缓存 16 个目标，每目标分含占位 / 仅地形两张表。沿剩余步数递减的邻格按 up / down / left / right 选首步；只允许角色列出的移动方向。已知地图版本或占位格变化时清空缓存，目标被占仍允许抵达，起点在障碍格上走原正向搜索。flee 算法不变。运行视野的整图障碍集合另按碰撞层缓存，地形格实际破坏、打开、成功关闭时统一失效；普通角色移动只刷新该角色视野。
+
+默认 headless `navigation` 套件与 pysim `test_navigation.py` 各用固定 seed 对比冻结的旧实现，包含 10 万次寻路、1 万次逃跑以及缓存续算、目标上限、障碍与占位变化。端到端 `behavior_navigation` 场景覆盖散布全图的巡逻点、守卫互挡、定时开关门、追击和逃跑。性能测量须在空闲机器上顺序运行，不能与 verify.sh 并行：
+
+```sh
+# 可选保存完整分析结果；路径必须为绝对路径，计时不含快照写盘。
+godot --headless --path . -s res://tools/measure_analysis_dynamic.gd -- benchmark large low --snapshot=/absolute/path/result.json
+# 使用同一份冻结导出测内核，先预热 10 tick，再测 300 tick。
+godot --headless --path . -s res://tools/measure_navigation_kernel.gd -- /absolute/path/result.json.simscene.json 300 /absolute/path/godot-events.json
+uv run --project pysim --locked python tools/measure_navigation_kernel.py --root /absolute/path/sim-front --scene /absolute/path/result.json.simscene.json --output /absolute/path/python-events.json
+```
+
+`tools/capture_navigation_reference.py` 使用现有真实对拍驱动，复用 `--fixtures` 中已生成的项目（避免 UUID 重建），在 `--root` 指定的 checkout 保存两种运行器的完整流到 `--output`；新实现加 `--reference` 指定基线输出目录进行逐字节比较。测量工具记录 revision；分析工具还记录相关源码哈希，未提交状态必须与交付代码核对。
+
 ## 文件、恢复与布局
 
 ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。每图分析输入由 AnalysisSettings 结构校验 / 规范化并随清单保存，ProjectController 装载到独立 AnalysisState、记录 saved_analysis；DocumentSession 将输入差异纳入 dirty，设置不进撤销历史。缺失 analysis 默认且干净，结构非法仅回退该图并经 analysis:<uid> 通道报告 Validation 警告，几何和引用留到分析时检查。重新读取不复用内存状态，干净外部重载从磁盘恢复；有未保存设置时只报告冲突。分析设置修改不写节点，无变化保存保留清单字节与 revision。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。

@@ -336,6 +336,8 @@ def _phase_two_parity(godot, folder, case, logic_coverage):
                    'actor_positions': [p['position'] for p in actors]}
         result = ROOT / '.godot/pysim-parity/results' / folder.name
         result.mkdir(parents=True, exist_ok=True)
+        if case['scenario'] == 'behavior_navigation':
+            metrics['navigation_features'] = ['blocked_guards', 'chase', 'flee', 'scattered_routes', 'timed_close', 'timed_open']
         metrics['logic_causes'] = sorted({e['cause'] for e in events if e['kind'] == 'rule'})
         metrics.update(logic_coverage())
         metrics.update(signal_coverage(messages))
@@ -410,6 +412,9 @@ def check_phase_two_fixed(scenario, messages, events):
         assert [e['actor'] for e in first if e['kind'] == 'action'][:2] == ['character_2', 'character']
     elif scenario == 'capture_blocked':
         assert eliminated and any(e.get('reason') == 'blocked' for e in first)
+    elif scenario == 'behavior_navigation':
+        from navigation_coverage import check_navigation_case
+        check_navigation_case(messages, events)
     elif scenario == 'behavior_patrol':
         assert {'up', 'down', 'left', 'right', 'wait'} <= {e['action'] for e in events if e['kind'] == 'action' and e['actor'] == 'character_2'}
 

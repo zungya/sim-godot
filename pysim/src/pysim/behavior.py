@@ -1,22 +1,90 @@
 """Per-actor behavior execution and deterministic navigation over permitted observations."""
+from array import array
 from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 from .cells import MOVES, add, bits, contains
 
 
+class RouteTable:
+    __slots__ = ('distances', 'queue')
+
+    def __init__(self, count, target):
+        self.distances = array('i', [-1]) * count
+        self.distances[target] = 0
+        self.queue = deque([target])
+
+
 class Navigation:
+    MAX_TARGETS = 16
+
     def __init__(self, size, origin, actions, terrain, occupants):
-        self.size, self.origin, self.terrain = size, origin, terrain
-        self.blocked = terrain | occupants
+        self.size, self.terrain = size, terrain
         names = {row['name'] for row in actions}
         self.directions = [name for name in MOVES if name in names]
+        self.steps = [MOVES[name] for name in self.directions]
+        self._version, self._occupants, self._routes = -1, set(), {}
+        self.update(origin, 0, occupants)
+
+    def update(self, origin, version, occupants):
+        self.origin = origin
+        if version != self._version or occupants != self._occupants:
+            self._version = version
+            self._occupants = occupants.copy()
+            self._routes.clear()
 
     def path(self, target):
-        result = self._search(target, self.blocked)
-        return self._search(target, self.terrain) if result['distance'] < 0 else result
+        if target == self.origin:
+            return {'distance': 0, 'action': 'wait'}
+        if not contains(self.size, target):
+            return {'distance': -1, 'action': ''}
+        if self._is_blocked(self.origin, True):
+            original = self._search(target, True)
+            return self._search(target, False) if original['distance'] < 0 else original
+        if target not in self._routes:
+            if len(self._routes) >= self.MAX_TARGETS:
+                self._routes.clear()
+            self._routes[target] = {}
+        result = self._cached(target, True)
+        return self._cached(target, False) if result['distance'] < 0 else result
 
-    def _search(self, target, blocked):
+    def _cached(self, target, occupants):
+        width, height = self.size
+        routes = self._routes[target]
+        if occupants not in routes:
+            routes[occupants] = RouteTable(width * height, target[1] * width + target[0])
+        table = routes[occupants]
+        distances, queue = table.distances, table.queue
+        start = self.origin[1] * width + self.origin[0]
+        terrain, occupied = self.terrain, self._occupants
+        while distances[start] < 0 and queue:
+            current = queue.popleft()
+            x, y = current % width, current // width
+            for dx, dy in self.steps:
+                px, py = x - dx, y - dy
+                if not (0 <= px < width and 0 <= py < height):
+                    continue
+                cell = px, py
+                if cell in terrain or (occupants and cell in occupied):
+                    continue
+                index = py * width + px
+                if distances[index] >= 0:
+                    continue
+                distances[index] = distances[current] + 1
+                queue.append(index)
+        distance = distances[start]
+        if distance > 0:
+            for name in self.directions:
+                cell = add(self.origin, MOVES[name])
+                if (contains(self.size, cell) and not (cell != target and self._is_blocked(cell, occupants))
+                        and distances[cell[1] * width + cell[0]] == distance - 1):
+                    return {'distance': distance, 'action': name}
+        return {'distance': -1, 'action': ''}
+
+    def _is_blocked(self, cell, occupants):
+        return cell in self.terrain or (occupants and cell in self._occupants)
+
+    def _search(self, target, occupants):
         if target == self.origin:
             return {'distance': 0, 'action': 'wait'}
         queue = deque([self.origin])
@@ -25,7 +93,7 @@ class Navigation:
             current = queue.popleft()
             for name in self.directions:
                 cell = add(current, MOVES[name])
-                if not contains(self.size, cell) or cell in distances or (cell != target and cell in blocked):
+                if not contains(self.size, cell) or cell in distances or (cell != target and self._is_blocked(cell, occupants)):
                     continue
                 distances[cell] = distances[current] + 1
                 first[cell] = name if current == self.origin else first[current]
@@ -49,7 +117,7 @@ class Navigation:
         best, action = -1, 'wait'
         for name in [*self.directions, 'wait']:
             cell = self.origin if name == 'wait' else add(self.origin, MOVES[name])
-            if not contains(self.size, cell) or (name != 'wait' and cell in self.blocked):
+            if not contains(self.size, cell) or (name != 'wait' and self._is_blocked(cell, True)):
                 continue
             score = distances.get(cell, self.size[0] * self.size[1] + 1)
             if score > best:
@@ -79,12 +147,18 @@ class Behavior:
         self._compile(deepcopy(tree))
         self._route = [{'cell': tuple(p['cell']), 'wait': p['wait']} for p in properties['route']]
         self._initial, self._map = {}, set()
+        self._map_version, self._global_removed = 0, {}
+        self._known_counts = array('i', [0]) * (size[0] * size[1]) if properties['observation_level'] == 'global' else None
         if properties['observation_level'] != 'local':
             for node in terrain:
                 p = node['properties']
                 cells = set(map(tuple, p['cells'])) if bits(properties) & bits(p) else set()
                 self._initial[node['id']] = cells
                 self._map.update(cells)
+                if self._known_counts is not None:
+                    for x, y in cells:
+                        self._known_counts[y * size[0] + x] += 1
+        self._navigation = Navigation(self._size, self._home, self._props['actions'], self._map, set())
 
     def _compile(self, node):
         index = len(self._tree)
@@ -106,7 +180,7 @@ class Behavior:
         if self._enemies:
             nearest = min(self._enemies, key=lambda a: self._manhattan(tuple(a['position'])))
             self.memory['last_enemy'] = tuple(nearest['position'])
-        self._navigation = Navigation(self._size, self._position, self._props['actions'], self._map, occupants)
+        self._navigation.update(self._position, self._map_version, occupants)
         self._action, self._next_path = '', []
         for _ in range(2):
             if self._evaluate(0) == self.RUNNING:
@@ -121,16 +195,47 @@ class Behavior:
         return {'path': [self._tree[i]['type'] for i in self.running_path], 'memory': {key: list(cell) for key, cell in self.memory.items()}}
 
     def _update_map(self, observation):
+        changed = False
         if self._props['observation_level'] == 'global':
-            self._map.clear()
             changes, removed = observation['global']['terrain'], {}
             for row in [*changes['destroyed'], *changes['open']]:
                 removed.setdefault(row['terrain'], set()).add(tuple(row['cell']))
-            for id, cells in self._initial.items():
-                self._map.update(cells - removed.get(id, set()))
+            deltas = {}
+            for id in self._global_removed.keys() | removed.keys():
+                if id not in self._initial:
+                    continue
+                previous, current = self._global_removed.get(id, set()), removed.get(id, set())
+                for cell in previous - current:
+                    if cell in self._initial[id]:
+                        deltas[cell] = deltas.get(cell, 0) + 1
+                for cell in current - previous:
+                    if cell in self._initial[id]:
+                        deltas[cell] = deltas.get(cell, 0) - 1
+            for (x, y), delta in deltas.items():
+                index = y * self._size[0] + x
+                before = self._known_counts[index]
+                self._known_counts[index] += delta
+                if (before > 0) == (self._known_counts[index] > 0):
+                    continue
+                changed = True
+                if self._known_counts[index] > 0:
+                    self._map.add((x, y))
+                else:
+                    self._map.remove((x, y))
+            self._global_removed = removed
         else:
-            self._map.difference_update(map(tuple, observation['visible_cells']))
-            self._map.update(tuple(row['cell']) for row in observation['seen']['terrain'] if row['blocked'])
+            blocked = {tuple(row['cell']) for row in observation['seen']['terrain'] if row['blocked']}
+            for point in observation['visible_cells']:
+                cell = tuple(point)
+                if cell not in blocked and cell in self._map:
+                    self._map.remove(cell)
+                    changed = True
+            for cell in blocked:
+                if cell not in self._map:
+                    self._map.add(cell)
+                    changed = True
+        if changed:
+            self._map_version += 1
 
     def _evaluate(self, index):
         result = self._visit(index)

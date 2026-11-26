@@ -36,6 +36,8 @@ func _init() -> void:
 		var case := _save(project, doc, 20000 + cases.size(), scenario, 3)
 		case["trace"] = LogicCases.trace(scenario)
 		cases.append(case)
+	var navigation := _case(folder, source, 40000, "behavior_navigation", true)
+	_write(folder.path_join("navigation-case.json"), NodeCodec.write(navigation))
 	_write(folder.path_join("cases.json"), NodeCodec.write(cases))
 	_write(folder.path_join("schema.json"), NodeCodec.write(SceneExport.schema()))
 	var floats: Array = []

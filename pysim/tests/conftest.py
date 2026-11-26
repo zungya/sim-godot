@@ -103,7 +103,8 @@ def generated(godot):
         assert {c['scenario'] for c in cases if c['phase'] == 2 and c['scenario'] != 'random'} == set(PHASE_TWO_FIXED)
         from protocol_contract import COVERAGE
         key_door = json.loads((folder / 'key-door-case.json').read_text())
-        COVERAGE.expect_cases(cases, key_door, PANEL_RANDOM_CASES)
+        navigation = json.loads((folder / 'navigation-case.json').read_text())
+        COVERAGE.expect_cases([*cases, navigation], key_door, PANEL_RANDOM_CASES)
         yield folder, cases
         result_folder = artifacts / 'results' / folder.name
         rows = [json.loads(p.read_text()) for p in result_folder.glob('case-*.json')]
