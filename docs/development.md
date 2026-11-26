@@ -126,7 +126,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
-| analysis_ui | 分析页真实表单与规则、起终点 / 路线手势、结果与事件、原生路径 / PD / CDP 像素、草稿拒绝、每图状态与保存隔离、大小窗口 |
+| analysis_ui | 分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态与磁盘隔离、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | analysis_dynamic | 动态登记、事务副本 / 预演缓存、真实内核事件 / 偏差与修正、破墙回访、规模降级、100 张随机图独立回放及 100 张准确预演小图穷举 |
 | analysis | 静态规则登记与扩展、参数诊断、通行 / 破坏 / 跳跃、事件与 PD / PI / CDP、自定义路线、无 jump / 有 jump 各 100 张小图独立动作穷举与 120 张随机图真实内核回放 |
@@ -248,6 +248,6 @@ Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mod
 
 analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。耗时 / 步数另用 0–99999 的代表值和边界值核对单元格文本误差、完整 tooltip 与实际字体宽度，防止大数值精度丢失或截断。
 
-动态核心局部验证用 `./tools/verify.sh analysis_dynamic analysis`，原 analysis 断言保持不变。默认验证包含新 headless 套件。动态界面属于后续 4b，本阶段无需 native 界面操作。
+动态核心局部验证用 `./tools/verify.sh analysis_dynamic analysis`，原 analysis 断言保持不变。默认验证包含新 headless 套件。动态界面局部验证为 `./tools/verify.sh --native analysis_ui`；交付运行完整 `--native`。运行前确认屏幕未锁定，测试只激活自身窗口，临时项目及设置由 UIFixture 清理，不打开浏览器。
 
 动态分析的规模 / 质量测量必须顺序运行，且不与 verify 并行。使用 `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s res://tools/measure_analysis_dynamic.gd -- benchmark small medium`，将 small / large 与 low / medium / high 组合为六次独立进程；`-- quality` 顺序测量 50 张 30×20 地图的三档质量。测量夹具的地图、RNG 种子和消费顺序与计划探针一致，自动时限应为 136 / 396 tick。产物写入 `.godot/analyse-phase-4a/`，记录 revision、源码哈希、各阶段耗时、修正轮数、内存与最长分步；macOS 可在命令前加 `/usr/bin/time -l` 记录最大 RSS。不要用探针数据代替实现测量，不打开浏览器、不写真实设置、不关闭用户编辑器。

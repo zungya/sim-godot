@@ -3,6 +3,7 @@ signal option_requested(field: String, value: Variant)
 signal rule_requested(index: int, row: Dictionary)
 signal rule_type_requested(index: int, node_type: String)
 signal run_requested
+signal cancel_requested
 signal tool_requested(field: String)
 signal load_route_requested
 signal clear_route_requested
@@ -15,6 +16,7 @@ const LABELS := {"selected": "按勾选", "fastest": "最快", "stealthiest": "�
 var context: EditorContext
 var registry := AnalysisRules.new()
 var _rendering := false
+var _shown := {}
 var _session: DocumentSession
 @onready var actor: OptionButton = %Actor
 @onready var rules_box: VBoxContainer = %Rules
@@ -36,13 +38,18 @@ func _ready() -> void:
 		if not _rendering: option_requested.emit("use_pd", value))
 	%UseTicks.toggled.connect(func(value: bool) -> void:
 		if not _rendering: option_requested.emit("use_ticks", value))
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"]]:
+	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		var field: LineEdit = get_node("%" + entry[0])
 		field.text_submitted.connect(func(_text: String) -> void: _number(field, entry[1]))
 		field.focus_exited.connect(func() -> void: _number(field, entry[1]))
 	%AddRule.pressed.connect(func() -> void:
-		var row := registry.new_rule(context.active.document, context.active.analysis.rules)
+		var row := registry.new_rule(context.active.document, context.active.analysis.rules, "", -1, true)
 		if not row.is_empty(): rule_requested.emit(-1, row))
+	for level in ["low", "medium", "high"]:
+		%Strength.add_item({"low": "低", "medium": "中", "high": "高"}[level])
+		%Strength.set_item_metadata(%Strength.item_count - 1, level)
+	%Strength.item_selected.connect(func(index: int) -> void: option_requested.emit("strength", %Strength.get_item_metadata(index)))
+	%Cancel.pressed.connect(cancel_requested.emit)
 	run_button.pressed.connect(run_requested.emit)
 	results.item_selected.connect(func() -> void:
 		if not _rendering: row_requested.emit(results.get_selected().get_metadata(0)))
@@ -55,6 +62,7 @@ func _ready() -> void:
 func bind(value: EditorContext) -> void:
 	context = value
 	context.analysis_changed.connect(refresh, CONNECT_DEFERRED)
+	context.analysis_progress_changed.connect(refresh_progress)
 	context.active_document_changed.connect(refresh)
 	context.commit_pending_requested.connect(commit_pending)
 	context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: refresh())
@@ -62,13 +70,20 @@ func bind(value: EditorContext) -> void:
 	refresh()
 
 func _number(field: LineEdit, key: String) -> void:
-	if _rendering or _session == null or field.text == str(_session.analysis.options[key]): return
-	var parsed := StrictJson.parse(field.text)
-	option_requested.emit(key, parsed.value if parsed.ok else null)
+	if _rendering or _session == null or _session.analysis.running or field.text == _shown[key]: return
+	if key == "time_limit" and field.text.strip_edges().is_empty(): option_requested.emit(key, null)
+	else:
+		var parsed := StrictJson.parse(field.text)
+		option_requested.emit(key, parsed.value if parsed.ok and not (key == "time_limit" and parsed.value == null) else field.text)
+	_show_number(field, key)
+
+func _show_number(field: LineEdit, key: String) -> void:
+	_shown[key] = _number_text(_session.analysis.options[key])
+	field.text = _shown[key]
 
 func commit_pending() -> void:
-	if _session == null or _session.is_broken(): return
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"]]:
+	if _session == null or _session.is_broken() or _session.analysis.running: return
+	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		_number(get_node("%" + entry[0]), entry[1])
 	for row: AnalysisRuleRow in rules_box.get_children(): row.commit()
 	# Normalize rejected/accepted text while the original map is still active.
@@ -76,10 +91,11 @@ func commit_pending() -> void:
 
 func refresh() -> void:
 	if _session != context.active:
-		for field in [%PDWeight, %TickWeight, %Response]:
+		for field in [%PDWeight, %TickWeight, %Response, %TimeLimit]:
 			field.set_block_signals(true)
 			field.release_focus()
 		for row: AnalysisRuleRow in rules_box.get_children(): row.clear_binding()
+		_shown.clear()
 		_session = context.active
 	if context.active == null or context.active.is_broken(): return
 	_rendering = true
@@ -94,16 +110,26 @@ func refresh() -> void:
 		actor.add_item(doc.node(id).props.name + " · " + id)
 		actor.set_item_metadata(actor.item_count - 1, id)
 		if parsed.value.intruder == id: actor.select(actor.item_count - 1)
-	%Status.text = state.notice
+	refresh_progress()
 	%Endpoints.text = "起点：%s  终点：%s" % [str(parsed.value.start) if parsed.value.has("start") else "未选", str(state.options.goal) if state.options.has("goal") else "未选"]
 	%UsePD.button_pressed = state.options.use_pd
 	%UseTicks.button_pressed = state.options.use_ticks
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"]]:
-		get_node("%" + entry[0]).text = str(state.options[entry[1]])
+	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
+		var field: LineEdit = get_node("%" + entry[0])
+		if not _shown.has(entry[1]) or field.text == _shown[entry[1]]: _show_number(field, entry[1])
 		get_node("%" + entry[0]).set_block_signals(false)
-	run_button.disabled = not (state.options.use_pd or state.options.use_ticks) or not context.can_edit()
+	var locked := state.running or not context.can_edit()
+	for index in %Strength.item_count:
+		if %Strength.get_item_metadata(index) == state.options.strength: %Strength.select(index)
+	for button: BaseButton in [actor, %UsePD, %UseTicks, %Strength, %StartTool, %GoalTool, %RouteTool, %LoadRoute, %ClearRoute, %RemovePoint]: button.disabled = locked
+	for field: LineEdit in [%PDWeight, %TickWeight, %Response, %TimeLimit]: field.editable = not locked
+	%Points.mouse_filter = Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP
+	%Points.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
+	results.visible = not state.running
+	events.visible = not state.running
+	run_button.disabled = locked or not (state.options.use_pd or state.options.use_ticks)
 	var errors := registry.validate(doc, state.rules)
-	%AddRule.disabled = registry.new_rule(doc, state.rules).is_empty()
+	%AddRule.disabled = locked or registry.new_rule(doc, state.rules, "", -1, true).is_empty()
 	# Rows are retained while editing; their controls never own a scene-data copy.
 	while rules_box.get_child_count() > state.rules.size():
 		var row := rules_box.get_child(-1)
@@ -122,7 +148,9 @@ func refresh() -> void:
 		var error := ""
 		for issue in errors:
 			if issue.field == "rules[%d]" % index or issue.field.begins_with("rules[%d]." % index): error = issue.message
-		row.present(doc, registry, state.rules[index], error)
+		for ignored: Dictionary in state.ignored_rules:
+			if ignored.rule == index: error += ("\n" if not error.is_empty() else "") + _ignored_text(doc, ignored)
+		row.present(doc, registry, state.rules[index], error, locked)
 	results.clear()
 	var root := results.create_item()
 	var rows := state.rows()
@@ -152,14 +180,21 @@ func refresh() -> void:
 		var path: Dictionary = rows[state.selected]
 		if path.has("error"): events.text = path.error
 		else:
-			var lines := PackedStringArray(["事件明细 · 来源 / 规则 / 时刻 / pd / 剩余 / 及时"])
+			var lines := PackedStringArray()
+			for label: String in path.get("verification", {}):
+				var info: Dictionary = path.verification[label]
+				lines.append("%s：已通过内核复核 · %s · 修正 %d 轮" % [LABELS[label], "与预演一致" if info.consistent else "与预演存在偏差", info.corrections])
+			lines.append("事件明细 · 来源 / 规则 / 时刻 / pd / 剩余 / 及时")
 			for index in path.events.size():
 				var event: Dictionary = path.events[index]
 				var node_name: String = doc.node(event.source).props.name if doc.has(event.source) else event.source
 				lines.append("%d. %s · %s%s\nt=%s  pd=%s  剩余=%s  %s" % [index + 1, node_name, registry.find(state.rules[event.rule].type).label, " · CDP" if path.cdp == index else "", event.tick, event.pd, event.remaining_ticks, "及时" if event.timely else "不及时"])
 			events.text = "\n".join(lines)
 	for ignored: Dictionary in state.ignored_rules:
-		events.text += "\n忽略规则 %d · %s：与入侵者同阵营的检测区。" % [ignored.rule + 1, ignored.source]
+		events.text += "\n规则 %d · %s" % [ignored.rule + 1, _ignored_text(doc, ignored)]
+	for warning: String in state.outcome.get("warnings", []): events.text += "\n" + warning
+	for failure: Dictionary in state.outcome.get("failures", []):
+		events.text += "\n未采用候选 · %s：%s" % [LABELS.get(failure.get("mode", ""), "路线"), failure.reason]
 	%Points.clear()
 	for index in state.options.waypoints.size(): %Points.add_item("%d. %s" % [index + 1, state.options.waypoints[index]])
 	_rendering = false
@@ -175,3 +210,20 @@ func _compact(value: float) -> String:
 		mantissa = 1
 		exponent += 1
 	return str(mantissa) + "e" + str(exponent)
+
+func _number_text(value: Variant) -> String:
+	return "" if value == null else str(value)
+
+func _ignored_text(doc: SceneDocument, ignored: Dictionary) -> String:
+	var source: String = doc.node(ignored.source).props.name if doc.has(ignored.source) else "已删除的对象"
+	return "「%s」：%s" % [source, "入侵者自身不生效。" if ignored.reason == "intruder" else "与入侵者同阵营，不生效。"]
+
+func refresh_progress() -> void:
+	if context.active == null or context.active.is_broken(): return
+	var state := context.active.analysis
+	%RunState.visible = state.running
+	%Cancel.disabled = not state.running
+	%Progress.value = state.progress * 100
+	%Status.text = "%s · %d%%" % [state.phase, roundi(state.progress * 100)] if state.running else state.notice
+	%TimeHint.text = "自动上限：%d tick（静态最快耗时的 2 倍）。" % state.auto_time_limit if state.auto_time_limit > 0 else "自动上限：开始动态分析后计算。"
+	if not state.running and not state.outcome.is_empty() and not state.outcome.get("dynamic", false): %TimeHint.text = "无生效动态规则；时间上限与搜索强度不参与静态分析。"

@@ -4,6 +4,12 @@ class_name AnalysisController extends Node
 var context: EditorContext
 var panel: AnalysisPanel
 var solver := SceneAnalysis.new()
+var _task: AnalysisTask
+var _session: DocumentSession
+var _main_result := {}
+var _custom_job := false
+var _last_frame := -1
+var _project_root := ""
 
 func setup(value: EditorContext, view: AnalysisPanel) -> void:
 	context = value
@@ -12,20 +18,125 @@ func setup(value: EditorContext, view: AnalysisPanel) -> void:
 	panel.rule_requested.connect(set_rule)
 	panel.rule_type_requested.connect(set_rule_type)
 	panel.run_requested.connect(run)
+	panel.cancel_requested.connect(cancel)
 	panel.tool_requested.connect(begin_tool)
 	panel.load_route_requested.connect(load_route)
 	panel.clear_route_requested.connect(func() -> void: set_route([]))
 	panel.row_requested.connect(func(index: int) -> void:
+		if not _ready_document(): return
 		context.active.analysis.selected = index
 		context.analysis_changed.emit())
 	context.analysis_point_requested.connect(set_point)
 	context.analysis_remove_requested.connect(remove_point)
 	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
+		var was_running := session == _session
+		if was_running: _cancel("地图已修改，分析已取消。")
 		session.analysis.invalidate()
+		if was_running: session.analysis.notice = "地图已修改，分析已取消；结果已过期。"
 		if session == context.active: context.analysis_changed.emit())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
+		var was_running := session == _session
+		if was_running: _cancel("地图已重新加载，分析已取消。")
 		session.analysis.invalidate()
+		if was_running: session.analysis.notice = "地图已重新加载，分析已取消；结果已过期。"
 		if session == context.active: context.analysis_changed.emit())
+
+	context.active_document_changed.connect(func() -> void:
+		if _session != null and context.active != _session: _cancel("已切换地图，分析已取消。"))
+	context.project_changed.connect(func() -> void:
+		if _session != null: _cancel("项目已关闭，分析已取消。" if context.project_root.is_empty() else ("项目已重新加载，分析已取消。" if context.project_root == _project_root else "项目已切换，分析已取消。")))
+	context.simulation_changed.connect(func() -> void:
+		if context.simulation != null: _cancel("已开始运行，分析已取消。"))
+
+func _exit_tree() -> void:
+	_cancel("分析已取消。", false)
+
+func _process(_delta: float) -> void:
+	_advance()
+
+func cancel() -> void:
+	_cancel("分析已取消，设置已保留。")
+
+func _cancel(message: String, notify := true) -> void:
+	if _task == null: return
+	_task.cancel()
+	_session.analysis.running = false
+	_session.analysis.phase = ""
+	_session.analysis.progress = 0.0
+	_session.analysis.clear_results()
+	_session.analysis.notice = message
+	_task = null
+	_session = null
+	_project_root = ""
+	_main_result = {}
+	if notify:
+		context.notice.emit(message)
+		context.analysis_changed.emit()
+
+func _advance() -> void:
+	if _task == null or _last_frame == Engine.get_process_frames(): return
+	_last_frame = Engine.get_process_frames()
+	var active_task := _task
+	_task.step(12000)
+	var state := _session.analysis
+	state.phase = ("自定义 · " if _custom_job else "") + _phase_text(_task.phase)
+	state.progress = _task.progress if _main_result.is_empty() else 0.85 + 0.15 * _task.progress
+	if not _custom_job and not state.options.waypoints.is_empty(): state.progress *= 0.85
+	if state.options.time_limit == null and _task.settings.has("time_limit") and _task.settings.time_limit != null: state.auto_time_limit = _task.settings.time_limit
+	context.analysis_progress_changed.emit()
+	if _task != active_task: return
+	if not _task.done: return
+	var result := _task.result
+	_task = null
+	if _custom_job:
+		_finish_custom(result)
+	else:
+		_main_result = result
+		if result.ok and state.show_custom: _custom()
+		else: _finish()
+
+func _phase_text(value: String) -> String:
+	if value.begins_with("review:"): return "复核第 %s 条" % value.get_slice(":", 2) + (" · 修正第 %d 轮" % _task.repair_round if _task.repair_round > 0 else "")
+	if value.begins_with("repair:"): return "修正第 %d 轮" % _task.repair_round
+	if value == "preplay": return "预演"
+	if value in ["pending", "prepare"]: return "准备"
+	if value == "complete": return "完成"
+	return "搜索"
+
+func _finish() -> void:
+	var state := _session.analysis
+	if not _main_result.is_empty():
+		state.outcome = _main_result.duplicate()
+		state.outcome.erase("paths")
+		state.paths = _main_result.get("paths", [])
+		state.ignored_rules = _main_result.get("ignored_rules", [])
+		if not _main_result.ok:
+			state.notice = _main_result.diagnostics[0].message
+		elif _main_result.get("dynamic", false):
+			state.notice = "动态分析完成 · %d tick · %s强度 · %s。" % [_main_result.time_limit, {"low": "低", "medium": "中", "high": "高"}[_main_result.strength], "已复用预演缓存" if _main_result.preplay_reused else "预演已生成"]
+		else: state.notice = "分析完成。"
+		if not state.ignored_rules.is_empty(): state.notice += " %d 处规则未生效，详见规则与结果说明。" % state.ignored_rules.size()
+	else:
+		state.notice = "自定义路线已更新。" if state.custom_error.is_empty() else "自定义路线不可通行，其他搜索结果保留。"
+	state.running = false
+	state.phase = ""
+	state.progress = 1.0
+	_session = null
+	_project_root = ""
+	_main_result = {}
+	context.analysis_changed.emit()
+
+func _finish_custom(result: Dictionary) -> void:
+	var state := _session.analysis
+	var path: Dictionary = result.path.duplicate() if result.ok else {}
+	if result.ok and result.has("verification"): path.verification = {"custom": result.verification}
+	state.custom = path
+	state.custom_error = "" if result.ok else result.diagnostics[0].message
+	if _main_result.is_empty():
+		var rows := state.rows()
+		for index in rows.size():
+			if "custom" in rows[index].labels: state.selected = index
+	_finish()
 
 func set_active(active: bool) -> void:
 	context.analysis_active = active
@@ -33,7 +144,7 @@ func set_active(active: bool) -> void:
 	context.analysis_changed.emit()
 
 func _ready_document() -> bool:
-	return context.active != null and not context.active.is_broken() and context.can_edit()
+	return context.active != null and not context.active.is_broken() and context.can_edit() and not context.active.analysis.running
 
 func _refuse(message: String) -> void:
 	context.active.analysis.notice = message
@@ -61,6 +172,7 @@ func set_option(field: String, value: Variant) -> void:
 		_refuse(errors[0].message)
 		return
 	if field in ["start", "goal"] and not _standable(parsed.value, [value]): return
+	if field in ["intruder", "start", "goal"]: state.auto_time_limit = 0
 	state.options = candidate
 	state.clear_results()
 	state.notice = "设置已更新，请开始分析。"
@@ -81,6 +193,7 @@ func set_rule(index: int, row: Dictionary) -> void:
 		if not row.is_empty() and (issue.field == prefix or issue.field.begins_with(prefix + ".") or not issue.field.ends_with(".target")):
 			_refuse(issue.message)
 			return
+	if row.is_empty() or index < 0 or row.type != state.rules[index].type or row.target != state.rules[index].target: state.auto_time_limit = 0
 	state.rules = candidate
 	state.clear_results()
 	state.notice = "PD 规则已更新，请开始分析。"
@@ -88,26 +201,45 @@ func set_rule(index: int, row: Dictionary) -> void:
 
 func run() -> void:
 	if not _may_analyse(): return
+	panel.commit_pending()
 	var state := context.active.analysis
 	var options := state.options.duplicate(true)
 	options.waypoints = []
-	var result := solver.analyse(context.active.document, options, state.rules)
 	state.clear_results()
-	if not result.ok:
-		_refuse(result.diagnostics[0].message + "（" + result.diagnostics[0].field + "）")
-		return
-	state.paths = result.paths
-	state.ignored_rules = result.ignored_rules
-	state.notice = "分析完成。" if result.ignored_rules.is_empty() else "分析完成；%d 条同阵营检测规则未生效。" % result.ignored_rules.size()
 	state.show_custom = not state.options.waypoints.is_empty()
-	if state.show_custom: _custom()
+	state.running = true
+	state.progress = 0.0
+	state.phase = "准备"
+	state.notice = "正在分析，完成前不显示部分结果。"
+	_session = context.active
+	_project_root = context.project_root
+	_custom_job = false
+	_main_result = {}
+	_task = solver.create_task(_session.document, options, state.rules, state.cache)
 	context.analysis_changed.emit()
+	_advance()
 
 func _custom() -> void:
-	var state := context.active.analysis
-	var result := solver.custom_route(context.active.document, state.options, state.rules)
-	state.custom = result.path if result.ok else {}
-	state.custom_error = "" if result.ok else result.diagnostics[0].message + "（" + result.diagnostics[0].field + "）"
+	if _session == null:
+		_session = context.active
+		_project_root = context.project_root
+	var state := _session.analysis
+	var parsed := AnalysisRequest.parse(_session.document, state.options, state.rules, solver.registry)
+	if not parsed.ok:
+		_finish_custom(parsed)
+		return
+	# custom_route's dynamic branch uses this same custom-only task; it never enters the automatic pool.
+	var dynamic := AnalysisDynamicRules.new(_session.document, parsed.value.intruder, state.rules, solver.registry)
+	if dynamic.sources.is_empty():
+		_finish_custom(solver.custom_route(_session.document, state.options, state.rules, state.cache))
+		return
+	state.running = true
+	state.progress = 0.85 if not _main_result.is_empty() else 0.0
+	state.phase = "自定义 · 准备"
+	state.notice = "正在复核自定义路线。"
+	_custom_job = true
+	_task = solver.create_task(_session.document, state.options, state.rules, state.cache, true)
+	context.analysis_changed.emit()
 
 func begin_tool(field: String) -> void:
 	if _ready_document() and context.analysis_active: context.set_tool(StringName("analysis_" + field))
@@ -145,10 +277,6 @@ func set_route(points: Array) -> void:
 		state.notice = "路线已更新，结果已过期，请重新分析。"
 	else:
 		_custom()
-		state.notice = "自定义路线已更新。" if state.custom_error.is_empty() else "自定义路线不可通行，其他搜索结果保留。"
-		var rows := state.rows()
-		for index in rows.size():
-			if "custom" in rows[index].labels: state.selected = index
 	if state.selected >= state.rows().size(): state.selected = 0
 	context.analysis_changed.emit()
 
@@ -182,9 +310,9 @@ func set_rule_type(index: int, node_type: String) -> void:
 	if not _ready_document(): return
 	var state := context.active.analysis
 	if state.rules[index].node_type == node_type: return
-	var row := solver.registry.new_rule(context.active.document, state.rules, node_type, index)
+	var row := solver.registry.new_rule(context.active.document, state.rules, node_type, index, true)
 	if row.is_empty():
-		_refuse("该节点类型的静态规则组合已全部占用。")
+		_refuse("该节点类型的规则组合已全部占用。")
 		return
 	row.pd = state.rules[index].pd
 	set_rule(index, row)

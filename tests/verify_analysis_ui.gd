@@ -21,6 +21,8 @@ func _point(f: UIFixture, control: Control, cell: Vector2i) -> void:
 func _select_row(f: UIFixture, index: int) -> void:
 	var tree := f.workspace.analysis_panel.results
 	var item := tree.get_root().get_children()[index]
+	f.workspace.analysis_panel.get_node("Scroll").ensure_control_visible(tree)
+	await frames(3)
 	tree.scroll_to_item(item)
 	await frames(3)
 	await f.pointer(tree.global_position + tree.get_item_area_rect(item, 0).get_center())
@@ -75,7 +77,7 @@ func _run() -> void:
 	check(state.rules.size() == 2 and state.rules[0].target != state.rules[1].target, "Consecutive additions choose unused valid rule combinations")
 	await f.click(panel.rules_box.get_child(1).get_node("Header/Remove"))
 	check(state.rules.size() == 1, "New rule can be removed independently")
-	check(state.rules[0].pd == 0.5 and row.node_type.item_count == 4, "Rule defaults and node choices derive from registry")
+	check(state.rules[0].pd == 0.5 and row.node_type.item_count == panel.registry.node_types(true).size(), "Rule defaults and node choices derive from registry")
 	await _pick(f, row.kind, "destroy")
 	await f.type_text(row.pd, "0.8", true)
 	check(state.rules[0].type == "destroy" and state.rules[0].pd == 0.8, "Real rule kind and PD controls update temporary state")
@@ -205,4 +207,5 @@ func _run() -> void:
 	check(c.documents.is_empty() and not c.analysis_active and w.inspector_dock.get_page_index(panel) == -1, "Close clears per-map state and the analysis page")
 	f.application.queue_free()
 	await frames()
+	await AnalysisDynamicUICases.new(self).run()
 	await AnalysisReworkCases.new(self).run()

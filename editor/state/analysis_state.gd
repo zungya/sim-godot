@@ -4,7 +4,7 @@ class_name AnalysisState extends RefCounted
 var _rows_dirty := true
 var _rows: Array = []
 
-var options := {"intruder": "", "use_pd": true, "use_ticks": true, "pd_weight": 1.0, "tick_weight": 0.1, "response_time": 0, "waypoints": []}
+var options := {"intruder": "", "use_pd": true, "use_ticks": true, "pd_weight": 1.0, "tick_weight": 0.1, "response_time": 0, "waypoints": [], "time_limit": null, "strength": "medium"}
 var rules: Array = []
 var paths: Array = []:
 	set(value):
@@ -22,12 +22,21 @@ var show_custom := false:
 	set(value):
 		show_custom = value
 		_rows_dirty = true
+var cache := AnalysisTimelineCache.new()
+var running := false
+var phase := ""
+var progress := 0.0
+var auto_time_limit := 0
+var outcome := {}
 var selected := 0
 var stale := false
 var ignored_rules: Array = []
 var notice := "请选择入侵者、终点，并设置 PD 规则。"
 
 func invalidate() -> void:
+	cache.clear()
+	auto_time_limit = 0
+	ignored_rules = []
 	stale = true
 	notice = "地图已修改，结果已过期，请重新分析。"
 
@@ -37,6 +46,7 @@ func clear_results() -> void:
 	custom_error = ""
 	selected = 0
 	ignored_rules = []
+	outcome = {}
 	stale = false
 
 func rows() -> Array:
@@ -47,12 +57,16 @@ func rows() -> Array:
 	for path: Dictionary in paths:
 		var row := path.duplicate()
 		row.labels = path.labels.duplicate()
+		if path.has("verification"): row.verification = path.verification.duplicate(true)
 		result.append(row)
 	if not show_custom: return result
 	if not custom.is_empty():
 		for row: Dictionary in result:
 			if row.actions == custom.actions:
 				row.labels.append("custom")
+				if custom.has("verification"):
+					if not row.has("verification"): row.verification = {}
+					row.verification.custom = custom.verification.custom
 				return result
 		var row := custom.duplicate()
 		row["labels"] = ["custom"]
@@ -62,5 +76,17 @@ func rows() -> Array:
 
 func selected_path() -> Dictionary:
 	var entries := rows()
-	if stale or selected < 0 or selected >= entries.size() or entries[selected].has("error"): return {}
+	if running or stale or selected < 0 or selected >= entries.size() or entries[selected].has("error"): return {}
 	return entries[selected]
+
+func waits() -> Array:
+	var path := selected_path()
+	if path.is_empty(): return []
+	var totals := {}
+	var previous := 0
+	for action: Dictionary in path.actions:
+		if action.name == "wait": totals[action.to] = totals.get(action.to, 0) + action.time - previous
+		previous = action.time
+	var result: Array = []
+	for cell: Vector2i in totals: result.append({"cell": cell, "ticks": totals[cell] / 60.0})
+	return result

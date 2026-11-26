@@ -19,22 +19,25 @@ func _ready() -> void:
 	pd.focus_exited.connect(_submit_pd)
 	$Header/Remove.pressed.connect(removed.emit)
 
-func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: String) -> void:
+func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: String, locked := false) -> void:
 	_rendering = true
 	document = doc
 	registry = types
 	value = row
 	node_type.clear()
-	for type in registry.node_types(): _item(node_type, type, type)
+	for type in registry.node_types(true): _item(node_type, type, type)
 	_select(node_type, row.node_type)
 	kind.clear()
-	for type: AnalysisRuleType in registry.entries(row.node_type): _item(kind, type.label, type.id)
+	for type: AnalysisRuleType in registry.entries(row.node_type, true): _item(kind, type.label, type.id)
 	_select(kind, row.type)
 	target.clear()
 	for choice: Dictionary in registry.targets(doc, row.node_type): _item(target, choice.label, choice.id)
 	if not _select(target, row.target):
 		_item(target, "已失效：" + row.target, row.target)
 		target.select(target.item_count - 1)
+	for button: OptionButton in [node_type, kind, target]: button.disabled = locked
+	pd.editable = not locked
+	$Header/Remove.disabled = locked
 	pd.text = str(row.pd)
 	$Invalid.text = error
 	$Invalid.visible = not error.is_empty()
@@ -65,6 +68,6 @@ func _change(field: String, content: Variant) -> void:
 	submitted.emit(row)
 
 func _submit_pd() -> void:
-	if _rendering or pd.text == str(value.pd): return
+	if _rendering or not pd.editable or pd.text == str(value.pd): return
 	var parsed := StrictJson.parse(pd.text)
 	_change("pd", parsed.value if parsed.ok else null)

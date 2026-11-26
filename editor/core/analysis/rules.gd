@@ -105,16 +105,15 @@ func targets(document: SceneDocument, node_type: String) -> Array:
 		if String(node.type) == node_type: result.append({"id": "node:" + id, "label": node.props.name + " · " + id})
 	return result
 
-func new_rule(document: SceneDocument, rules: Array, only_type := "", exclude_index := -1) -> Dictionary:
+func new_rule(document: SceneDocument, rules: Array, only_type := "", exclude_index := -1, include_dynamic := false) -> Dictionary:
 	var occupied := {}
 	for index in rules.size():
 		if index == exclude_index: continue
 		var row: Dictionary = rules[index]
 		occupied[str([row.node_type, row.type, row.target])] = true
-	for node_type in node_types():
+	for node_type in node_types(include_dynamic):
 		if not only_type.is_empty() and node_type != only_type: continue
-		for type: AnalysisRuleType in entries(node_type):
-			if type.dynamic: continue
+		for type: AnalysisRuleType in entries(node_type, include_dynamic):
 			for target: Dictionary in targets(document, node_type):
 				var exists := occupied.has(str([node_type, type.id, target.id]))
 				if not exists: return {"node_type": node_type, "type": type.id, "target": target.id, "pd": 0.5}

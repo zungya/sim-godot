@@ -10,7 +10,7 @@ func cursor() -> Control.CursorShape:
 	return Control.CURSOR_CROSS
 
 func press(cell: Vector2i, image_point: Vector2) -> void:
-	if not context.analysis_active: return
+	if not context.analysis_active or context.active.analysis.running: return
 	if id == &"analysis_route" and not context.active.drafts.is_empty():
 		# Let the controller report its authoritative refusal without starting a preview.
 		context.analysis_point_requested.emit("route", cell, -1)
@@ -30,7 +30,7 @@ func release(cell: Vector2i, image_point: Vector2) -> void:
 	cancel()
 
 func secondary(_cell: Vector2i, image_point: Vector2) -> void:
-	if active or id != &"analysis_route" or not context.analysis_active: return
+	if active or id != &"analysis_route" or not context.analysis_active or context.active.analysis.running: return
 	var index := view.scene.analysis_point_at(view.image_to_canvas(image_point))
 	if index >= 0: context.analysis_remove_requested.emit(index)
 

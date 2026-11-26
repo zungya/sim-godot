@@ -17,6 +17,7 @@ var max_non_kernel_step_usec := 0
 var max_analysis_step_usec := 0
 var max_kernel_usec := 0
 var max_init_usec := 0
+var repair_round := 0
 var review_count := 0
 var search_count := 0
 var seed_removed := {}
@@ -286,6 +287,7 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 	var plans: Dictionary = await _search_plans(_graph, _costs, seed, {}, width, top, first, last, level)
 	if cancelled: return
 	for mode: String in MODES:
+		repair_round = 0
 		var run: AnalysisKernelReview
 		for plan: Array in plans[mode]:
 			var checked: AnalysisKernelReview = await _review(mode, plan, _timeline, first, last)
@@ -294,6 +296,7 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 		if run == null: run = _latest.get(mode)
 		while run != null and (not run.result.ok or not run.result.consistent) and _corrections[mode] < rounds:
 			_corrections[mode] += 1
+			repair_round = _corrections[mode]
 			var restart := run.restart()
 			var prefix: Array = run.events.actions.slice(0, restart.index)
 			var early := run.events.events.filter(func(event: Dictionary) -> bool: return event.time <= restart.time)
@@ -327,6 +330,7 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 				if next_run == null or (checked.result.ok and (not next_run.result.ok or AnalysisObjective.before(AnalysisObjective.measured(mode, checked.result.path, settings), AnalysisObjective.measured(mode, next_run.result.path, settings)))): next_run = checked
 			if next_run == null: break
 			run = next_run
+	repair_round = 0
 	seed_removed = {}
 
 func _search_plans(graph: AnalysisGraph, costs: AnalysisDynamicCosts, seed: Dictionary, penalties: Dictionary, width: int, top: int, first: float, last: float, name: String, only_mode := "") -> Dictionary:

@@ -93,7 +93,9 @@ func bind(editor_context: EditorContext) -> void:
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
-	context.analysis_changed.connect(_redraw_all)
+	context.analysis_changed.connect(func() -> void:
+		if context.active != null and context.active.analysis.running: cancel_gestures()
+		_redraw_all())
 	context.edit_rejected.connect(func(issues: Array[Diagnostic]) -> void:
 		show_notice(issues[0].message))
 	_bind_document()

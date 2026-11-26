@@ -21,6 +21,7 @@ signal simulation_updated
 signal simulation_input_requested
 signal frame_selection_changed
 signal analysis_changed
+signal analysis_progress_changed
 signal analysis_point_requested(field: String, cell: Vector2i, index: int)
 signal analysis_remove_requested(index: int)
 var analysis_active := false
@@ -53,6 +54,14 @@ var placement: Placement
 var _saved_order := PackedStringArray()
 
 func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
+	# Reloading the same project retains per-map analysis inputs, with all derived data expired.
+	var analyses := {}
+	if root == project_root:
+		for session in documents: analyses[session.uid] = session.analysis
+	for session in sessions:
+		if analyses.has(session.uid):
+			session.analysis = analyses[session.uid]
+			session.analysis.invalidate()
 	stop_simulation()
 	cancel_placement()
 	project_root = root

@@ -14,6 +14,22 @@ custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
 text = "请选择终点。"
 
+[node name="RunState" type="HBoxContainer" parent="."]
+layout_mode = 2
+unique_name_in_owner = true
+visible = false
+
+[node name="Progress" type="ProgressBar" parent="RunState"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="Cancel" type="Button" parent="RunState"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "取消"
+
 [node name="Scroll" type="ScrollContainer" parent="."]
 layout_mode = 2
 size_flags_vertical = 3
@@ -114,6 +130,34 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "0"
 expand_to_text_length = false
+
+[node name="TimeLimitLabel" type="Label" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+text = "时间上限 / tick"
+
+[node name="TimeLimit" type="LineEdit" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+placeholder_text = "自动"
+expand_to_text_length = false
+
+[node name="StrengthLabel" type="Label" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+text = "搜索强度"
+
+[node name="Strength" type="OptionButton" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+unique_name_in_owner = true
+size_flags_horizontal = 3
+fit_to_longest_item = false
+
+[node name="TimeHint" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "自动上限：开始动态分析后计算。"
 
 [node name="RulesHeading" type="HBoxContainer" parent="Scroll/Content"]
 layout_mode = 2
