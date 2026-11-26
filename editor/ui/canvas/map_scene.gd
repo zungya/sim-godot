@@ -24,9 +24,15 @@ var _cell_geometry := {}
 var _runtime_geometry := {}
 var _preview_cells := {}
 var _preview_geometry := {}
+var _analysis_frame := {}
+var _analysis_path := {}
+var _analysis_time := -1
 
 func clear_geometry() -> void:
 	hover = Vector2i(-1, -1)
+	_analysis_frame = {}
+	_analysis_path = {}
+	_analysis_time = -1
 	_vision_inputs.clear()
 	_vision_cells = {}
 	_vision_geometry.clear()
@@ -90,7 +96,7 @@ func _draw() -> void:
 			draw_texture_rect(texture, image_rect, false)
 	if view.has_grid():
 		_draw_cell_sets()
-	if view.has_grid() and document.is_visible("grid"):
+	if view.has_grid() and view.show_grid:
 		_draw_grid()
 	if view.has_grid():
 		_draw_vision()
@@ -118,6 +124,7 @@ func draw_measurement(start: Vector2, end: Vector2) -> void:
 
 ## Cached derived cells are read-only; none of these values enter model or view snapshots.
 func vision_cells() -> Dictionary:
+	if not analysis_snapshot().is_empty(): return {}
 	if document == null or view.context == null or selected.is_empty(): return {}
 	var character := document.node(selected)
 	if character == null or character.type != &"character" or not document.is_visible(selected): return {}
@@ -139,16 +146,38 @@ func vision_cells() -> Dictionary:
 	return _vision_cells
 
 func _draw_vision() -> void:
+	var frame := analysis_snapshot()
+	if not frame.is_empty():
+		for id: String in frame.characters:
+			if not document.is_visible(id): continue
+			var geometry := CellGeometry.build(frame.characters[id].vision)
+			var color: Color = document.node(id).props.color
+			_draw_cell_fill(geometry, Color(color, VISION_FILL_ALPHA))
+			_draw_cell_contours(geometry, Color(color, VISION_EDGE_ALPHA))
+		return
 	if vision_cells().is_empty(): return
 	var color: Color = document.node(selected).props.color
 	_draw_cell_fill(_vision_geometry, Color(color, VISION_FILL_ALPHA))
 	_draw_cell_contours(_vision_geometry, Color(color, VISION_EDGE_ALPHA))
 
 func _draw_cell_sets() -> void:
+	var frame := analysis_snapshot()
 	for id in document.ids():
 		var item := document.node(id)
 		var renderer := CellRenderers.for_node(item)
 		if renderer.is_empty() or not document.is_visible(id) or not CellRenderers.fill_enabled(item, renderer): continue
+		if not frame.is_empty():
+			if not frame.present.has(id): continue
+			if item.type == &"camera" and not frame.dynamic: continue
+			var cells: Dictionary = frame.cells[id] if frame.cells.has(id) else item.props.cells
+			if not _runtime_geometry.has(id) or _runtime_geometry[id].cells != cells:
+				_runtime_geometry[id] = {"cells": cells, "geometry": CellGeometry.build(cells)}
+			var geometry: Dictionary = _runtime_geometry[id].geometry
+			if frame.open.get(id, false):
+				_draw_cell_fill(geometry, Color(item.props.color, item.props.opacity * OPEN_DOOR_ALPHA))
+				_draw_cell_contours(geometry, Color(OPEN_DOOR_EDGE, item.props.opacity))
+			else: _draw_cell_fill(geometry, Color(item.props.color, item.props.opacity))
+			continue
 		if view.context != null and view.context.simulation != null:
 			var kernel := view.context.simulation.kernel
 			if not kernel.exists(id): continue
@@ -167,6 +196,7 @@ func _draw_cell_sets() -> void:
 		_draw_cell_fill(geometry, Color(item.props.color, item.props.opacity))
 
 func _draw_cell_selection() -> void:
+	if view.context != null and view.context.analysis_active: return
 	var target := null if view.context == null else view.context.cell_target()
 	if target == null or target.kind != &"cells" or not document.is_visible(target.node_id): return
 	if CellRenderers.for_node(document.node(target.node_id)).is_empty(): return
@@ -216,7 +246,7 @@ func prune_geometry() -> void:
 
 func route_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
-	if document == null or selected.is_empty() or not document.is_visible(selected): return entries
+	if document == null or selected.is_empty() or not document.is_visible(selected) or (view.context != null and view.context.analysis_active): return entries
 	var node := document.node(selected)
 	if node.type != &"character": return entries
 	if view.context.simulation != null and not view.context.simulation.kernel.exists(selected): return entries
@@ -246,11 +276,20 @@ func _draw_route() -> void:
 		draw_string(font, entry.center + Vector2(-extent.x * 0.5, 4), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 func visible_markers() -> Array[Dictionary]:
+	var frame := analysis_snapshot()
 	var result: Array[Dictionary] = []
 	for id in document.ids():
 		if not document.is_visible(id): continue
 		if view.context != null and view.context.simulation != null and not view.context.simulation.kernel.exists(id): continue
 		var markers := CellMarkers.for_node(document.node(id))
+		if not frame.is_empty():
+			if not frame.present.has(id): continue
+			var node := document.node(id)
+			if node.type == &"character":
+				if id != frame.intruder and not frame.characters.has(id): continue
+				var props: Dictionary = frame.characters[id] if id != frame.intruder else {"position": frame.position, "facing": frame.facing}
+				for marker in markers: marker.cell = props.position; marker.facing = props.facing
+			elif node.type == &"camera" and not frame.dynamic: continue
 		if view.context != null and view.context.simulation != null and document.node(id).type == &"character":
 			var props := view.context.simulation.kernel.properties(id)
 			for marker in markers:
@@ -335,7 +374,19 @@ func analysis_geometry() -> Dictionary:
 		if settings.has(key): endpoints[key] = settings[key]
 	if view.tool is AnalysisTool: endpoints.merge(view.tool.preview_endpoint(), true)
 	var points: Array = view.tool.preview_route() if view.tool.id == &"analysis_route" else settings.waypoints
-	return {"endpoints": endpoints, "points": points, "path": state.selected_path(), "waits": state.waits()}
+	return {"endpoints": endpoints, "points": points, "path": state.selected_path(), "waits": state.waits(), "frame": analysis_snapshot()}
+
+func analysis_snapshot() -> Dictionary:
+	if view.context == null or not view.context.analysis_active or view.context.active == null: return {}
+	var state := view.context.active.analysis
+	var path := state.selected_path()
+	if state.cursor_time == null or path.is_empty(): return {}
+	if not is_same(path, _analysis_path) or _analysis_time != state.cursor_time:
+		var settings: Dictionary = AnalysisRequest.parse(document, state.options, [], AnalysisRules.new()).value
+		_analysis_frame = AnalysisPlayback.sample(document, settings.intruder, path, state.cursor_time)
+		_analysis_path = path
+		_analysis_time = state.cursor_time
+	return _analysis_frame
 
 func analysis_point_at(point: Vector2) -> int:
 	var geometry := analysis_geometry()
@@ -352,12 +403,20 @@ func _draw_analysis() -> void:
 	if geometry.is_empty(): return
 	var path: Dictionary = geometry.path
 	if not path.is_empty():
-		for index in range(1, path.cells.size()): draw_line(analysis_center(path.cells[index - 1]), analysis_center(path.cells[index]), Color("50e3d2"), 4, true)
-		for action: Dictionary in path.actions:
-			if action.name == "destroy":
-				var at := analysis_center(action.cell)
-				draw_line(at - Vector2(6, 6), at + Vector2(6, 6), Color("ff795b"), 3, true)
-				draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), Color("ff795b"), 3, true)
+		if geometry.frame.is_empty():
+			for index in range(1, path.cells.size()): draw_line(analysis_center(path.cells[index - 1]), analysis_center(path.cells[index]), Color("50e3d2"), 4, true)
+		else:
+			for completed in [false, true]:
+				for action: Dictionary in path.actions:
+					if action.from != action.to and (action.time <= geometry.frame.time) == completed:
+						draw_line(analysis_center(action.from), analysis_center(action.to), Color("50e3d2") if completed else Color("53727d"), 3 if completed else 6, true)
+			draw_arc(analysis_center(geometry.frame.position), 16, 0, TAU, 32, Color("f4f3a4"), 3, true)
+		var destroyed: Array = path.actions.filter(func(action: Dictionary) -> bool: return action.name == "destroy" and (geometry.frame.is_empty() or action.time <= geometry.frame.time))
+		if not geometry.frame.is_empty() and geometry.frame.dynamic: destroyed = geometry.frame.destroyed
+		for action: Dictionary in destroyed:
+			var at := analysis_center(action.cell)
+			draw_line(at - Vector2(6, 6), at + Vector2(6, 6), Color("ff795b"), 3, true)
+			draw_line(at + Vector2(-6, 6), at + Vector2(6, -6), Color("ff795b"), 3, true)
 		for index in path.events.size():
 			var event: Dictionary = path.events[index]
 			var at := analysis_center(event.cell)

@@ -156,7 +156,9 @@ func _run() -> void:
 	check(state.options.waypoints.back() == Vector2i(4, 7), "Route canvas click appends a waypoint")
 	check(_snapshot(f) == baseline, "All analysis settings/rules/routes/results preserve model and history")
 	# A waypoint outside the actor's directed reach must only fail the custom row.
+	w.viewport_workspace.show_2d()
 	c.edit("Directed actor fixture", func(tx: SceneTransaction) -> void: tx.set_value(actor, "actions", [{"name": "right", "quota": 1}, {"name": "destroy"}, {"name": "wait", "quota": 1}]))
+	w.viewport_workspace.show_analyse()
 	await f.click(panel.run_button)
 	check(not state.paths.is_empty() and not state.custom_error.is_empty() and state.rows().back().has("error"), "N2 custom failure keeps all four searched labels and an error row")
 	var searched := state.paths.duplicate(true)
@@ -174,11 +176,15 @@ func _run() -> void:
 	await f.click(script_panel.discard_button)
 	await f.click(w.menu_bar.analyse_tab)
 	# Expiry hides derived results while retaining editable inputs.
+	w.viewport_workspace.show_2d()
 	c.edit("Invalidate results", func(tx: SceneTransaction) -> void: tx.set_value(actor, "name", "Changed"))
+	w.viewport_workspace.show_analyse()
 	check(state.stale and w.map_view.scene.analysis_geometry().path.is_empty() and w.map_view.scene.analysis_geometry().endpoints.has("goal") and w.map_view.scene.analysis_geometry().points == state.options.waypoints and state.notice.contains("过期"), "Document edit hides results but retains endpoints and waypoints")
 	# Delete a rule target; it must remain visible as an invalid stable reference.
 	c.select(area)
+	w.viewport_workspace.show_2d()
 	c.delete_selected()
+	w.viewport_workspace.show_analyse()
 	await frames()
 	row = panel.rules_box.get_child(1)
 	check(not row.get_node("Invalid").text.is_empty() and row.target.get_item_metadata(row.target.selected) == "node:" + area, "Deleted rule target remains explicitly invalid")
@@ -188,7 +194,9 @@ func _run() -> void:
 	check(not state.paths.is_empty(), "Regenerate results before map persistence check")
 	var result_snapshot := state.rows().duplicate(true)
 	var first_session := c.active
+	w.viewport_workspace.show_2d()
 	f.add_map("Other map")
+	w.viewport_workspace.show_analyse()
 	var second_state := c.active.analysis
 	check(second_state != state and second_state.paths.is_empty() and second_state.rules.is_empty(), "Each map starts with independent analysis state")
 	c.activate(first_session)

@@ -118,7 +118,7 @@ func refresh() -> void:
 		var field: LineEdit = get_node("%" + entry[0])
 		if not _shown.has(entry[1]) or field.text == _shown[entry[1]]: _show_number(field, entry[1])
 		get_node("%" + entry[0]).set_block_signals(false)
-	var locked := state.running or not context.can_edit()
+	var locked := state.running or context.simulation != null
 	for index in %Strength.item_count:
 		if %Strength.get_item_metadata(index) == state.options.strength: %Strength.select(index)
 	for button: BaseButton in [actor, %UsePD, %UseTicks, %Strength, %StartTool, %GoalTool, %RouteTool, %LoadRoute, %ClearRoute, %RemovePoint]: button.disabled = locked

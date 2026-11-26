@@ -142,7 +142,9 @@ func run() -> void:
 	# R5 inputs survive expiry and remain hit-testable; only derived geometry disappears.
 	await f.click(panel.get_node("%LoadRoute"))
 	var inputs: Array = state.options.waypoints.duplicate()
+	w.viewport_workspace.show_2d()
 	c.edit("Expire route results", func(tx: SceneTransaction) -> void: tx.set_value(actor, "name", "Expired actor"))
+	w.viewport_workspace.show_analyse()
 	await suite.frames()
 	var geometry := w.map_view.scene.analysis_geometry()
 	_check(state.stale and geometry.path.is_empty() and geometry.points == inputs and geometry.endpoints.has("start") and geometry.endpoints.has("goal"), "R5 expiry retains S/G/waypoints and hides only derived results")
@@ -162,11 +164,13 @@ func run() -> void:
 	_check(not state.stale and state.custom == expected.path, "R5 rerun metrics correspond to the edited route")
 
 	# B starts without a goal. Route coordinates are accepted without inventing a failure.
+	w.viewport_workspace.show_2d()
 	var b := f.add_map("Map B")
 	var actor_b := f.add_node(&"character")
 	c.edit("B route", func(tx: SceneTransaction) -> void:
 		tx.set_value(actor_b, "position", Vector2i(2, 2))
 		tx.set_value(actor_b, "route", [{"cell": Vector2i(3, 4), "wait": 0}, {"cell": Vector2i(10, 4), "wait": 0}]))
+	w.viewport_workspace.show_analyse()
 	await f.click(panel.get_node("%LoadRoute"))
 	_check(b.analysis.options.waypoints.size() == 2 and b.analysis.rows().is_empty() and b.analysis.custom_error.is_empty() and b.analysis.notice.contains("先选择终点"), "R4 no goal stores inputs without an impassable row")
 	await _point(panel.get_node("%GoalTool"), Vector2i(12, 2))
@@ -213,12 +217,14 @@ func run() -> void:
 	_check(state.rules[4].node_type == "terrain" and state.notice.contains("全部占用") and panel.rules_box.get_child(4).node_type.get_item_metadata(panel.rules_box.get_child(4).node_type.selected) == "terrain", "R6 only full exhaustion refuses and restores the original type")
 
 	# R7 a directed map yields all five merged labels in one row.
+	w.viewport_workspace.show_2d()
 	f.add_map("Compact results")
 	var directed := f.add_node(&"character")
 	c.edit("Directed table actor", func(tx: SceneTransaction) -> void:
 		tx.set_value(directed, "position", Vector2i(2, 2))
 		tx.set_value(directed, "actions", [{"name": "right", "quota": 1}, {"name": "wait", "quota": 1}])
 		tx.set_value(directed, "route", [{"cell": Vector2i(4, 2), "wait": 0}]))
+	w.viewport_workspace.show_analyse()
 	await _point(panel.get_node("%GoalTool"), Vector2i(12, 2))
 	await f.click(panel.run_button)
 	await f.click(panel.get_node("%LoadRoute"))

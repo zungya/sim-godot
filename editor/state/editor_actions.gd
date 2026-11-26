@@ -11,13 +11,15 @@ class Action extends RefCounted:
 	var enabled: Callable
 	var checked: Callable
 	var text_safe: bool
+	var edits_scene: bool
 
+var scene_read_only: Callable = func() -> bool: return false
 var scope_active: Callable = func(scope: StringName) -> bool: return scope == &"global"
 var blocked: Callable = func() -> bool: return false
 var _actions: Dictionary = {}
 
 func add(id: StringName, callable: Callable, shortcut: Shortcut = null, scope := &"global",
-		enabled := Callable(), checked := Callable(), text_safe := false, title := "") -> void:
+		enabled := Callable(), checked := Callable(), text_safe := false, title := "", edits_scene := false) -> void:
 	var action := Action.new()
 	action.title = title
 	action.execute = callable
@@ -26,6 +28,7 @@ func add(id: StringName, callable: Callable, shortcut: Shortcut = null, scope :=
 	action.enabled = enabled
 	action.checked = checked
 	action.text_safe = text_safe
+	action.edits_scene = edits_scene
 	_actions[id] = action
 
 func has(id: StringName) -> bool:
@@ -55,7 +58,7 @@ func trigger(id: StringName) -> bool:
 
 func is_enabled(id: StringName) -> bool:
 	var action: Action = _actions[id]
-	return action.enabled.is_null() or action.enabled.call()
+	return not (action.edits_scene and scene_read_only.call()) and (action.enabled.is_null() or action.enabled.call())
 
 func is_checked(id: StringName) -> bool:
 	var action: Action = _actions[id]

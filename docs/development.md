@@ -81,7 +81,7 @@ ProjectController 在保存前提交输入、应用各场景草稿，失败显�
 
 正常草稿与模型并发变化保留冲突，关联草稿一次应用；带草稿节点不能被移除。损坏文档只保留整场景原文，联合解码修复，失败不建立替代模型。关闭 / 退出按保存 / 放弃 / 取消，保存失败不继续关闭。DiagnosticStore 与活动日志分离，warning 可显示但不标红、不阻止保存。
 
-CanvasWorkspace 与 NodeScriptPanel 静态常驻。顶部三种模式通过 EditorActions 的 `mode.canvas`、`mode.script`、`mode.analyse` 切换，按钮的高亮与可用性跟随 ViewportWorkspace。2D 与 Analyse 共用 canvas 作用域和工具。进入 Script 取消画布手势并隔离画布输入，离开时释放文本焦点。后台画布继续 process / resize，BottomDock 保留高度、折叠和页签。切地图恢复 session.view。Analyse 需要有效地图和编辑状态，失去有效地图或开始运行时回到 2D。删除最后地图和关闭项目也回到 2D 并清理 Script。
+CanvasWorkspace 与 NodeScriptPanel 静态常驻。顶部三种模式通过 EditorActions 的 `mode.canvas`、`mode.script`、`mode.analyse` 切换，按钮的高亮与可用性跟随 ViewportWorkspace。2D 与 Analyse 共用 canvas 视图作用域；Analyse 只读，EditorActions 按 edits_scene 标记统一禁用编辑动作，context.can_edit 阻止模型写入，只有分析工具能处理画布点选。进入 Analyse 切到常驻时间链 / 分析页，退出恢复两侧页签。进入 Script 取消画布手势并隔离画布输入，离开时释放文本焦点。后台画布继续 process / resize，BottomDock 保留高度、折叠和页签。切地图恢复 session.view。Analyse 需要有效地图和编辑状态，失去有效地图或开始运行时回到 2D。删除最后地图和关闭项目也回到 2D 并清理 Script。
 
 维护 `.tscn` 时，自动换行 Label 设正的最小宽度，带 tooltip 控件可接收鼠标，ScrollContainer 只保留一个直接 Control 子节点，ButtonGroup 使用 resource_local_to_scene。资源移动保留 uid，删除脚本一起删除 uid，更新 res:// 引用。
 
@@ -128,6 +128,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
 | analysis_ui | 分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
+| analysis_timeline_ui | D15 只读动作 / 真实手势、两侧页签与常驻状态、关键时刻 / 合并等待 / 逐步显示、结果行同步、滑块与前后导航、独立内核轨迹对照、门 / 守卫 / 破坏与原生路线像素、大小窗口 |
 | analysis_settings | 清单默认兼容、固定字段 / 类型 / 范围与逐图诊断、语义延后、全部输入往返、节点 / 导出隔离、二次保存字节稳定、失败与指纹冲突 |
 | analysis_settings_ui | 全部输入的修改标记与无历史、真实保存 / 关闭重开 / 重新读取、关闭与退出提示、外部分析设置重载 / 冲突、写盘失败保留、Validation 与失效规则 |
 | analysis_dynamic | 动态登记、事务副本 / 预演缓存、真实内核事件 / 偏差与修正、破墙回访、规模降级、100 张随机图独立回放及 100 张准确预演小图穷举 |
@@ -255,3 +256,5 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重�
 动态分析的规模 / 质量测量必须顺序运行，且不与 verify 并行。使用 `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s res://tools/measure_analysis_dynamic.gd -- benchmark small medium`，将 small / large 与 low / medium / high 组合为六次独立进程；`-- quality` 顺序测量 50 张 30×20 地图的三档质量。测量夹具的地图、RNG 种子和消费顺序与计划探针一致，自动时限应为 136 / 396 tick。产物写入 `.godot/analyse-phase-4a/`，记录 revision、源码哈希、各阶段耗时、修正轮数、内存与最长分步；macOS 可在命令前加 `/usr/bin/time -l` 记录最大 RSS。不要用探针数据代替实现测量，不打开浏览器、不写真实设置、不关闭用户编辑器。
 
 分析设置局部验证：`./tools/verify.sh --native analysis_settings analysis_settings_ui project_storage editor_state analysis_ui`。清单边界只接受 JSON 结构，不提前修复语义；测试使用可写临时项目，写盘失败用临时目录权限模拟后立即恢复，不修改真实用户设置。原 `analysis` / `analysis_dynamic` 的既有断言不因持久化改变。
+
+时间链局部验证：`./tools/verify.sh --native analysis_timeline_ui analyse_mode_ui analysis_ui analysis_settings_ui`。新套件独立驱动真实内核，比较动作完成前后及中间时刻的入侵者、守卫位置 / 视野、摄像头、剩余墙格和门状态，再用真实条目点击、滑块拖动与原生像素核对画布。测试只读截图内存，不输出截图；项目和设置均为临时目录。旧 Analyse 测试中的模型编辑先切回 2D，再回 Analyse 核对失效 / 取消，原核心与设置套件断言保持不变。断点与完整显示轨迹不进设置快照，不能为了回放去修改仿真内核或写入项目。交付运行完整 `./tools/verify.sh --native`，运行前确认屏幕未锁定。

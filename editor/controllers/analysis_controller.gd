@@ -140,11 +140,15 @@ func _finish_custom(result: Dictionary) -> void:
 
 func set_active(active: bool) -> void:
 	context.analysis_active = active
+	context.analysis_mode_changed.emit()
+	if active:
+		context.cancel_placement()
+		context.set_tool(&"select")
 	if not active and String(context.tool).begins_with("analysis_"): context.set_tool(&"select")
 	context.analysis_changed.emit()
 
 func _ready_document() -> bool:
-	return context.active != null and not context.active.is_broken() and context.can_edit() and not context.active.analysis.running
+	return context.active != null and not context.active.is_broken() and context.simulation == null and not context.active.analysis.running
 
 func _refuse(message: String) -> void:
 	context.active.analysis.notice = message
@@ -319,3 +323,17 @@ func set_rule_type(index: int, node_type: String) -> void:
 		return
 	row.pd = state.rules[index].pd
 	set_rule(index, row)
+
+func set_breakpoint(time: int, index := -1) -> void:
+	if context.active == null: return
+	var state := context.active.analysis
+	var path := state.selected_path()
+	if path.is_empty() or time < 0 or time > path.time: return
+	state.cursor_time = time
+	state.breakpoint_entry = index
+	context.analysis_breakpoint_changed.emit()
+
+func set_show_steps(enabled: bool) -> void:
+	if context.active == null: return
+	context.active.analysis.show_steps = enabled
+	context.active.analysis.breakpoint_entry = -1

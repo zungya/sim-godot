@@ -38,10 +38,11 @@ var _bound_session: DocumentSession
 var grid_enabled := true
 var measurement_enabled := true
 var show_coords := false
+var analysis_grid: Variant = null
 var texture: Texture2D:
 	get: return _texture if context == null or document == null else context.basemaps.texture(document)
 var show_grid: bool:
-	get: return document != null and document.node("grid").props.visible
+	get: return document != null and (analysis_grid if context != null and context.analysis_active and analysis_grid != null else document.node("grid").props.visible)
 
 func _ready() -> void:
 	clip_contents = true
@@ -93,6 +94,7 @@ func bind(editor_context: EditorContext) -> void:
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
+	context.analysis_breakpoint_changed.connect(_redraw_all)
 	context.analysis_changed.connect(func() -> void:
 		if context.active != null and context.active.analysis.running: cancel_gestures()
 		_redraw_all())
@@ -112,6 +114,7 @@ func _bind_document() -> void:
 	if _bound_session != null and not _bound_session.view.is_empty(): restore_view(_bound_session.view)
 
 func set_document(value: SceneDocument, image_texture: Texture2D = null) -> void:
+	analysis_grid = null
 	_notice = ""
 	_notice_time = 0.0
 	document = value
@@ -141,7 +144,7 @@ func refresh_grid() -> void:
 	_redraw_all()
 
 func set_tool(value: CanvasTool) -> void:
-	if context != null and not context.can_edit() and value.id != &"select": return
+	if context != null and context.simulation != null and value.id != &"select": return
 	tool.cancel()
 	tool = value
 	tool.view = self
@@ -291,7 +294,11 @@ func image_to_canvas(point: Vector2) -> Vector2:
 func preserve_camera() -> void:
 	_fit_to_view = false
 
+func _analysis_navigation_only() -> bool:
+	return context != null and context.analysis_active and not tool is AnalysisTool
+
 func _route_release(position_in_view: Vector2) -> void:
+	if _analysis_navigation_only(): return
 	tool.release(scene.canvas_pos_to_cell(screen_to_canvas(position_in_view)), image_point(position_in_view))
 	refresh_hint()
 	_redraw_all()
@@ -336,11 +343,13 @@ func _gui_input(ev: InputEvent) -> void:
 			accept_event()
 			return
 		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed and canvas_rect().has_point(ev.position):
+			if _analysis_navigation_only(): return
 			tool.secondary(scene.canvas_pos_to_cell(screen_to_canvas(ev.position)), image_point(ev.position))
 			_redraw_all()
 			return
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed and canvas_rect().has_point(ev.position):
+				if _analysis_navigation_only(): return
 				tool.press(scene.canvas_pos_to_cell(screen_to_canvas(ev.position)), image_point(ev.position))
 			refresh_hint()
 			_redraw_all()

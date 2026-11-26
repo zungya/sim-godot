@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://editor/ui/docks/left_dock.gd" id="4"]
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
 
+[ext_resource type="PackedScene" path="res://editor/ui/panels/analysis_timeline_panel.tscn" id="timeline"]
+
 [node name="LeftDock" type="VSplitContainer"]
 theme = ExtResource("editor_theme")
 custom_minimum_size = Vector2(210, 0)
@@ -63,3 +65,7 @@ layout_mode = 2
 current_tab = 0
 tab_count = 1
 tab_0/title = "FileSystem"
+
+[node name="AnalysisTimelinePanel" parent="SceneDock/Body" instance=ExtResource("timeline")]
+unique_name_in_owner = true
+layout_mode = 2

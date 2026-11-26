@@ -7,6 +7,7 @@ extends VSplitContainer
 @onready var scene_dock: DockTabs = %SceneDock
 @onready var filesystem_dock: DockTabs = %FileSystemDock
 @onready var tree_panel: SceneTreePanel = %SceneTreePanel
+@onready var timeline_panel: AnalysisTimelinePanel = %AnalysisTimelinePanel
 @onready var filesystem_panel: FileSystemPanel = %FileSystemPanel
 @onready var resource_hint: Label = %ResourceHint
 var _layout_pending := false

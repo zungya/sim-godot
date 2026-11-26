@@ -67,7 +67,7 @@ func _update_tabs() -> void:
 		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
 	map_tabs.add_tab("+")
 	map_tabs.set_tab_tooltip(_context.documents.size(), "创建新地图")
-	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty() or not _context.can_edit())
+	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty() or not _context.actions.is_enabled(&"map.new"))
 	map_tabs.current_tab = _context.documents.find(_context.active)
 	map_tabs.set_block_signals(false)
 	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)
@@ -112,10 +112,12 @@ func show_2d() -> void:
 	_set_mode(Mode.CANVAS)
 
 func show_analyse() -> void:
-	if can_analyse(): _set_mode(Mode.ANALYSE)
+	if can_analyse():
+		_context.commit_pending_requested.emit()
+		_set_mode(Mode.ANALYSE)
 
 func can_analyse() -> bool:
-	return _context.active != null and not _context.active.is_broken() and _context.can_edit()
+	return _context.active != null and not _context.active.is_broken() and _context.simulation == null
 
 func _set_mode(mode: Mode) -> void:
 	if _mode == mode: return
@@ -126,6 +128,7 @@ func _set_mode(mode: Mode) -> void:
 	script_panel.visible = is_script_active()
 	_canvas_workspace.visible = not is_script_active()
 	workspace_mode_changed.emit()
+	_update_tabs()
 
 func is_2d_active() -> bool:
 	return _mode == Mode.CANVAS

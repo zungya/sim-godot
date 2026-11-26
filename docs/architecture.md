@@ -63,6 +63,16 @@ AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点�
 
 分析表单以最后呈现的文本区分实际编辑，只提交与该文本不同的字段，并从当前会话规范化；commit_pending_requested 提交原地图，未编辑的旧显示值不回写状态；会话切换前阻断控件的 focus_exited，再释放焦点，移除规则行同样先清除绑定，避免旧行提交到新地图。路线修改在写入前统一检查 Script 草稿，空路线清除自定义结果，未选终点只保留输入。切换规则类型按登记顺序选择该类型未占用的组合；new_rule 的 include_dynamic=true 与 entries / node_types 的对应选项生成完整表单。运行时表单与分析画布工具锁定，取消按钮在滚动区外常驻。结果表默认七列可见，紧凑标签与数值另有完整 tooltip 和事件明细。
 
+## Analyse 只读模式、时间链与断点
+
+EditorActions 的 Action.edits_scene 在登记处标记编辑动作，scene_read_only 根据 Analyse 模式统一禁用菜单、快捷键和按钮；context.can_edit 同时守住事务 / 草稿应用 / 创建等模型入口，分析参数表单只检查仿真与任务运行锁。MapView 在 Analyse 仅接受 AnalysisTool 手势和相机导航，进入时取消旧手势与放置，普通选取也不改变模型选择。网格开关使用临时 analysis_grid，不走 SceneOps；退出模式恢复模型的显隐值。本机运行设置的锁定仍只取决于仿真。
+
+SceneDock 在 left_dock.tscn 静态包含 AnalysisTimelinePanel，Analyse 中仅启用时间链；InspectorDock 仅启用分析页。Workspace 保存两侧原来的 Control 引用，离开后恢复原页，避免页索引随启用集合变化；所有面板与画布常驻。进入前先提交未完成的表单输入，再施加只读锁。analysis_mode_changed 只同步模式的控件可编辑状态；时间链发出 seek_requested / steps_requested，由 AnalysisController 校验断点范围并更新状态，analysis_breakpoint_changed 只更新游标与画布，不重建分析输入。
+
+AnalysisPlayback 从成功路线生成按时刻排列的关键条目，连续等待合并，并可加入每个动作完成时刻。动态路线携带 trace 数组，来自 AnalysisKernelReview 的真实 AnalysisTimeline 帧：原守卫 / 摄像头记录外，补记入侵者位置 / 朝向、对象在场集合、显示格子、门的开关与实际破坏事件；相同格集合复用只读字典。预演不记录这份显示数据，differs 的原判定不变。成功结果只附带实际被选中的复核轨迹；失败候选不进入时间链。
+
+AnalysisState 的 cursor_time（内核时间单位）、breakpoint_entry、show_steps 只放内存，不进入 AnalysisSettings、项目清单、历史或修改标记。切换所选路线、开始新分析或结果过期时清除断点。AnalysisPlayback.sample 用二分查找取不晚于断点的最后一帧，不推进内核，也不插值动作；静态路线从已完成动作推导入侵者与破坏状态。MapScene 按所选行身份与时间缓存显示投影，使用真实守卫视野、摄像头帧、开门样式及剩余地形；已走 / 未走路线分色，黄色圈标示入侵者。静态断点不显示模拟守卫和摄像头帧。模型、选择与视图相机保持独立。
+
 ## 启发式动态分析核心（阶段 4a）
 
 动态种类 `vision_enter` / `camera_enter` 由 AnalysisRuleType 的 `coverage` / `matches_event` 钩子登记；同阵营和入侵者自身不生效并列出原因。`entries(type, true)` / `node_types(true)` 才包含动态种类，界面通过这些公开参数枚举静态与动态项，既有核心调用的默认静态枚举不变。
@@ -151,7 +161,7 @@ EditorApplication
 
 Application 切换项目管理页与整个项目区域，处理保存 / 放弃 / 取消。Workspace 设置 controller、绑定面板、注册动作、持有对话框并转接 hover / zoom 等视图信号；不持有文档状态。项目页进入时释放 GUI 焦点。默认 F5 入口为 [WorkspacePreview](../tests/scenes/workspace_preview.gd)，它通过公开项目与创建接口准备开发地图；正常 Application 从项目管理页进入。
 
-ViewportWorkspace 持有 2D、Script、Analyse 三种互斥的中心模式。2D 和 Analyse 共用常驻 CanvasWorkspace 及 canvas 动作作用域，Script 显示常驻 NodeScriptPanel。进入 Script 取消画布手势，离开时释放代码编辑器焦点。隐藏的 MapView 继续 process / resize，保留纹理、相机和选择。BottomDock 独立保留高度、页签与折叠状态。地图切换恢复 session.view 并绑定对应文本。Analyse 只在当前地图有效且未运行仿真时可用。Analyse 中失去有效地图、关闭项目或开始运行时返回 2D。损坏地图仍可进入 Script 修复。
+ViewportWorkspace 持有 2D、Script、Analyse 三种互斥的中心模式。2D 和 Analyse 共用常驻 CanvasWorkspace 及 canvas 视图动作作用域；Analyse 的地图编辑只读，Script 显示常驻 NodeScriptPanel。进入 Script 取消画布手势，离开时释放代码编辑器焦点。隐藏的 MapView 继续 process / resize，保留纹理、相机和选择。BottomDock 独立保留高度、页签与折叠状态。地图切换恢复 session.view 并绑定对应文本。Analyse 只在当前地图有效且未运行仿真时可用。Analyse 中失去有效地图、关闭项目或开始运行时返回 2D。损坏地图仍可进入 Script 修复。
 
 ## Controller 与面板流程
 

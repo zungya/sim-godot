@@ -15,6 +15,7 @@ func bind(context: EditorContext) -> void:
 	context.selection_changed.connect(func(_id: String) -> void: _refresh())
 	context.active_document_changed.connect(_refresh)
 	context.simulation_changed.connect(_refresh)
+	context.analysis_mode_changed.connect(_refresh)
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _refresh())
 	context.document_edited.connect(func(session: DocumentSession, edit: SceneEdit, _reverted: bool) -> void:

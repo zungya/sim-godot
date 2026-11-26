@@ -28,6 +28,9 @@ func _ready() -> void:
 func bind(context: EditorContext) -> void:
 	_context = context
 	context.project_changed.connect(_rebuild)
+	context.analysis_mode_changed.connect(func() -> void:
+		dismiss_context_menu()
+		_update_rows())
 	context.active_document_changed.connect(_rebuild)
 	context.simulation_changed.connect(func() -> void:
 		dismiss_context_menu()

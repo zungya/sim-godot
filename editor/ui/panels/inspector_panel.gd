@@ -41,6 +41,9 @@ func bind(context: EditorContext) -> void:
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_selection())
 	context.frame_selection_changed.connect(_bind_values)
+	context.analysis_mode_changed.connect(func() -> void:
+		for row: InspectorPropertyRow in _rows.values(): row.close_popups()
+		_bind_values())
 	context.simulation_changed.connect(func() -> void:
 		for row: InspectorPropertyRow in _rows.values(): row.close_popups()
 		_bind_values())

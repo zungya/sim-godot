@@ -21,6 +21,8 @@ signal simulation_updated
 signal simulation_input_requested
 signal frame_selection_changed
 signal analysis_changed
+signal analysis_mode_changed
+signal analysis_breakpoint_changed
 signal analysis_progress_changed
 signal analysis_point_requested(field: String, cell: Vector2i, index: int)
 signal analysis_remove_requested(index: int)
@@ -169,7 +171,8 @@ func cell_target() -> CellTarget:
 	return CellTarget.for_node(node)
 
 func set_tool(value: StringName) -> void:
-	if not can_edit() and value != &"select": return
+	if simulation != null and value != &"select": return
+	if analysis_active and value != &"select" and not String(value).begins_with("analysis_"): return
 	cancel_placement()
 	if active != null: active.history.seal()
 	if tool == value: return
@@ -458,10 +461,10 @@ func set_frame_ticks(index: int, ticks: Variant) -> void:
 	edit("修改动画帧持续 tick", SceneOps.frame_ticks.bind(selected_id(), "detection_action", index, ticks), selected_id() + ":detection_action")
 
 func can_edit() -> bool:
-	return simulation == null
+	return simulation == null and not analysis_active
 
 func locked_error() -> Array[Diagnostic]:
-	var errors: Array[Diagnostic] = [Diagnostic.create("SIMULATION_RUNNING", "运行期间不能修改场景，请先结束运行。")]
+	var errors: Array[Diagnostic] = [Diagnostic.create("ANALYSIS_READ_ONLY", "Analyse 为只读视图，请切回 2D 或 Script 后编辑地图。") if analysis_active else Diagnostic.create("SIMULATION_RUNNING", "运行期间不能修改场景，请先结束运行。")]
 	_reject(errors)
 	return errors
 
@@ -574,7 +577,7 @@ func set_setting(category: StringName, key: StringName, value: Variant) -> Strin
 	return ""
 
 func setting_lock(category: StringName, key: StringName) -> String:
-	return "运行期间不能修改，请先结束运行。" if LocalSettings.spec(category, key).locked_while_running and not can_edit() else ""
+	return "运行期间不能修改，请先结束运行。" if LocalSettings.spec(category, key).locked_while_running and simulation != null else ""
 
 func _flush_simulation_logs() -> void:
 	for entry in simulation.kernel.drain_logs():

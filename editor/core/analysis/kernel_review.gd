@@ -20,7 +20,7 @@ func run(scene: Dictionary, document: SceneDocument, settings: Dictionary, rules
 	var pending := false
 	var failure := {}
 	while true:
-		var frame: Dictionary = await trace.capture(kernel, actor, task.checkpoint)
+		var frame: Dictionary = await trace.capture(kernel, actor, task.checkpoint, true)
 		if task.cancelled: return
 		events.observe(kernel, frame)
 		if deviation.is_empty() and forecast.differs(frame): deviation = {"time": kernel.time, "tick": kernel.time / 60.0}
@@ -67,7 +67,9 @@ func run(scene: Dictionary, document: SceneDocument, settings: Dictionary, rules
 		if not await task.checkpoint(): return
 	trace.horizon = settings.time_limit
 	result = {"ok": failure.is_empty(), "failure": failure, "deviation": deviation, "consistent": deviation.is_empty()}
-	if failure.is_empty(): result.path = events.measured(kernel.time, settings.response_time)
+	if failure.is_empty():
+		result.path = events.measured(kernel.time, settings.response_time)
+		result.path.trace = trace.frames
 
 func restart() -> Dictionary:
 	var time: int = deviation.time if not deviation.is_empty() else result.failure.time

@@ -29,7 +29,8 @@ signal settings_requested(category: StringName)
 @onready var grid_size_dialog: GridSizeDialog = $GridSizeDialog
 @onready var delete_map_dialog: ConfirmationDialog = $DeleteMapDialog
 @onready var export_dialog: FileDialog = $ExportDialog
-var _analysis_return_index := 0
+var _analysis_return_page: Control
+var _analysis_left_return_page: Control
 var _analysis_ui_active := false
 var _simulation_return_index := 0
 var _simulation_ui_active := false
@@ -44,6 +45,7 @@ func _ready() -> void:
 	actions.scope_active = func(scope: StringName) -> bool:
 		return scope == &"global" or (scope == &"script" if viewport_workspace.is_script_active() else scope == &"canvas")
 	actions.blocked = _modal_open
+	actions.scene_read_only = func() -> bool: return context.analysis_active
 	_register_actions()
 	viewport_workspace.bind(context)
 	map_view.bind(context)
@@ -57,6 +59,9 @@ func _ready() -> void:
 	simulation_panel.bind(context)
 	analysis_controller.setup(context, analysis_panel)
 	analysis_panel.bind(context)
+	left_dock.timeline_panel.seek_requested.connect(analysis_controller.set_breakpoint)
+	left_dock.timeline_panel.steps_requested.connect(analysis_controller.set_show_steps)
+	left_dock.timeline_panel.bind(context)
 	viewport_workspace.output_panel.bind(context)
 	status_bar.bind(context)
 	script_controller.setup(context, viewport_workspace.script_panel)
@@ -186,27 +191,33 @@ func _register_actions() -> void:
 	var project := func() -> bool: return not context.project_root.is_empty()
 	var normal := func() -> bool: return context.active != null and not context.active.is_broken()
 	var editable := func() -> bool: return normal.call() and context.can_edit()
-	var editable_project := func() -> bool: return project.call() and context.can_edit()
+	var editable_project := func() -> bool: return project.call() and context.simulation == null
 	actions.add(&"simulation.settings", func() -> void: settings_requested.emit(&"run"), null, &"global", Callable(), Callable(), false, "运行设置…")
 	actions.add(&"gateway.open", gateway_controller.open_panel, null, &"global", func() -> bool: return project.call() and gateway_controller.can_open(), Callable(), false, "监控面板")
 	actions.add(&"gateway.stop", gateway_controller.stop, null, &"global", gateway_controller.is_active, Callable(), false, "停止监控面板")
-	actions.add(&"simulation.run", gateway_controller.run_simulation, null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
+	actions.add(&"simulation.run", func() -> void:
+		viewport_workspace.show_2d()
+		gateway_controller.run_simulation(), null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
 	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
 	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")
 	actions.add(&"project.save", project_controller.save, EditorActions.key_shortcut(KEY_S, true), &"global", project, Callable(), true, "Save Project")
 	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global", editable_project, Callable(), false, "Revert Project to Saved")
-	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", editable_project, Callable(), false, "New Map…")
-	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null and context.can_edit(), Callable(), false, "Delete Map…")
-	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", editable, Callable(), false, "Resize Grid…")
+	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", editable_project, Callable(), false, "New Map…", true)
+	actions.add(&"map.delete", _delete_map, null, &"global", func() -> bool: return context.active != null and context.can_edit(), Callable(), false, "Delete Map…", true)
+	actions.add(&"grid.resize", func() -> void: grid_size_dialog.begin(context.active.document), null, &"global", editable, Callable(), false, "Resize Grid…", true)
 	actions.add(&"scene.export", _export_scene, EditorActions.key_shortcut(KEY_E, true), &"global", normal, Callable(), true, "Export Scene…")
 	actions.add(&"edit.undo", context.undo, EditorActions.key_shortcut(KEY_Z, true), &"global",
-		func() -> bool: return editable.call() and context.active.history.can_undo(), Callable(), false, "Undo")
+		func() -> bool: return editable.call() and context.active.history.can_undo(), Callable(), false, "Undo", true)
 	actions.add(&"edit.redo", context.redo, EditorActions.key_shortcut(KEY_Z, true, true), &"global",
-		func() -> bool: return editable.call() and context.active.history.can_redo(), Callable(), false, "Redo")
+		func() -> bool: return editable.call() and context.active.history.can_redo(), Callable(), false, "Redo", true)
 	actions.add(&"node.delete", context.delete_selected, EditorActions.key_shortcut(KEY_DELETE, false, false, [KEY_BACKSPACE]), &"global",
-		func() -> bool: return editable.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象")
-	actions.add(&"view.toggle_grid", func() -> void: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
-		EditorActions.key_shortcut(KEY_G), &"canvas", editable, func() -> bool: return map_view.show_grid, false, "Show Grid")
+		func() -> bool: return editable.call() and context.selected_node() != null and NodeTypes.is_item_type(context.selected_node().type), Callable(), false, "删除对象", true)
+	actions.add(&"view.toggle_grid", func() -> void:
+		if context.analysis_active:
+			map_view.analysis_grid = not map_view.show_grid
+			map_view.scene.queue_redraw()
+		else: context.edit("修改网格显隐", SceneOps.set_visible.bind("grid", not map_view.show_grid)),
+		EditorActions.key_shortcut(KEY_G), &"canvas", func() -> bool: return normal.call() and context.simulation == null, func() -> bool: return map_view.show_grid, false, "Show Grid")
 	actions.add(&"view.toggle_coords", func() -> void: map_view.set_show_coords(not map_view.show_coords), EditorActions.key_shortcut(KEY_C), &"canvas",
 		normal, func() -> bool: return map_view.show_coords, false, "Show Coords")
 	actions.add(&"view.fit", map_view.reset_view, EditorActions.key_shortcut(KEY_HOME), &"canvas", normal, Callable(), false, "Fit Map to Viewport")
@@ -223,14 +234,14 @@ func _register_actions() -> void:
 	actions.add(&"mode.analyse", viewport_workspace.show_analyse, null, &"global", viewport_workspace.can_analyse,
 		viewport_workspace.is_analyse_active, false, "Analyse")
 	actions.add(&"script.apply", script_controller.apply, EditorActions.key_shortcut(KEY_ENTER, true), &"script",
-		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text")
+		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and not context.active.drafts.is_empty(), Callable(), true, "Apply Node Text", true)
 	actions.add(&"script.discard", script_controller.discard, null, &"script",
-		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft")
+		func() -> bool: return viewport_workspace.is_script_active() and context.can_edit() and context.active != null and context.active.drafts.has(context.selected_id()), Callable(), false, "Discard Node Draft", true)
 	actions.add(&"help.canvas", _show_canvas_help, null, &"global", Callable(), Callable(), false, "Shortcuts")
 	for id in CanvasTools.toolbar_ids():
 		actions.add(StringName("tool." + id), context.set_tool.bind(id), null, &"canvas",
 			func() -> bool: return normal.call() and (context.can_edit() or id == &"select") and CanvasTools.is_enabled_for(id, context.cell_target(), context.active.document),
-			func() -> bool: return context.tool == id, false, CanvasTools.title(id))
+			func() -> bool: return context.tool == id, false, CanvasTools.title(id), true)
 
 func _update_simulation_dock() -> void:
 	var running := context.simulation != null
@@ -251,11 +262,28 @@ func _update_analysis_dock() -> void:
 	if active == _analysis_ui_active: return
 	_analysis_ui_active = active
 	analysis_controller.set_active(active)
+	var scene_dock := left_dock.scene_dock
+	var timeline := left_dock.timeline_panel
 	if active:
-		_analysis_return_index = inspector_dock.current_index
+		map_view.cancel_gestures()
+		tree_panel.dismiss_context_menu()
+		_analysis_return_page = inspector_dock.get_page(inspector_dock.current_index)
+		_analysis_left_return_page = scene_dock.get_page(scene_dock.current_index)
 		inspector_dock.set_page_enabled(analysis_panel, true)
+		for page in [inspector, inspector_dock.get_node("Body/NodePage")]: inspector_dock.set_page_enabled(page, false)
 		inspector_dock.set_current_index(inspector_dock.get_page_index(analysis_panel))
+		scene_dock.set_page_enabled(timeline, true)
+		scene_dock.set_page_enabled(tree_panel, false)
+		scene_dock.set_page_enabled(scene_dock.get_node("Body/ImportPage"), false)
+		scene_dock.set_current_index(scene_dock.get_page_index(timeline))
 	else:
 		map_view.cancel_gestures()
+		map_view.analysis_grid = null
+		for page in [inspector, inspector_dock.get_node("Body/NodePage")]: inspector_dock.set_page_enabled(page, true)
 		inspector_dock.set_page_enabled(analysis_panel, false)
-		inspector_dock.set_current_index(_analysis_return_index)
+		inspector_dock.set_current_index(inspector_dock.get_page_index(_analysis_return_page))
+		scene_dock.set_page_enabled(tree_panel, true)
+		scene_dock.set_page_enabled(scene_dock.get_node("Body/ImportPage"), true)
+		scene_dock.set_page_enabled(timeline, false)
+		scene_dock.set_current_index(scene_dock.get_page_index(_analysis_left_return_page))
+	actions.refresh()

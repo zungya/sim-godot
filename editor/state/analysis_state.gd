@@ -9,14 +9,20 @@ var rules: Array = []
 var paths: Array = []:
 	set(value):
 		paths = value
+		cursor_time = null
+		breakpoint_entry = -1
 		_rows_dirty = true
 var custom: Dictionary = {}:
 	set(value):
 		custom = value
+		cursor_time = null
+		breakpoint_entry = -1
 		_rows_dirty = true
 var custom_error := "":
 	set(value):
 		custom_error = value
+		cursor_time = null
+		breakpoint_entry = -1
 		_rows_dirty = true
 var show_custom := false:
 	set(value):
@@ -28,12 +34,22 @@ var phase := ""
 var progress := 0.0
 var auto_time_limit := 0
 var outcome := {}
-var selected := 0
+var cursor_time: Variant = null
+var breakpoint_entry := -1
+var show_steps := false
+var selected := 0:
+	set(value):
+		if selected != value:
+			cursor_time = null
+			breakpoint_entry = -1
+		selected = value
 var stale := false
 var ignored_rules: Array = []
 var notice := "请选择入侵者、终点，并设置 PD 规则。"
 
 func invalidate() -> void:
+	cursor_time = null
+	breakpoint_entry = -1
 	cache.clear()
 	auto_time_limit = 0
 	ignored_rules = []
@@ -41,6 +57,8 @@ func invalidate() -> void:
 	notice = "地图已修改，结果已过期，请重新分析。"
 
 func clear_results() -> void:
+	cursor_time = null
+	breakpoint_entry = -1
 	paths = []
 	custom = {}
 	custom_error = ""
