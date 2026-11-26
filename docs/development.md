@@ -77,7 +77,7 @@ MapScene.vision_cells 是派生缓存的公共只读入口；比较网格、角�
 
 ## 文件、恢复与布局
 
-ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
+ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。每图分析输入由 AnalysisSettings 结构校验 / 规范化并随清单保存，ProjectController 装载到独立 AnalysisState、记录 saved_analysis；DocumentSession 将输入差异纳入 dirty，设置不进撤销历史。缺失 analysis 默认且干净，结构非法仅回退该图并经 analysis:<uid> 通道报告 Validation 警告，几何和引用留到分析时检查。重新读取不复用内存状态，干净外部重载从磁盘恢复；有未保存设置时只报告冲突。分析设置修改不写节点，无变化保存保留清单字节与 revision。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
 
 正常草稿与模型并发变化保留冲突，关联草稿一次应用；带草稿节点不能被移除。损坏文档只保留整场景原文，联合解码修复，失败不建立替代模型。关闭 / 退出按保存 / 放弃 / 取消，保存失败不继续关闭。DiagnosticStore 与活动日志分离，warning 可显示但不标红、不阻止保存。
 
@@ -126,8 +126,10 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
-| analysis_ui | 分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态与磁盘隔离、大小窗口 |
+| analysis_ui | 分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
+| analysis_settings | 清单默认兼容、固定字段 / 类型 / 范围与逐图诊断、语义延后、全部输入往返、节点 / 导出隔离、二次保存字节稳定、失败与指纹冲突 |
+| analysis_settings_ui | 全部输入的修改标记与无历史、真实保存 / 关闭重开 / 重新读取、关闭与退出提示、外部分析设置重载 / 冲突、写盘失败保留、Validation 与失效规则 |
 | analysis_dynamic | 动态登记、事务副本 / 预演缓存、真实内核事件 / 偏差与修正、破墙回访、规模降级、100 张随机图独立回放及 100 张准确预演小图穷举 |
 | analysis | 静态规则登记与扩展、参数诊断、通行 / 破坏 / 跳跃、事件与 PD / PI / CDP、自定义路线、无 jump / 有 jump 各 100 张小图独立动作穷举与 120 张随机图真实内核回放 |
 | headless / basemap_loader | 比例计算、图标、图片内容识别与解码 |
@@ -244,10 +246,12 @@ NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明
 
 局部运行 `./tools/verify.sh --native logic_rules signal_gateway signal_gateway_ui logic_rules_ui logic_editor_ui logic_templates_ui simulation_phase_2 simulation_phase_2_ui sim_protocol`；默认 Python 对拍含九个规则定点，守住八类时机、三种条件、去重 / 上限、当前打开与关闭冲突、出局前携带，以及对外信号的多通道、空 / 多字段与字段顺序。可选 torch 用文档命令单独跑，验证关门后的张量。阶段交付运行完整 native。
 
-Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。临时状态由 DocumentSession 持有，面板不写模型；CanvasTool 释放时才提交临时坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。
+Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。AnalysisState 由 DocumentSession 持有，面板不写模型；输入随清单保存，结果 / 缓存仅在内存，CanvasTool 释放时才提交分析坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。
 
 analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。耗时 / 步数另用 0–99999 的代表值和边界值核对单元格文本误差、完整 tooltip 与实际字体宽度，防止大数值精度丢失或截断。
 
 动态核心局部验证用 `./tools/verify.sh analysis_dynamic analysis`，原 analysis 断言保持不变。默认验证包含新 headless 套件。动态界面局部验证为 `./tools/verify.sh --native analysis_ui`；交付运行完整 `--native`。运行前确认屏幕未锁定，测试只激活自身窗口，临时项目及设置由 UIFixture 清理，不打开浏览器。
 
 动态分析的规模 / 质量测量必须顺序运行，且不与 verify 并行。使用 `/Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s res://tools/measure_analysis_dynamic.gd -- benchmark small medium`，将 small / large 与 low / medium / high 组合为六次独立进程；`-- quality` 顺序测量 50 张 30×20 地图的三档质量。测量夹具的地图、RNG 种子和消费顺序与计划探针一致，自动时限应为 136 / 396 tick。产物写入 `.godot/analyse-phase-4a/`，记录 revision、源码哈希、各阶段耗时、修正轮数、内存与最长分步；macOS 可在命令前加 `/usr/bin/time -l` 记录最大 RSS。不要用探针数据代替实现测量，不打开浏览器、不写真实设置、不关闭用户编辑器。
+
+分析设置局部验证：`./tools/verify.sh --native analysis_settings analysis_settings_ui project_storage editor_state analysis_ui`。清单边界只接受 JSON 结构，不提前修复语义；测试使用可写临时项目，写盘失败用临时目录权限模拟后立即恢复，不修改真实用户设置。原 `analysis` / `analysis_dynamic` 的既有断言不因持久化改变。

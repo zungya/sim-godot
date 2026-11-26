@@ -44,7 +44,7 @@ func _disk(folder: String) -> Dictionary:
 
 func _snapshot() -> Array:
 	var state := f.context.active
-	return [SceneExport.text(state.document), f.snapshot(state.document), state.history.state_id(), state.saved_state, state.is_dirty()]
+	return [SceneExport.text(state.document), f.snapshot(state.document), state.history.state_id(), state.saved_state]
 
 func _long_start() -> AnalysisState:
 	var controller := f.workspace.analysis_controller
@@ -151,7 +151,7 @@ func run() -> void:
 		await f.type_text(panel.rules_box.get_child(0).pd if change[0] == "PD" else panel.get_node("%" + change[0]), change[1], true)
 		await _run_done()
 		_check(state.cache.lookup(c.active.document, ids.actor, 10) == timeline and state.outcome.preplay_reused and panel.get_node("%Status").text.contains("复用预演缓存"), "PD, weight and response-only edits reuse per-map preplay: " + change[0])
-	_check(_snapshot() == baseline and _disk(f.folder) == disk, "All dynamic controls and results preserve model, history, dirty state, export and project bytes")
+	_check(_snapshot() == baseline and _disk(f.folder) == disk and c.active.is_dirty(), "Dynamic inputs dirty only their settings while preserving model, history, export and on-disk bytes until save")
 	_check(not state.waits().is_empty() and state.waits()[0].ticks > 0 and state.selected_path().cdp != null, "Solved overlay contains a real wait and dynamic CDP")
 	if f.native:
 		await suite.frames(4)
@@ -181,7 +181,7 @@ func run() -> void:
 	_check(state.options.time_limit == 37 and state.options.strength == "high" and panel.get_node("%TimeLimit").text == "37", "Returning to a map restores its time limit and strength")
 	await _cancellations(a, b)
 	await _failure()
-	await _long_start()
+	state = await _long_start()
 	c.close_project()
 	await _cancelled(state, "关闭")
 	f.application.queue_free()
@@ -241,8 +241,8 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	file.close()
 	w.project_controller.check_external_changes()
 	await _cancelled(state, "重新加载")
-	_check(c.active != a and c.active.uid == a.uid and c.active.analysis == state and state.options == before and c.active.document.node(ids.guard).props.name == "外部重载守卫" and state.cache.lookup(c.active.document, ids.actor, 10) == null, "External reload keeps map inputs, cancels the job and invalidates preplay")
-	await _long_start()
+	_check(c.active != a and c.active.uid == a.uid and c.active.analysis != state and c.active.analysis.options == before and c.active.document.node(ids.guard).props.name == "外部重载守卫" and c.active.analysis.cache.lookup(c.active.document, ids.actor, 10) == null, "External reload restores saved inputs in a fresh state and cancels the old job")
+	state = await _long_start()
 	c.actions.trigger(&"simulation.run")
 	await _cancelled(state, "开始运行")
 	_check(c.simulation != null, "Real simulation start path remains available")

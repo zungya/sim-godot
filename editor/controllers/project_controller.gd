@@ -24,6 +24,9 @@ func open(root: String) -> void:
 		session.manifest_name = scene.name
 		session.files = scene.files.duplicate()
 		session.disk_texts = scene.texts.duplicate()
+		session.analysis.load_settings(scene.analysis)
+		session.saved_analysis = scene.analysis.duplicate(true)
+		_context.diagnostics.set_channel("analysis:" + session.uid, scene.analysis_diagnostics)
 		var issues := scene.diagnostics.duplicate()
 		if not session.is_broken():
 			session.saved_state = session.history.state_id() if scene.warnings.is_empty() else -1
@@ -59,6 +62,7 @@ func save() -> bool:
 		scene.document = session.document
 		scene.files = session.files
 		scene.texts = session.disk_texts
+		scene.analysis = session.analysis.settings()
 		scenes.append(scene)
 	var current := "" if _context.active == null else _context.active.uid
 	var result := ProjectStorage.save_project(_context.project_root, scenes, current, _fingerprint)
@@ -94,6 +98,10 @@ func check_external_changes() -> void:
 			for id in scene.texts: errors.append(_external(scene.uid, id, scene.files[id]))
 			continue
 		var session: DocumentSession = previous[scene.uid]
+		if scene.analysis != session.saved_analysis or not scene.analysis_diagnostics.is_empty():
+			var issue := _external(scene.uid, "", ProjectStorage.MANIFEST)
+			issue.field = "scenes[%d].analysis" % disk.scenes.find(scene)
+			errors.append(issue)
 		var ids := session.disk_texts.keys()
 		for id in scene.texts:
 			if not id in ids: ids.append(id)

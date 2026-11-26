@@ -52,11 +52,16 @@ static func load_project(root: String) -> ProjectSnapshot:
 		result.fingerprint = _digest(content.bytes, {})
 		return result
 	var hashes := {}
-	for entry in parsed.value.scenes:
+	for index in parsed.value.scenes.size():
+		var entry: Dictionary = parsed.value.scenes[index]
 		var scene := SceneSnapshot.new()
 		scene.uid = entry.uid
 		scene.name = entry.name
 		scene.files = entry.nodes.duplicate()
+		if entry.has("analysis"):
+			var analysis := AnalysisSettings.decode(entry.analysis)
+			scene.analysis = analysis.value
+			scene.analysis_diagnostics = _analysis_issues(analysis.diagnostics, index, scene.uid, path, parsed.lines, true)
 		var absolute_files := {}
 		for id in scene.files:
 			var relative: String = scene.files[id]
@@ -96,13 +101,22 @@ static func save_project(root: String, scenes: Array[SceneSnapshot], current_sce
 	if fingerprint(root) != expected_fingerprint:
 		result.diagnostics.append(_diagnostic("EXTERNAL_CHANGE", "项目文件已被外部修改，请重新读取后再保存。", manifest_path))
 		return result
+	var analyses: Array[Dictionary] = []
+	for index in scenes.size():
+		var analysis := AnalysisSettings.decode(scenes[index].analysis)
+		if not analysis.ok:
+			result.diagnostics = _analysis_issues(analysis.diagnostics, index, scenes[index].uid, manifest_path, {}, false)
+			return result
+		analyses.append(analysis.value)
 	var revision := "%d-%d-%d" % [Time.get_unix_time_from_system(), OS.get_process_id(), Time.get_ticks_usec()]
 	var entries: Array = []
-	for source in scenes:
+	for index in scenes.size():
+		var source := scenes[index]
 		var scene := SceneSnapshot.new()
 		scene.uid = source.uid
 		scene.document = source.document
 		scene.name = source.document.display_name()
+		scene.analysis = analyses[index]
 		var asset: String = source.document.node("image").props.path
 		var asset_path := ProjectPaths.resolve(root, asset)
 		if asset_path.is_empty() or not FileAccess.file_exists(asset_path):
@@ -131,8 +145,23 @@ static func save_project(root: String, scenes: Array[SceneSnapshot], current_sce
 			scene.files[id] = relative
 			scene.texts[id] = text
 		result.scenes.append(scene)
-		entries.append({"uid": scene.uid, "name": scene.name, "nodes": scene.files})
+		entries.append({"uid": scene.uid, "name": scene.name, "nodes": scene.files, "analysis": scene.analysis})
 	var manifest := {"format": FORMAT, "version": VERSION, "revision": revision, "current_scene": current_scene, "scenes": entries}
+	# An unchanged canonical save is a no-op, including revision and exact manifest bytes.
+	if FileAccess.file_exists(manifest_path):
+		var previous := _read(manifest_path)
+		if previous.ok:
+			var parsed := _manifest(previous.bytes.get_string_from_utf8(), manifest_path)
+			if parsed.diagnostics.is_empty():
+				var stable := manifest.duplicate()
+				stable.revision = parsed.value.revision
+				if (StrictJson.stringify(stable, "\t") + "\n").to_utf8_buffer() == previous.bytes:
+					if fingerprint(root) != expected_fingerprint:
+						result.diagnostics.append(_diagnostic("EXTERNAL_CHANGE", "保存期间项目文件被外部修改，请重新读取后再保存。", manifest_path))
+						return result
+					result.ok = true
+					result.fingerprint = expected_fingerprint
+					return result
 	var temporary := ProjectPaths.resolve(root, ".project.sim.%s.tmp" % revision)
 	if temporary.is_empty():
 		result.diagnostics.append(_diagnostic("UNSAFE_PATH", "临时清单路径不安全。", root))
@@ -295,7 +324,7 @@ static func _manifest(text: String, file: String) -> ManifestRead:
 		if not entry is Dictionary:
 			_schema(result, "场景条目必须为对象。", path, file)
 			continue
-		if not _keys(entry, ["uid", "name", "nodes"], path, file, result): continue
+		if not _keys(entry, ["uid", "name", "nodes"], path, file, result, ["analysis"]): continue
 		if typeof(entry.uid) != TYPE_STRING or _uid_pattern.search(entry.uid) == null:
 			_schema(result, "uid 必须为小写 UUID v4。", path + ".uid", file)
 		elif uids.has(entry.uid): _schema(result, "场景 uid 不能重复。", path + ".uid", file)
@@ -321,10 +350,10 @@ static func _manifest(text: String, file: String) -> ManifestRead:
 	if result.diagnostics.is_empty(): result.value = value
 	return result
 
-static func _keys(value: Dictionary, fields: Array, path: String, file: String, result: ManifestRead) -> bool:
+static func _keys(value: Dictionary, fields: Array, path: String, file: String, result: ManifestRead, optional: Array = []) -> bool:
 	var before := result.diagnostics.size()
 	for field in value:
-		if not field in fields: _schema(result, "未知清单字段：" + field, (path + "." if not path.is_empty() else "") + field, file)
+		if not field in fields and field not in optional: _schema(result, "未知清单字段：" + field, (path + "." if not path.is_empty() else "") + field, file)
 	for field in fields:
 		if not value.has(field): _schema(result, "缺少清单字段：" + field, (path + "." if not path.is_empty() else "") + field, file)
 	return result.diagnostics.size() == before
@@ -333,3 +362,14 @@ static func _schema(result: ManifestRead, message: String, field: String, file: 
 	var issue := _diagnostic("PROJECT_SCHEMA", message, file, "", "", field)
 	issue.line = NodeCodec.field_line(result.lines, field)
 	result.diagnostics.append(issue)
+
+static func _analysis_issues(items: Array[Diagnostic], index: int, uid: String, file: String, lines: Dictionary, fallback: bool) -> Array[Diagnostic]:
+	for issue in items:
+		issue.field = "scenes[%d].analysis" % index + ("." + issue.field if not issue.field.is_empty() else "")
+		issue.file = file
+		issue.scene_uid = uid
+		issue.line = NodeCodec.field_line(lines, issue.field)
+		if fallback:
+			issue.severity = &"warning"
+			issue.message = "分析设置已回退默认值：" + issue.message
+	return items

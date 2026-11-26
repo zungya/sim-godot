@@ -1,4 +1,4 @@
-## Coordinates temporary settings and the core; the panel only presents state and intents.
+## Coordinates per-map settings and the core; the panel only presents state and intents.
 class_name AnalysisController extends Node
 
 var context: EditorContext
@@ -176,6 +176,7 @@ func set_option(field: String, value: Variant) -> void:
 	state.options = candidate
 	state.clear_results()
 	state.notice = "设置已更新，请开始分析。"
+	context.documents_changed.emit()
 	context.analysis_changed.emit()
 
 func set_rule(index: int, row: Dictionary) -> void:
@@ -197,6 +198,7 @@ func set_rule(index: int, row: Dictionary) -> void:
 	state.rules = candidate
 	state.clear_results()
 	state.notice = "PD 规则已更新，请开始分析。"
+	context.documents_changed.emit()
 	context.analysis_changed.emit()
 
 func run() -> void:
@@ -278,6 +280,7 @@ func set_route(points: Array) -> void:
 	else:
 		_custom()
 	if state.selected >= state.rows().size(): state.selected = 0
+	context.documents_changed.emit()
 	context.analysis_changed.emit()
 
 func remove_point(index: int) -> void:

@@ -7,3 +7,6 @@ var files: Dictionary = {}
 var texts: Dictionary = {}
 var diagnostics: Array[Diagnostic] = []
 var warnings: Array[Diagnostic] = []
+
+var analysis := AnalysisSettings.defaults()
+var analysis_diagnostics: Array[Diagnostic] = []

@@ -54,14 +54,6 @@ var placement: Placement
 var _saved_order := PackedStringArray()
 
 func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
-	# Reloading the same project retains per-map analysis inputs, with all derived data expired.
-	var analyses := {}
-	if root == project_root:
-		for session in documents: analyses[session.uid] = session.analysis
-	for session in sessions:
-		if analyses.has(session.uid):
-			session.analysis = analyses[session.uid]
-			session.analysis.invalidate()
 	stop_simulation()
 	cancel_placement()
 	project_root = root
@@ -108,6 +100,7 @@ func remove_document(session: DocumentSession) -> void:
 	diagnostics.set_channel("scene:" + session.uid, [])
 	diagnostics.set_channel("draft:" + session.uid, [])
 	diagnostics.set_channel("load:" + session.uid, [])
+	diagnostics.set_channel("analysis:" + session.uid, [])
 	if active == session:
 		activate(null if documents.is_empty() else documents[mini(index, documents.size() - 1)])
 	documents_changed.emit()
@@ -299,10 +292,12 @@ func mark_saved(result: ProjectSaveResult) -> void:
 		session.disk_texts = scene.texts.duplicate()
 		session.manifest_name = scene.name
 		session.saved_state = session.history.state_id()
+		session.saved_analysis = scene.analysis.duplicate(true)
 		session.history.seal()
 	_saved_order = _document_order()
 	diagnostics.set_channel("project", [])
 	diagnostics.clear_prefix("load:")
+	diagnostics.clear_prefix("analysis:")
 	documents_changed.emit()
 	project_saved.emit()
 

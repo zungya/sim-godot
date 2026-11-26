@@ -68,7 +68,7 @@ func _request_transition(action: String) -> void:
 	workspace.context.commit_pending_requested.emit()
 	if not current_project.is_empty() and workspace.context.is_project_dirty():
 		_pending_action = action
-		unsaved_dialog.dialog_text = "项目有未保存的场景或文本修改。\n保存后继续、放弃修改，或取消当前操作。"
+		unsaved_dialog.dialog_text = "项目有未保存的场景、文本或分析设置修改。\n保存后继续、放弃修改，或取消当前操作。"
 		unsaved_dialog.popup_centered()
 	else:
 		_pending_action = action

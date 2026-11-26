@@ -4,7 +4,7 @@ func _init() -> void: call_deferred("_run")
 
 func _snapshot(f: UIFixture) -> Array:
 	var session := f.context.active
-	return [f.snapshot(session.document), session.history.state_id(), session.saved_state, session.is_dirty(), SceneExport.text(session.document)]
+	return [f.snapshot(session.document), session.history.state_id(), session.saved_state, SceneExport.text(session.document)]
 
 func _pick(f: UIFixture, button: OptionButton, key: String) -> void:
 	await f.click(button)
@@ -200,9 +200,9 @@ func _run() -> void:
 		check(panel.get_combined_minimum_size().x <= panel.size.x and panel.get_node("Scroll").get_h_scroll_bar().max_value <= panel.get_node("Scroll").size.x + 1, "Analysis page fits width at " + str(dimensions))
 	check(w.project_controller.save(), "Analysis state does not prevent normal project save")
 	var loaded := ProjectStorage.load_project(f.folder)
-	check(loaded.manifest_ok and f.snapshot(loaded.scenes[0].document) == f.snapshot(c.active.document), "Project reload succeeds with no analysis fields")
+	check(loaded.manifest_ok and f.snapshot(loaded.scenes[0].document) == f.snapshot(c.active.document), "Project reload preserves the scene while analysis inputs stay in the manifest")
 	var exported := SceneExport.text(c.active.document)
-	check(not exported.contains("pd_weight") and not FileAccess.get_file_as_string(f.folder.path_join("project.sim.json")).contains("analysis"), "Saved/exported files contain no analysis state")
+	check(not exported.contains("pd_weight") and FileAccess.get_file_as_string(f.folder.path_join("project.sim.json")).contains("analysis"), "Only the project manifest persists analysis inputs; export stays unchanged")
 	c.close_project()
 	check(c.documents.is_empty() and not c.analysis_active and w.inspector_dock.get_page_index(panel) == -1, "Close clears per-map state and the analysis page")
 	f.application.queue_free()

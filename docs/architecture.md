@@ -13,7 +13,7 @@ editor/
 │   ├── project/                  清单、节点文件、资产导入、安全路径与指纹
 │   ├── cells/                    格子目标、范围 / 形状、占位、角色视野与几何
 │   ├── sim/                      独立运行世界、观测投影、协议状态机与 TCP 收发
-│   ├── analysis/                 临时 PD 规则、静态 / 动态搜索、内核复核与指标
+│   ├── analysis/                 分析输入编解码、PD 规则、静态 / 动态搜索、内核复核与指标
 │   ├── terrain/                  地形预设
 │   ├── map/                      底图解码与校准计算
 │   ├── settings/                 本机设置登记、表单校验与 user://settings.cfg
@@ -39,9 +39,9 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 ## 静态路径分析核心
 
-[SceneAnalysis](../editor/core/analysis/analysis.gd) 的 `analyse(document, options, rules)` 和 `custom_route(document, options, rules)` 只读有效 SceneDocument，返回结果或带字段路径的 Diagnostic。它不持有编辑器状态，不写模型、历史、项目或导出。分析表单、临时会话和画布通过这些公共 API 调用核心。
+[SceneAnalysis](../editor/core/analysis/analysis.gd) 的 `analyse(document, options, rules)` 和 `custom_route(document, options, rules)` 只读有效 SceneDocument，返回结果或带字段路径的 Diagnostic。它不持有编辑器状态，不写模型、历史、项目或导出。分析表单、地图会话和画布通过这些公共 API 调用核心。
 
-[AnalysisRules](../editor/core/analysis/rules.gd) 登记可信规则模块：id、中文 label、适用节点类型、dynamic 标记和事件钩子。经过、从区外进入和破坏分别由 `types/` 模块声明；节点规则覆盖同种类的分类规则。terrain 目标用 `kind:wall_preset` / `entrance_preset` / `ground_preset` / `floor_preset` 或 `node:稳定ID`，area、detection、object 用 `all` 或节点目标。规则行字段为 `node_type`、`target`、`type`、`pd`，规则只存在调用者内存。
+[AnalysisRules](../editor/core/analysis/rules.gd) 登记可信规则模块：id、中文 label、适用节点类型、dynamic 标记和事件钩子。经过、从区外进入和破坏分别由 `types/` 模块声明；节点规则覆盖同种类的分类规则。terrain 目标用 `kind:wall_preset` / `entrance_preset` / `ground_preset` / `floor_preset` 或 `node:稳定ID`，area、detection、object 用 `all` 或节点目标。规则行字段为 `node_type`、`target`、`type`、`pd`，核心只读调用者提供的规则；编辑器将规则作为每图分析输入保存于项目清单。
 
 [AnalysisRequest](../editor/core/analysis/request.gd) 校验参数和规则。`options` 包含可选的 `intruder`、`start`、`use_pd`、`use_ticks`、`pd_weight`、`tick_weight`、`response_time`、`waypoints`，以及必填 `goal`；格坐标使用 Vector2i，响应时间以整数 tick 表示。只有一名红方时可省略入侵者，起点默认其位置。
 
@@ -51,13 +51,13 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 [AnalysisPath](../editor/core/analysis/path.gd) 执行动作序列，记录来源、规则、格子与事件时刻，输出 `time`（整数单位）、`ticks`、`steps`、`destructions`、`pd`、`pi`、`cdp`（事件数组索引或 null）、`events`、`actions` 和 `cells`。PD=1 只在搜索代价中裁至 `1-1e-9`，显示指标保留真实值；响应时间与剩余时间相等不计及时。相同动作序列合并 `labels`（selected / fastest / stealthiest / weakest / custom）。自定义路线逐段走最快路径并保留已破坏对象，失败诊断定位到 `segments[i]`；友方 detection 在 `ignored_rules` 中列出。
 
-## Analyse 编排与临时界面
+## Analyse 编排与设置持久化
 
-DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。它不进入 SceneDocument、view、history 或 ProjectSnapshot。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换会使结果过期；切图保留各自状态，关闭项目释放会话。
+DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。这些状态不进入 SceneDocument、view 或 history；仅输入经 AnalysisSettings 编解码为 SceneSnapshot.analysis，随 ProjectStorage 写入每张地图的清单条目。DocumentSession.saved_analysis 保存上次已存输入，is_dirty 比较当前输入；分析设置更新通过 documents_changed 同步修改标记。结果、缓存、进度和选择行不保存，也不影响修改标记。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换会使结果过期；切图保留各自状态，关闭项目释放会话。
 
 AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。主任务传空 waypoints 给 SceneAnalysis.create_task；自定义路线保持独立：静态调用 custom_route，动态使用该接口内部相同的 custom_only 任务分帧执行，不进入主任务候选池（N9）。动态自定义失败仅生成自定义错误行，自动结果保留。每帧最多推进一次 step(12000)，完成前不公布部分结果；取消调用任务 cancel 并清空结果，输入保留。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。任务捕获原会话，避免切图后把旧结果写入新图。
 
-AnalysisState.cache 按地图持有 AnalysisTimelineCache，地图变更 / 重载清除；概率、权重和响应时间变化保留缓存，核心再核对身份及覆盖时限。相同项目重载时 EditorContext 按稳定地图 uid 复用 AnalysisState，保留输入并使派生结果过期，关闭或打开另一项目不携带状态。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
+AnalysisState.cache 按地图持有 AnalysisTimelineCache，地图变更 / 重载清除；概率、权重和响应时间变化保留缓存，核心再核对身份及覆盖时限。重新读取和外部干净重载都创建新 AnalysisState，由磁盘清单恢复输入，不再复用同项目的内存状态；进行中的旧任务照旧取消并报告原因。有未保存分析设置时沿用外部冲突处理，不自动重载。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
 
 AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、动态 PD 与 CDP，以及按格累计时长的等待标记；退出 Analyse 或运行时隐藏分析叠加；结果过期时仅隐藏路径、破坏、PD 与 CDP，起终点和路线点继续显示并参与命中。画布始终常驻。
 
@@ -174,7 +174,7 @@ GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 
 | NodeScriptPanel | 编辑控件、光标与诊断展示；不拥有草稿或文件 IO |
 | StatusBarPanel / MapOverviewPanel | 当前工具、提示、视图信息与文档摘要 |
 
-context.reveal 激活场景、选择有效节点并发出 source_requested。过期的文件 / 诊断目标不定位到其他节点。诊断由 DiagnosticStore 分通道保存：project、scene:<uid>、draft:<uid>、load:<uid>。Output 活动日志独立，清空日志不清除当前诊断。
+context.reveal 激活场景、选择有效节点并发出 source_requested。过期的文件 / 诊断目标不定位到其他节点。诊断由 DiagnosticStore 分通道保存：project、scene:<uid>、draft:<uid>、load:<uid>、analysis:<uid>。Output 活动日志独立，清空日志不清除当前诊断。
 
 ## 画布与校准
 
@@ -210,7 +210,7 @@ MapScene.vision_cells 返回选中且可见角色的只读派生结果，以网�
 
 EditorActions 是唯一快捷键分派入口，先检查模态阻断、文本焦点、作用域与 enabled。菜单禁用自身 shortcut input，只显示共享 Shortcut；菜单、工具栏和 Script 按钮触发同一动作。canvas 作用域在 2D 与 Analyse 生效，script 作用域在 Script 生效，global 通用。文本框保留自身撤销。动作节点常驻 ALWAYS，项目管理页的退出和窗口动作仍可用。WindowController 保留公开窗口模式 / 尺寸接口。
 
-ProjectStorage 管理 sim-project / 9 私有项目目录，节点为 sim-node / 9。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖清单与引用节点；资产另由哈希校验。失败保留旧清单和未保存内容，旧文件不自动删除。
+ProjectStorage 管理 sim-project / 9 私有项目目录，节点为 sim-node / 9。旧清单只返回版本诊断，不继续加载场景；项目管理页据此拒绝进入项目。创建地图时 import_asset 复制内容寻址底图；保存先应用所有草稿，拒绝损坏模型，检查指纹，复用未变节点、写新版本，最后重命名临时清单。指纹覆盖完整清单（含 analysis）与引用节点；资产另由哈希校验。AnalysisSettings 只在清单边界检查固定字段、类型与范围，几何 / 引用等语义仍由分析入口处理。缺失 analysis 得到干净的默认设置；结构非法时仅该图回退默认值，单独的 analysis:<uid> 诊断通道在 Validation 显示定位警告，不混入节点加载警告或阻止模型使用。保存前规范化全部输入，随清单原子提交；规范内容未变时保留清单原字节及 revision。失败保留旧清单和未保存内容，旧文件不自动删除。
 
 SceneExport 以 sim-scene / 8 输出，只接收正常 SceneDocument，经 sim / requires 生成对外场景与 schema，独立文件同目录暂存后原子重命名。导出前提交当前输入、应用该文档草稿，不更新保存点或 disk_texts。CLI 只导出磁盘项目，路径必须绝对；编辑器首次导出定位到项目上一级，之后沿用选择的目录。[对外契约](scene_format.md#场景导出对外契约) 是仿真输入的唯一模型转换入口。
 

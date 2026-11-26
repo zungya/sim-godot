@@ -1,10 +1,10 @@
-## Ephemeral per-map data; never part of SceneDocument, history, view or disk snapshots.
+## Inputs persist with the project; results, cache and progress remain ephemeral.
 class_name AnalysisState extends RefCounted
 
 var _rows_dirty := true
 var _rows: Array = []
 
-var options := {"intruder": "", "use_pd": true, "use_ticks": true, "pd_weight": 1.0, "tick_weight": 0.1, "response_time": 0, "waypoints": [], "time_limit": null, "strength": "medium"}
+var options := AnalysisSettings.options(AnalysisSettings.defaults())
 var rules: Array = []
 var paths: Array = []:
 	set(value):
@@ -90,3 +90,10 @@ func waits() -> Array:
 	var result: Array = []
 	for cell: Vector2i in totals: result.append({"cell": cell, "ticks": totals[cell] / 60.0})
 	return result
+
+func settings() -> Dictionary:
+	return AnalysisSettings.pack(options, rules)
+
+func load_settings(value: Dictionary) -> void:
+	options = AnalysisSettings.options(value)
+	rules = value.rules.duplicate(true)
