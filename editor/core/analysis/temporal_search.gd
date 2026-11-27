@@ -124,8 +124,11 @@ func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictiona
 						var ahead: int = graph.jumps[location][0]
 						_relax(at, state, label, risk, h, graph.base[ahead * 4 + graph.face_of[state]], graph.jumps[location][1], _entry_risk(location, ahead), AnalysisGraph.JUMP, false, -1)
 				if _wait > 0: _relax(at, state, label, risk, h, state, _wait, 0, WAIT, pending, -1)
-		for state in _active[slot]:
-			for k in width: table[_indices[state] * width + k] = -1
+		# Clearing costs active states × width; check the deadline like the other long loops.
+		var active := _active[slot]
+		for index in active.size():
+			for k in width: table[_indices[active[index]] * width + k] = -1
+			if index % 256 == 0 and not await task.checkpoint(): return
 		_active[slot] = PackedInt32Array()
 		task.update_progress(float(at - layer + 1) / (costs.layers - layer + 1))
 

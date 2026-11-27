@@ -79,9 +79,13 @@ AnalysisState 的 cursor_time（内核时间单位）、breakpoint_entry、show_
 
 SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `repair_round` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时继续走原静态接口，不预演、不复核。
 
+AnalysisTask 在 review 副本和 preplay 副本复制 / 导出前各强制让出一次，阶段为 `prepare:review_copy` / `prepare:preplay_copy`，Controller 分别显示「准备」与「预演 · 准备」，短预演也有可见阶段。时间搜索每层末尾清空标签时按固定状态数检查截止时间，清空耗时随宽度增长也不会撑大单帧。`max_analysis_step_phase` 与 `max_step_phase` 记录最长普通步骤和整步的起止阶段，只供测量，不进入结果、设置或项目。
+
 AnalysisSceneCopy 只在私有 overlay 上通过 SceneTransaction 改动：预演删除入侵者，同时删除引用它的时机行、含引用条件的整条规则和时机为空的规则；复核把入侵者改为唯一 formatInput，其他非行为树角色改为 directInput 并由内核自动等待。模型、历史和磁盘不变。AnalysisTimeline 保存真实内核完成时刻的角色位置 / 朝向 / 视野和摄像头帧 / 存在状态；缓存比较入侵者、节点顺序及冻结节点身份，覆盖更长时限的记录可复用。PD、权重、起终点和响应时间不进入缓存身份。
 
 低档从真实预演统计每格的 PD 加权覆盖次数，提出静态最快和带覆盖 / 已用格惩罚的不同路线，在这些路线周围的走廊内做时间搜索，每状态保留一条，四类各复核最优一条且不修正。AnalysisCorridor 按半径和路线数逐步收窄，规模仍超过 3000 万才使用旧的插入等待回退；等待只来自角色 Action 栏并使用该动作的 quota。中档在全图规模上限内保留原候选、复核和最多两轮修正，结果不因新低档改变；超过上限时改用最多四条路线、半径 6 起步的宽走廊，逐步收窄后才回退。代价表和滚动时间状态表以走廊内格 / 状态的紧凑索引存储，路线和事件仍使用原地图坐标。高档先完成中档的全图或同一宽走廊候选流程，再保留最多八条不同破墙记录并加强修正（仍受 8000 万标签规模限制）。破墙集合是持久化记录，指纹相同后仍比较真实集合，已破格可直接再次进入；候选的父链按固定块存放，避免大数组重分配阻塞分帧。时间量子为 `60 / quota`，规模按 `静态状态数 × (上限 tick × quota + 1)` 计算：低 / 中档的实际搜索域不超过 3000 万，不能容纳最窄走廊时才插入等待；高档继承中档宽走廊且宽度受 8000 万限制，最窄域仍超限时与中档一样退回插入等待并提示，结果仍经内核复核。结果包含实际宽度、降级原因和可行的最大上限。
+
+高档常量 HIGH_WIDTH / HIGH_TOP / HIGH_ROUNDS / HIGH_PROPOSALS 为 8 / 5 / 5 / 5：主搜索每状态最多保留 8 条，每类复核最多 5 条，累计修正最多 5 轮，每轮最多 5 次续路提案。实际宽度取 HIGH_WIDTH 与 `80000000 / 实际时间维规模` 的较小值；低 / 中档不受这些常量影响，最脆弱候选池只在高档主搜索时随复核数扩大。高档主要改进最快和按勾选，比较使用 AnalysisObjective.measured 的各类键，可以用 PD 换更少的 tick，不以平均 PD 代替目标比较。
 
 预演只用于候选。AnalysisKernelReview 为每条候选重新运行真实内核，逐动作核对可用性、位置、完成时间和破坏目标；失败记录动作步号、原因和 tick。破墙前原地转向沿用静态阶段的合法准备动作，与意外被角色挡住区分。AnalysisKernelEvents 从该次运行提取摄像头 enter、完成时刻的视野进入，以及按实际位置 / 破坏事件计算的静态规则，最后按原公式计算 PD / PI / CDP；守卫追击、破口视野和逻辑开关门都体现在复核结果中。动态自定义路线也走该复核器。
 
@@ -263,7 +267,3 @@ InteractionRule 固定钩子包括 setup、actions、complete_action、after_act
 Godot 对拍生成器位于 tests/pysim_parity/，经事务保存真实项目并导出；Python 测试扮演面板，让 run_sim.gd 与 `pysim connect` 都经内部链路接入，比较全部服务端消息字节，另经真实面板对拍外部程序收到的字节；代码不会读取用户脚本。verify.sh 默认运行 Python 测试并要求对拍可运行。模块对应、接口和同步规则见 [Python 仿真](python_sim.md)。
 
 `pysim.gateway` 是外部程序与仿真进程唯一的交汇点：hub 是不依赖网络的会话状态机，按模式决定转发、吸收与记录状态，并计算控制按钮可用性和人工表单；server 监听仿真端口、外部程序端口与网页端口，执行 hub 的决定、管理面板启动的 pysim 子进程；recording 用独立线程保存记录 v2 的精确行字节、来源与转发状态，生成实时 / 离线共用的展示投影。HTTP 线程服务静态页面、事件流、记录与控制接口，只把请求提交到事件循环；页面只显示 Python 计算的结果并提交操作。格式和生命周期见 [面板中间件](python_sim.md#面板中间件)。
-
-阶段 2b 按固定调参规则选定 H2：主搜索最多保留 8 条、每类复核最多 5 条、累计修正最多 5 轮、每轮最多 5 次续路提案。实际宽度取配置与 `80000000 / 实际时间维规模` 的较小值，低 / 中档不受这些常量影响；最脆弱主搜索候选池随复核上限扩展，低 / 中档保持原池大小。高档主要改进最快和按勾选，比较使用既有 AnalysisObjective.measured 的各类键，允许用 PD 换取更少 tick；不以平均 PD 代替目标比较。
-
-AnalysisTask 在 review 副本复制 / 导出前、preplay 副本复制 / 导出前分别强制让出，阶段为 prepare:review_copy / prepare:preplay_copy，Controller 分别显示“准备”与“预演 · 准备”，短预演也有可见阶段。max_analysis_step_phase 与 max_step_phase 保存最长普通步骤和整步的起止阶段，仅供测量，不进入结果、设置或项目。

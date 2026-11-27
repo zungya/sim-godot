@@ -217,7 +217,7 @@ func _work() -> void:
 		if cancelled: return
 		_domain = _corridor.cells
 		_wait_fallback = _domain.is_empty()
-		if settings.strength == "high":
+		if settings.strength == "high" and not _wait_fallback:
 			_retained = maxi(1, mini(HIGH_WIDTH, 80000000 / _corridor.scale))
 			if _retained < HIGH_WIDTH: _warnings.append("高档走廊保留条数已按 8000 万规模上限降为 %d。" % _retained)
 		if _wait_fallback:
