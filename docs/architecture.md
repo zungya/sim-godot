@@ -53,13 +53,13 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 ## Analyse 编排与设置持久化
 
-DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。这些状态不进入 SceneDocument、view 或 history；仅输入经 AnalysisSettings 编解码为 SceneSnapshot.analysis，随 ProjectStorage 写入每张地图的清单条目。DocumentSession.saved_analysis 保存上次已存输入，is_dirty 比较当前输入；分析设置更新通过 documents_changed 同步修改标记。结果、缓存、进度和选择行不保存，也不影响修改标记。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换会使结果过期；切图保留各自状态，关闭项目释放会话。
+DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。这些状态不进入 SceneDocument、view 或 history；仅输入经 AnalysisSettings 编解码为 SceneSnapshot.analysis，随 ProjectStorage 写入每张地图的清单条目。DocumentSession.saved_analysis 保存上次已存输入，is_dirty 比较当前输入；分析设置更新通过 documents_changed 同步修改标记。结果、缓存、进度和选择行不保存，也不影响修改标记。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换在曾有成功结果时标记过期，未有结果时提示开始分析；该历史标记只在会话内。过期表格整体灰显并标注“已过期”，仍可选择查看数值和事件，selected_path 继续拒绝断点；新结果恢复常规呈现。切图保留各自状态，关闭项目释放会话。
 
 AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。主任务传空 waypoints 给 SceneAnalysis.create_task；自定义路线保持独立：静态调用 custom_route，动态使用该接口内部相同的 custom_only 任务分帧执行，不进入主任务候选池（N9）。动态自定义失败仅生成自定义错误行，自动结果保留。每帧最多推进一次 step(12000)，完成前不公布部分结果；取消调用任务 cancel 并清空结果，输入保留。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。任务捕获原会话，避免切图后把旧结果写入新图。
 
 AnalysisState.cache 按地图持有 AnalysisTimelineCache，地图变更 / 重载清除；概率、权重和响应时间变化保留缓存，核心再核对身份及覆盖时限。重新读取和外部干净重载都创建新 AnalysisState，由磁盘清单恢复输入，不再复用同项目的内存状态；进行中的旧任务照旧取消并报告原因。有未保存分析设置时沿用外部冲突处理，不自动重载。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
 
-AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、动态 PD 与 CDP，以及按格累计时长的等待标记；退出 Analyse 或运行时隐藏分析叠加；结果过期时仅隐藏路径、破坏、PD 与 CDP，起终点和路线点继续显示并参与命中。画布始终常驻。
+AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、动态 PD 与 CDP，以及按格累计时长的等待标记；退出 Analyse 或运行时隐藏分析叠加；结果过期时仅隐藏路径、破坏、PD 与 CDP，起终点和路线点继续显示并参与命中。Analyse 默认画布提示为只读说明，AnalysisTool 激活时使用工具自己的提示，退出后恢复编辑提示；画布始终常驻。
 
 分析表单以最后呈现的文本区分实际编辑，只提交与该文本不同的字段，并从当前会话规范化；commit_pending_requested 提交原地图，未编辑的旧显示值不回写状态；会话切换前阻断控件的 focus_exited，再释放焦点，移除规则行同样先清除绑定，避免旧行提交到新地图。路线修改在写入前统一检查 Script 草稿，空路线清除自定义结果，未选终点只保留输入。切换规则类型按登记顺序选择该类型未占用的组合；new_rule 的 include_dynamic=true 与 entries / node_types 的对应选项生成完整表单。运行时表单与分析画布工具锁定，取消按钮在滚动区外常驻。结果表默认七列可见，紧凑标签与数值另有完整 tooltip 和事件明细。
 
@@ -81,7 +81,7 @@ SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimeli
 
 AnalysisSceneCopy 只在私有 overlay 上通过 SceneTransaction 改动：预演删除入侵者，同时删除引用它的时机行、含引用条件的整条规则和时机为空的规则；复核把入侵者改为唯一 formatInput，其他非行为树角色改为 directInput 并由内核自动等待。模型、历史和磁盘不变。AnalysisTimeline 保存真实内核完成时刻的角色位置 / 朝向 / 视野和摄像头帧 / 存在状态；缓存比较入侵者、节点顺序及冻结节点身份，覆盖更长时限的记录可复用。PD、权重、起终点和响应时间不进入缓存身份。
 
-低档沿四类静态路线逐动作选择等待量，不改变路线；等待只来自角色 Action 栏并使用该动作的 quota。中档增加时间维搜索，每个静态状态（含朝向和破坏进度）与时刻保留一条候选；高档保留最多四条不同破墙记录，且先完成中档的全部工作。破墙集合是持久化记录，指纹相同后仍比较真实集合，已破格可直接再次进入；候选的父链按固定块存放，避免大数组重分配阻塞分帧。时间量子为 `60 / quota`，规模按 `静态状态数 × (上限 tick × quota + 1)` 计算：超过 3000 万只用低档；高档宽度还受 8000 万规模限制。结果包含实际宽度、降级原因和可行的最大上限。
+低档从真实预演统计每格的 PD 加权覆盖次数，提出静态最快和带覆盖 / 已用格惩罚的不同路线，在这些路线周围的走廊内做时间搜索，每状态保留一条，四类各复核最优一条且不修正。AnalysisCorridor 按半径和路线数逐步收窄，规模仍超过 3000 万才使用旧的插入等待回退；等待只来自角色 Action 栏并使用该动作的 quota。中档在全图规模上限内保留原候选、复核和最多两轮修正，结果不因新低档改变；超过上限时改用最多四条路线、半径 6 起步的宽走廊，逐步收窄后才回退。代价表和滚动时间状态表以走廊内格 / 状态的紧凑索引存储，路线和事件仍使用原地图坐标。高档本阶段保持原实现，保留最多四条不同破墙记录，并先完成原中档候选流程。破墙集合是持久化记录，指纹相同后仍比较真实集合，已破格可直接再次进入；候选的父链按固定块存放，避免大数组重分配阻塞分帧。时间量子为 `60 / quota`，规模按 `静态状态数 × (上限 tick × quota + 1)` 计算：低 / 中档的实际搜索域不超过 3000 万，不能容纳最窄走廊时才插入等待；高档仍沿用原规模回退且宽度受 8000 万限制。结果包含实际宽度、降级原因和可行的最大上限。
 
 预演只用于候选。AnalysisKernelReview 为每条候选重新运行真实内核，逐动作核对可用性、位置、完成时间和破坏目标；失败记录动作步号、原因和 tick。破墙前原地转向沿用静态阶段的合法准备动作，与意外被角色挡住区分。AnalysisKernelEvents 从该次运行提取摄像头 enter、完成时刻的视野进入，以及按实际位置 / 破坏事件计算的静态规则，最后按原公式计算 PD / PI / CDP；守卫追击、破口视野和逻辑开关门都体现在复核结果中。动态自定义路线也走该复核器。
 

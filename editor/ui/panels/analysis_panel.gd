@@ -151,6 +151,10 @@ func refresh() -> void:
 		for ignored: Dictionary in state.ignored_rules:
 			if ignored.rule == index: error += ("\n" if not error.is_empty() else "") + _ignored_text(doc, ignored)
 		row.present(doc, registry, state.rules[index], error, locked)
+	results.modulate = Color(0.60, 0.60, 0.60) if state.stale else Color.WHITE
+	results.set_column_title(0, "已过期" if state.stale else "路径")
+	%ResultsHeading.text = "分析结果 · 已过期" if state.stale else "分析结果"
+	%ResultsHeading.modulate = results.modulate
 	results.clear()
 	var root := results.create_item()
 	var rows := state.rows()

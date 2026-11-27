@@ -152,6 +152,13 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 fit_to_longest_item = false
 
+[node name="StrengthHint" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：保留多候选，最多修正 5 轮。"
+
 [node name="TimeHint" type="Label" parent="Scroll/Content"]
 layout_mode = 2
 unique_name_in_owner = true
@@ -182,6 +189,11 @@ theme_override_constants/separation = 12
 layout_mode = 2
 unique_name_in_owner = true
 text = "开始分析"
+
+[node name="ResultsHeading" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+text = "分析结果"
 
 [node name="Results" type="Tree" parent="Scroll/Content"]
 layout_mode = 2

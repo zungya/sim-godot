@@ -94,6 +94,7 @@ func bind(editor_context: EditorContext) -> void:
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		if session == context.active: _bind_document())
 	context.project_changed.connect(func() -> void: set_project_name(context.project_root.get_file()))
+	context.analysis_mode_changed.connect(refresh_hint)
 	context.analysis_breakpoint_changed.connect(_redraw_all)
 	context.analysis_changed.connect(func() -> void:
 		if context.active != null and context.active.analysis.running: cancel_gestures()
@@ -196,7 +197,9 @@ func refresh_hint() -> void:
 	var navigation := "%s + 左键拖动平移  ·  %s + 滚动缩放" % [modifier, modifier]
 	var hint := tool.hint()
 	var target := null if context == null else context.cell_target()
-	if hint.is_empty() and target != null:
+	if context != null and context.analysis_active:
+		if not tool is AnalysisTool: hint = "Analyse 只读 · 使用分析页的选点 / 路线工具"
+	elif hint.is_empty() and target != null:
 		hint = CellRenderers.hint(context.selected_node(), document.is_visible(target.node_id))
 	navigation_hint.text = (navigation if hint.is_empty() else hint + "  ·  " + navigation) if _notice.is_empty() else _notice
 	navigation_hint.tooltip_text = _notice

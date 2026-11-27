@@ -47,6 +47,9 @@ var _reused := false
 var _scale := 0
 var _retained := 1
 var _max_limit := 0
+var _corridor: AnalysisCorridor
+var _domain := {}
+var _wait_fallback := false
 
 func _init(owner, doc: SceneDocument, options: Dictionary, values: Variant, cache: AnalysisTimelineCache, custom_only: bool) -> void:
 	solver = owner
@@ -157,7 +160,7 @@ func _work() -> void:
 	_scale = _graph.cell_of.size() * (settings.time_limit * _graph.actor.quota + 1)
 	_max_limit = mini(100000, maxi(0, (30000000 / _graph.cell_of.size() - 1) / _graph.actor.quota))
 	_retained = maxi(1, mini(4, 80000000 / _scale))
-	if _scale > 30000000: _warnings.append("时间维规模超过 3000 万，仅使用低档候选；可放下的最大时间上限为 %d tick。" % _max_limit)
+	if _scale > 30000000 and (settings.strength == "high" or _custom_only): _warnings.append("时间维规模超过 3000 万，仅使用低档候选；可放下的最大时间上限为 %d tick。" % _max_limit)
 	elif _retained < 4 and settings.strength == "high": _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
 	var copy := AnalysisSceneCopy.review(document, settings.intruder, settings.start)
 	if not copy.ok:
@@ -191,8 +194,19 @@ func _work() -> void:
 			if not await checkpoint(): return
 		_cache.store(document, settings.intruder, _timeline)
 	_phase("forecast", "search", 0.25, 0.32)
+	if not _custom_only and (settings.strength == "low" or (settings.strength == "medium" and _scale > 30000000)):
+		_phase(settings.strength + ":corridor", "search", 0.25, 0.32)
+		_corridor = AnalysisCorridor.new()
+		await _corridor.build(_graph, settings, _sources, _timeline, back, settings.strength == "medium", self)
+		if cancelled: return
+		_domain = _corridor.cells
+		_wait_fallback = _domain.is_empty()
+		if _wait_fallback:
+			_warnings.append("走廊已收窄至半径 0、1 条路线，时间维规模仍超过 3000 万；退回低档的插入等待候选。请缩短时间上限。")
+		elif settings.strength == "medium" or _corridor.attempts.size() > 1:
+			_warnings.append("%s走廊%s：半径 %d、%d 条路线，%d 格、时间维规模 %d；候选均须通过内核复核。" % ["中档宽" if settings.strength == "medium" else "低档", "已收窄" if _corridor.attempts.size() > 1 else "", _corridor.radius, _corridor.route_count, _domain.size(), _corridor.scale])
 	_costs = AnalysisDynamicCosts.new()
-	await _costs.build(document, settings, _sources, _timeline, self, _scale > 30000000)
+	await _costs.build(document, settings, _sources, _timeline, self, _scale > 30000000 and _domain.is_empty(), _domain)
 	if cancelled: return
 	if _custom_only:
 		var custom := await _custom_plan()
@@ -210,23 +224,27 @@ func _work() -> void:
 		else: value.diagnostics = [AnalysisRules.issue("actions[%d]" % (checked.result.failure.step - 1), checked.result.failure.reason)]
 		_finish(value)
 		return
-	_phase("low:static", "search", 0.32, 0.37)
-	var routes: Dictionary = await _static_routes(back)
-	if cancelled: return
-	var low_end := 0.99 if settings.strength == "low" or _scale > 30000000 else 0.48
-	for index in MODES.size():
-		var mode: String = MODES[index]
-		_phase("low:waits:" + mode, "search", 0.37, low_end)
-		var plan := await AnalysisWaitInsertion.run(_graph, routes[mode], _costs, settings, mode, self)
+	if _corridor != null and not _wait_fallback:
+		await _level(settings.strength, 1, 1, 0 if settings.strength == "low" else 2, 0.32, 0.99)
 		if cancelled: return
-		await _review(mode, plan, _timeline, 0.37, low_end)
+	else:
+		_phase("low:static", "search", 0.32, 0.37)
+		var routes: Dictionary = await _static_routes(back)
 		if cancelled: return
-	if settings.strength != "low" and _scale <= 30000000:
-		await _level("medium", 1, 1, 2, 0.48, 0.73 if settings.strength == "high" else 0.99)
-		if cancelled: return
-		if settings.strength == "high":
-			await _level("high", _retained, 3, 5, 0.73, 0.99)
+		var low_end := 0.99 if settings.strength == "low" or _scale > 30000000 else 0.48
+		for index in MODES.size():
+			var mode: String = MODES[index]
+			_phase("low:waits:" + mode, "search", 0.37, low_end)
+			var plan := await AnalysisWaitInsertion.run(_graph, routes[mode], _costs, settings, mode, self)
 			if cancelled: return
+			await _review(mode, plan, _timeline, 0.37, low_end)
+			if cancelled: return
+		if settings.strength != "low" and _scale <= 30000000:
+			await _level("medium", 1, 1, 2, 0.48, 0.73 if settings.strength == "high" else 0.99)
+			if cancelled: return
+			if settings.strength == "high":
+				await _level("high", _retained, 3, 5, 0.73, 0.99)
+				if cancelled: return
 	if not settings.waypoints.is_empty():
 		var custom := await _custom_plan()
 		if cancelled: return
@@ -257,10 +275,15 @@ func _work() -> void:
 	_finish(value)
 
 func _metadata() -> Dictionary:
-	return {"ok": true, "diagnostics": [], "dynamic": true, "strength": settings.strength, "time_limit": settings.time_limit,
+	var value := {"ok": true, "diagnostics": [], "dynamic": true, "strength": settings.strength, "time_limit": settings.time_limit,
 		"preplay_reused": _reused, "scale": _scale, "retained": _retained if settings.strength == "high" else 1, "max_time_limit": _max_limit,
-		"search_skipped": _scale > 30000000, "warnings": _warnings, "failures": _failures,
+		"search_skipped": _wait_fallback if _corridor != null else _scale > 30000000, "warnings": _warnings, "failures": _failures,
 		"corrections": _corrections, "repair_log": _repair_log, "ignored_rules": _graph.ignored_rules + _sources.ignored}
+	if _corridor != null:
+		value["corridor"] = _corridor.metadata()
+		value.corridor["level"] = settings.strength
+		value.corridor["wait_fallback"] = _wait_fallback
+	return value
 
 func _static_routes(back: Dictionary) -> Dictionary:
 	var source := _graph.base[_graph.index(settings.start) * 4 + _graph.facing]
@@ -315,7 +338,7 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 				var penalties := {}
 				if method == "observed":
 					forecast = AnalysisDynamicCosts.new()
-					await forecast.build(document, settings, _sources, observed, self)
+					await forecast.build(document, settings, _sources, observed, self, false, _domain)
 					if cancelled: return
 				else: penalties[repair_graph.index(restart.position)] = 4 * AnalysisGraph.RISK_SCALE
 				var record := {"mode": mode, "round": _corrections[mode], "method": method, "restart_step": restart.index + 1, "time": restart.time, "retained": 1, "outcome": "no_candidate"}
@@ -335,11 +358,11 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 
 func _search_plans(graph: AnalysisGraph, costs: AnalysisDynamicCosts, seed: Dictionary, penalties: Dictionary, width: int, top: int, first: float, last: float, name: String, only_mode := "") -> Dictionary:
 	_phase(name + ":search", "search", first, last)
-	var bound: Dictionary = await AnalysisCooperativeSearch.optimistic(graph, graph.index(settings.goal), checkpoint)
+	var bound: Dictionary = await AnalysisCooperativeSearch.optimistic(graph, graph.index(settings.goal), checkpoint, _domain)
 	if cancelled: return {}
 	var search := AnalysisTemporalSearch.new()
 	search_count += 1
-	await search.run(graph, costs, settings, width, bound, seed, penalties, self)
+	await search.run(graph, costs, settings, width, bound, seed, penalties, self, _domain)
 	if cancelled: return {}
 	var result := {}
 	for mode: String in (MODES if only_mode.is_empty() else [only_mode]):

@@ -3,6 +3,10 @@ extends SceneTree
 const F := preload("res://tests/helpers/analysis_dynamic_fixture.gd")
 var _watch := VerifySuite.ErrorWatch.new()
 var _snapshot_path := ""
+var _snapshot_root := ""
+var _levels: Array[String] = ["low", "medium", "high"]
+var _output_directory := "res://.godot/analyse-phase-4a"
+var _time_limit := 0
 
 func _init() -> void:
 	OS.add_logger(_watch)
@@ -39,14 +43,16 @@ func _revision() -> Dictionary:
 	return {"revision": String(output[0]).strip_edges(), "source_hashes": hashes}
 
 func _save(name: String, data: Dictionary) -> void:
-	var path := "res://.godot/analyse-phase-4a/" + name + ".json"
+	var path := _output_directory.path_join(name + ".json")
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	assert(file != null)
 	file.store_string(JSON.stringify(data, "\t"))
 	print("artifact ", ProjectSettings.globalize_path(path))
 
 func _measure(data: Dictionary, strength: String) -> Dictionary:
-	var task := SceneAnalysis.new().create_task(data.doc, {"intruder": data.intruder, "goal": data.goal, "strength": strength}, F.rules())
+	var options := {"intruder": data.intruder, "goal": data.goal, "strength": strength}
+	if _time_limit > 0: options.time_limit = _time_limit
+	var task := SceneAnalysis.new().create_task(data.doc, options, F.rules())
 	var start := Time.get_ticks_usec()
 	var result := _drive(task)
 	var wall := Time.get_ticks_usec() - start
@@ -60,7 +66,7 @@ func _measure(data: Dictionary, strength: String) -> Dictionary:
 		"reviews": task.review_count, "searches": task.search_count, "max_step_usec": task.max_step_usec,
 		"max_non_kernel_step_usec": task.max_non_kernel_step_usec, "max_analysis_step_usec": task.max_analysis_step_usec, "max_kernel_usec": task.max_kernel_usec,
 		"max_init_usec": task.max_init_usec, "memory_peak_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC_MAX)),
-		"paths": paths, "warnings": result.get("warnings", []), "failures": result.get("failures", []).size()}
+		"paths": paths, "corridor": result.get("corridor", {}), "scale": result.get("scale", 0), "warnings": result.get("warnings", []), "failures": result.get("failures", []).size()}
 	if not _snapshot_path.is_empty():
 		var file := FileAccess.open(_snapshot_path, FileAccess.WRITE)
 		assert(file != null, "Cannot write analysis reference")
@@ -98,15 +104,32 @@ func _write_value(file: FileAccess, value: Variant) -> void:
 	else: file.store_string(StrictJson.stringify(value))
 
 func _run() -> void:
-	var directory := ProjectSettings.globalize_path("res://.godot/analyse-phase-4a")
-	assert(DirAccess.make_dir_recursive_absolute(directory) == OK)
 	var args := OS.get_cmdline_user_args()
 	for argument: String in args.duplicate():
+		if not argument.begins_with("--"): continue
+		var value := argument.get_slice("=", 1)
 		if argument.begins_with("--snapshot="):
-			_snapshot_path = argument.trim_prefix("--snapshot=")
-			assert(_snapshot_path.is_absolute_path(), "Snapshot path must be absolute")
-			assert(DirAccess.make_dir_recursive_absolute(_snapshot_path.get_base_dir()) == OK)
-			args.remove_at(args.find(argument))
+			_snapshot_path = value
+		elif argument.begins_with("--snapshot-root="):
+			_snapshot_root = value
+		elif argument.begins_with("--output-dir="):
+			_output_directory = value
+		elif argument.begins_with("--levels="):
+			_levels.assign(value.split(","))
+			assert(not _levels.is_empty() and _levels.all(func(level: String) -> bool: return level in ["low", "medium", "high"]))
+		elif argument.begins_with("--time-limit="):
+			assert(value.is_valid_int() and value.to_int() > 0 and value.to_int() <= 100000)
+			_time_limit = value.to_int()
+		else:
+			printerr("Unknown measurement argument: " + argument)
+			quit(2)
+			return
+		args.remove_at(args.find(argument))
+	for path in [_snapshot_path, _snapshot_root]:
+		if path.is_empty(): continue
+		assert(path.is_absolute_path(), "Snapshot path must be absolute")
+		assert(DirAccess.make_dir_recursive_absolute(path if path == _snapshot_root else path.get_base_dir()) == OK)
+	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_output_directory)) == OK)
 	var rng := RandomNumberGenerator.new()
 	if args.size() == 3 and args[0] == "benchmark" and args[1] in ["small", "large"] and args[2] in ["low", "medium", "high"]:
 		rng.seed = 20261126
@@ -122,13 +145,14 @@ func _run() -> void:
 		rng.seed = 20261127
 		var rows: Array = []
 		var totals := {}
-		for strength in ["low", "medium", "high"]:
+		for strength in _levels:
 			totals[strength] = {"usec": 0, "modes": {}}
 			for mode in AnalysisTask.MODES: totals[strength].modes[mode] = {"successes": 0, "pd_sum": 0.0}
 		for trial in 50:
 			var data := F.generate(30, 20, 6, 3, 3, rng, 1, [1, 2], true)
 			var levels := {}
-			for strength in ["low", "medium", "high"]:
+			for strength in _levels:
+				if not _snapshot_root.is_empty(): _snapshot_path = _snapshot_root.path_join("map-%02d-%s.json" % [trial, strength])
 				var result := _measure(data, strength)
 				levels[strength] = result
 				totals[strength].usec += result.wall_usec
@@ -137,8 +161,14 @@ func _run() -> void:
 						totals[strength].modes[mode].successes += 1
 						totals[strength].modes[mode].pd_sum += result.paths[mode].pd
 			rows.append(levels)
-			print("quality map ", trial + 1, "/50: low/medium/high seconds ", [levels.low.wall_usec / 1e6, levels.medium.wall_usec / 1e6, levels.high.wall_usec / 1e6])
+			print("quality map ", trial + 1, "/50: ", _levels, " seconds ", _levels.map(func(level: String) -> float: return levels[level].wall_usec / 1e6))
 			_save("quality-progress", {"maps": rows.size(), "rows": rows, "totals": totals})
+		for strength in _levels:
+			totals[strength]["mean_usec"] = totals[strength].usec / 50.0
+			for mode: String in AnalysisTask.MODES:
+				var values: Dictionary = totals[strength].modes[mode]
+				values["success_rate"] = values.successes / 50.0
+				values["mean_pd"] = values.pd_sum / values.successes if values.successes > 0 else null
 		var report := {"maps": 50, "seed": 20261127, "totals": totals, "rows": rows}
 		report.merge(_revision())
 		_save("quality", report)

@@ -341,6 +341,7 @@ func _exhaustive() -> void:
 		check(expected.goals > 0, "Oracle exhausts legal wait/move sequences with reachable goals")
 		var previous := {}
 		for level in ["low", "medium", "high"]:
+			if level == "medium": previous.clear() # P2 preserves old medium; new low has an independent candidate pool.
 			var options: Dictionary = data.options.duplicate()
 			options.strength = level
 			var result := await _drive(solver.create_task(data.doc, options, data.rules))
@@ -368,6 +369,9 @@ func _random() -> void:
 		var previous := {}
 		var known_reviews := {}
 		for level in ["low", "medium", "high"]:
+			if level == "medium":
+				previous.clear()
+				known_reviews.clear() # Only medium -> high retains the same legacy proposal/review sequence.
 			var task := solver.create_task(data.doc, {"intruder": data.intruder, "goal": data.goal, "strength": level, "time_limit": 10 + trial % 4}, rules)
 			var result := await _drive(task)
 			var settings := _settings(data.doc, {"intruder": data.intruder, "goal": data.goal, "time_limit": 10 + trial % 4}, rules)

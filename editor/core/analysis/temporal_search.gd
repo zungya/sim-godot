@@ -25,9 +25,10 @@ var _plain_risk := {}
 var _penalties: Dictionary
 var _start_time: int
 var _seed: Dictionary
+var _indices := PackedInt32Array()
 
 func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictionary, retained: int, bound: Dictionary,
-		seed: Dictionary, penalties: Dictionary, task) -> void:
+		seed: Dictionary, penalties: Dictionary, task, allowed_cells: Dictionary = {}) -> void:
 	graph = value
 	costs = forecast
 	settings = options
@@ -42,7 +43,14 @@ func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictiona
 	var max_duration := _wait
 	for cost in graph.cost: max_duration = maxi(max_duration, cost)
 	_span = mini(costs.layers + 1, max_duration / costs.quantum + 1)
-	var states := graph.cell_of.size()
+	var states := 0
+	_indices.resize(graph.cell_of.size())
+	_indices.fill(-1)
+	for state in graph.cell_of.size():
+		if allowed_cells.is_empty() or allowed_cells.has(graph.cell_of[state]):
+			_indices[state] = states
+			states += 1
+		if state % 256 == 0 and not await task.checkpoint(): return
 	for slot in _span:
 		var table := PackedInt32Array()
 		table.resize(states * width)
@@ -68,9 +76,9 @@ func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictiona
 	var layer: int = seed.time / costs.quantum
 	var slot := layer % _span
 	var root := pool.add(source, -1, 255)
-	_tables[slot][source * width] = root
-	_risks[slot][source * width] = seed.risk
-	_histories[slot][source * width] = -1
+	_tables[slot][_indices[source] * width] = root
+	_risks[slot][_indices[source] * width] = seed.risk
+	_histories[slot][_indices[source] * width] = -1
 	_active[slot].append(source)
 	if not costs.occupied[layer].has(start) and _bound.to_go[start] != INF_TIME and _bound.to_go[start] <= settings.response_time * 60:
 		var end: int = seed.time + _bound.to_go[start]
@@ -84,7 +92,7 @@ func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictiona
 			var location := graph.cell_of[state]
 			var stage := graph.stage_of[state]
 			for k in width:
-				var offset := state * width + k
+				var offset := _indices[state] * width + k
 				var label := table[offset]
 				if label < 0: break
 				var risk := _risks[slot][offset]
@@ -115,11 +123,12 @@ func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictiona
 						_relax(at, state, label, risk, h, graph.base[ahead * 4 + graph.face_of[state]], graph.jumps[location][1], _entry_risk(location, ahead), AnalysisGraph.JUMP, false, -1)
 				if _wait > 0: _relax(at, state, label, risk, h, state, _wait, 0, WAIT, pending, -1)
 		for state in _active[slot]:
-			for k in width: table[state * width + k] = -1
+			for k in width: table[_indices[state] * width + k] = -1
 		_active[slot] = PackedInt32Array()
 		task.update_progress(float(at - layer + 1) / (costs.layers - layer + 1))
 
 func _relax(at: int, state: int, label: int, risk: int, h: int, target: int, duration: int, static_risk: int, code: int, pending: bool, cleared: int) -> void:
+	if _indices[target] < 0: return
 	var arrive := at + duration / costs.quantum
 	if arrive > costs.layers: return
 	var from := graph.cell_of[state]
@@ -137,7 +146,7 @@ func _relax(at: int, state: int, label: int, risk: int, h: int, target: int, dur
 		_keep_weak(label, state, target, h, code, timely, finish)
 	var slot := arrive % _span
 	var table := _tables[slot]
-	var offset := target * width
+	var offset := _indices[target] * width
 	if width == 1:
 		var old := table[offset]
 		if old >= 0 and _risks[slot][offset] <= value: return

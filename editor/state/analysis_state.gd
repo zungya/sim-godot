@@ -3,18 +3,21 @@ class_name AnalysisState extends RefCounted
 
 var _rows_dirty := true
 var _rows: Array = []
+var _had_results := false
 
 var options := AnalysisSettings.options(AnalysisSettings.defaults())
 var rules: Array = []
 var paths: Array = []:
 	set(value):
 		paths = value
+		if not value.is_empty(): _had_results = true
 		cursor_time = null
 		breakpoint_entry = -1
 		_rows_dirty = true
 var custom: Dictionary = {}:
 	set(value):
 		custom = value
+		if not value.is_empty(): _had_results = true
 		cursor_time = null
 		breakpoint_entry = -1
 		_rows_dirty = true
@@ -53,8 +56,8 @@ func invalidate() -> void:
 	cache.clear()
 	auto_time_limit = 0
 	ignored_rules = []
-	stale = true
-	notice = "地图已修改，结果已过期，请重新分析。"
+	stale = _had_results
+	notice = "地图已修改，结果已过期，请重新分析。" if _had_results else "地图已修改，请开始分析。"
 
 func clear_results() -> void:
 	cursor_time = null

@@ -116,7 +116,7 @@ static func weakest(graph: AnalysisGraph, source: int, start: int, response: int
 	return AnalysisSearch.loopless(start, steps)
 
 ## Optimistic cell distances admit already-cleared breaches. Exact for no-breach forecasts.
-static func optimistic(graph: AnalysisGraph, goal: int, checkpoint: Callable) -> Dictionary:
+static func optimistic(graph: AnalysisGraph, goal: int, checkpoint: Callable, allowed_cells: Dictionary = {}) -> Dictionary:
 	var count := graph.size.x * graph.size.y
 	var distances := PackedInt64Array()
 	distances.resize(count)
@@ -144,6 +144,7 @@ static func optimistic(graph: AnalysisGraph, goal: int, checkpoint: Callable) ->
 		for direction in 4:
 			if graph.moves[direction] == 0: continue
 			var from := graph.front(target, direction ^ 1)
+			if not allowed_cells.is_empty() and not allowed_cells.has(from): continue
 			if from < 0 or (graph.blocked.has(from) and not graph.breach.has(from)): continue
 			var value := distances[target] + graph.moves[direction]
 			if value < distances[from]:
@@ -151,6 +152,7 @@ static func optimistic(graph: AnalysisGraph, goal: int, checkpoint: Callable) ->
 				next[from] = [target, direction]
 				heap.push(float(value), 0, from)
 		for from: int in jumps.get(target, []):
+			if not allowed_cells.is_empty() and not allowed_cells.has(from): continue
 			var value: int = distances[target] + graph.jumps[from][1]
 			if value < distances[from]:
 				distances[from] = value

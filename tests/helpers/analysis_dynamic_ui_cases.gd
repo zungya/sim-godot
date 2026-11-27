@@ -137,6 +137,7 @@ func run() -> void:
 	await _run_done()
 	_check(state.auto_time_limit == 10 and panel.get_node("%TimeHint").text.contains("10 tick"), "Automatic numeric horizon is displayed after preparation")
 	_check(seen.any(func(phase: String) -> bool: return phase.contains("预演")) and seen.any(func(phase: String) -> bool: return phase.contains("复核第")), "Live status presents preplay and numbered native reviews")
+	await _select_label("fastest") # New low can avoid all events on the selected route.
 	_check(not state.paths.is_empty() and not state.custom.is_empty() and panel.events.text.contains("内核复核") and panel.events.text.contains("修正") and panel.events.text.contains("进入视野") and panel.events.text.contains("进入检测帧"), "Result details include native review and both dynamic event kinds")
 	_check(panel.rules_box.get_child(0).get_node("Invalid").text.contains("同阵营") and panel.rules_box.get_child(1).get_node("Invalid").text.contains("自身"), "Rules display friendly and intruder-self inactive reasons")
 	var options := state.options.duplicate(true)
@@ -145,13 +146,14 @@ func run() -> void:
 	_check(state.paths == reference.paths and state.paths.all(func(path: Dictionary) -> bool: return "custom" not in path.labels), "N9 main analysis excludes user waypoints and preserves all four automatic results")
 	var custom := SceneAnalysis.new().custom_route(c.active.document, state.options, state.rules, state.cache)
 	_check(state.custom.actions == custom.path.actions and state.custom.events == custom.path.events, "Separate stepped custom review equals the public custom_route result")
-	_check(AnalysisObjective.before(AnalysisObjective.measured("selected", state.custom, state.options), AnalysisObjective.measured("selected", AnalysisFixture.labelled({"paths": state.paths}, "selected"), state.options)), "N9 fixture proves a better custom candidate cannot enter the main pool")
+	_check(state.paths == reference.paths and state.paths.all(func(path: Dictionary) -> bool: return "custom" not in path.labels), "N9 keeps the new corridor candidates independent after custom review, even when the main route now avoids more events")
 	var timeline := state.cache.lookup(c.active.document, ids.actor, 10)
 	for change in [["PD", "0.25"], ["PDWeight", "1.5"], ["Response", "1"]]:
 		await f.type_text(panel.rules_box.get_child(0).pd if change[0] == "PD" else panel.get_node("%" + change[0]), change[1], true)
 		await _run_done()
 		_check(state.cache.lookup(c.active.document, ids.actor, 10) == timeline and state.outcome.preplay_reused and panel.get_node("%Status").text.contains("复用预演缓存"), "PD, weight and response-only edits reuse per-map preplay: " + change[0])
 	_check(_snapshot() == baseline and _disk(f.folder) == disk and c.active.is_dirty(), "Dynamic inputs dirty only their settings while preserving model, history, export and on-disk bytes until save")
+	await _wait_overlay() # Exercise renderer with a deliberately waited, natively verified route.
 	_check(not state.waits().is_empty() and state.waits()[0].ticks > 0 and state.selected_path().cdp != null, "Solved overlay contains a real wait and dynamic CDP")
 	if f.native:
 		await suite.frames(4)
@@ -188,6 +190,49 @@ func run() -> void:
 	await _cancelled(state, "关闭")
 	f.application.queue_free()
 	await suite.frames()
+
+class ReviewBudget extends RefCounted:
+	var cancelled := false
+	func checkpoint(_force := false) -> bool: return true
+	func record_kernel_step(_value: int) -> void: pass
+	func record_kernel_init(_value: int) -> void: pass
+
+func _select_label(label: String) -> void:
+	var panel := f.workspace.analysis_panel
+	var rows := f.context.active.analysis.rows()
+	for index in rows.size():
+		if label not in rows[index].labels: continue
+		var item := panel.results.get_root().get_children()[index]
+		panel.get_node("Scroll").ensure_control_visible(panel.results)
+		await suite.frames(3)
+		panel.results.scroll_to_item(item)
+		await suite.frames(3)
+		await f.pointer(panel.results.global_position + panel.results.get_item_area_rect(item, 0).get_center())
+		return
+
+func _wait_overlay() -> void:
+	var c := f.context
+	var state := c.active.analysis
+	var doc := c.active.document
+	var registry := AnalysisRules.new()
+	var settings: Dictionary = AnalysisRequest.parse(doc, state.options, state.rules, registry).value
+	settings.time_limit = state.auto_time_limit
+	var fastest := AnalysisFixture.labelled({"paths": state.paths}, "fastest")
+	var plan: Array = [{"name": "wait", "from": settings.start, "to": settings.start, "time": 60}]
+	for action: Dictionary in fastest.actions:
+		var shifted := action.duplicate()
+		shifted.time += 60
+		plan.append(shifted)
+	var copy := AnalysisSceneCopy.review(doc, settings.intruder, settings.start)
+	var reviewed := AnalysisKernelReview.new()
+	await reviewed.run(SceneExport.encode(copy.document), doc, settings, state.rules, registry,
+		AnalysisDynamicRules.new(doc, settings.intruder, state.rules, registry), plan, state.cache.lookup(doc, settings.intruder, state.auto_time_limit), ReviewBudget.new())
+	_check(reviewed.result.ok, "Overlay fixture's deliberate wait is verified by the real kernel")
+	state.custom = reviewed.result.path
+	state.custom.verification = {"custom": {"consistent": reviewed.result.consistent, "deviation": reviewed.deviation, "corrections": 0, "source_mode": "custom", "review": 1}}
+	state.selected = state.rows().size() - 1
+	c.analysis_changed.emit()
+	await suite.frames(4)
 
 func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	var c := f.context
