@@ -522,7 +522,7 @@ func _repair_scale() -> void:
 	var rule := [F.rule("camera", "all", "camera_enter", 0.4)]
 	var task := solver.create_task(doc, {"goal": Vector2i(1, 0), "time_limit": 1000, "strength": "high"}, rule)
 	var result := await _drive(task)
-	check(result.ok and result.search_skipped and task.search_count == 0 and result.max_time_limit == 749 and not result.warnings.is_empty(), "Over 30 million skips temporal search and reports a usable maximum horizon")
+	check(result.ok and not result.search_skipped and task.search_count >= 2 and result.max_time_limit == 749 and result.corridor.level == "high" and not result.warnings.is_empty(), "N11 high inherits the bounded medium wide corridor above 30 million and never falls back to wait insertion")
 	task = solver.create_task(doc, {"goal": Vector2i(1, 0), "time_limit": 600, "strength": "high"}, rule)
 	result = await _drive(task)
 	check(result.ok and not result.search_skipped and result.retained == 3 and not result.warnings.is_empty(), "High width is reduced by the 80-million label scale")

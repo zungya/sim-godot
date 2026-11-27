@@ -1,6 +1,7 @@
 ## Optional sequential AC4.7(c)/AC4.13 measurements, never part of default verification.
 extends SceneTree
 const F := preload("res://tests/helpers/analysis_dynamic_fixture.gd")
+const C := preload("res://tests/helpers/analysis_chasing_fixture.gd")
 var _watch := VerifySuite.ErrorWatch.new()
 var _snapshot_path := ""
 var _snapshot_root := ""
@@ -36,7 +37,7 @@ func _revision() -> Dictionary:
 		if name.ends_with(".gd"): hashes["editor/core/analysis/" + name] = FileAccess.get_file_as_string("res://editor/core/analysis/" + name).sha256_text()
 	for name in DirAccess.get_files_at("res://editor/core/analysis/types"):
 		if name.ends_with(".gd"): hashes["editor/core/analysis/types/" + name] = FileAccess.get_file_as_string("res://editor/core/analysis/types/" + name).sha256_text()
-	for path in ["tools/measure_analysis_dynamic.gd", "tests/helpers/analysis_dynamic_fixture.gd",
+	for path in ["tools/measure_analysis_dynamic.gd", "tests/helpers/analysis_dynamic_fixture.gd", "tests/helpers/analysis_chasing_fixture.gd",
 		"editor/core/sim/behavior_navigation.gd", "editor/core/sim/behavior_runtime.gd", "editor/core/sim/simulation.gd",
 		"pysim/src/pysim/behavior.py", "pysim/src/pysim/kernel.py"]:
 		hashes[path] = FileAccess.get_file_as_string("res://" + path).sha256_text()
@@ -66,7 +67,7 @@ func _measure(data: Dictionary, strength: String) -> Dictionary:
 		"reviews": task.review_count, "searches": task.search_count, "max_step_usec": task.max_step_usec,
 		"max_non_kernel_step_usec": task.max_non_kernel_step_usec, "max_analysis_step_usec": task.max_analysis_step_usec, "max_kernel_usec": task.max_kernel_usec,
 		"max_init_usec": task.max_init_usec, "memory_peak_bytes": int(Performance.get_monitor(Performance.MEMORY_STATIC_MAX)),
-		"paths": paths, "corridor": result.get("corridor", {}), "scale": result.get("scale", 0), "warnings": result.get("warnings", []), "failures": result.get("failures", []).size()}
+		"paths": paths, "repair_log": result.get("repair_log", []), "corridor": result.get("corridor", {}), "scale": result.get("scale", 0), "warnings": result.get("warnings", []), "failures": result.get("failures", []).size()}
 	if not _snapshot_path.is_empty():
 		var file := FileAccess.open(_snapshot_path, FileAccess.WRITE)
 		assert(file != null, "Cannot write analysis reference")
@@ -141,15 +142,18 @@ func _run() -> void:
 		result.merge(_revision())
 		print(JSON.stringify(result))
 		_save("benchmark-%s-%s" % [args[1], args[2]], result)
-	elif args.size() == 1 and args[0] == "quality":
-		rng.seed = 20261127
+	elif args.size() == 1 and args[0] in ["quality", "chasing"]:
+		var chasing: bool = args[0] == "chasing"
+		var count := C.COUNT if chasing else 50
+		var seed := C.SEED if chasing else 20261127
+		rng.seed = seed
 		var rows: Array = []
 		var totals := {}
 		for strength in _levels:
 			totals[strength] = {"usec": 0, "modes": {}}
 			for mode in AnalysisTask.MODES: totals[strength].modes[mode] = {"successes": 0, "pd_sum": 0.0}
-		for trial in 50:
-			var data := F.generate(30, 20, 6, 3, 3, rng, 1, [1, 2], true)
+		for trial in count:
+			var data := C.generate(rng, trial) if chasing else F.generate(30, 20, 6, 3, 3, rng, 1, [1, 2], true)
 			var levels := {}
 			for strength in _levels:
 				if not _snapshot_root.is_empty(): _snapshot_path = _snapshot_root.path_join("map-%02d-%s.json" % [trial, strength])
@@ -161,19 +165,19 @@ func _run() -> void:
 						totals[strength].modes[mode].successes += 1
 						totals[strength].modes[mode].pd_sum += result.paths[mode].pd
 			rows.append(levels)
-			print("quality map ", trial + 1, "/50: ", _levels, " seconds ", _levels.map(func(level: String) -> float: return levels[level].wall_usec / 1e6))
-			_save("quality-progress", {"maps": rows.size(), "rows": rows, "totals": totals})
+			print(args[0], " map ", trial + 1, "/", count, ": ", _levels, " seconds ", _levels.map(func(level: String) -> float: return levels[level].wall_usec / 1e6))
+			_save(args[0] + "-progress", {"maps": rows.size(), "rows": rows, "totals": totals})
 		for strength in _levels:
-			totals[strength]["mean_usec"] = totals[strength].usec / 50.0
+			totals[strength]["mean_usec"] = totals[strength].usec / float(count)
 			for mode: String in AnalysisTask.MODES:
 				var values: Dictionary = totals[strength].modes[mode]
-				values["success_rate"] = values.successes / 50.0
+				values["success_rate"] = values.successes / float(count)
 				values["mean_pd"] = values.pd_sum / values.successes if values.successes > 0 else null
-		var report := {"maps": 50, "seed": 20261127, "totals": totals, "rows": rows}
+		var report := {"maps": count, "seed": seed, "totals": totals, "rows": rows}
 		report.merge(_revision())
-		_save("quality", report)
+		_save(args[0], report)
 	else:
-		printerr("Usage: -- benchmark small|large low|medium|high OR -- quality")
+		printerr("Usage: -- benchmark small|large low|medium|high OR -- quality|chasing")
 		quit(2)
 		return
 	quit(1 if not _watch.error.is_empty() else 0)

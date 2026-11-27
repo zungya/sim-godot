@@ -146,7 +146,6 @@ func run() -> void:
 	_check(state.paths == reference.paths and state.paths.all(func(path: Dictionary) -> bool: return "custom" not in path.labels), "N9 main analysis excludes user waypoints and preserves all four automatic results")
 	var custom := SceneAnalysis.new().custom_route(c.active.document, state.options, state.rules, state.cache)
 	_check(state.custom.actions == custom.path.actions and state.custom.events == custom.path.events, "Separate stepped custom review equals the public custom_route result")
-	_check(state.paths == reference.paths and state.paths.all(func(path: Dictionary) -> bool: return "custom" not in path.labels), "N9 keeps the new corridor candidates independent after custom review, even when the main route now avoids more events")
 	var timeline := state.cache.lookup(c.active.document, ids.actor, 10)
 	for change in [["PD", "0.25"], ["PDWeight", "1.5"], ["Response", "1"]]:
 		await f.type_text(panel.rules_box.get_child(0).pd if change[0] == "PD" else panel.get_node("%" + change[0]), change[1], true)

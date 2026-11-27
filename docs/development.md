@@ -278,10 +278,12 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重�
 时间链局部验证：`./tools/verify.sh --native analysis_timeline_ui analyse_mode_ui analysis_ui analysis_settings_ui`。新套件独立驱动真实内核，比较动作完成前后及中间时刻的入侵者、守卫位置 / 视野、摄像头、剩余墙格和门状态，再用真实条目点击、滑块拖动与原生像素核对画布。测试只读截图内存，不输出截图；项目和设置均为临时目录。旧 Analyse 测试中的模型编辑先切回 2D，再回 Analyse 核对失效 / 取消，原核心与设置套件断言保持不变。断点与完整显示轨迹不进设置快照，不能为了回放去修改仿真内核或写入项目。交付运行完整 `./tools/verify.sh --native`，运行前确认屏幕未锁定。
 
 
-## analyse-polish 阶段 1
+## analyse-polish 分档与验证
 
-低档由 AnalysisCorridor 从预演按 PD 加权累计覆盖次数，提出静态最快路线与覆盖 / 已用格惩罚路线。走廊按半径与路线数逐步收窄；DynamicCosts 的 locations / slots 及 TemporalSearch 的状态索引只为域内数据分配代价表与时间层表。不要用全图数组再把域外值置零代替紧凑存储。全图规模上限内的中档保留原候选顺序和复核流程；只有超限中档使用宽走廊，修正也使用同一搜索域。高档的候选 / 修正方式本阶段不变。
+低档由 AnalysisCorridor 从预演按 PD 加权累计覆盖次数，提出静态最快路线与覆盖 / 已用格惩罚路线。走廊按半径与路线数逐步收窄；DynamicCosts 的 locations / slots 及 TemporalSearch 的状态索引只为域内数据分配代价表与时间层表。不要用全图数组再把域外值置零代替紧凑存储。全图规模上限内的中档保留原候选顺序和复核流程；只有超限中档使用宽走廊，修正也使用同一搜索域。高档继承中档全图或宽走廊候选，再按真实发现 / 偏差来源覆盖范围和已提案格加罚，每轮最多五次续路搜索，去重后复核；不能靠重复候选满足多样性。
 
 局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；普通分析步不超过 12 ms，单次内核初始化 / 推进的例外沿用阶段 4a，分别记录。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
 
 测量在空闲机器上顺序执行，不与验证并行。`tools/measure_analysis_dynamic.gd -- quality --levels=low,medium` 使用原 50 图及 seed 20261127，报告成功率、平均 PD、平均用时与每图分项；`--levels=medium` 可采集旧中档基线。可选 `--snapshot-root=/absolute/path` 为每图 / 每档保存完整结果，`--output-dir=/absolute/path` 分离不同 revision 的产物。基准命令仍为 `-- benchmark small low` 等，另支持 `--time-limit=700` 检查 100×100 中档超限宽走廊。基线和新中档的完整快照逐图比较，质量门槛与基准时限见已确认计划。
+
+阶段 2 的 `analysis_polish_high` 覆盖整片来源检测范围惩罚、候选注释去重、真实追击的多续路修正与轮数预算，以及固定会追人地图集。原超限高档的“跳过时间搜索”断言按 N11 改为使用中档宽走廊；上限内中档的完整快照仍必须与 d86aebe 逐字节比较。`tools/measure_analysis_dynamic.gd -- chasing --levels=medium,high` 使用独立固定 seed 20261130 的 30 张 30×20 图，每张含一个定点和两个巡逻守卫，均会追击与记忆。质量门槛未达标时记录四类数据并交 PM，不换集合或追加调参。

@@ -160,8 +160,7 @@ func _work() -> void:
 	_scale = _graph.cell_of.size() * (settings.time_limit * _graph.actor.quota + 1)
 	_max_limit = mini(100000, maxi(0, (30000000 / _graph.cell_of.size() - 1) / _graph.actor.quota))
 	_retained = maxi(1, mini(4, 80000000 / _scale))
-	if _scale > 30000000 and (settings.strength == "high" or _custom_only): _warnings.append("时间维规模超过 3000 万，仅使用低档候选；可放下的最大时间上限为 %d tick。" % _max_limit)
-	elif _retained < 4 and settings.strength == "high": _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
+	if _retained < 4 and settings.strength == "high" and _scale <= 30000000: _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
 	var copy := AnalysisSceneCopy.review(document, settings.intruder, settings.start)
 	if not copy.ok:
 		_finish(copy)
@@ -194,17 +193,23 @@ func _work() -> void:
 			if not await checkpoint(): return
 		_cache.store(document, settings.intruder, _timeline)
 	_phase("forecast", "search", 0.25, 0.32)
-	if not _custom_only and (settings.strength == "low" or (settings.strength == "medium" and _scale > 30000000)):
+	if not _custom_only and (settings.strength == "low" or (settings.strength in ["medium", "high"] and _scale > 30000000)):
 		_phase(settings.strength + ":corridor", "search", 0.25, 0.32)
 		_corridor = AnalysisCorridor.new()
-		await _corridor.build(_graph, settings, _sources, _timeline, back, settings.strength == "medium", self)
+		await _corridor.build(_graph, settings, _sources, _timeline, back, settings.strength != "low", self)
 		if cancelled: return
 		_domain = _corridor.cells
 		_wait_fallback = _domain.is_empty()
+		if _wait_fallback and settings.strength == "high":
+			_finish({"ok": false, "diagnostics": [AnalysisRules.issue("time_limit", "最窄高档走廊仍超过 3000 万规模；高档不退回插入等待，请缩短时间上限。")], "scale": _scale, "corridor": _corridor.metadata()})
+			return
+		if settings.strength == "high":
+			_retained = maxi(1, mini(4, 80000000 / _corridor.scale))
+			if _retained < 4: _warnings.append("高档走廊保留条数已按 8000 万规模上限降为 %d。" % _retained)
 		if _wait_fallback:
 			_warnings.append("走廊已收窄至半径 0、1 条路线，时间维规模仍超过 3000 万；退回低档的插入等待候选。请缩短时间上限。")
-		elif settings.strength == "medium" or _corridor.attempts.size() > 1:
-			_warnings.append("%s走廊%s：半径 %d、%d 条路线，%d 格、时间维规模 %d；候选均须通过内核复核。" % ["中档宽" if settings.strength == "medium" else "低档", "已收窄" if _corridor.attempts.size() > 1 else "", _corridor.radius, _corridor.route_count, _domain.size(), _corridor.scale])
+		elif settings.strength != "low" or _corridor.attempts.size() > 1:
+			_warnings.append("%s走廊%s：半径 %d、%d 条路线，%d 格、时间维规模 %d；候选均须通过内核复核。" % [{"low": "低档", "medium": "中档宽", "high": "高档宽"}[settings.strength], "已收窄" if _corridor.attempts.size() > 1 else "", _corridor.radius, _corridor.route_count, _domain.size(), _corridor.scale])
 	_costs = AnalysisDynamicCosts.new()
 	await _costs.build(document, settings, _sources, _timeline, self, _scale > 30000000 and _domain.is_empty(), _domain)
 	if cancelled: return
@@ -225,8 +230,11 @@ func _work() -> void:
 		_finish(value)
 		return
 	if _corridor != null and not _wait_fallback:
-		await _level(settings.strength, 1, 1, 0 if settings.strength == "low" else 2, 0.32, 0.99)
+		await _level("low" if settings.strength == "low" else "medium", 1, 1, 0 if settings.strength == "low" else 2, 0.32, 0.73 if settings.strength == "high" else 0.99)
 		if cancelled: return
+		if settings.strength == "high":
+			await _level("high", _retained, 3, 5, 0.73, 0.99)
+			if cancelled: return
 	else:
 		_phase("low:static", "search", 0.32, 0.37)
 		var routes: Dictionary = await _static_routes(back)
@@ -331,7 +339,11 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 			await repair_graph.build(document, settings.intruder, rules, solver.registry, seed_removed, true, checkpoint)
 			if cancelled: return
 			var observed := _timeline.corrected(run.trace)
-			var methods := ["observed", "penalized_original"] if level == "high" else ["observed"]
+			if level == "high":
+				run = await _high_repairs(mode, run, repair_graph, observed, seed_fix, prefix, first, last)
+				if cancelled: return
+				continue
+			var methods := ["observed"]
 			var next_run: AnalysisKernelReview
 			for method: String in methods:
 				var forecast := _costs
@@ -355,6 +367,43 @@ func _level(level: String, width: int, top: int, rounds: int, first: float, last
 			run = next_run
 	repair_round = 0
 	seed_removed = {}
+
+func _high_repairs(mode: String, previous: AnalysisKernelReview, graph: AnalysisGraph, observed: AnalysisTimeline, seed: Dictionary, prefix: Array, first: float, last: float) -> AnalysisKernelReview:
+	var incident := await AnalysisRepairProposals.incident(graph, previous, _timeline, _sources, checkpoint)
+	if cancelled: return null
+	var corrected := AnalysisDynamicCosts.new()
+	await corrected.build(document, settings, _sources, observed, self, false, _domain)
+	if cancelled: return null
+	var used := {}
+	var distinct := {}
+	var next_run: AnalysisKernelReview
+	# Five bounded proposals; each search retains one history. Deduplicate before native review.
+	for index in 5:
+		var method := "observed" if index % 2 == 0 else "penalized_original"
+		var penalties := await AnalysisRepairProposals.penalties(graph, incident.cells, used, index, checkpoint)
+		if cancelled: return null
+		var record := {"mode": mode, "round": _corrections[mode], "method": method, "restart_step": prefix.size() + 1,
+			"time": seed.time, "retained": 1, "proposal": index + 1, "outcome": "no_candidate",
+			"sources": incident.sources, "coverage_cells": incident.cells.size(), "penalty_cells": penalties.size()}
+		_repair_log.append(record)
+		var forecast := corrected if method == "observed" else _costs
+		var suffixes: Dictionary = await _search_plans(graph, forecast, seed, penalties, 1, 1, first, last, "repair:" + method, mode)
+		if cancelled: return null
+		if suffixes[mode].is_empty(): continue
+		var suffix: Array = suffixes[mode][0]
+		var key := AnalysisRepairProposals.key(suffix)
+		for action: Dictionary in suffix:
+			used[graph.index(action.to)] = true
+		if distinct.has(key):
+			record.outcome = "duplicate"
+			continue
+		distinct[key] = true
+		var checked: AnalysisKernelReview = await _review(mode, prefix + suffix, observed if method == "observed" else _timeline, first, last, _corrections[mode])
+		if cancelled: return null
+		record.outcome = "verified" if checked.result.ok else "failed"
+		record.consistent = checked.result.consistent
+		if next_run == null or (checked.result.ok and (not next_run.result.ok or AnalysisObjective.before(AnalysisObjective.measured(mode, checked.result.path, settings), AnalysisObjective.measured(mode, next_run.result.path, settings)))): next_run = checked
+	return next_run
 
 func _search_plans(graph: AnalysisGraph, costs: AnalysisDynamicCosts, seed: Dictionary, penalties: Dictionary, width: int, top: int, first: float, last: float, name: String, only_mode := "") -> Dictionary:
 	_phase(name + ":search", "search", first, last)

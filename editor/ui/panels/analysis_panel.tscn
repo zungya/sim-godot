@@ -157,7 +157,7 @@ layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：保留多候选，最多修正 5 轮。"
+text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，保留多候选，每轮尝试 3–5 条不同续路，最多修正 5 轮。"
 
 [node name="TimeHint" type="Label" parent="Scroll/Content"]
 layout_mode = 2
