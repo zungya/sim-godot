@@ -56,4 +56,42 @@ func _run() -> void:
 	if f.native: check(_brightness(panel.results) < brightness * 0.8, "Native pixels confirm whole-table grey modulation")
 	await f.click(panel.run_button)
 	check(not state.stale and panel.results.modulate == Color.WHITE and panel.results.get_column_title(0) == "路径" and not panel.get_node("%ResultsHeading").text.contains("已过期"), "Reanalysis restores normal colors and heading")
+	await _cancel_hint(f, false)
+	await _cancel_hint(f, true)
 	await f.finish("Analysis polish UI")
+
+func _cancel_hint(f: UIFixture, had_results: bool) -> void:
+	var c := f.context
+	var w := f.workspace
+	await f.click(w.menu_bar.edit_tab)
+	f.add_map("Cancel hint %s" % had_results)
+	c.edit("Cancellation fixture", func(tx: SceneTransaction) -> void:
+		var actor := SimulationFixture.node(tx, &"character")
+		tx.set_value(actor, "position", Vector2i.ONE)
+		tx.set_value(actor, "actions", SimulationFixture.ACTIONS)
+		var camera := SimulationFixture.node(tx, &"camera")
+		tx.set_value(camera, "position", Vector2i(8, 8)))
+	var controller := w.analysis_controller
+	controller.set_option("goal", Vector2i(4, 1))
+	await f.click(w.menu_bar.analyse_tab)
+	var panel := w.analysis_panel
+	var state := c.active.analysis
+	if had_results:
+		await f.click(panel.run_button)
+		check(not state.paths.is_empty(), "R1.2 fixture has a successful result before restarting")
+	controller.set_rule(-1, AnalysisFixture.rule("camera", "all", "camera_enter", 0.4))
+	await f.type_text(panel.get_node("%TimeLimit"), "10000", true)
+	await f.click(panel.run_button)
+	check(state.running and state.paths.is_empty(), "Cancellation regression starts a real live job: previous result %s" % had_results)
+	await f.click(w.menu_bar.edit_tab)
+	c.select("map")
+	await f.type_text(w.inspector.name_edit, "Edited during analysis %s" % had_results, true)
+	await f.click(w.menu_bar.analyse_tab)
+	var notice: String = panel.get_node("%Status").text
+	check(not state.running and state.paths.is_empty() and notice.contains("取消") and state.stale == had_results,
+		"Editing through the Inspector cancels without changing invalidation semantics: %s" % had_results)
+	check((notice.contains("结果已过期") and panel.results.modulate.r < 0.8) if had_results else
+		(not notice.contains("过期") and notice.contains("请开始分析") and panel.results.modulate == Color.WHITE),
+		"R1.2 keeps stale text/grey for previous results" if had_results else "R1.1 first analysis asks to start, with no stale text or grey")
+	await frames(4)
+	check(not state.running and state.paths.is_empty(), "Cancelled job cannot publish a late result: %s" % had_results)

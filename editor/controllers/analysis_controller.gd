@@ -32,13 +32,13 @@ func setup(value: EditorContext, view: AnalysisPanel) -> void:
 		var was_running := session == _session
 		if was_running: _cancel("地图已修改，分析已取消。")
 		session.analysis.invalidate()
-		if was_running: session.analysis.notice = "地图已修改，分析已取消；结果已过期。"
+		if was_running: session.analysis.notice = "地图已修改，分析已取消；结果已过期。" if session.analysis.stale else "地图已修改，分析已取消，请开始分析。"
 		if session == context.active: context.analysis_changed.emit())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		var was_running := session == _session
 		if was_running: _cancel("地图已重新加载，分析已取消。")
 		session.analysis.invalidate()
-		if was_running: session.analysis.notice = "地图已重新加载，分析已取消；结果已过期。"
+		if was_running: session.analysis.notice = "地图已重新加载，分析已取消；结果已过期。" if session.analysis.stale else "地图已重新加载，分析已取消，请开始分析。"
 		if session == context.active: context.analysis_changed.emit())
 
 	context.active_document_changed.connect(func() -> void:
