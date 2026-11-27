@@ -66,7 +66,7 @@ func _repairs() -> void:
 		if record.outcome in ["verified", "failed"]: counts[key] = counts.get(key, 0) + 1
 		broad = broad or record.coverage_cells > 1
 	check(result.ok and broad and counts.values().any(func(count: int) -> bool: return count >= 3), "Reactive high repairs natively review at least three distinct continuations and penalize whole source coverage")
-	check(counts.values().all(func(count: int) -> bool: return count <= 5) and result.corrections.values().all(func(count: int) -> bool: return count <= 5), "Distinct repair proposals and cumulative rounds stay within the high budgets")
+	check(counts.values().all(func(count: int) -> bool: return count <= AnalysisTask.HIGH_PROPOSALS) and result.corrections.values().all(func(count: int) -> bool: return count <= AnalysisTask.HIGH_ROUNDS), "Distinct repair proposals and cumulative rounds stay within the high budgets")
 
 func _dataset() -> void:
 	var a := RandomNumberGenerator.new()
@@ -89,8 +89,67 @@ func _dataset() -> void:
 	check(same and AnalysisChasingFixture.COUNT == 30, "AC-P7 fixed seed reproduces the 30-map dataset layout and configuration")
 	check(types, "Each chasing map has both stationary and patrolling guards that chase and remember")
 
+func _fallback() -> void:
+	var doc := F.document(100, 1, func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "quota", 5)
+		tx.set_value("character", "actions", [{"name": "right", "quota": 1}, {"name": "wait", "quota": 1}])
+		var camera := SimulationFixture.node(tx, &"camera")
+		tx.set_value(camera, "position", Vector2i(99, 0)))
+	var budget := Budget.new()
+	# No guards, doors or changing camera cells: this single-frame forecast is exactly constant.
+	var timeline := AnalysisTimeline.new()
+	timeline.horizon = 100000
+	var copy := AnalysisSceneCopy.preplay(doc, "character")
+	await timeline.capture(Simulation.new(SceneExport.encode(copy.document), PackedStringArray()), "", budget.checkpoint)
+	var cache := AnalysisTimelineCache.new()
+	cache.store(doc, "character", timeline)
+	var results := {}
+	for level in ["medium", "high"]:
+		var task := SceneAnalysis.new().create_task(doc, {"goal": Vector2i(16, 0), "time_limit": 100000, "strength": level}, [F.rule("camera", "all", "camera_enter", 0.4)], cache)
+		while not task.done:
+			task.step(12000)
+			await frames(1)
+		results[level] = task.result
+		check(task.result.ok and task.result.corridor.wait_fallback and task.result.search_skipped and task.search_count == 0,
+			"N14 exhausted narrow corridor falls back to native-reviewed wait-insertion candidates: " + level)
+		check(task.result.warnings.any(func(text: String) -> bool: return text.contains("插入等待")) and task.result.paths.all(func(path: Dictionary) -> bool: return not path.trace.is_empty()), "Fallback explains the reduction and retains actual native traces: " + level)
+	check(F.labelled(results.medium, "fastest").actions == F.labelled(results.high, "fastest").actions, "High fallback includes the same verified medium action chain")
+
+func _copy_yields() -> void:
+	var doc := F.document(3, 2, func(tx: SceneTransaction) -> void:
+		var camera := SimulationFixture.node(tx, &"camera")
+		tx.set_value(camera, "position", Vector2i(2, 1)))
+	var task := SceneAnalysis.new().create_task(doc, {"goal": Vector2i(2, 0), "time_limit": 4}, [F.rule("camera", "all", "camera_enter", 0.4)])
+	task.step(1000000)
+	check(not task.done and task.phase == "prepare:review_copy", "N15 yields before copying/exporting the review scene, even with a large slice budget")
+	task.step(1000000)
+	check(not task.done and task.phase == "prepare:preplay_copy", "N15 yields between the review and preplay copy/export pairs")
+	task.cancel()
+	check(task.done and task.cancelled and task.result.is_empty() and not task.max_analysis_step_phase.is_empty(), "Copy-boundary cancellation releases work and exposes the measured phase")
+
+func _dense_comparison() -> void:
+	var a := RandomNumberGenerator.new()
+	var b := RandomNumberGenerator.new()
+	a.seed = AnalysisDenseFixture.TUNING_SEED
+	b.seed = AnalysisDenseFixture.TUNING_SEED
+	var first := AnalysisDenseFixture.generate(a)
+	var second := AnalysisDenseFixture.generate(b)
+	var x := SceneExport.encode(first.doc)
+	var y := SceneExport.encode(second.doc)
+	x.erase("uid")
+	y.erase("uid")
+	check(x == y and first.guards.size() == 6 and first.cameras.size() == 3 and first.doc.grid_size() == Vector2i(30, 20), "P12 tuning fixture reproduces the dense 30x20 layout with six guards and three cameras")
+	check(first.doc.node("map").props.interaction_rule == "capture" and first.doc.node("map").props.capture_catcher == "blue" and first.guards.all(func(id: String) -> bool: return first.doc.node(first.doc.node(id).props.behavior).props.root == BehaviorTemplates.patrol_guard()), "Dense fixture really captures and all six guards chase and remember")
+	var medium := {"ok": true, "objective": [50, 0], "ticks": 50, "pd": 0.0}
+	var high := {"ok": true, "objective": [48, 999], "ticks": 48, "pd": 0.4}
+	check(AnalysisObjectiveComparison.classify(medium, high) == "better", "Fastest compares tick before PD, including a useful PD-for-time tradeoff")
+	check(AnalysisObjectiveComparison.classify({"ok": false}, high) == "high_only" and AnalysisObjectiveComparison.classify(medium, {"ok": false}) == "medium_only" and AnalysisObjectiveComparison.classify({"ok": false}, {"ok": false}) == "neither", "Per-map comparison distinguishes unique routes and jointly failed maps")
+
 func _run() -> void:
 	await _incident()
 	_dataset()
 	await _repairs()
+	await _fallback()
+	await _copy_yields()
+	_dense_comparison()
 	finish("Analysis polish high")

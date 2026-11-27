@@ -1,6 +1,10 @@
 ## Main-thread cooperative dynamic analysis. step() resumes one bounded slice, never a worker thread.
 class_name AnalysisTask extends RefCounted
 signal resumed
+const HIGH_WIDTH := 8
+const HIGH_TOP := 5
+const HIGH_ROUNDS := 5
+const HIGH_PROPOSALS := 5
 const MODES := ["selected", "fastest", "stealthiest", "weakest"]
 var document: SceneDocument
 var rules: Variant
@@ -15,6 +19,8 @@ var timings := {"preplay": 0, "search": 0, "review": 0, "prepare": 0}
 var max_step_usec := 0
 var max_non_kernel_step_usec := 0
 var max_analysis_step_usec := 0
+var max_analysis_step_phase := ""
+var max_step_phase := ""
 var max_kernel_usec := 0
 var max_init_usec := 0
 var repair_round := 0
@@ -67,6 +73,7 @@ func step(budget_usec := 12000) -> void:
 	assert(budget_usec > 0)
 	if done: return
 	var start := Time.get_ticks_usec()
+	var start_phase := phase
 	_deadline = start + maxi(1, budget_usec * 2 / 3)
 	_clock = start
 	_kernel_in_slice = 0
@@ -76,9 +83,14 @@ func step(budget_usec := 12000) -> void:
 		_work()
 	else: resumed.emit()
 	var elapsed := Time.get_ticks_usec() - start
-	max_step_usec = maxi(max_step_usec, elapsed)
+	if elapsed > max_step_usec:
+		max_step_usec = elapsed
+		max_step_phase = start_phase + " -> " + phase
 	max_non_kernel_step_usec = maxi(max_non_kernel_step_usec, elapsed - _kernel_in_slice)
-	max_analysis_step_usec = maxi(max_analysis_step_usec, elapsed - _kernel_in_slice - _init_in_slice)
+	var ordinary := elapsed - _kernel_in_slice - _init_in_slice
+	if ordinary > max_analysis_step_usec:
+		max_analysis_step_usec = ordinary
+		max_analysis_step_phase = start_phase + " -> " + phase
 	if cancelled:
 		result = {}
 		done = true
@@ -159,8 +171,10 @@ func _work() -> void:
 	if settings.time_limit == null: settings.time_limit = ceili(2.0 * back.to_go[source] / 60.0)
 	_scale = _graph.cell_of.size() * (settings.time_limit * _graph.actor.quota + 1)
 	_max_limit = mini(100000, maxi(0, (30000000 / _graph.cell_of.size() - 1) / _graph.actor.quota))
-	_retained = maxi(1, mini(4, 80000000 / _scale))
-	if _retained < 4 and settings.strength == "high" and _scale <= 30000000: _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
+	_retained = maxi(1, mini(HIGH_WIDTH, 80000000 / _scale))
+	if _retained < HIGH_WIDTH and settings.strength == "high" and _scale <= 30000000: _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
+	_phase("prepare:review_copy", "prepare", 0.0, 0.08)
+	if not await checkpoint(true): return
 	var copy := AnalysisSceneCopy.review(document, settings.intruder, settings.start)
 	if not copy.ok:
 		_finish(copy)
@@ -170,12 +184,15 @@ func _work() -> void:
 	_timeline = _cache.lookup(document, settings.intruder, settings.time_limit)
 	_reused = _timeline != null
 	if _timeline == null:
+		_phase("prepare:preplay_copy", "preplay", 0.08, 0.25)
+		if not await checkpoint(true): return
 		copy = AnalysisSceneCopy.preplay(document, settings.intruder)
 		if not copy.ok:
 			_finish(copy)
 			return
 		var projection := SceneExport.encode(copy.document)
 		if not await checkpoint(true): return
+		_phase("preplay", "preplay", 0.08, 0.25)
 		var mark := Time.get_ticks_usec()
 		var kernel := Simulation.new(projection, PackedStringArray())
 		record_kernel_init(Time.get_ticks_usec() - mark)
@@ -200,12 +217,9 @@ func _work() -> void:
 		if cancelled: return
 		_domain = _corridor.cells
 		_wait_fallback = _domain.is_empty()
-		if _wait_fallback and settings.strength == "high":
-			_finish({"ok": false, "diagnostics": [AnalysisRules.issue("time_limit", "最窄高档走廊仍超过 3000 万规模；高档不退回插入等待，请缩短时间上限。")], "scale": _scale, "corridor": _corridor.metadata()})
-			return
 		if settings.strength == "high":
-			_retained = maxi(1, mini(4, 80000000 / _corridor.scale))
-			if _retained < 4: _warnings.append("高档走廊保留条数已按 8000 万规模上限降为 %d。" % _retained)
+			_retained = maxi(1, mini(HIGH_WIDTH, 80000000 / _corridor.scale))
+			if _retained < HIGH_WIDTH: _warnings.append("高档走廊保留条数已按 8000 万规模上限降为 %d。" % _retained)
 		if _wait_fallback:
 			_warnings.append("走廊已收窄至半径 0、1 条路线，时间维规模仍超过 3000 万；退回低档的插入等待候选。请缩短时间上限。")
 		elif settings.strength != "low" or _corridor.attempts.size() > 1:
@@ -233,7 +247,7 @@ func _work() -> void:
 		await _level("low" if settings.strength == "low" else "medium", 1, 1, 0 if settings.strength == "low" else 2, 0.32, 0.73 if settings.strength == "high" else 0.99)
 		if cancelled: return
 		if settings.strength == "high":
-			await _level("high", _retained, 3, 5, 0.73, 0.99)
+			await _level("high", _retained, HIGH_TOP, HIGH_ROUNDS, 0.73, 0.99)
 			if cancelled: return
 	else:
 		_phase("low:static", "search", 0.32, 0.37)
@@ -251,7 +265,7 @@ func _work() -> void:
 			await _level("medium", 1, 1, 2, 0.48, 0.73 if settings.strength == "high" else 0.99)
 			if cancelled: return
 			if settings.strength == "high":
-				await _level("high", _retained, 3, 5, 0.73, 0.99)
+				await _level("high", _retained, HIGH_TOP, HIGH_ROUNDS, 0.73, 0.99)
 				if cancelled: return
 	if not settings.waypoints.is_empty():
 		var custom := await _custom_plan()
@@ -377,8 +391,8 @@ func _high_repairs(mode: String, previous: AnalysisKernelReview, graph: Analysis
 	var used := {}
 	var distinct := {}
 	var next_run: AnalysisKernelReview
-	# Five bounded proposals; each search retains one history. Deduplicate before native review.
-	for index in 5:
+	# Bounded proposals; each search retains one history. Deduplicate before native review.
+	for index in HIGH_PROPOSALS:
 		var method := "observed" if index % 2 == 0 else "penalized_original"
 		var penalties := await AnalysisRepairProposals.penalties(graph, incident.cells, used, index, checkpoint)
 		if cancelled: return null
@@ -411,7 +425,7 @@ func _search_plans(graph: AnalysisGraph, costs: AnalysisDynamicCosts, seed: Dict
 	if cancelled: return {}
 	var search := AnalysisTemporalSearch.new()
 	search_count += 1
-	await search.run(graph, costs, settings, width, bound, seed, penalties, self, _domain)
+	await search.run(graph, costs, settings, width, bound, seed, penalties, self, _domain, maxi(3, top) if name == "high" else 3)
 	if cancelled: return {}
 	var result := {}
 	for mode: String in (MODES if only_mode.is_empty() else [only_mode]):

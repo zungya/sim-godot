@@ -25,10 +25,12 @@ var _plain_risk := {}
 var _penalties: Dictionary
 var _start_time: int
 var _seed: Dictionary
+var _weak_limit := 3
 var _indices := PackedInt32Array()
 
 func run(value: AnalysisGraph, forecast: AnalysisDynamicCosts, options: Dictionary, retained: int, bound: Dictionary,
-		seed: Dictionary, penalties: Dictionary, task, allowed_cells: Dictionary = {}) -> void:
+		seed: Dictionary, penalties: Dictionary, task, allowed_cells: Dictionary = {}, weak_limit := 3) -> void:
+	_weak_limit = weak_limit
 	graph = value
 	costs = forecast
 	settings = options
@@ -188,9 +190,9 @@ func _keep_weak(label: int, state: int, target: int, h: int, code: int, risk: in
 	var row := {"label": label, "state": state, "target": target, "history": h, "code": code, "risk": risk, "time": finish}
 	var index := 0
 	while index < weak.size() and not AnalysisObjective.before([risk, finish], [weak[index].risk, weak[index].time]): index += 1
-	if index < 3:
+	if index < _weak_limit:
 		weak.insert(index, row)
-		if weak.size() > 3: weak.resize(3)
+		if weak.size() > _weak_limit: weak.resize(_weak_limit)
 
 func plans(mode: String, count: int, task) -> Array:
 	var ranked: Array = []

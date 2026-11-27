@@ -290,7 +290,7 @@ func _reaction_history() -> void:
 	_compare(doc, settings, result.path, rules)
 	var task := solver.create_task(doc, {"goal": Vector2i(3, 0), "time_limit": 12, "strength": "high"}, rules)
 	result = await _drive(task)
-	check(result.ok and result.corrections.values().all(func(count: int) -> bool: return count <= 5), "Reactive high analysis is bounded and native verified")
+	check(result.ok and result.corrections.values().all(func(count: int) -> bool: return count <= AnalysisTask.HIGH_ROUNDS), "Reactive high analysis is bounded and native verified")
 	for path: Dictionary in result.paths: _compare(doc, _settings(doc, {"goal": Vector2i(3, 0), "time_limit": 12}, rules), path, rules)
 	# Histories compare sets exactly, regardless of insertion order, even on forced hash collisions.
 	var history := AnalysisBreachHistory.new()
@@ -512,7 +512,7 @@ func _repair_scale() -> void:
 		var result := await _drive(solver.create_task(doc, {"goal": Vector2i(2, 0), "time_limit": 6, "strength": strength}, D.rules().slice(0, 2)))
 		check(not result.ok and not result.failures.is_empty() and result.diagnostics[0].message.contains("提高"), "All captured candidates produce failure guidance, never metrics")
 		check(result.repair_log.any(func(row: Dictionary) -> bool: return row.method == "observed") and result.repair_log.all(func(row: Dictionary) -> bool: return row.retained == 1), "Corrections replan only one retained history from the native decision checkpoint")
-		check(result.corrections.values().all(func(value: int) -> bool: return value <= (2 if strength == "medium" else 5)), "Repair rounds obey their level budget")
+		check(result.corrections.values().all(func(value: int) -> bool: return value <= (2 if strength == "medium" else AnalysisTask.HIGH_ROUNDS)), "Repair rounds obey their level budget")
 		if strength == "high": check(result.repair_log.any(func(row: Dictionary) -> bool: return row.method == "penalized_original"), "High corrections also use the original forecast with a location penalty")
 	# Large static state count but only one reachable action chain: exercise both scale limits cheaply.
 	doc = F.document(100, 100, func(tx: SceneTransaction) -> void:

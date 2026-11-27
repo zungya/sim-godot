@@ -286,4 +286,10 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重�
 
 测量在空闲机器上顺序执行，不与验证并行。`tools/measure_analysis_dynamic.gd -- quality --levels=low,medium` 使用原 50 图及 seed 20261127，报告成功率、平均 PD、平均用时与每图分项；`--levels=medium` 可采集旧中档基线。可选 `--snapshot-root=/absolute/path` 为每图 / 每档保存完整结果，`--output-dir=/absolute/path` 分离不同 revision 的产物。基准命令仍为 `-- benchmark small low` 等，另支持 `--time-limit=700` 检查 100×100 中档超限宽走廊。基线和新中档的完整快照逐图比较，质量门槛与基准时限见已确认计划。
 
-阶段 2 的 `analysis_polish_high` 覆盖整片来源检测范围惩罚、候选注释去重、真实追击的多续路修正与轮数预算，以及固定会追人地图集。原超限高档的“跳过时间搜索”断言按 N11 改为使用中档宽走廊；上限内中档的完整快照仍必须与 d86aebe 逐字节比较。`tools/measure_analysis_dynamic.gd -- chasing --levels=medium,high` 使用独立固定 seed 20261130 的 30 张 30×20 图，每张含一个定点和两个巡逻守卫，均会追击与记忆。质量门槛未达标时记录四类数据并交 PM，不换集合或追加调参。
+阶段 2 的 `analysis_polish_high` 覆盖整片来源检测范围惩罚、候选注释去重、真实追击的多续路修正与轮数预算，以及固定会追人地图集。原超限高档的“跳过时间搜索”断言按 N11 改为使用中档宽走廊；上限内中档的完整快照仍必须与 d86aebe 逐字节比较。`tools/measure_analysis_dynamic.gd -- chasing --levels=medium,high` 使用独立固定 seed 20261130 的 30 张 30×20 图，每张含一个定点和两个巡逻守卫，均会追击与记忆。该追击集保留为非门槛报告；阶段 2b 的门槛改为下述独立密守卫抓捕集的逐图目标比较。
+
+阶段 2b 局部验证仍使用 `analysis_polish_high`：最窄高档走廊与中档相同的回退、两次复制前强制让出与取消、密守卫抓捕夹具和按目标比较。高档预算断言引用 HIGH_* 常量，不把未选参数引入设置、界面或导出。选定的 H2 为 8 / 5 / 5 / 5，宽度仍按 8000 万标签规模缩减；N13 的极长插入等待单帧问题未在本阶段修改。
+
+`tools/measure_analysis_dynamic.gd -- dense-tuning --levels=medium,high` 使用 seed 20261201；`-- dense-acceptance --levels=medium,high` 使用 seed 20261202，二者均为 30 张 30×20、房间间隔 6、六名巡逻追击守卫、三摄像头、blue 抓捕，时限自动。H0–H3 仅在临时副本中按计划各运行一次调参和 40×30 基准；按四类改进图数之和、平均耗时和 600 秒过滤选定，选定后不再改。独立验收集只能在选定后运行一次，不能用其结果调参。
+
+比较键直接来自 AnalysisObjective.measured（最脆弱沿用及时事件 / PI 目标），输出更好、相同、更差、高档独有、中档独有和均无路线的逐图清单，以及 tick / PD / PI 变化。验收不允许任何类别任何地图变差，至少一类改进比例达 15%；高档自动时限基准为 40×30 ≤10 分钟、100×100 ≤60 分钟，内存 ≤1.5 GB、普通步骤 ≤12 ms。工具分别记录 max_analysis_step_phase、max_step_phase 与内核初始化 / 推进；测量顺序写入日志，长时间测量检查屏幕未锁定，不与验证并行。未达门槛按 AC-P16 停下，不换集合、调参或修改门槛。

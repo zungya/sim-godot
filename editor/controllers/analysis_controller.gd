@@ -99,7 +99,8 @@ func _phase_text(value: String) -> String:
 	if value.begins_with("review:"): return "复核第 %s 条" % value.get_slice(":", 2) + (" · 修正第 %d 轮" % _task.repair_round if _task.repair_round > 0 else "")
 	if value.begins_with("repair:"): return "修正第 %d 轮" % _task.repair_round
 	if value == "preplay": return "预演"
-	if value in ["pending", "prepare"]: return "准备"
+	if value == "prepare:preplay_copy": return "预演 · 准备"
+	if value == "pending" or value.begins_with("prepare"): return "准备"
 	if value == "complete": return "完成"
 	return "搜索"
 
