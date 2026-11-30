@@ -59,6 +59,7 @@
 | analyse-risk-cost：分析的两个权重合并为一个「风险代价」 | [验收单](2026-11-30/005-analyse-risk-cost-review.md) · [计划](2026-11-30/001-analyse-risk-cost-plan.md)（[执行汇报](2026-11-30/004-analyse-risk-cost-execution.md)） | 已验收（sim-front f30b9f9，AC-W1–AC-W6 通过）：「风险代价」默认 10，「按勾选」改名「折中」，状态区说明路线合并，项目格式 v10；默认设置下 104 份低 / 中档结果与高档基准逐字节不变 |
 | local-cleanup：清理本机遗留的测量产物、副本和旧项目 | [执行记录](2026-11-30/003-local-cleanup-claude-fix.md) · [计划](2026-11-30/002-local-cleanup-plan.md) | 已完成（Claude Code 执行）：删除 330 项共 4,490 MB，另移除 3 个旧 worktree；`.godot/` 从 5.0 GB 降到 374 MB，只留 Godot 缓存、测试输出、验收包生成脚本和 analyse-risk-cost 要用的两份基线；仓库文件未变，`analysis_polish` 通过 |
 | architecture-review：Godot 部分架构审查 | [A2、A4 修复记录](2026-11-30/007-architecture-review-claude-fix.md) · [审查记录](2026-11-30/006-architecture-review.md) | 审查完成：分层与约定执行严格，没有需要马上修的问题。A2（两套搜索加随机对拍）、A4（长循环让出约定）已由 Claude 完成；A1（`EditorContext` 拆出仿真运行）、A3（拆分 `_work`）待立项；A5 不动；A6 待用户决定 |
+| analyse-thread：分析移到独立工作线程 | [计划](2026-11-30/008-analyse-thread-plan.md) | 已确认、待 Codex 执行 T1–T5：每次分析用一个专用线程，主线程只负责界面和收尾；地图快照、预演缓存加锁、状态在锁内发布；结果逐字节不变，验收界面帧率、耗时、取消与退出 |
 
 ## 历史任务：refactor
 
@@ -113,4 +114,4 @@
 | [2026-11-25](2026-11-25/) | analyse 阶段 3 R1–R7 返工汇报与复审，第二轮返工计划、R8 返工汇报与阶段 3 验收；阶段 4 动态规则计划、4a 执行核对（B1）与阶段 4 计划修订 |
 | [2026-11-26](2026-11-26/) | analyse 阶段 4a 启发式动态分析核心、内核复核、分档搜索与正式测量执行汇报；R1–R3 返工计划、返工汇报与阶段 4a 验收；阶段 4b 动态界面执行汇报与验收；阶段 5 计划，5a 分析设置持久化执行汇报与验收；5b 只读 Analyse、时间链与断点执行汇报与验收；navigation-perf 计划、执行汇报与验收，analyse-polish 计划与阶段 1 执行汇报（11 月 27 日交付） |
 | [2026-11-27](2026-11-27/) | analyse-polish 阶段 1 R1 返工与复审；阶段 2 高档修正、原门槛未达标与审查；保留高档的阶段 2b 修订，N14–N16、H0–H3 参数选择和独立验收停止交接；阶段 2b 验收（门槛差 1 张，用户接受高档）、R2–R4 返工计划与 Claude 修复，最终验收 |
-| [2026-11-30](2026-11-30/) | analyse-risk-cost 计划、执行汇报与验收（风险代价、折中、路线合并说明及项目 v10）；local-cleanup 本机清理计划与执行记录；Godot 部分架构审查及 A2、A4 修复 |
+| [2026-11-30](2026-11-30/) | analyse-risk-cost 计划、执行汇报与验收（风险代价、折中、路线合并说明及项目 v10）；local-cleanup 本机清理计划与执行记录；Godot 部分架构审查及 A2、A4 修复；analyse-thread 计划 |
