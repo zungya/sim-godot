@@ -29,6 +29,7 @@ var search_count := 0
 var seed_removed := {}
 var _mutex := Mutex.new()
 var _cancel_requested := false
+var _next_control_poll := 0
 var _unread_phases: Array = []
 var _published := {"phase": "pending", "progress": 0.0, "repair_round": 0, "time_limit": null, "done": false, "cancelled": false, "result": {}}
 var _options: Dictionary
@@ -134,6 +135,7 @@ func snapshot() -> Dictionary:
 
 func _publish() -> void:
 	_mutex.lock()
+	cancelled = cancelled or _cancel_requested
 	if phase != _published.phase: _unread_phases.append({"phase": phase, "round": repair_round})
 	_published = {"phase": phase, "progress": progress, "repair_round": repair_round,
 		"time_limit": settings.time_limit if not settings.is_empty() else null,
@@ -142,19 +144,23 @@ func _publish() -> void:
 
 func checkpoint(force := false) -> bool:
 	_account()
-	_mutex.lock()
-	cancelled = cancelled or _cancel_requested
-	_mutex.unlock()
-	_publish()
 	if cancelled: return false
-	if force or Time.get_ticks_usec() >= _deadline:
+	var now := Time.get_ticks_usec()
+	if force or now >= _next_control_poll or now >= _deadline:
+		_next_control_poll = now + 1000
+		_publish()
+		if cancelled: return false
+	if force or now >= _deadline:
 		_clock = 0
 		await resumed
 		_clock = Time.get_ticks_usec()
 	return not cancelled
 
 func update_progress(fraction: float) -> void:
-	progress = maxf(progress, lerpf(_range.x, _range.y, fraction))
+	var value := maxf(progress, lerpf(_range.x, _range.y, fraction))
+	if value == progress: return
+	progress = value
+	_publish()
 
 func record_kernel_step(usec: int) -> void:
 	max_kernel_usec = maxi(max_kernel_usec, usec)
