@@ -1,45 +1,43 @@
-# 项目文档导航
+# 文档导航
 
-[项目使用说明](../README.md)
+[返回项目首页](../README.md)
 
-## 使用指引
+按读者分为三类：使用者、外部程序作者、编辑器开发者。字段和消息的精确定义以「技术说明」中的文档为准。
 
-面向使用者和外部程序作者，中英文各一份。字段契约仍以下方的技术说明为准。
+## 使用
 
-| 文档 | 用途 |
+| 文档 | 内容 |
 | --- | --- |
-| [使用说明](instruction/usage.zh.md)（[English](instruction/usage.en.md)） | 从搭场景到运行、监控面板、接入外部程序与导出的步骤 |
-| [formatInput 信息接口规范](instruction/formatinput-interface.zh.md)（[English](instruction/formatinput-interface.en.md)） | 外部程序何时收发哪些消息，以及场景、角色、事件信息的 JSON 结构 |
+| [使用说明](instruction/usage.zh.md)（[English](instruction/usage.en.md)） | 从建项目、搭场景、分析路线、运行仿真，到使用监控面板、接入外部程序和导出的完整步骤 |
+| [formatInput 信息接口规范](instruction/formatinput-interface.zh.md)（[English](instruction/formatinput-interface.en.md)） | 写外部程序用：什么时候收发哪些消息，场景、角色和事件信息的 JSON 结构 |
 
-## 当前技术说明
+## 技术说明
 
-| 文档 | 用途 |
+| 文档 | 内容 |
 | --- | --- |
-| [架构与目录](architecture.md) | 模块边界、状态所有权、场景组成和公共操作流程 |
-| [开发与验证](development.md) | 修改入口、扩展登记、事务、资源与验证方法 |
-| [场景格式](scene_format.md) | 当前节点文本、私有项目存储、对外导出、schema 与版本契约 |
-| [地图交互规则](interaction_rules.md) | 追逃碰撞抓捕、fps、health、出局与掉落、自动结束及规则设置 |
-| [仿真外部协议](sim_protocol.md) | TCP JSON 行协议 v5、角色观测、回合控制、命令行运行器与示例客户端 |
-| [协议 JSON Schema](sim_protocol.schema.json) | JSON Schema 2020-12：当前 v5 消息与共用结构；[校验反例](sim_protocol.invalid.json) |
-| [Python 原生仿真](python_sim.md) | uv 工程、导出校验、协议接口、中间件 / 监控 / 记录回放、逐字节对拍、PyTorch 张量 / 批量环境、训练与性能 |
-| [sim-rl](../../sim-rl/README.md)（同级独立仓库） | uv 工作区的基础工具、[标准库训练监控](../../sim-rl/packages/rl-monitor/README.md)与[钥匙开门场景包](../../sim-rl/scenarios/key_door/README.md)：显式场景命令、PPO 训练、三路径评估与编辑器演示；rl-status / rl-control v1、暂停，检查点 v2，兼容 sim-protocol v5 / sim-scene v8 |
-| [行为树与巡逻路线](behavior_tree.md) | 格式 / 校验、四种模板、评估与复位、感知 / 记忆、寻路与巡逻规则 |
-| [后续规划](roadmap.md) | 尚未实现的产品方向，具体执行由新任务计划确定 |
+| [场景格式](scene_format.md) | 节点文本、项目存储、对外导出的场景文件、schema 和版本规则 |
+| [仿真外部协议](sim_protocol.md) | TCP 上的 JSON 行协议 v5：连接方式、回合控制、角色观测和错误处理 |
+| [协议 JSON Schema](sim_protocol.schema.json) | 协议 v5 全部消息的机器可读定义（JSON Schema 2020-12），另有[校验反例](sim_protocol.invalid.json) |
+| [地图交互规则](interaction_rules.md) | 追逃抓捕、fps 攻击与 health、出局与物品掉落、自动结束 |
+| [行为树与巡逻路线](behavior_tree.md) | 行为树的格式、四种模板、执行规则、感知与记忆、寻路和巡逻 |
+| [Python 仿真](python_sim.md) | pysim：安装、加载导出文件、进程内接口、监控面板、记录文件、与 Godot 的一致性测试、PyTorch 批量环境和训练 |
+| [sim-rl](../../sim-rl/README.md)（同级的独立仓库） | 基于 pysim 的训练工具：PPO 训练与评估、[训练监控](../../sim-rl/packages/rl-monitor/README.md)、[钥匙开门场景包](../../sim-rl/scenarios/key_door/README.md) |
 
-## 项目规则与协作
+## 开发
 
-| 入口 | 用途 |
+| 文档 | 内容 |
 | --- | --- |
-| [AGENTS.md](../AGENTS.md) | 项目技术约定与 Codex 协作入口 |
-| [CLAUDE.md](../CLAUDE.md) | Claude / Claude Code 项目入口，引用同一技术约定 |
-| [sim-front-workflow](../.agents/skills/sim-front-workflow/SKILL.md) | Claude PM、Codex 执行、Claude Code 验收的共享流程 |
-| [代理交接索引](agent/README.md) | 按任务、阶段和日期检索计划、汇报、返工与验收记录 |
+| [开发与验证](development.md) | 从哪里改、如何扩展节点类型和规则、事务、测试与验证工具 |
+| [架构](architecture.md) | 模块划分与依赖、状态归属、场景组成、分析与仿真的运行方式 |
+| [后续规划](roadmap.md) | 尚未实现的产品方向 |
+| [AGENTS.md](../AGENTS.md) | 开发约定。Codex 和 Claude 都以它为准 |
+| [CLAUDE.md](../CLAUDE.md) | Claude 的项目入口 |
+| [协作流程](../.agents/skills/sim-front-workflow/SKILL.md) | Claude 写计划、Codex 实现、Claude Code 审查的分工与记录方式 |
+| [代理交接索引](agent/README.md) | 每个任务的计划、实现说明和审查结论，按任务和日期检索。其中的内容反映当时的情况，当前规则以本页列出的文档为准 |
 
-## 历史资料与资源说明
+## 其他
 
-| 资料 | 用途 |
+| 文档 | 内容 |
 | --- | --- |
-| [重构阶段记录](agent/README.md#历史任务refactor) | 已结束重构的目标、计划、汇报与评审，按阶段检索 |
-| [开发底图说明](../tests/fixtures/workspace/README.md) | 与测试资源相邻的底图来源、比例和使用方式 |
-
-正式技术文档随实现维护；交接记录保留当时的计划与结论，通过新记录承接后续变化。历史重构资料已移入日期目录，不作为当前开发规范。技能正文与可复用模板保留在技能目录，资源说明保留在资源旁。
+| [开发底图说明](../tests/fixtures/workspace/README.md) | 开发预览所用示例底图的来源和比例 |
+| [重构记录](agent/README.md#历史任务refactor) | 已结束的大型重构的计划与评审 |
