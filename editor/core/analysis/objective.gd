@@ -3,9 +3,8 @@ class_name AnalysisObjective extends RefCounted
 static func key(mode: String, risk: int, time: int, settings: Dictionary) -> Array:
 	if mode == "fastest": return [time, risk]
 	if mode in ["stealthiest", "weakest"]: return [risk, time]
-	var ticks: float = 1.0 / settings.risk_cost
-	if ticks > 1e280: return [settings.risk_cost * risk / AnalysisGraph.RISK_SCALE + time / 60.0, time]
-	return [1.0 * risk / AnalysisGraph.RISK_SCALE + ticks * time / 60.0, time]
+	var weights := coefficients(settings.risk_cost)
+	return [weights[0] * risk / AnalysisGraph.RISK_SCALE + weights[1] * time / 60.0, time]
 
 static func measured(mode: String, path: Dictionary, settings: Dictionary) -> Array:
 	var chosen: Array = path.events

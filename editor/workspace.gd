@@ -10,6 +10,7 @@ signal settings_requested(category: StringName)
 @onready var script_controller: ScriptController = $ScriptController
 @onready var analysis_controller: AnalysisController = $AnalysisController
 @onready var analysis_panel: AnalysisPanel = %InspectorDock.get_node("%AnalysisPanel")
+@onready var simulation_controller: SimulationController = $SimulationController
 @onready var gateway_controller: GatewayController = $GatewayController
 @onready var menu_bar: MenuBarPanel = %TopBar
 @onready var status_bar: StatusBarPanel = %StatusBar
@@ -41,7 +42,8 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(EditorStyle.WINDOW)
 	context.actions = actions
 	project_controller.setup(context)
-	gateway_controller.setup(context)
+	simulation_controller.setup(context)
+	gateway_controller.setup(context, simulation_controller.start_simulation, simulation_controller.refuse_simulation)
 	actions.scope_active = func(scope: StringName) -> bool:
 		return scope == &"global" or (scope == &"script" if viewport_workspace.is_script_active() else scope == &"canvas")
 	actions.blocked = _modal_open
@@ -71,6 +73,9 @@ func _ready() -> void:
 	clear_workspace()
 
 func _wire() -> void:
+	context.project_changing.connect(simulation_controller.stop_simulation)
+	context.active_document_changing.connect(simulation_controller.stop_simulation)
+	simulation_panel.action_requested.connect(simulation_controller.submit_simulation_action)
 	context.canvas_requested.connect(func() -> void:
 		if viewport_workspace.is_script_active(): viewport_workspace.show_2d())
 	context.placement_changed.connect(actions.refresh)
@@ -198,8 +203,8 @@ func _register_actions() -> void:
 	actions.add(&"simulation.run", func() -> void:
 		viewport_workspace.show_2d()
 		gateway_controller.run_simulation(), null, &"global", func() -> bool: return context.simulation == null or context.simulation.paused, Callable(), false, "运行 / 继续")
-	actions.add(&"simulation.pause", context.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
-	actions.add(&"simulation.stop", context.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")
+	actions.add(&"simulation.pause", simulation_controller.pause_simulation, null, &"global", func() -> bool: return context.simulation != null and not context.simulation.paused, Callable(), false, "暂停")
+	actions.add(&"simulation.stop", simulation_controller.stop_simulation, null, &"global", func() -> bool: return context.simulation != null, Callable(), false, "结束")
 	actions.add(&"project.save", project_controller.save, EditorActions.key_shortcut(KEY_S, true), &"global", project, Callable(), true, "Save Project")
 	actions.add(&"project.revert", func() -> void: discard_project_requested.emit(), null, &"global", editable_project, Callable(), false, "Revert Project to Saved")
 	actions.add(&"map.new", show_new_map_dialog, EditorActions.key_shortcut(KEY_N, true), &"global", editable_project, Callable(), false, "New Map…", true)

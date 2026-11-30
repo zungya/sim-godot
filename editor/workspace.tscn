@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://editor/controllers/project_controller.gd" id="project_controller"]
 
 [ext_resource type="Script" path="res://editor/controllers/script_controller.gd" id="script_controller"]
+[ext_resource type="Script" path="res://editor/controllers/simulation_controller.gd" id="simulation_controller"]
 [ext_resource type="Script" path="res://editor/controllers/gateway_controller.gd" id="gateway_controller"]
 
 [ext_resource type="Script" path="res://editor/controllers/analysis_controller.gd" id="analysis_controller"]
@@ -96,6 +97,9 @@ script = ExtResource("8")
 
 [node name="EditorContext" type="Node" parent="."]
 script = ExtResource("context")
+
+[node name="SimulationController" type="Node" parent="."]
+script = ExtResource("simulation_controller")
 
 [node name="EditorActions" type="Node" parent="."]
 process_mode = 3

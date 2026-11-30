@@ -19,7 +19,7 @@ editor/
 │   ├── settings/                 本机设置登记、表单校验与 user://settings.cfg
 │   └── process/                  非阻塞管道的子进程与 SIGTERM 停止
 ├── state/                        编辑器上下文、会话、历史、草稿、诊断、纹理、动作
-├── controllers/                  ProjectController、ScriptController、GatewayController、AnalysisController
+├── controllers/                  ProjectController、ScriptController、SimulationController、GatewayController、AnalysisController
 └── ui/
     ├── canvas/                   MapView、MapScene、MapRuler
     │   └── tools/                CanvasTool、登记表及格子选区 / 测量 / 偏移工具
@@ -55,11 +55,13 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。这些状态不进入 SceneDocument、view 或 history；仅输入经 AnalysisSettings 编解码为 SceneSnapshot.analysis，随 ProjectStorage 写入每张地图的清单条目。DocumentSession.saved_analysis 保存上次已存输入，is_dirty 比较当前输入；分析设置更新通过 documents_changed 同步修改标记。结果、缓存、进度和选择行不保存，也不影响修改标记。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换在曾有成功结果时标记过期，未有结果时提示开始分析；该历史标记只在会话内。过期表格整体灰显并标注“已过期”，仍可选择查看数值和事件，selected_path 继续拒绝断点；新结果恢复常规呈现。切图保留各自状态，关闭项目释放会话。
 
-AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。每次任务在主线程先用 SceneDocument.overlay({}, []) 复制节点表，共享已冻结节点；后续编辑替换原文档的节点，不改变工作快照。主任务传空 waypoints，自定义路线独立走 custom_only 任务；静态和动态主分析、自定义路线全部交给控制器层 AnalysisWorker 的专用 Thread。静态任务用 AnalysisCooperativeSearch 的等价副本保持同步接口的计算 / 合并顺序，并保留取消检查。动态自定义失败仅生成自定义错误行，自动结果保留。
+AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。每次任务在主线程先用 SceneDocument.overlay({}, []) 复制节点表，共享已冻结节点；后续编辑替换原文档的节点，不改变工作快照。主任务传空 waypoints，自定义路线独立走 custom_only 任务；静态和动态主分析、自定义路线全部交给控制器层 AnalysisWorker 的专用 Thread。SceneAnalysis 的两个同步入口也用 create_task(...).run() 驱动同一任务；静态任务使用唯一的 AnalysisCooperativeSearch 搜索流程，并保留取消检查。AnalysisSearch 只保留共用堆、不可达常量和路径重建工具。动态自定义失败仅生成自定义错误行，自动结果保留。
 
 AnalysisTask 的计算字段由单一驱动线程独占；phase、progress、repair_round、自动时间上限、done、result 由 Mutex 下的一次发布产生不可变状态字典。AnalysisController 每帧只调用一次 worker.poll() 读取状态，在主线程更新会话与界面、串接下一任务和发布最终结果。两次读取间的短阶段随快照提供摘要，状态标为「已过」，不会把短预演误当成尚未发生。核心没有 Node、场景树或 Engine.get_process_frames() 调用；后者只用于主线程 Controller 的每帧一次约束。
 
-AnalysisWorker 每次任务持有一个专用 Thread，大预算循环调用 step()。取消只设置线程安全标记，原驱动在线程内的 checkpoint 退出；被取消任务进入退役列表，主线程在结束后 wait_to_finish()，丢弃结果。立即重启可先创建待启动任务，等退役线程结束才启动，始终最多一个分析线程在运行。主线程立即更新取消提示与清空结果，不等待普通取消。关闭项目和 _exit_tree 时取消并等待所有退役任务；大块工作缓冲由工作线程在退出前释放。原 step() / cancel() 接口仍供按步测试和命令行测量，request_cancel() 不从主线程恢复协程。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。
+AnalysisTask 的 _work 只编排准备、预演、搜索域、代价表、候选、自定义路线和收尾阶段；阶段名、让出与发布顺序不因函数拆分改变。AnalysisObjective.key 与静态候选共用 coefficients()，包括极小风险代价的归一化分支。
+
+AnalysisWorker 每次任务持有一个专用 Thread，大预算循环调用 step()。线程启动失败时发布带「无法启动分析线程」诊断的终态，主线程照常收尾并解锁界面；未启动的线程不进入 join 列表。取消只设置线程安全标记，原驱动在线程内的 checkpoint 退出；被取消任务进入退役列表，主线程在结束后 wait_to_finish()，丢弃结果。立即重启可先创建待启动任务，等退役线程结束才启动，始终最多一个分析线程在运行。主线程立即更新取消提示与清空结果，不等待普通取消。关闭项目和 _exit_tree 时取消并等待所有退役任务；大块工作缓冲由工作线程在退出前释放。原 step() / cancel() 接口仍供按步测试和命令行测量，request_cancel() 不从主线程恢复协程。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。
 
 AnalysisState.cache 按地图持有 AnalysisTimelineCache，lookup / store / clear 由 Mutex 保护；预演记录建好后只读，工作快照与原图共享冻结节点身份。地图变更 / 重载清除；概率、风险代价和响应时间变化保留缓存，核心再核对身份及覆盖时限。重新读取和外部干净重载都创建新 AnalysisState，由磁盘清单恢复输入，不再复用同项目的内存状态；进行中的旧任务照旧取消并报告原因。有未保存分析设置时沿用外部冲突处理，不自动重载。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
 
@@ -81,7 +83,7 @@ AnalysisState 的 cursor_time（内核时间单位）、breakpoint_entry、show_
 
 动态种类 `vision_enter` / `camera_enter` 由 AnalysisRuleType 的 `coverage` / `matches_event` 钩子登记；同阵营和入侵者自身不生效并列出原因。`entries(type, true)` / `node_types(true)` 才包含动态种类，界面通过这些公开参数枚举静态与动态项，既有核心调用的默认静态枚举不变。
 
-SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `repair_round` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时保留原静态结果与顺序，不预演、不复核；Task 用可取消的等价搜索，SceneAnalysis 的同步静态接口仍保留。
+SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `repair_round` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时保留原静态结果与顺序，不预演、不复核；同步、按步与线程入口共用 Task 的可取消静态流程。
 
 AnalysisTask 在 review 副本和 preplay 副本复制 / 导出前各强制让出一次，阶段为 `prepare:review_copy` / `prepare:preplay_copy`，Controller 分别显示「准备」与「预演 · 准备」，短预演也有可见阶段。时间搜索每层末尾清空标签时按固定状态数检查截止时间，按步驱动保留预算边界，工作线程以这些检查点响应取消。`max_analysis_step_phase` 与 `max_step_phase` 记录最长普通步骤和整步的起止阶段，只供测量，不进入结果、设置或项目。
 
@@ -160,14 +162,14 @@ EditorApplication
 │       │       │   └── NodeScriptPanel
 │       │       └── BottomDock（Output / Validation / Map overview / 条件 Terrain）
 │       ├── EditorContext / EditorActions
-│       ├── ProjectController / ScriptController / GatewayController
+│       ├── ProjectController / ScriptController / SimulationController / GatewayController / AnalysisController
 │       └── NewMapDialog / GridInitWindow / GridSizeDialog / DeleteMapDialog / ExportDialog / InfoDialog
 ├── WindowController
 ├── UnsavedDialog / RevertDialog
 └── SettingsWindow
 ```
 
-Application 切换项目管理页与整个项目区域，处理保存 / 放弃 / 取消。Workspace 设置 controller、绑定面板、注册动作、持有对话框并转接 hover / zoom 等视图信号；不持有文档状态。项目页进入时释放 GUI 焦点。默认 F5 入口为 [WorkspacePreview](../tests/scenes/workspace_preview.gd)，它通过公开项目与创建接口准备开发地图；正常 Application 从项目管理页进入。
+Application 切换项目管理页与整个项目区域，处理保存 / 放弃 / 取消。Workspace 设置 controller、绑定面板、注册动作、持有对话框并转接 hover / zoom 等视图信号；不持有文档状态。项目页进入时释放 GUI 焦点。默认 F5 与直接运行项目均从 [Application](../editor/application.tscn) 的项目管理页进入。[WorkspacePreview](../tests/scenes/workspace_preview.gd) 通过公开项目与创建接口准备开发地图，只在单独运行当前场景（F6）或显式命令行指定时使用，目录仍为 user://workspace_preview_v10。
 
 ViewportWorkspace 持有 2D、Script、Analyse 三种互斥的中心模式。2D 和 Analyse 共用常驻 CanvasWorkspace 及 canvas 视图动作作用域；Analyse 的地图编辑只读，Script 显示常驻 NodeScriptPanel。进入 Script 取消画布手势，离开时释放代码编辑器焦点。隐藏的 MapView 继续 process / resize，保留纹理、相机和选择。BottomDock 独立保留高度、页签与折叠状态。地图切换恢复 session.view 并绑定对应文本。Analyse 只在当前地图有效且未运行仿真时可用。Analyse 中失去有效地图、关闭项目或开始运行时返回 2D。损坏地图仍可进入 Script 修复。
 
@@ -177,7 +179,7 @@ ProjectController 负责打开、保存、重新读取、外部变化、新建 /
 
 ScriptController 只协调 NodeScriptPanel：输入写 SourceDrafts，防抖校验交给 context；面板隐藏时不生成节点文本，显示或收到 source_requested 时再绑定。正常文档的全部草稿作为一个事务应用；失败保留有效模型和草稿。同节点模型已变且草稿基线仍是旧文本时报告 SOURCE_CONFLICT。带草稿节点的移除操作，包括 undo / redo，整体拒绝。
 
-GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`（只传 `--sim-port`），并编排有 formatInput 场景的「运行」：先让 context 建会话并接入面板，连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪，面板启动失败或 uv 未设置时经 refuse_simulation 拒绝运行。编辑器启动的面板使用另一个仿真端口时，它把拒绝原因交给 start_simulation：context 应用草稿并导出后，按 SimulationSession.uses_panel 只拒绝会接入面板的 formatInput 运行，不建会话也不连接，其他场景照常在本地运行。日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
+GatewayController 只依赖 context 与 core：读取 settings 的 uv 路径和 simulation_port，经 ChildProcess 启动 / 停止 `pysim.gateway`（只传 `--sim-port`），并编排有 formatInput 场景的「运行」：先经注入接口让 SimulationController 建会话并接入面板，连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪，面板启动失败或 uv 未设置时经 refuse_simulation 拒绝运行。编辑器启动的面板使用另一个仿真端口时，它把拒绝原因交给 start_simulation：SimulationController 通过 context 应用草稿并导出后，按 SimulationSession.uses_panel 只拒绝会接入面板的 formatInput 运行，不建会话也不连接，其他场景照常在本地运行。日志、提示与显示 Output 通过 context 信号；它不引用面板，state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。设置窗口通过 context.settings / set_setting / setting_lock 读写，不复制设置值；core 的 LocalSettings 只做登记、校验与文件读写。
 
 损坏会话的 document 为 null。树用 NodeCodec.outline 读取可识别的文本身份，画布显示修复提示；原文与草稿联合交给 decode_scene，成功后整体替换文档并重置历史，失败不构造替代数据。底图加载失败可保留正常数据模型，纹理由 BasemapCache 按资产哈希和尺寸校验。
 
@@ -250,7 +252,9 @@ behavior 为 map 下 signal 之后的固定 LogicLayer，behaviorTree 属于该�
 
 [SimulationProtocol](../editor/core/sim/simulation_protocol.gd) 负责严格文本消息校验、批量动作、回合与事件游标、固定键顺序序列化；observe 不移动游标。receive 只接收消息，命令行宿主调用 advance 推进到下次决策，编辑器宿主按墙钟推进内核后调用 request_due。编辑器模式同时托管 directInput / formatInput 的内核等待，仅把 formatInput 编入外部请求；每个决策时刻的请求只发送一次，没有重连重发。[SimulationLink](../editor/core/sim/simulation_link.gd) 只处理主动连接面板仿真端口的 loopback 链路：连上即发送 hello，第一行必须是面板的 link 接入结果（accepted / busy），之后逐行 UTF-8 收发 v5 消息并维护非阻塞发送队列；拒绝、busy 与断开都记录原因，链路结束后不重开；shutdown 排空 ended 后断开。仿真侧不监听任何端口。[run_sim.gd](../tools/run_sim.gd) 复用 ProjectStorage 读取所选地图并校验，经 `--connect` 接入面板，被接受后打印就绪行，推进协议、不限速运行、等待时让出 CPU；不写项目，不依赖 state / UI。完整外部契约见[协议文档](sim_protocol.md)。
 
-[SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与面板链路的生命周期。有 formatInput 时持有协议与链路，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。面板「开始」之前不推进，directInput 与外部批次都提交后才推进；链路在接受前失败（busy、无法识别）时拒绝运行，接受后断开时结束运行，failure 与 attached 给出原因与区分。link_status 给出「正在接入面板…」等状态文字。EditorContext 持有 simulation，通过 start / pause / stop / refuse_simulation / submit_simulation_action 控制，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 log_message 送到 OutputPanel。结束后待排空的链路由 context 继续轮询，直到断开。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或接入状态变化，simulation_input_requested 表示新的角色请求。「运行」的编排在 GatewayController.run_simulation：先接入，连接被拒绝时启动编辑器的面板，就绪后再接入一次；它不进入 state。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+[SimulationSession](../editor/state/simulation_session.gd) 负责暂停、当前输入角色、每秒 4 tick 的墙钟节奏与面板链路的生命周期。有 formatInput 时持有协议与链路，否则直接持有内核；kernel 统一公开当前运行世界，reset 后也由此取得新内核。面板「开始」之前不推进，directInput 与外部批次都提交后才推进；链路在接受前失败（busy、无法识别）时拒绝运行，接受后断开时结束运行，failure 与 attached 给出原因与区分。link_status 给出「正在接入面板…」等状态文字。EditorContext 只持有 simulation 引用、simulation_port 和三个仿真信号。SimulationController 由 Workspace 注入 context，接管 start / pause / stop / refuse_simulation / submit_simulation_action，并在 _process 推进；开始时与每次推进后取内核日志，加精确 tick 后通过 context.log_message 送到 OutputPanel。结束后待排空的链路由控制器继续轮询，直到断开。项目 / 文档在切换前发出 project_changing / active_document_changing，Workspace 将它们连到控制器的停止接口，保留先停止再切换的顺序。simulation_changed 表示运行 / 暂停 / 结束，simulation_updated 表示时间、输入或接入状态变化，simulation_input_requested 表示新的角色请求。「运行」的编排在 GatewayController.run_simulation：先接入，连接被拒绝时启动编辑器的面板，就绪后再接入一次；它不进入 state。EditorContext.can_edit 是所有事务、历史、放置、地图和帧操作的运行锁；ScriptController 与 ProjectController 在各自公共修改入口拒绝运行时修改。
+
+SimulationPanel 的动作按钮只发出 action_requested；Workspace 将其连接到控制器，并把启动 / 拒绝 Callable 注入 GatewayController，暂停 / 停止动作也直接调用控制器。
 
 InspectorDock 静态包含 [SimulationPanel](../editor/ui/panels/simulation_panel.tscn)，用 DockTabs.set_page_enabled 控制页签；Workspace 记录原页签并转接输入请求。SimulationPanel 只读运行状态、面板接入状态与面板地址提示、目标耗时、携带名称与 last_action；优先展示所选角色，未选角色时取 focus_actor，fps 的 health 来自规则 character_fields，出局说明来自 elimination。只有当前待输入的 directInput 角色可提交界面动作；Inspector / 树 / Script 显示只读初始值。MapScene 从 simulation 取位置、朝向、视野、当前检测帧、地形格与移除 / 开门状态，颜色 / 显隐仍读编辑文档；运行格子缓存保存快照，原地删除单格也会失效。常驻 MapView 不重建。顶部按钮与 Run 菜单绑定 simulation.run / pause / stop，同组动作负责可用状态；状态栏监听运行信号。仿真端口来自本机设置的「运行」分类，运行期间锁定，不写项目。切地图 / 关闭项目先结束 simulation 并通知客户端，运行数据不进入保存、导出、历史或 session.view。
 

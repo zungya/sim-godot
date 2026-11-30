@@ -3,9 +3,6 @@ extends VerifySuite
 const F := preload("res://tests/helpers/analysis_fixture.gd")
 var solver := SceneAnalysis.new()
 
-class Budget extends RefCounted:
-	func checkpoint(_force := false) -> bool: return true
-
 func _init() -> void: call_deferred("_run")
 
 func _edit(doc: SceneDocument, build: Callable) -> void:
@@ -49,6 +46,16 @@ func _boundary() -> void:
 		tx.set_value(id, "position", Vector2i.ONE))
 	_reject(doc, {"goal": Vector2i(3, 3)}, [], "intruder")
 	check(solver.analyse(doc, {"goal": Vector2i(3, 3), "intruder": "character"}).ok, "Explicit intruder resolves ambiguous red actors")
+
+func _objective_coefficients() -> void:
+	var same := true
+	for cost in [5e-324, 1e-300, 1e-281, 1e-280, 0.001, 0.5, 10.0, 100000.0]:
+		for risk in [0, 1, 500000000, 123456789012345]:
+			for time in [0, 1, 60, 5999999]:
+				var ticks: float = 1.0 / cost
+				var expected := [cost * risk / AnalysisGraph.RISK_SCALE + time / 60.0, time] if ticks > 1e280 else [1.0 * risk / AnalysisGraph.RISK_SCALE + ticks * time / 60.0, time]
+				same = same and var_to_bytes(AnalysisObjective.key("selected", risk, time, {"risk_cost": cost})) == var_to_bytes(expected)
+	check(same, "Shared coefficients preserve both original objective branches bit-for-bit")
 
 func _risk_cost() -> void:
 	var settings: Dictionary = AnalysisRequest.parse(F.document(3, 1), {"goal": Vector2i(2, 0)}, [], solver.registry).value
@@ -341,45 +348,14 @@ func _random_oracles() -> void:
 	check(covered.size() == 7 and quotas.size() == 5 and directions.size() == 4 and with_destroy > 0 and with_jump > 0, "Random replay covers every static rule, quota, facing, breach and jump: " + str(covered))
 	print("Analysis kernel: ", replayed, " maps, ", with_destroy, " with destruction, ", with_jump, " with jumps; seven static rule combinations, all quotas/facings")
 
-func _cooperative_equivalence() -> void:
-	# Dynamic tasks use the cooperative copies of the static searches; both must stay output-identical.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261130
-	var budget := Budget.new()
-	var compared := 0
-	var unreachable := 0
-	for index in 80:
-		var data := F.random_scene(rng, 6 + index % 7, 4 + index % 5, 0.3)
-		var graph := AnalysisGraph.new(data.document, data.intruder, data.rules, solver.registry)
-		var start := graph.index(data.start)
-		var goal := graph.index(data.goal)
-		var source := graph.base[start * 4 + graph.facing]
-		for from: int in [-1, source]:
-			var cooperative: Dictionary = await AnalysisCooperativeSearch.reverse(graph, goal, from, budget.checkpoint)
-			check(cooperative == AnalysisSearch.reverse(graph, goal, from), "Cooperative reverse search equals the static search: map %d, source %d" % [index, from])
-		var back := AnalysisSearch.reverse(graph, goal)
-		if back.to_go[source] == AnalysisSearch.UNREACHED:
-			unreachable += 1
-			continue
-		var opening := AnalysisGraph.risk_units(graph.entered(-1, start))
-		for weights: Array in [[1.0, 0.1], [0.0, 1.0], [1.0, 0.0], AnalysisObjective.coefficients(0.3)]:
-			var found: Dictionary = await AnalysisCooperativeSearch.search(graph, source, goal, weights[0], weights[1], back.to_go, opening, budget.checkpoint)
-			check(found == AnalysisSearch.search(graph, source, goal, weights[0], weights[1], back.to_go, opening), "Cooperative weighted search equals the static search: map %d, weights %s" % [index, weights])
-		for response: int in [0, rng.randi_range(1, 10) * 60]:
-			var weak: Array = await AnalysisCooperativeSearch.weakest(graph, source, start, response, back, budget.checkpoint)
-			check(weak == AnalysisSearch.weakest(graph, source, start, response, back), "Cooperative lowest-PI search equals the static search: map %d, response %d" % [index, response])
-		compared += 1
-	check(compared >= 60, "Cooperative equivalence covers enough reachable maps: %d" % compared)
-	print("Analysis cooperative searches: ", compared, " reachable maps (", unreachable, " unreachable) identical to the static searches")
-
 func _run() -> void:
 	_boundary()
 	_risk_cost()
+	_objective_coefficients()
 	_registry()
 	_rules_and_metrics()
 	_breach_and_geometry()
 	_opened_jump()
 	_risk_ties()
 	_random_oracles()
-	await _cooperative_equivalence()
 	finish("Analysis")

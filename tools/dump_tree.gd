@@ -3,7 +3,7 @@
 extends SceneTree
 
 func _init() -> void:
-	var path := str(ProjectSettings.get_setting("application/run/main_scene"))
+	var path := "res://tests/scenes/workspace_preview.tscn"
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--scene="):
 			path = argument.trim_prefix("--scene=")

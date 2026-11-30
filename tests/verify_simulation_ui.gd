@@ -133,7 +133,7 @@ func _run() -> void:
 	check(c.simulation.paused and not w.menu_bar.run_button.disabled and w.menu_bar.pause_button.disabled and panel.action_button("right").disabled and w.status_bar.msg_lbl.text.contains("已暂停"), "Pause shares action state, freezes inputs and updates status")
 	await f.click(panel.action_button("right"))
 	await frames(15)
-	check(c.simulation.kernel.time == time and not c.submit_simulation_action("right"), "Paused time and disabled button/programmatic input remain blocked")
+	check(c.simulation.kernel.time == time and not w.simulation_controller.submit_simulation_action("right"), "Paused time and disabled button/programmatic input remain blocked")
 	await _locks(f, second, baseline)
 	for size in [Vector2i(960, 600), Vector2i(1440, 900)]:
 		root.size = size

@@ -50,8 +50,8 @@ SceneDocument.create、NodeCodec.decode_scene 和 SceneEdit 管理节点集合�
 ## 状态与模块边界
 
 - `core/` 只依赖 core 和 Godot 非 UI API，保存数据规则与文件服务。
-- `state/` 持有编辑器状态：EditorContext 管理项目、文档、选择与工具，DocumentSession 管理历史 / 保存点、草稿和磁盘原文，DiagnosticStore 管理诊断，BasemapCache 管理纹理。state 不引用 Control，唯一例外是 EditorActions 判断文本框焦点。
-- `controllers/` 协调公共流程；ProjectController 不引用面板，ScriptController 只使用 setup 传入面板的公共接口。面板 bind(context)，按信号观察并刷新，不互相查找或调用。
+- `state/` 持有编辑器状态：EditorContext 管理项目、文档、选择与工具，只持有仿真引用、端口与展示信号，不驱动仿真运行，在项目 / 活动文档切换前发出状态信号。DocumentSession 管理历史 / 保存点、草稿和磁盘原文，DiagnosticStore 管理诊断，BasemapCache 管理纹理。state 不引用 Control，唯一例外是 EditorActions 判断文本框焦点。
+- `controllers/` 协调公共流程，SimulationController 驱动仿真生命周期、每帧推进、日志和退役连接回收；ProjectController 不引用面板，ScriptController 只使用 setup 传入面板的公共接口。面板 bind(context)，按信号观察并刷新，不互相查找或调用。
 - Workspace 是组装根，持有对话框、动作注册和视图信号转接，不复制模型、草稿、选择或修改标记。相机与坐标显示由 MapView 管理，各文档视图快照保存在 session.view。
 - 布局在 `.tscn` 维护，相关脚本与场景相邻。跨模块及测试只使用公共接口，不访问其他模块以 `_` 开头的成员。快捷键只由 EditorActions 分派，菜单 / 工具栏 / 操作按钮触发同一动作；MapView 只处理画布手势输入。
 

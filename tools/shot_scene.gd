@@ -11,7 +11,7 @@ func _init() -> void:
 	var preview: WorkspacePreview = null
 	var ed: EditorWorkspace
 	if "--startup" in arguments:
-		preview = load(str(ProjectSettings.get_setting("application/run/main_scene"))).instantiate()
+		preview = load("res://tests/scenes/workspace_preview.tscn").instantiate()
 		root.add_child(preview)
 	elif "--app" in arguments:
 		app = load("res://editor/application.tscn").instantiate()

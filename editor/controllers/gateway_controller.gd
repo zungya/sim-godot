@@ -25,13 +25,17 @@ var _sim_port := 0
 ## The current formatInput run asked for the panel to start, and later retried once it was ready.
 var _run_started_panel := false
 var _run_retried := false
+var _start_simulation: Callable
+var _refuse_simulation: Callable
 var _context: EditorContext
 var _child: ChildProcess
 var _output := PackedByteArray()
 var _errors := PackedByteArray()
 
-func setup(context: EditorContext) -> void:
+func setup(context: EditorContext, start_run: Callable, refuse_run: Callable) -> void:
 	_context = context
+	_start_simulation = start_run
+	_refuse_simulation = refuse_run
 	context.settings_changed.connect(_setting_changed)
 
 func can_open() -> bool:
@@ -58,7 +62,7 @@ func run_simulation() -> void:
 		_run_started_panel = false
 		_run_retried = false
 	var stale := is_active() and _sim_port != _context.simulation_port
-	_context.start_simulation("编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。" % [_sim_port, _context.simulation_port] if stale else "")
+	_start_simulation.call("编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。" % [_sim_port, _context.simulation_port] if stale else "")
 
 ## Starts the middleware when idle and opens its page once ready; when already ready, only opens the page.
 func open_panel() -> void:
@@ -116,15 +120,15 @@ func _drive_run() -> void:
 			if not _run_started_panel:
 				_run_started_panel = true
 				open_panel()
-			if state == State.IDLE: _context.refuse_simulation("监控面板没有启动，无法接入 %s:%d。" % [HOST, _context.simulation_port])
+			if state == State.IDLE: _refuse_simulation.call("监控面板没有启动，无法接入 %s:%d。" % [HOST, _context.simulation_port])
 		State.READY:
 			if _run_retried:
-				_context.refuse_simulation(session.link.reason)
+				_refuse_simulation.call(session.link.reason)
 				return
 			_run_retried = true
 			session.link.connect_to_panel()
 		State.STOPPING:
-			_context.refuse_simulation("监控面板正在停止，无法接入。")
+			_refuse_simulation.call("监控面板正在停止，无法接入。")
 
 func _poll_child() -> void:
 	# Pipes are drained every frame so the panel never blocks on a full buffer.

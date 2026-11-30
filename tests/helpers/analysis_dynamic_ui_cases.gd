@@ -305,7 +305,7 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	c.actions.trigger(&"simulation.run")
 	await _cancelled(state, "开始运行")
 	_check(c.simulation != null, "Real simulation start path remains available")
-	c.stop_simulation()
+	w.simulation_controller.stop_simulation()
 	await f.click(w.menu_bar.analyse_tab)
 
 func _failure() -> void:

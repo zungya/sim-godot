@@ -5,6 +5,7 @@ class Job extends RefCounted:
 	var thread := Thread.new()
 	var task: AnalysisTask
 	var started := false
+	var failure := {}
 	var cancelled_at := 0
 	func drive() -> void:
 		while not task.done: task.step(1000000)
@@ -12,6 +13,7 @@ class Job extends RefCounted:
 
 var last_cancel_usec := 0
 var cancelled_count := 0
+var start_thread: Callable = func(thread: Thread, action: Callable) -> Error: return thread.start(action)
 var _active: Job
 var _retired: Array[Job] = []
 
@@ -26,6 +28,7 @@ func poll() -> Dictionary:
 	collect()
 	_start_pending()
 	if _active == null: return {}
+	if not _active.failure.is_empty(): return _active.failure
 	var state := _active.task.snapshot()
 	# Transfer the result only after worker-owned buffers have been released.
 	# This also keeps allocator-heavy teardown out of the result presentation frame.
@@ -41,7 +44,7 @@ func cancel() -> void:
 
 func complete() -> void:
 	assert(_active != null)
-	_retired.append(_active)
+	if _active.started: _retired.append(_active)
 	_active = null
 	collect()
 
@@ -66,10 +69,14 @@ func pending_count() -> int:
 
 func _start_pending() -> void:
 	# A cancelled predecessor must exit before the next dedicated thread starts.
-	if _active == null or _active.started or not _retired.is_empty(): return
-	_active.started = true
-	var error := _active.thread.start(_active.drive)
-	assert(error == OK, "Cannot start analysis worker: " + error_string(error))
+	if _active == null or _active.started or not _active.failure.is_empty() or not _retired.is_empty(): return
+	var error: Error = start_thread.call(_active.thread, _active.drive)
+	if error == OK:
+		_active.started = true
+		return
+	_active.failure = {"phase": "complete", "progress": 1.0, "repair_round": 0, "time_limit": null,
+		"done": true, "cancelled": false, "phases": [],
+		"result": {"ok": false, "diagnostics": [AnalysisRules.issue("thread", "无法启动分析线程：" + error_string(error))]}}
 
 func _record_join(job: Job) -> void:
 	if job.cancelled_at == 0: return

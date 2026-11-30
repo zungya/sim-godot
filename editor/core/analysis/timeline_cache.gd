@@ -22,7 +22,6 @@ func store(document: SceneDocument, intruder: String, timeline: AnalysisTimeline
 	for id in document.ids(): nodes[id] = document.node(id)
 	_mutex.lock()
 	_entries[document.uid] = {"intruder": intruder, "timeline": timeline, "ids": document.ids(), "nodes": nodes}
-
 	_mutex.unlock()
 
 func clear() -> void:

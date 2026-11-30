@@ -5,9 +5,16 @@ func _init() -> void: call_deferred("_run")
 
 func _run() -> void:
 	var path: String = ProjectSettings.get_setting("application/run/main_scene")
-	check(path == "res://tests/scenes/workspace_preview.tscn", "F5 starts the authored development scene")
+	check(path == "res://editor/application.tscn", "F5 starts the formal project manager entry")
+	var application: EditorApplication = load(path).instantiate()
+	root.add_child(application)
+	await frames()
+	check(application.project_manager.visible and not application.project_area.visible and application.workspace.context.documents.is_empty(), "The configured main scene starts at the manager without creating a project")
+	application.queue_free()
+	await frames()
+	path = "res://tests/scenes/workspace_preview.tscn"
 	var default_preview: WorkspacePreview = load(path).instantiate()
-	check(default_preview.project_root == "user://workspace_preview_v10", "F5 default project directory belongs to project format version 10")
+	check(default_preview.project_root == "user://workspace_preview_v10", "Standalone development preview uses the project format version 10 directory")
 	default_preview.free()
 	var original := FileAccess.get_file_as_bytes("res://tests/fixtures/workspace/example.png")
 	var preview := WorkspaceFixture.create_preview(self)

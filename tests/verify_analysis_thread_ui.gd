@@ -37,4 +37,11 @@ func _run() -> void:
 	var code := OS.execute(OS.get_executable_path(), arguments, output, true)
 	var text := "\n".join(output)
 	check(code == 0 and text.contains("QUIT_WITH_LIVE_ANALYSIS") and not text.contains("WARNING:") and not text.contains("ERROR:"), "Actual quit reclaims threads without warnings or crash: " + text)
+	check(f.application.project_manager.open_project(f.folder), "Reopen saved project for thread failure presentation")
+	w.analysis_controller.set_option("goal", data.goal)
+	worker.start_thread = func(_thread: Thread, _action: Callable) -> Error: return ERR_CANT_CREATE
+	await f.click(w.menu_bar.analyse_tab)
+	await f.click(w.analysis_panel.run_button)
+	await f.analysis_done(c.active.analysis)
+	check(not c.active.analysis.running and c.active.analysis.notice.contains("无法启动分析线程") and not w.analysis_panel.run_button.disabled and worker.pending_count() == 0, "Start failure reaches the panel, unlocks inputs and leaves no running job")
 	await f.finish("Analysis thread UI")

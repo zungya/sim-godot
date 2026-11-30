@@ -10,7 +10,9 @@ Godot 4.7 的兵棋场景编辑器，支持项目文件夹、底图校准、多�
 godot --path .
 ```
 
-默认进入 [开发预览](tests/scenes/workspace_preview.tscn)，使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v10`。首次创建示例地图，已有清单时读取已保存项目；点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
+默认进入[项目管理页](editor/application.tscn)，在这里创建或打开项目。
+
+开发时可打开 [开发预览](tests/scenes/workspace_preview.tscn) 按 F6（运行当前场景），或运行 `godot --path . res://tests/scenes/workspace_preview.tscn`。预览使用 example 底图与预设网格，项目保存在 `user://workspace_preview_v10`；首次创建示例地图，已有清单时读取已保存项目。点击保存写入该用户目录，仓库 fixture 只提供底图。[底图与比例说明](tests/fixtures/workspace/README.md)。
 
 正常项目管理入口：
 

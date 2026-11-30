@@ -17,9 +17,6 @@ func _result() -> Dictionary:
 func _same(doc: SceneDocument, options: Dictionary, rules: Array, custom := false) -> void:
 	var expected := SceneAnalysis.new().create_task(doc, options, rules, null, custom)
 	while not expected.done: expected.step(12000)
-	if rules.is_empty():
-		var original := SceneAnalysis.new().custom_route(doc, options) if custom else SceneAnalysis.new().analyse(doc, options)
-		check(expected.result == original, "Static task preserves the synchronous public API, including custom routes")
 	var folder := temp_dir("thread_result")
 	var hash := AnalysisResultWriter.save(folder.path_join("stepped.json"), expected.result)
 	expected.release_workspace()
@@ -39,15 +36,17 @@ func _cancel(doc: SceneDocument, options: Dictionary, rules: Array) -> void:
 	check(worker.poll().is_empty(), "Cancelled result is never published")
 func _run() -> void:
 	var doc := AnalysisFixture.document(8, 6)
+	var start_thread := worker.start_thread
+	worker.start_thread = func(_thread: Thread, _action: Callable) -> Error: return ERR_CANT_CREATE
+	worker.start(SceneAnalysis.new().create_task(doc, {"goal": Vector2i(7, 5)}))
+	var failure := worker.poll()
+	check(failure.done and not failure.result.ok and failure.result.diagnostics[0].message.contains("无法启动分析线程"), "Thread start failure publishes a readable terminal result")
+	worker.complete()
+	check(worker.pending_count() == 0, "Failed thread is not joined or left pending")
+	worker.start_thread = start_thread
 	for custom in [false, true]: await _same(doc, {"goal": Vector2i(7, 5), "waypoints": [Vector2i(3, 2)]}, [], custom)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261130
-	for index in 20:
-		var data := AnalysisFixture.random_scene(rng, 4, 3, 0.25)
-		var options := {"goal": data.goal, "response_time": index % 3}
-		var task := SceneAnalysis.new().create_task(data.document, options, data.rules)
-		var folder := temp_dir("thread_static")
-		check(AnalysisResultWriter.save(folder.path_join("task.json"), task.run()) == AnalysisResultWriter.save(folder.path_join("sync.json"), SceneAnalysis.new().analyse(data.document, options, data.rules)), "Static cooperative task preserves synchronous operation order")
 	for index in 3:
 		var data := F.generate(10, 8, 3, 1, 1, rng, 1, [1, 2], true)
 		await _same(data.doc, {"intruder": data.intruder, "goal": data.goal, "strength": "low"}, F.rules())

@@ -1,5 +1,7 @@
-## Runtime presentation only; intentions go back through EditorContext.
+## Runtime presentation only; Workspace wires action requests to the controller.
 class_name SimulationPanel extends VBoxContainer
+
+signal action_requested(action: String)
 
 var _context: EditorContext
 var _actor := ""
@@ -19,7 +21,7 @@ var _gateway_notice := ""
 
 func _ready() -> void:
 	for button: Button in $Scroll/Content/Actions.get_children():
-		button.pressed.connect(func() -> void: _context.submit_simulation_action(String(button.name)))
+		button.pressed.connect(func() -> void: action_requested.emit(String(button.name)))
 
 func bind(context: EditorContext) -> void:
 	_context = context

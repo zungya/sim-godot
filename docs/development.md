@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v10，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后按 F5，或运行 `godot --path .`，都从正式入口 `editor/application.tscn` 进入项目管理页。开发预览需打开 `tests/scenes/workspace_preview.tscn` 按 F6（运行当前场景），或运行 `godot --path . res://tests/scenes/workspace_preview.tscn`；它通过公开接口创建开发地图，项目在 user://workspace_preview_v10，已有清单时读取已有项目。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -29,7 +29,7 @@ Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开�
 | 本机设置分类、设置项与窗口 | [local_settings.gd](../editor/core/settings/local_settings.gd)、[setting_spec.gd](../editor/core/settings/setting_spec.gd)、[settings_window.tscn](../editor/ui/settings/settings_window.tscn) |
 | 监控面板的启动 / 停止与「运行」接入面板 | [gateway_controller.gd](../editor/controllers/gateway_controller.gd)、[child_process.gd](../editor/core/process/child_process.gd)、[simulation_link.gd](../editor/core/sim/simulation_link.gd) |
 | 面板中间件（会话状态机、转发、记录与网页） | [hub.py](../pysim/src/pysim/gateway/hub.py)、[server.py](../pysim/src/pysim/gateway/server.py)、[recording.py](../pysim/src/pysim/gateway/recording.py)、[static/](../pysim/src/pysim/gateway/static/index.html) |
-| F5 参数、底图、主题与图标 | [workspace_preview.tscn](../tests/scenes/workspace_preview.tscn)、[editor_theme.tres](../editor/ui/editor_theme.tres)、[editor_style.gd](../editor/ui/editor_style.gd)、ui/icons/ |
+| 开发预览参数、底图、主题与图标 | [workspace_preview.tscn](../tests/scenes/workspace_preview.tscn)、[editor_theme.tres](../editor/ui/editor_theme.tres)、[editor_style.gd](../editor/ui/editor_style.gd)、ui/icons/ |
 
 ## 扩展节点类型与属性
 
@@ -144,7 +144,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
-| analysis_thread / analysis_thread_ui | 线程 / 按步完整字节相同、静态同步等价、快照隔离、请求取消 / 重启、关闭与实际退出进程 |
+| analysis_thread / analysis_thread_ui | 线程 / 按步完整字节相同、启动失败与界面解锁、快照隔离、请求取消 / 重启、关闭与实际退出进程 |
 | analysis_ui | 风险代价真实输入与拒绝恢复、即时换算、结果合并说明、分析页静态 / 动态表单、线程进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | analysis_timeline_ui | D15 只读动作 / 真实手势、两侧页签与常驻状态、关键时刻 / 合并等待 / 逐步显示、结果行同步、滑块与前后导航、独立内核轨迹对照、门 / 守卫 / 破坏与原生路线像素、大小窗口 |
@@ -163,7 +163,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 [导出 / schema 工具](scene_format.md#schema-与工具)用于读取已保存项目和获取登记结构，项目与输出使用绝对路径，加 --no-header 后可机器读取输出。
 
-[dump_tree.gd](../tools/dump_tree.gd) 只读静态场景树：
+[dump_tree.gd](../tools/dump_tree.gd) 默认只读开发预览的静态场景树，可用 `--scene` 指定其他场景：
 
 ```sh
 godot --headless --path . -s res://tools/dump_tree.gd -- --scene=res://editor/workspace.tscn
@@ -176,19 +176,19 @@ mkdir -p .godot/previews
 godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/previews/workspace.png
 ```
 
-可选 --app、--project=绝对路径、--new-map-dialog、--create-dialog、--image=绝对路径、--measure=x1,y1,x2,y2、--real-length=米、--cell-length=米、--image-offset=x,y、--commit-grid、--size=宽x高、--focus。这些是人工工具参数，图像路径和测量坐标属于调用者输入；不要对仓库示例项目保存测试数据。
+`--startup` 明确加载开发预览，不跟随项目主场景；`--app` 加载正式项目管理页。可选 --app、--project=绝对路径、--new-map-dialog、--create-dialog、--image=绝对路径、--measure=x1,y1,x2,y2、--real-length=米、--cell-length=米、--image-offset=x,y、--commit-grid、--size=宽x高、--focus。这些是人工工具参数，图像路径和测量坐标属于调用者输入；不要对仓库示例项目保存测试数据。
 
 ## 仿真开发与验证
 
 行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 9 / 10 / 8 / 5；F5 使用 user://workspace_preview_v10。版本拒绝测试分别覆盖节点 8、10、9.0、字符串 9、null，以及项目 9、11、10.0、字符串 10、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
+节点 / 项目 / 导出 / 协议当前为 9 / 10 / 8 / 5；单独运行开发预览使用 user://workspace_preview_v10。版本拒绝测试分别覆盖节点 8、10、9.0、字符串 9、null，以及项目 9、11、10.0、字符串 10、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
 内核入口为 [Simulation](../editor/core/sim/simulation.gd)，只接收 SceneExport.encode 的结果，不把 SceneDocument 传入运行内核。Quota 固定为 1–5，不再放宽；每 tick 60 单位精确覆盖最多 10 个间隔不均匀的行动时刻，调度直接跳转。提交动作只记录意图、目标与耗时，完成后再请求，同一批决策不能因提交先后而看到不同世界。事件按角色保存，last_action 保留最后动作结果；carried 保留稳定物品 id。共享几何与占位规则见 CharacterVision.compute、CellOccupancy.occupancy_bits / shared_bits。
 
-运行生命周期与锁定在 EditorContext；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → every 规则 → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，规则动作立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
+SimulationPanel 的动作请求信号由 Workspace 连到 SimulationController；GatewayController 的启动 / 拒绝通过 setup 注入的 Callable 调用，面板不引用控制器。EditorContext 的 project_changing / active_document_changing 在状态切换前通知 Workspace，由其调用控制器先停止运行。运行生命周期与每帧驱动在 SimulationController，编辑锁定仍由 EditorContext.can_edit 判断；节奏与暂停在 SimulationSession；界面使用静态 SimulationPanel / InspectorDock，不保存运行副本到文档或历史。新增编辑入口必须检查 can_edit，动作 enabled 和实际控件都禁用；保存 / 导出仍可使用，不能把运行位置当作编辑初始值写出。内核按整数 camera 切帧与检测 → every 规则 → Priority 动作逐个完成并检测 → 全部请求的顺序推进；分数时刻动作完成同样检测。检测源按文档顺序，角色按 Priority，规则动作立即执行。日志经 drain_logs → EditorContext.log_message → OutputPanel，初始化也要排出日志，不能丢失 tick 0 的进入事件。
 
 局部执行 `./tools/verify.sh --native simulation simulation_ui simulation_phase_2 simulation_phase_2_ui`。simulation 覆盖精确时间线、同时结算、延迟生效、占位、转向、事件隔离、确定性与视野；simulation_ui 用真实按钮 / 菜单、页签和表单覆盖等待、暂停恢复、编辑锁、保存导出、地图切换、关闭、大小窗口、原生像素与实时节奏。simulation_phase_2 覆盖多帧循环、初始与分数时刻的进入 / 离开、同阵营与被移除检测源、规则与定时顺序、目标争抢、单格摧毁、跳跃与视野失效；simulation_phase_2_ui 用真实按钮和 Output 验证物品名称 / 最后动作、分数 tick 日志、保存导出与结束恢复，并在 native 检查未选 camera 的帧、单格移除和开门像素。交付运行全套 `./tools/verify.sh --native`。
 
@@ -198,7 +198,7 @@ CLI 每轮 poll 返回是否收到数据，协议推进后 send 立即尝试非�
 
 局部执行 `./tools/verify.sh sim_observation sim_protocol sim_runner`。测试夹具 SimulationPanelFixture 扮演面板：监听空闲端口，接受仿真进程接入、读取 hello、回 link 行，再以客户端身份收发。观测套件覆盖可见对象、初始 / 变化地形、事件过滤与失败原因；协议套件经内部链路验证完整回合、所有错误、原子批次、独立 elapsed / 游标、消息逐字节确定性，以及无人监听、busy、接受前收到 v5 行和接受后断开四种链路结果；运行器套件启动真实子进程，覆盖参数 / 项目错误、无法连接与 busy 时 stdout 为空的非零退出、接受后才打印就绪行、只连出不监听（lsof）、非外部角色等待、close 与链路关闭后以 0 退出和项目不变。临时项目由 VerifySuite 夹具清理，新增套件登记 verify.sh；Python 示例不进入 verify，改动示例时手工运行并在汇报记录。
 
-编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询链路、处理 reset，再按墙钟推进内核并调用 request_due；每个决策时刻只发一次 request。面板「开始」之前不推进；链路在接受前失败时拒绝运行，接受后断开时结束运行并说明原因，不续跑、不重发。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，EditorContext 在清除运行会话后继续轮询待关闭的链路。仿真端口来自本机设置的 run.sim_port，EditorContext.simulation_port 是下一次运行要连接的端口；UIFixture 默认把 settings 换成临时文件、把监控面板的启动与浏览器换成替身，测试直接把 simulation_port 设为 SimulationPanelFixture 的端口，不能改用户配置或项目。
+编辑器的 SimulationSession 同时等待 directInput 与 formatInput，外部请求只含 formatInput；不要在编辑器调用协议的不限速 advance。每帧轮询链路、处理 reset，再按墙钟推进内核并调用 request_due；每个决策时刻只发一次 request。面板「开始」之前不推进；链路在接受前失败时拒绝运行，接受后断开时结束运行并说明原因，不续跑、不重发。暂停时拒绝外部 actions 并保留请求，reset 开始新回合并解除暂停。结束须先排空 ended，再断开，SimulationController 在清除运行会话后继续轮询待关闭的链路。仿真端口来自本机设置的 run.sim_port，EditorContext.simulation_port 是下一次运行要连接的端口；UIFixture 默认把 settings 换成临时文件、把监控面板的启动与浏览器换成替身，测试直接把 simulation_port 设为 SimulationPanelFixture 的端口，不能改用户配置或项目。
 
 图标的中心、尺寸、命中区域与选择高亮来自 CellMarkerLayout，MapScene.marker_entries 在同一入口合并预览并保留原文档顺序。选择与 jump 端点拖动应点击布局后的图标区域；测试用 UIFixture.marker_point 获取真实输入坐标，不能依赖格中心或旧绘制覆盖次序。布局不写入模型、导出或视图快照。
 
@@ -250,7 +250,7 @@ Journal 的独立线程接收非阻塞队列，完成投影与 JSONL 写入。�
 
 [SettingsWindow](../editor/ui/settings/settings_window.gd) 由 Application 静态持有、绑定 workspace.context，Project 菜单 / Mod+, / 项目管理页按钮触发 app.settings，Run 菜单「运行设置…」和监控面板的 uv 提示经 Workspace.settings_requested 打开指定分类。窗口不是模态，Enter、失焦、关闭窗口或文件选择即保存；运行开始或结束时各行按 simulation_changed 刷新锁定。
 
-[GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING，只传 `--sim-port <仿真端口>`（测试另用 listen_port / panel_port 指向空闲端口，config_path 指向临时设置文件）。启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类；就绪行在文本边界用 StrictJson 校验 type=ready、与所传一致的整数 sim_port、整数 port 与 `http://127.0.0.1:` 开头的 panel，不符则停止进程。run_simulation 编排「运行」：会话的链路被拒绝时，空闲则启动面板，正在启动则等待，就绪后重试一次接入；面板启动失败、uv 未设置或重试仍被拒时，经 refuse_simulation 拒绝运行。编辑器启动的面板仍在另一个仿真端口时，拒绝原因传给 start_simulation，由 context 在应用草稿、导出后按 SimulationSession.uses_panel 判断：只拒绝 formatInput 运行，不建会话、不发起连接；没有 formatInput 的地图照常在本地运行。会话已结束（取消、切地图、关闭项目）时不再重试。每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB 用于退出原因。停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python；Godot 的 OS.kill 对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。Workspace 在项目关闭时 stop，控制器在离开场景树（退出编辑器）时发出停止并最多等待 3 秒；节点 process_mode 为 ALWAYS，在项目管理页也能收尾。spawn 与 open_url 是可替换的 Callable，UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
+[GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING，只传 `--sim-port <仿真端口>`（测试另用 listen_port / panel_port 指向空闲端口，config_path 指向临时设置文件）。启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类；就绪行在文本边界用 StrictJson 校验 type=ready、与所传一致的整数 sim_port、整数 port 与 `http://127.0.0.1:` 开头的 panel，不符则停止进程。run_simulation 编排「运行」：会话的链路被拒绝时，空闲则启动面板，正在启动则等待，就绪后重试一次接入；面板启动失败、uv 未设置或重试仍被拒时，经 refuse_simulation 拒绝运行。编辑器启动的面板仍在另一个仿真端口时，拒绝原因传给 start_simulation，由注入的 SimulationController 在应用草稿、导出后按 SimulationSession.uses_panel 判断：只拒绝 formatInput 运行，不建会话、不发起连接；没有 formatInput 的地图照常在本地运行。会话已结束（取消、切地图、关闭项目）时不再重试。每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB 用于退出原因。停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python；Godot 的 OS.kill 对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。Workspace 在项目关闭时 stop，控制器在离开场景树（退出编辑器）时发出停止并最多等待 3 秒；节点 process_mode 为 ALWAYS，在项目管理页也能收尾。spawn 与 open_url 是可替换的 Callable，UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
 
 局部运行 `./tools/verify.sh --native settings_ui gateway_launcher_ui sim_interface_ui`。settings_ui 用真实菜单、快捷键、项目管理页按钮、输入框与文件选择器验证同一窗口、登记新分类即出现、端口与 uv 路径的即时保存 / 各类拒绝原因 / 恢复原值、运行锁定、本机存储与重开、无效文件报告，以及真实 user://settings.cfg 不被测试改动。gateway_launcher_ui 用替身覆盖启动命令、就绪后打开浏览器、只打开不重复启动、各类失败、意外退出、浏览器失败、停止中状态、仿真端口修改提示与关闭项目停止；「运行」被拒时自动启动面板、就绪后接入并只打开一次浏览器，面板已运行时直接接入，端口不一致时没有 formatInput 的地图仍在本地运行、formatInput 地图被拒绝，启动失败、未设置 uv 时拒绝，启动途中等待与取消。再用真实 uv 在空闲端口启动面板：「运行」自动启动并接入，编辑器自身不监听端口，经面板 API 开始、人工回答与结束，切到外部程序模式后仓库示例客户端（`--editor`，只改端口）跑完一回合，停止与释放应用（与退出相同的离开场景树）后核对没有残留进程和端口。
 
@@ -283,7 +283,7 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 风险�
 
 低档由 AnalysisCorridor 从预演按 PD 加权累计覆盖次数，提出静态最快路线与覆盖 / 已用格惩罚路线。走廊按半径与路线数逐步收窄；DynamicCosts 的 locations / slots 及 TemporalSearch 的状态索引只为域内数据分配代价表与时间层表。不要用全图数组再把域外值置零代替紧凑存储。全图规模上限内的中档保留原候选顺序和复核流程；只有超限中档使用宽走廊，修正也使用同一搜索域。高档继承中档全图或宽走廊候选，再按真实发现 / 偏差来源覆盖范围和已提案格加罚，每轮最多五次续路搜索，去重后复核；不能靠重复候选满足多样性。
 
-局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；分析由专用工作线程运行，主线程每帧只读一次锁内状态快照。分析核心只用 overlay 快照、构造后只读的登记表与任务私有数据；禁止场景树、Node / Control、主线程专用调用及可变静态状态。随状态、标签、帧或格子数量增长的循环仍按固定间隔调用 `checkpoint()`（同文件惯例为每 256 项），目的是及时响应取消；工作线程连续用大预算驱动，按步测试仍保留 12 ms 的预算口径和单次内核初始化 / 推进例外。清空标签（R4）与插入等待（N13）的经验仍要求检查循环内部，不能仅在外部检查取消。动态任务使用 AnalysisCooperativeSearch 中与 AnalysisSearch 同名的分帧副本，`analysis` 套件用随机图对拍两者输出；改其中一版时同步另一版。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
+局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；分析由专用工作线程运行，主线程每帧只读一次锁内状态快照。分析核心只用 overlay 快照、构造后只读的登记表与任务私有数据；禁止场景树、Node / Control、主线程专用调用及可变静态状态。随状态、标签、帧或格子数量增长的循环仍按固定间隔调用 `checkpoint()`（同文件惯例为每 256 项），目的是及时响应取消；工作线程连续用大预算驱动，按步测试仍保留 12 ms 的预算口径和单次内核初始化 / 推进例外。清空标签（R4）与插入等待（N13）的经验仍要求检查循环内部，不能仅在外部检查取消。静态与动态任务共用唯一的 AnalysisCooperativeSearch；SceneAnalysis.analyse / custom_route 的同步入口也驱动同一任务，AnalysisSearch 只保留共用堆与路径重建。静态正确性由 `analysis` 套件的独立动作穷举和真实内核回放验证，不再维护两版实现对拍。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
 
 测量在空闲机器上顺序执行，不与验证并行。`tools/measure_analysis_dynamic.gd -- quality --levels=low,medium` 使用原 50 图及 seed 20261127，报告成功率、平均 PD、平均用时与每图分项；`--levels=medium` 可采集旧中档基线。可选 `--snapshot-root=/absolute/path` 为每图 / 每档保存完整结果，`--output-dir=/absolute/path` 分离不同 revision 的产物。基准命令仍为 `-- benchmark small low` 等，另支持 `--time-limit=700` 检查 100×100 中档超限宽走廊。基线和新中档的完整快照逐图比较，质量门槛与基准时限见已确认计划。
 

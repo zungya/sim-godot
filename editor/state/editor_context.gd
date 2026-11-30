@@ -1,7 +1,9 @@
 class_name EditorContext extends Node
 
+signal project_changing
 signal project_changed
 signal documents_changed
+signal active_document_changing
 signal active_document_changed
 signal document_replaced(session: DocumentSession)
 signal document_edited(session: DocumentSession, edit: SceneEdit, reverted: bool)
@@ -44,7 +46,6 @@ var simulation: SimulationSession
 ## Panel simulation port the next formatInput run connects to; follows the run setting.
 var simulation_port := 5577
 var settings := LocalSettings.new()
-var _retiring_links: Array[SimulationLink] = []
 var project_root: String
 var documents: Array[DocumentSession] = []
 var active: DocumentSession
@@ -56,7 +57,7 @@ var placement: Placement
 var _saved_order := PackedStringArray()
 
 func open_project(root: String, sessions: Array[DocumentSession], current_uid: String) -> void:
-	stop_simulation()
+	project_changing.emit()
 	cancel_placement()
 	project_root = root
 	documents = sessions.duplicate()
@@ -71,7 +72,7 @@ func open_project(root: String, sessions: Array[DocumentSession], current_uid: S
 	selection_changed.emit(selected_id())
 
 func close_project() -> void:
-	stop_simulation()
+	project_changing.emit()
 	cancel_placement()
 	project_root = ""
 	documents.clear()
@@ -118,7 +119,7 @@ func move_document(session: DocumentSession, index: int) -> void:
 	documents_changed.emit()
 
 func activate(session: DocumentSession) -> void:
-	if active != session: stop_simulation()
+	if active != session: active_document_changing.emit()
 	if active != null and active != session: commit_pending_requested.emit()
 	cancel_placement()
 	if active != null: active.history.seal()
@@ -468,98 +469,6 @@ func locked_error() -> Array[Diagnostic]:
 	_reject(errors)
 	return errors
 
-## A non-empty panel_refusal refuses a run that would attach to the panel; local runs ignore it.
-func start_simulation(panel_refusal := "") -> void:
-	if simulation != null:
-		simulation.paused = false
-		simulation_changed.emit()
-		return
-	commit_pending_requested.emit()
-	if active == null or active.is_broken():
-		_simulation_failure("请先打开未损坏的地图。")
-		return
-	var errors := apply_drafts(active)
-	if not errors.is_empty():
-		_simulation_failure(errors[0].message)
-		return
-	for issue in diagnostics.for_scene(active.uid):
-		if issue.severity == &"error":
-			_simulation_failure(issue.message)
-			return
-	var scene := SceneExport.encode(active.document)
-	if not panel_refusal.is_empty() and SimulationSession.uses_panel(scene):
-		_simulation_failure(panel_refusal)
-		return
-	cancel_placement()
-	set_tool(&"select")
-	active.selected_frame = -1
-	simulation = SimulationSession.new(scene, simulation_port)
-	_flush_simulation_logs()
-	simulation_changed.emit()
-	_request_simulation_input()
-
-func _simulation_failure(message: String) -> void:
-	message = "无法运行：" + message
-	notice.emit(message)
-	log_message.emit(message, &"error")
-	output_requested.emit()
-
-## A formatInput run that could not attach to the panel ends before it started.
-func refuse_simulation(message: String) -> void:
-	stop_simulation()
-	_simulation_failure(message)
-
-func pause_simulation() -> void:
-	if simulation == null: return
-	simulation.paused = true
-	simulation_changed.emit()
-
-func stop_simulation() -> void:
-	if simulation == null: return
-	var retiring := simulation.stop()
-	if retiring != null: _retiring_links.append(retiring)
-	simulation = null
-	simulation_changed.emit()
-
-func submit_simulation_action(action: String) -> bool:
-	if simulation == null or not simulation.submit(action): return false
-	simulation_updated.emit()
-	_request_simulation_input()
-	return true
-
-func _process(delta: float) -> void:
-	for link in _retiring_links.duplicate():
-		link.poll()
-		if link.ended(): _retiring_links.erase(link)
-	if simulation == null: return
-	var previous := [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.link_status()]
-	var actor := simulation.focus_actor()
-	simulation.advance(delta)
-	_flush_simulation_logs()
-	if simulation.finished:
-		var failure := simulation.failure
-		var attached := simulation.attached
-		stop_simulation()
-		if failure.is_empty(): return
-		if not attached:
-			_simulation_failure(failure)
-			return
-		# The panel link is the only way out; once it ends the run cannot continue.
-		var message := "运行已结束：" + failure
-		notice.emit(message)
-		log_message.emit(message, &"warning")
-		output_requested.emit()
-		return
-	if previous[2] != simulation.paused: simulation_changed.emit()
-	if previous != [simulation.kernel, simulation.kernel.time, simulation.paused, simulation.link_status()]: simulation_updated.emit()
-	if actor != simulation.focus_actor() or previous[0] != simulation.kernel: _request_simulation_input()
-
-func _request_simulation_input() -> void:
-	var actor := simulation.focus_actor()
-	if actor.is_empty(): return
-	select(actor)
-	simulation_input_requested.emit()
-
 func load_settings() -> void:
 	for message in settings.load_file():
 		notice.emit(message)
@@ -578,7 +487,3 @@ func set_setting(category: StringName, key: StringName, value: Variant) -> Strin
 
 func setting_lock(category: StringName, key: StringName) -> String:
 	return "运行期间不能修改，请先结束运行。" if LocalSettings.spec(category, key).locked_while_running and simulation != null else ""
-
-func _flush_simulation_logs() -> void:
-	for entry in simulation.kernel.drain_logs():
-		log_message.emit("[tick %s] %s" % [Simulation.format_time(entry.time), entry.message], &"info")
