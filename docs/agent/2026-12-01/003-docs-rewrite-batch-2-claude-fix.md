@@ -64,6 +64,7 @@
 ## 检查（AC-D1、D4、D7）
 
 - 链接与锚点：非交接文档 0 处失效，冻结记录指向这 16 份文档的链接 0 处失效。
+  - **补记（第 3 批）：** 后一项检查的筛选条件有误，第 3 批修正后复查，本批没有造成冻结记录的链接失效，见[第 3 批记录](004-docs-rewrite-batch-3-claude-fix.md)。
 - 行话：behavior_tree.md、interaction_rules.md 为 0 处。architecture.md 有 4 处：锚点 `#场景导出对外契约` 1 处（第 3 批处理），其余是「对拍」「逐字节」，在 Python 一节第一次出现时已说明含义。development.md 有 18 处，全是「对拍」和「逐字节」，在寻路测量一节第一次出现时已说明含义。
 - 任务经过：4 份文档里的阶段名、任务 ID、AC / R / N 编号都是 0 处。剩下的「阶段」只用于「开发阶段」「请求阶段」「各阶段耗时」这类技术含义；套件名 `simulation_phase_2`、`interaction_rules_phase_2_ui`、`analysis_polish*` 和工具默认输出目录 `.godot/analyse-phase-4a/` 是真实的文件名和路径，照写。
 - 中文与英文、数字之间的空格：脚本检查 0 处缺失（`--size=宽x高` 是参数格式，已放进代码样式）。

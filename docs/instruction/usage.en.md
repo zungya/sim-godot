@@ -367,7 +367,7 @@ On large maps or with long time limits the search area narrows automatically; if
 | pysim simulation process | `python -m pysim connect`, or start it from the panel page | Unthrottled | Yes | Running an exported file without Godot; training and testing external programs |
 | pysim in-process | `Session` or `pysim.rl` in Python | Unthrottled | No | Script analysis, batch training |
 
-**Speed reference:** on an idle Apple M5, with the 12×8 key-and-door scene and a standard-library JSON client making one decision round trip through the panel: about 3,600 decisions per second with the pysim simulation process and about 1,900 with the Godot command-line runner. Larger scenes and slower clients reduce throughput. The method is in [传输性能 (transport performance)](../python_sim.md#传输性能记录2026-11-12).
+**Speed reference:** on an idle Apple M5, with the 12×8 key-and-door scene and a standard-library JSON client making one decision round trip through the panel: about 3,600 decisions per second with the pysim simulation process and about 1,900 with the Godot command-line runner. Larger scenes and slower clients reduce throughput. The method is in [传输性能 (transport performance)](../python_sim.md#传输性能).
 
 ### 5.1 Running in the editor
 
@@ -575,7 +575,7 @@ This client only demonstrates external control with random actions. A program th
 
 - It holds every simulated property, the stable object ids and cell coordinates, and omits the base map and the editor's display state. Hidden objects are exported as usual; terrain without a loaded kind exports only its name, kind and cells.
 - Exporting first applies the current scene's text drafts (an ordinary undoable edit); if that fails, no file is written. Exporting does not save the project.
-- External programs should read exported files, not the project folder. The fields are defined in [场景导出 (scene export)](../scene_format.md#场景导出对外契约).
+- External programs should read exported files, not the project folder. The fields are defined in [场景导出 (scene export)](../scene_format.md#场景导出对外格式).
 
 **The command-line tools** read the project as saved on disk; the project folder and the output file must be absolute paths.
 

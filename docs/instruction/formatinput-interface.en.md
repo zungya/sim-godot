@@ -5,7 +5,7 @@
 This document is for authors of external programs. Characters whose Controller is formatInput are driven by an external program; this page explains when that program receives which message, what it must send back, and what each JSON structure looks like.
 
 - **Versions:** protocol `sim-protocol` version 5; the scene information is `sim-scene` version 8.
-- **Normative source:** the formal contract for fields and their order is [仿真外部协议 v5](../sim_protocol.md) (Chinese), which automated parity tests check byte for byte. Where this page disagrees with it, that document wins.
+- **Formal definition:** fields and their order are defined by [仿真外部协议 v5](../sim_protocol.md) (Chinese); automated tests check byte for byte that the implementation matches it. Where this page disagrees with it, that document wins.
 - **Two identical kernels:** the Godot kernel and the Python kernel (pysim) emit exactly the same bytes, so an external program never needs to know which one it is talking to.
 - **Examples:** Complete messages and structural fragments contain validatable JSON with no omitted fields. Comments in `jsonc` blocks are explanatory; wire messages are compact single-line JSON.
 - **Text:** the application's UI and the human-readable `message` strings are in Chinese. UI labels appear here in the original with an English gloss.
@@ -26,7 +26,7 @@ simulation process ──(sim port 5577)──► panel middleware ◄──(ext
 
 ### Machine-readable schema
 
-The [JSON Schema 2020-12 contract](../sim_protocol.schema.json) describes complete current v5 messages. Field order, encoding and compatibility are specified by the [formal protocol](../sim_protocol.md#机器可读规范与兼容策略). Only the format and version of hello.scene are checked here; its full content follows the scene export contract. Strict object fields in this schema detect implementation/documentation drift; clients should still ignore future server fields under the compatibility policy.
+The [JSON Schema 2020-12 definition](../sim_protocol.schema.json) describes complete current v5 messages. Field order, encoding and compatibility are specified by the [formal protocol](../sim_protocol.md#机器可读规范与兼容策略). Only the format and version of hello.scene are checked here; its full content follows the scene export format. Strict object fields in this schema detect implementation/documentation drift; clients should still ignore future server fields under the compatibility policy.
 
 After `uv sync --project pysim --locked` at the repository root, the development environment includes the test dependency jsonschema. It is not a pysim runtime dependency. For offline validation (server_line is one received message):
 
@@ -47,7 +47,16 @@ The schema cannot check raw framing, duplicate keys, key order or session-depend
 
 The server guarantees standard JSON output. Use the standard-library `json.loads`, check the complete line, top-level object and known type, and handle error as a rejection. Neither per-decision schema validation nor a pure Python strict parser is required. world_state=true adds global state and increases message size and processing cost; use false when character observations and world events are enough.
 
-Measurements on an idle Apple M5 on 2026-11-12, with a standard-library JSON client and world_state=true: key-door through the panel reached about 3,635 decisions/s with one pysim stack, 10,453 total with four, and 13,674 with eight; the fps example reached about 3,547 / 10,125 / 13,337 with pysim. On the same idle machine on 2026-11-13, a Godot runner through the panel reached about 1,891 for key-door and 2,018 for fps (medians of three trials per version, alternating with b605e43). Each stack owns a separate panel, simulation process and free ports, with one client thread per connection. These rates include JSON round trips and no policy network. See the [method and full comparison](../python_sim.md#传输性能记录2026-11-12). In-process batch training continues to use BatchEnv.
+Reference throughput (idle Apple M5, standard-library JSON client, world_state=true):
+
+| Simulation process | Scene | Through the panel ×1 | ×4 total | ×8 total |
+| --- | --- | ---: | ---: | ---: |
+| pysim | key-door | about 3,635 | about 10,453 | about 13,674 |
+| pysim | fps | about 3,547 | about 10,125 | about 13,337 |
+| Godot runner | key-door | about 1,891 | — | — |
+| Godot runner | fps | about 2,018 | — | — |
+
+Rates are decisions per second. Each stack owns a separate panel, simulation process and free ports, with one client thread per connection; the rates include JSON round trips and no policy network. The method is in [传输性能 (transport performance)](../python_sim.md#传输性能). In-process batch training uses BatchEnv and does not go through the panel.
 
 ## 2. Sequence: when output arrives and when input is expected
 
@@ -273,7 +282,7 @@ By content there are four kinds of information, each covered below:
 | signalFormatOut | signal | name, fields | An outbound signal channel; fields is an ordered list of `{"key":"区域","value":"仓库"}` declarations |
 | behaviorTree | behavior | name, root | A behaviour tree referenced by characters with controller=behaviorTree |
 
-**Occupancy:** two objects block each other when both have `independent_occupy=true` and their `collision_layer` values share a bit. This applies to characters, cameras and loaded terrain; items never block. Value ranges for every property are in [场景格式](../scene_format.md#场景导出对外契约).
+**Occupancy:** two objects block each other when both have `independent_occupy=true` and their `collision_layer` values share a bit. This applies to characters, cameras and loaded terrain; items never block. Value ranges for every property are in [场景格式](../scene_format.md#场景导出对外格式).
 
 hello always contains the complete initial scene, including every character. How much of it a policy may use depends on the character's observation level; see section 13.
 

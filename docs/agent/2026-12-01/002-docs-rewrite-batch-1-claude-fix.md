@@ -62,6 +62,7 @@
 ## 检查（AC-D1、D4、D6、D7）
 
 - 链接与锚点：非交接文档 0 处失效，冻结记录指向这 16 份文档的链接 0 处失效。
+  - **更正（第 3 批补记）：** 后一项检查的筛选条件有误，没有识别交接记录里 `../../xxx.md` 形式的相对路径。修正后复查发现，本批把 roadmap.md 的「编辑器内仿真与外部控制」改了名，使 [019-simulation-plan.md](../2026-10-15/019-simulation-plan.md) 的链接失效；第 3 批已恢复该标题，见[第 3 批记录](004-docs-rewrite-batch-3-claude-fix.md)。
 - 中英文对应：usage 38 / 38 个标题，层级逐一相同；formatinput 27 / 27，未改动。
 - 行话（口径、封口、落盘、收敛、契约、规范性、对拍、逐字节）：README、docs/README、roadmap 和 fixture README 都是 0 处。pysim/README 有 4 处「对拍」，第一次出现时已说明含义。usage.zh 和 usage.en 各有 1 处，只出现在锚点 `#场景导出对外契约` 里，第 3 批改写 scene_format.md 时一起处理。
 - 任务经过：使用说明里只剩锚点 `#传输性能记录2026-11-12`。第 3 批改写 python_sim.md 时，会把这个标题和所有指向它的链接一起改掉。
