@@ -61,7 +61,7 @@
 | architecture-review：Godot 部分架构审查 | [A2、A4 修复记录](2026-11-30/007-architecture-review-claude-fix.md) · [审查记录](2026-11-30/006-architecture-review.md) | 审查完成：分层与约定执行严格，没有需要马上修的问题。A2（两套搜索加随机对拍）、A4（长循环让出约定）已由 Claude 完成；A1（拆出仿真运行）、A3（拆分 `_work`）与 A6（正式主场景）已在 architecture-followup 完成并验收；A5 不动 |
 | analyse-thread：分析移到独立工作线程 | [最终验收单](2026-11-30/012-analyse-thread-final-review.md) · [返工计划](2026-11-30/010-analyse-thread-rework-plan.md) · [计划](2026-11-30/008-analyse-thread-plan.md)（[R1 返工汇报](2026-11-30/011-analyse-thread-rework.md)、[执行汇报](2026-11-30/009-analyse-thread-execution.md)） | 已验收（sim-front 34ff070）：分析在专用线程运行，编辑器内耗时从约 180 秒降到约 80 秒，主线程每帧 ≤ 9.5 ms，取消 ≤ 0.31 秒回收，105 组结果逐字节不变；R1 修复后纯计算与改动前相差约 1.2%。N1、N3、N4 已在 architecture-followup 完成并验收，N2 摘要已接受 |
 | architecture-followup：架构审查的后续整理 | [验收单](2026-11-30/015-architecture-followup-review.md) · [计划](2026-11-30/013-architecture-followup-plan.md)（[执行汇报](2026-11-30/014-architecture-followup-execution.md)） | 已验收（sim-front 9e18770，AC-F1–AC-F7 通过）：静态分析与搜索只剩一份实现，`_work` 拆为阶段编排，新增 SimulationController 接管仿真运行，主场景改为项目管理页；改动前后 109 份完整结果逐字节相同 |
-| docs-rewrite：重新整理项目文档 | [第 1 批](2026-12-01/002-docs-rewrite-batch-1-claude-fix.md) · [计划](2026-12-01/001-docs-rewrite-plan.md) | Claude 执行中，第 1 批（入口、规划、使用说明）已完成（D1–D4 按建议）：`docs/agent/` 以外 16 份给人看的文档分三批改写，开头说明用途、删除任务经过与行话、拆开密段、修正过时内容；技术内容与机器读取的协议示例原样保留 |
+| docs-rewrite：重新整理项目文档 | [第 2 批](2026-12-01/003-docs-rewrite-batch-2-claude-fix.md) · [第 1 批](2026-12-01/002-docs-rewrite-batch-1-claude-fix.md) · [计划](2026-12-01/001-docs-rewrite-plan.md) | Claude 执行中，第 1 批（入口、规划、使用说明）和第 2 批（架构、开发、行为树、交互规则）已完成（D1–D4 按建议）：`docs/agent/` 以外 16 份给人看的文档分三批改写，开头说明用途、删除任务经过与行话、拆开密段、修正过时内容；技术内容与机器读取的协议示例原样保留 |
 
 ## 历史任务：refactor
 
@@ -117,4 +117,4 @@
 | [2026-11-26](2026-11-26/) | analyse 阶段 4a 启发式动态分析核心、内核复核、分档搜索与正式测量执行汇报；R1–R3 返工计划、返工汇报与阶段 4a 验收；阶段 4b 动态界面执行汇报与验收；阶段 5 计划，5a 分析设置持久化执行汇报与验收；5b 只读 Analyse、时间链与断点执行汇报与验收；navigation-perf 计划、执行汇报与验收，analyse-polish 计划与阶段 1 执行汇报（11 月 27 日交付） |
 | [2026-11-27](2026-11-27/) | analyse-polish 阶段 1 R1 返工与复审；阶段 2 高档修正、原门槛未达标与审查；保留高档的阶段 2b 修订，N14–N16、H0–H3 参数选择和独立验收停止交接；阶段 2b 验收（门槛差 1 张，用户接受高档）、R2–R4 返工计划与 Claude 修复，最终验收 |
 | [2026-11-30](2026-11-30/) | analyse-risk-cost 计划、执行汇报与验收（风险代价、折中、路线合并说明及项目 v10）；local-cleanup 本机清理计划与执行记录；Godot 部分架构审查及 A2、A4 修复；analyse-thread 计划、执行、R1 返工与最终验收；architecture-followup 计划、执行与验收 |
-| [2026-12-01](2026-12-01/) | docs-rewrite 计划（重新整理项目文档）与第 1 批；N13 关闭 |
+| [2026-12-01](2026-12-01/) | docs-rewrite 计划（重新整理项目文档）与第 1、2 批；N13 关闭 |
