@@ -57,7 +57,7 @@
 | navigation-perf：守卫寻路与视野提速（行为不变，同步 pysim） | [验收单](2026-11-26/015-navigation-perf-review.md) · [计划](2026-11-26/012-navigation-perf-plan.md)（[执行汇报](2026-11-26/014-navigation-perf-execution.md)） | 已验收（sim-front 327231e，AC-N1–AC-N6 通过）：行为逐字节不变，100×100 低档 42→11 秒、中档 108→71 秒，pysim 每 tick 降到 22% |
 | analyse-polish：分析打磨（过期与只读提示、走廊分档、高档门槛） | [最终验收单](2026-11-27/010-analyse-polish-final-review.md) · [阶段 2b R2–R4 修复汇报](2026-11-27/009-analyse-polish-phase-2b-claude-fix.md) · [阶段 2b 返工计划](2026-11-27/008-analyse-polish-phase-2b-rework-plan.md) · [阶段 2b 验收单](2026-11-27/007-analyse-polish-phase-2b-review.md) · [阶段 2 计划修订](2026-11-27/005-analyse-polish-plan-revision.md) · [R1 复审与阶段 2 验收单](2026-11-27/004-analyse-polish-phase-2-review.md) · [计划](2026-11-26/013-analyse-polish-plan.md)（[阶段 2b 执行汇报](2026-11-27/006-analyse-polish-phase-2b-execution.md)、[阶段 2 执行汇报](2026-11-27/003-analyse-polish-phase-2-execution.md)、[阶段 1 R1 返工汇报](2026-11-27/002-analyse-polish-phase-1-rework.md)、[阶段 1 返工计划](2026-11-27/001-analyse-polish-phase-1-rework-plan.md)、[阶段 1 执行汇报](2026-11-26/016-analyse-polish-phase-1-execution.md)） | 已验收（sim-front 9c4e566）：过期与只读提示、低 / 中档走廊分档、保留 H2 高档。AC-P15 未达预设门槛（独立验收集「最快」4/28 = 14.29%，门槛 15%），任何一类都没有变差，用户按数据接受；R2–R4 由 Claude Code 修复，用户免去 Codex 复核；N13 留待用户决定 |
 | analyse-risk-cost：分析的两个权重合并为一个「风险代价」 | [计划](2026-11-30/001-analyse-risk-cost-plan.md) | 已确认、待 Codex 执行：W1 用「风险代价」（默认 10，默认结果不变），W4 保留合并并在状态区说明；「按勾选」改名「折中」，删除 PD / tick 勾选框，项目格式升到 v10，不保留旧项目 |
-| local-cleanup：清理本机遗留的测量产物、副本和旧项目 | [计划](2026-11-30/002-local-cleanup-plan.md) | 已确认、由 Claude Code 执行：删除 `.godot/` 下已结束任务的产物、3 个旧 worktree、v7–v9 开发预览项目、验收包和测试残留临时目录，共约 4.5 GB；用户确认演示截图等 5 项也删除；不改仓库文件 |
+| local-cleanup：清理本机遗留的测量产物、副本和旧项目 | [执行记录](2026-11-30/003-local-cleanup-claude-fix.md) · [计划](2026-11-30/002-local-cleanup-plan.md) | 已完成（Claude Code 执行）：删除 330 项共 4,490 MB，另移除 3 个旧 worktree；`.godot/` 从 5.0 GB 降到 374 MB，只留 Godot 缓存、测试输出、验收包生成脚本和 analyse-risk-cost 要用的两份基线；仓库文件未变，`analysis_polish` 通过 |
 
 ## 历史任务：refactor
 
@@ -112,4 +112,4 @@
 | [2026-11-25](2026-11-25/) | analyse 阶段 3 R1–R7 返工汇报与复审，第二轮返工计划、R8 返工汇报与阶段 3 验收；阶段 4 动态规则计划、4a 执行核对（B1）与阶段 4 计划修订 |
 | [2026-11-26](2026-11-26/) | analyse 阶段 4a 启发式动态分析核心、内核复核、分档搜索与正式测量执行汇报；R1–R3 返工计划、返工汇报与阶段 4a 验收；阶段 4b 动态界面执行汇报与验收；阶段 5 计划，5a 分析设置持久化执行汇报与验收；5b 只读 Analyse、时间链与断点执行汇报与验收；navigation-perf 计划、执行汇报与验收，analyse-polish 计划与阶段 1 执行汇报（11 月 27 日交付） |
 | [2026-11-27](2026-11-27/) | analyse-polish 阶段 1 R1 返工与复审；阶段 2 高档修正、原门槛未达标与审查；保留高档的阶段 2b 修订，N14–N16、H0–H3 参数选择和独立验收停止交接；阶段 2b 验收（门槛差 1 张，用户接受高档）、R2–R4 返工计划与 Claude 修复，最终验收 |
-| [2026-11-30](2026-11-30/) | analyse-risk-cost 计划（两个权重合并为一个风险代价）；local-cleanup 本机清理计划 |
+| [2026-11-30](2026-11-30/) | analyse-risk-cost 计划（两个权重合并为一个风险代价）；local-cleanup 本机清理计划与执行记录 |
