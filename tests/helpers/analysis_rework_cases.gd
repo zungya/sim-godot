@@ -24,8 +24,10 @@ func _pick(button: OptionButton, value: String) -> void:
 	await f.menu_pick(button.get_popup(), index)
 
 func _point(button: Control, cell: Vector2i) -> void:
+	await f.analysis_done(f.context.active.analysis)
 	await f.click(button)
 	await f.pointer(f.cell_point(f.workspace.map_view, cell))
+	await f.analysis_done(f.context.active.analysis)
 
 func _snapshot() -> Array:
 	var c := f.context
@@ -36,6 +38,7 @@ func _snapshot() -> Array:
 		SceneExport.text(c.active.document), c.active.history.state_id(), c.active.is_dirty(), drafts]
 
 func _drag_with_right(index: int, right_index: int, target: Vector2i) -> void:
+	await f.analysis_done(f.context.active.analysis)
 	var state := f.context.active.analysis
 	var before: Array = state.options.waypoints.duplicate()
 	var view := f.workspace.map_view
@@ -49,7 +52,7 @@ func _drag_with_right(index: int, right_index: int, target: Vector2i) -> void:
 	await suite.frames(2)
 	_check(state.options.waypoints == before, "R1 right button during a drag never deletes or reindexes points")
 	f.mouse_button(f.cell_point(view, target), false)
-	await suite.frames(4)
+	await f.analysis_done(state)
 	before[index] = target
 	_check(state.options.waypoints == before and not view.tool.active, "R1 only the dragged point moves on left release")
 
@@ -88,12 +91,15 @@ func run() -> void:
 	await suite.frames()
 	await f.type_text(panel.get_node("%RiskCost"), "0.001", true)
 	await f.click(panel.run_button)
+	await f.analysis_done(c.active.analysis)
 	_check(panel.events.text.contains("0.123456789"), "R7 event details retain the full probability")
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	await _point(panel.get_node("%RouteTool"), Vector2i(4, 7))
 	await _drag_with_right(2, 2, Vector2i(4, 8))
 	await _drag_with_right(1, 0, Vector2i(11, 6))
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 
 	# R3 every route operation is rejected before changing settings or derived results.
 	await f.click(w.menu_bar.script_tab)
@@ -115,6 +121,7 @@ func run() -> void:
 	await f.pointer(f.cell_point(w.map_view, Vector2i(3, 4)), null, MOUSE_BUTTON_RIGHT)
 	_check(_snapshot() == before and state.notice.contains("先应用或放弃"), "R3 draft rejects right-click delete atomically")
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	_check(_snapshot() == before and state.notice.contains("先应用或放弃"), "R3 draft rejects route loading atomically")
 	await f.click(panel.get_node("%ClearRoute"))
 	_check(_snapshot() == before and state.notice.contains("先应用或放弃"), "R3 draft rejects clearing atomically")
@@ -133,14 +140,19 @@ func run() -> void:
 	_check(state.options.waypoints.is_empty() and state.custom.is_empty() and state.custom_error.is_empty() and not state.show_custom and state.rows().all(func(row: Dictionary) -> bool: return "custom" not in row.labels), "R4 clear removes custom result and every custom tag")
 	_check(state.rows().is_empty() or state.selected < state.rows().size(), "R4 clearing leaves a valid selected row")
 	await f.click(panel.run_button)
+	await f.analysis_done(c.active.analysis)
 	_check(state.rows().all(func(row: Dictionary) -> bool: return "custom" not in row.labels), "R4 rerunning an empty route does not restore a custom tag")
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	await f.click(panel.get_node("%RouteTool"))
-	for cell in [Vector2i(3, 4), Vector2i(10, 4)]: await f.pointer(f.cell_point(w.map_view, cell), null, MOUSE_BUTTON_RIGHT)
+	for cell in [Vector2i(3, 4), Vector2i(10, 4)]:
+		await f.pointer(f.cell_point(w.map_view, cell), null, MOUSE_BUTTON_RIGHT)
+		await f.analysis_done(state)
 	_check(state.options.waypoints.is_empty() and not state.show_custom and state.custom.is_empty() and state.selected < state.rows().size(), "R4 deleting the last point clears the custom row and selection")
 
 	# R5 inputs survive expiry and remain hit-testable; only derived geometry disappears.
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	var inputs: Array = state.options.waypoints.duplicate()
 	w.viewport_workspace.show_2d()
 	c.edit("Expire route results", func(tx: SceneTransaction) -> void: tx.set_value(actor, "name", "Expired actor"))
@@ -160,6 +172,7 @@ func run() -> void:
 	await f.pointer(f.cell_point(w.map_view, Vector2i(10, 4)), null, MOUSE_BUTTON_RIGHT)
 	_check(state.options.waypoints == [Vector2i(4, 5)] and state.stale, "R5 expired point can be removed")
 	await f.click(panel.run_button)
+	await f.analysis_done(c.active.analysis)
 	var expected := SceneAnalysis.new().custom_route(c.active.document, state.options, state.rules)
 	_check(not state.stale and state.custom == expected.path, "R5 rerun metrics correspond to the edited route")
 
@@ -172,9 +185,11 @@ func run() -> void:
 		tx.set_value(actor_b, "route", [{"cell": Vector2i(3, 4), "wait": 0}, {"cell": Vector2i(10, 4), "wait": 0}]))
 	w.viewport_workspace.show_analyse()
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	_check(b.analysis.options.waypoints.size() == 2 and b.analysis.rows().is_empty() and b.analysis.custom_error.is_empty() and b.analysis.notice.contains("先选择终点"), "R4 no goal stores inputs without an impassable row")
 	await _point(panel.get_node("%GoalTool"), Vector2i(12, 2))
 	await f.click(panel.run_button)
+	await f.analysis_done(c.active.analysis)
 	_check(not b.analysis.custom.is_empty() and b.analysis.show_custom, "R4 selecting goal and running evaluates the saved route")
 	await f.click(panel.get_node("%AddRule"))
 	var b_rules := b.analysis.rules.duplicate(true)
@@ -227,7 +242,9 @@ func run() -> void:
 	w.viewport_workspace.show_analyse()
 	await _point(panel.get_node("%GoalTool"), Vector2i(12, 2))
 	await f.click(panel.run_button)
+	await f.analysis_done(c.active.analysis)
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(c.active.analysis)
 	_check(c.active.analysis.rows().size() == 1 and c.active.analysis.rows()[0].labels.size() == 5, "R7 fixture merges all five labels")
 	for dimensions in [Vector2i(1440, 900), Vector2i(960, 600)]:
 		suite.root.size = dimensions

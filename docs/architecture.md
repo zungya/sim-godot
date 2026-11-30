@@ -55,9 +55,13 @@ core 只依赖 core 和 Godot 非 UI API；state 依赖 core，不引用 Control
 
 DocumentSession.analysis 持有 AnalysisState：参数、规则、四类搜索结果、自定义结果 / 错误、选择行、时间上限、搜索强度、预演缓存、任务进度与过期状态。这些状态不进入 SceneDocument、view 或 history；仅输入经 AnalysisSettings 编解码为 SceneSnapshot.analysis，随 ProjectStorage 写入每张地图的清单条目。DocumentSession.saved_analysis 保存上次已存输入，is_dirty 比较当前输入；分析设置更新通过 documents_changed 同步修改标记。结果、缓存、进度和选择行不保存，也不影响修改标记。派生的合并行缓存只复制行与标签，动作和事件仍引用核心结果，画布每帧不深复制路径。文档编辑 / 撤销 / 替换在曾有成功结果时标记过期，未有结果时提示开始分析；该历史标记只在会话内。过期表格整体灰显并标注“已过期”，仍可选择查看数值和事件，selected_path 继续拒绝断点；新结果恢复常规呈现。切图保留各自状态，关闭项目释放会话。
 
-AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。主任务传空 waypoints 给 SceneAnalysis.create_task；自定义路线保持独立：静态调用 custom_route，动态使用该接口内部相同的 custom_only 任务分帧执行，不进入主任务候选池（N9）。动态自定义失败仅生成自定义错误行，自动结果保留。每帧最多推进一次 step(12000)，完成前不公布部分结果；取消调用任务 cancel 并清空结果，输入保留。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。任务捕获原会话，避免切图后把旧结果写入新图。
+AnalysisController 经 setup(context, panel) 协调校验和任务。当前地图存在未应用 Script 草稿时拒绝求解，不调用 apply_drafts。每次任务在主线程先用 SceneDocument.overlay({}, []) 复制节点表，共享已冻结节点；后续编辑替换原文档的节点，不改变工作快照。主任务传空 waypoints，自定义路线独立走 custom_only 任务；静态和动态主分析、自定义路线全部交给控制器层 AnalysisWorker 的专用 Thread。静态任务用 AnalysisCooperativeSearch 的等价副本保持同步接口的计算 / 合并顺序，并保留取消检查。动态自定义失败仅生成自定义错误行，自动结果保留。
 
-AnalysisState.cache 按地图持有 AnalysisTimelineCache，地图变更 / 重载清除；概率、风险代价和响应时间变化保留缓存，核心再核对身份及覆盖时限。重新读取和外部干净重载都创建新 AnalysisState，由磁盘清单恢复输入，不再复用同项目的内存状态；进行中的旧任务照旧取消并报告原因。有未保存分析设置时沿用外部冲突处理，不自动重载。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
+AnalysisTask 的计算字段由单一驱动线程独占；phase、progress、repair_round、自动时间上限、done、result 由 Mutex 下的一次发布产生不可变状态字典。AnalysisController 每帧只调用一次 worker.poll() 读取状态，在主线程更新会话与界面、串接下一任务和发布最终结果。两次读取间的短阶段随快照提供摘要，状态标为「已过」，不会把短预演误当成尚未发生。核心没有 Node、场景树或 Engine.get_process_frames() 调用；后者只用于主线程 Controller 的每帧一次约束。
+
+AnalysisWorker 每次任务持有一个专用 Thread，大预算循环调用 step()。取消只设置线程安全标记，原驱动在线程内的 checkpoint 退出；被取消任务进入退役列表，主线程在结束后 wait_to_finish()，丢弃结果。立即重启可先创建待启动任务，等退役线程结束才启动，始终最多一个分析线程在运行。主线程立即更新取消提示与清空结果，不等待普通取消。关闭项目和 _exit_tree 时取消并等待所有退役任务；大块工作缓冲由工作线程在退出前释放。原 step() / cancel() 接口仍供按步测试和命令行测量，request_cancel() 不从主线程恢复协程。编辑 / 撤销 / 重做 / 文档替换、切图、重载 / 关闭项目、开始仿真均取消；切换 2D / Script 不取消。
+
+AnalysisState.cache 按地图持有 AnalysisTimelineCache，lookup / store / clear 由 Mutex 保护；预演记录建好后只读，工作快照与原图共享冻结节点身份。地图变更 / 重载清除；概率、风险代价和响应时间变化保留缓存，核心再核对身份及覆盖时限。重新读取和外部干净重载都创建新 AnalysisState，由磁盘清单恢复输入，不再复用同项目的内存状态；进行中的旧任务照旧取消并报告原因。有未保存分析设置时沿用外部冲突处理，不自动重载。任务进度通过 analysis_progress_changed 更新状态区，普通 analysis_changed 更新表单与画布，避免每帧重建输入。AnalysisTask.repair_round 公开当前修正轮次，基础 / 修正搜索的 phase 字符串继续保留原格式。
 
 AnalysisPanel 与 AnalysisRuleRow 的布局分别在相邻 .tscn；规则节点类型、种类和目标从 AnalysisRules 生成，面板只读取状态并发出意图。InspectorDock 的静态分析页沿用运行页的启用与页签恢复方式。三个 analysis_* CanvasTool 登记为 toolbar=false，经 context 信号发出起点、终点和路线意图，不修改模型或历史。MapScene 的 analysis_geometry 从会话和手势派生几何，绘制起终点、路线、破坏、动态 PD 与 CDP，以及按格累计时长的等待标记；退出 Analyse 或运行时隐藏分析叠加；结果过期时仅隐藏路径、破坏、PD 与 CDP，起终点和路线点继续显示并参与命中。Analyse 默认画布提示为只读说明，AnalysisTool 激活时使用工具自己的提示，退出后恢复编辑提示；画布始终常驻。
 
@@ -77,9 +81,9 @@ AnalysisState 的 cursor_time（内核时间单位）、breakpoint_entry、show_
 
 动态种类 `vision_enter` / `camera_enter` 由 AnalysisRuleType 的 `coverage` / `matches_event` 钩子登记；同阵营和入侵者自身不生效并列出原因。`entries(type, true)` / `node_types(true)` 才包含动态种类，界面通过这些公开参数枚举静态与动态项，既有核心调用的默认静态枚举不变。
 
-SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `repair_round` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时继续走原静态接口，不预演、不复核。
+SceneAnalysis 的一次执行接口支持动态规则和可选的 AnalysisTimelineCache。`create_task(document, options, rules, cache, custom_only)` 返回 AnalysisTask，调用者反复 `step(12000)`，读取 `phase` / `repair_round` / `progress` / `done` / `result`，或调用 `cancel()`；`run()` 驱动同一任务至完成。`options.time_limit` 为空时取静态最快耗时的两倍，手动为 1–100000 整数 tick；`strength` 为 low / medium / high，默认 medium。没有生效动态规则时保留原静态结果与顺序，不预演、不复核；Task 用可取消的等价搜索，SceneAnalysis 的同步静态接口仍保留。
 
-AnalysisTask 在 review 副本和 preplay 副本复制 / 导出前各强制让出一次，阶段为 `prepare:review_copy` / `prepare:preplay_copy`，Controller 分别显示「准备」与「预演 · 准备」，短预演也有可见阶段。时间搜索每层末尾清空标签时按固定状态数检查截止时间，清空耗时随宽度增长也不会撑大单帧。`max_analysis_step_phase` 与 `max_step_phase` 记录最长普通步骤和整步的起止阶段，只供测量，不进入结果、设置或项目。
+AnalysisTask 在 review 副本和 preplay 副本复制 / 导出前各强制让出一次，阶段为 `prepare:review_copy` / `prepare:preplay_copy`，Controller 分别显示「准备」与「预演 · 准备」，短预演也有可见阶段。时间搜索每层末尾清空标签时按固定状态数检查截止时间，按步驱动保留预算边界，工作线程以这些检查点响应取消。`max_analysis_step_phase` 与 `max_step_phase` 记录最长普通步骤和整步的起止阶段，只供测量，不进入结果、设置或项目。
 
 AnalysisSceneCopy 只在私有 overlay 上通过 SceneTransaction 改动：预演删除入侵者，同时删除引用它的时机行、含引用条件的整条规则和时机为空的规则；复核把入侵者改为唯一 formatInput，其他非行为树角色改为 directInput 并由内核自动等待。模型、历史和磁盘不变。AnalysisTimeline 保存真实内核完成时刻的角色位置 / 朝向 / 视野和摄像头帧 / 存在状态；缓存比较入侵者、节点顺序及冻结节点身份，覆盖更长时限的记录可复用。PD、风险代价、起终点和响应时间不进入缓存身份。
 

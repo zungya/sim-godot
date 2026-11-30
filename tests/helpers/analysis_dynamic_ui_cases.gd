@@ -61,6 +61,13 @@ func _cancelled(state: AnalysisState, reason: String) -> void:
 	_check(not state.running and state.paths.is_empty() and state.custom.is_empty() and state.notice.contains(reason) and state.notice.contains("取消"), "Cancellation clears results and explains %s: running=%s paths=%d custom=%d notice=%s" % [reason, state.running, state.paths.size(), state.custom.size(), state.notice])
 	await suite.frames(4)
 	_check(state.paths.is_empty(), "Cancelled task cannot publish a late result")
+	var worker := f.workspace.analysis_controller.worker
+	var start := Time.get_ticks_usec()
+	while worker.pending_count() > 0:
+		_check(Time.get_ticks_usec() - start < 1000000, "Cancelled worker retires within one second: " + reason)
+		await suite.frames(1)
+	_check(worker.last_cancel_usec < 1000000, "Request-to-join latency is below one second: " + reason)
+	print("Analysis cancellation ", reason, ": ", worker.last_cancel_usec, " usec")
 
 func _color(image: Image, at: Vector2, kind: String) -> bool:
 	for y in range(-15, 16):

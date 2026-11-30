@@ -228,3 +228,11 @@ func send_event(event: InputEvent, window: Window) -> void:
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
 	else: window.push_input(event, true)
+
+## Analysis is asynchronous even for static maps; wait without changing control behavior.
+func analysis_done(state: AnalysisState) -> void:
+	var start := Time.get_ticks_msec()
+	while state.running:
+		suite.check(Time.get_ticks_msec() - start < 15000, "Analysis UI job finishes")
+		await suite.frames(1)
+	await suite.frames(2)

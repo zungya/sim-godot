@@ -80,11 +80,14 @@ func _show_number(field: LineEdit, key: String) -> void:
 
 func commit_pending() -> void:
 	if _session == null or _session.is_broken() or _session.analysis.running: return
+	var pending := false
 	for entry in [["RiskCost", "risk_cost"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
-		_number(get_node("%" + entry[0]), entry[1])
-	for row: AnalysisRuleRow in rules_box.get_children(): row.commit()
-	# Normalize rejected/accepted text while the original map is still active.
-	refresh()
+		var field: LineEdit = get_node("%" + entry[0])
+		pending = pending or field.text != _shown[entry[1]]
+		_number(field, entry[1])
+	for row: AnalysisRuleRow in rules_box.get_children(): pending = row.commit() or pending
+	# Normalize changed/rejected text on its original map; an unchanged form needs no rebuild.
+	if pending: refresh()
 
 func refresh() -> void:
 	if _session != context.active:

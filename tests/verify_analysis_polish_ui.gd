@@ -41,6 +41,7 @@ func _run() -> void:
 	check(w.map_view.navigation_hint.text.contains("分析 ·") and not w.map_view.navigation_hint.text.contains("Analyse 只读"), "Active analysis tool presents its own instructions")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(4, 1)))
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not state.paths.is_empty() and not state.stale and panel.results.modulate == Color.WHITE, "Fresh analysis presents normal result colors")
 	var before := panel.results.get_root().get_children().map(func(item: TreeItem) -> String: return item.get_text(1))
 	panel.get_node("Scroll").ensure_control_visible(panel.results)
@@ -57,6 +58,7 @@ func _run() -> void:
 	check(state.selected_path().is_empty() and state.cursor_time == null, "Stale rows cannot supply a breakpoint path")
 	if f.native: check(_brightness(panel.results) < brightness * 0.8, "Native pixels confirm whole-table grey modulation")
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not state.stale and panel.results.modulate == Color.WHITE and panel.results.get_column_title(0) == "路径" and not panel.get_node("%ResultsHeading").text.contains("已过期"), "Reanalysis restores normal colors and heading")
 	await _cancel_hint(f, false)
 	await _cancel_hint(f, true)
@@ -80,6 +82,7 @@ func _cancel_hint(f: UIFixture, had_results: bool) -> void:
 	var state := c.active.analysis
 	if had_results:
 		await f.click(panel.run_button)
+		await f.analysis_done(state)
 		check(not state.paths.is_empty(), "R1.2 fixture has a successful result before restarting")
 	controller.set_rule(-1, AnalysisFixture.rule("camera", "all", "camera_enter", 0.4))
 	await f.type_text(panel.get_node("%TimeLimit"), "10000", true)

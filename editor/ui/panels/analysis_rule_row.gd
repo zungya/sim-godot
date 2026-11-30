@@ -44,8 +44,10 @@ func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: S
 	pd.set_block_signals(false)
 	_rendering = false
 
-func commit() -> void:
+func commit() -> bool:
+	var pending := not _rendering and pd.editable and pd.text != str(value.pd)
 	_submit_pd()
+	return pending
 
 func clear_binding() -> void:
 	pd.set_block_signals(true)

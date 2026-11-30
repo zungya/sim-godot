@@ -1,4 +1,4 @@
-## Main-thread cooperative dynamic analysis. step() resumes one bounded slice, never a worker thread.
+## Single-driver analysis: cooperative step() or a dedicated worker; UI reads only snapshot().
 class_name AnalysisTask extends RefCounted
 signal resumed
 const HIGH_WIDTH := 8
@@ -27,6 +27,10 @@ var repair_round := 0
 var review_count := 0
 var search_count := 0
 var seed_removed := {}
+var _mutex := Mutex.new()
+var _cancel_requested := false
+var _unread_phases: Array = []
+var _published := {"phase": "pending", "progress": 0.0, "repair_round": 0, "time_limit": null, "done": false, "cancelled": false, "result": {}}
 var _options: Dictionary
 var _cache: AnalysisTimelineCache
 var _custom_only: bool
@@ -72,6 +76,14 @@ func run() -> Dictionary:
 func step(budget_usec := 12000) -> void:
 	assert(budget_usec > 0)
 	if done: return
+	_mutex.lock()
+	cancelled = cancelled or _cancel_requested
+	_mutex.unlock()
+	if cancelled and not _started:
+		done = true
+		phase = "cancelled"
+		_publish()
+		return
 	var start := Time.get_ticks_usec()
 	var start_phase := phase
 	_deadline = start + maxi(1, budget_usec * 2 / 3)
@@ -95,6 +107,7 @@ func step(budget_usec := 12000) -> void:
 		result = {}
 		done = true
 		phase = "cancelled"
+	_publish()
 
 func cancel() -> void:
 	if done: return
@@ -103,9 +116,36 @@ func cancel() -> void:
 	else:
 		done = true
 		phase = "cancelled"
+	_publish()
+
+## Thread-safe, does not resume the coroutine or touch driver-owned state.
+func request_cancel() -> void:
+	_mutex.lock()
+	_cancel_requested = true
+	_mutex.unlock()
+
+func snapshot() -> Dictionary:
+	_mutex.lock()
+	var value := _published.duplicate()
+	value["phases"] = _unread_phases.duplicate()
+	_unread_phases.clear()
+	_mutex.unlock()
+	return value
+
+func _publish() -> void:
+	_mutex.lock()
+	if phase != _published.phase: _unread_phases.append({"phase": phase, "round": repair_round})
+	_published = {"phase": phase, "progress": progress, "repair_round": repair_round,
+		"time_limit": settings.time_limit if not settings.is_empty() else null,
+		"done": done, "cancelled": cancelled, "result": result if done else {}}
+	_mutex.unlock()
 
 func checkpoint(force := false) -> bool:
 	_account()
+	_mutex.lock()
+	cancelled = cancelled or _cancel_requested
+	_mutex.unlock()
+	_publish()
 	if cancelled: return false
 	if force or Time.get_ticks_usec() >= _deadline:
 		_clock = 0
@@ -130,6 +170,7 @@ func _phase(name: String, category: String, first: float, last: float) -> void:
 	_category = category
 	_range = Vector2(first, last)
 	progress = maxf(progress, first)
+	_publish()
 
 func _account() -> void:
 	if _clock != 0:
@@ -143,6 +184,7 @@ func _finish(value: Dictionary) -> void:
 	done = true
 	phase = "complete"
 	progress = 1.0
+	_publish()
 
 func _work() -> void:
 	var request := AnalysisRequest.parse(document, _options, rules, solver.registry)
@@ -152,7 +194,7 @@ func _work() -> void:
 	settings = request.value
 	_sources = AnalysisDynamicRules.new(document, settings.intruder, rules, solver.registry)
 	if _sources.sources.is_empty():
-		_finish(solver.custom_route(document, _options, rules) if _custom_only else solver.analyse(document, _options, rules))
+		await _static()
 		return
 	_phase("prepare", "prepare", 0.0, 0.08)
 	_graph = AnalysisGraph.new()
@@ -493,3 +535,104 @@ func _custom_plan() -> Dictionary:
 			time = action.time
 		current = points[index]
 	return {"ok": true, "plan": plan}
+
+## Same operation/merge order as SceneAnalysis's synchronous static interfaces.
+func _static() -> void:
+	_phase("static:prepare", "prepare", 0.0, 0.1)
+	_graph = AnalysisGraph.new()
+	await _graph.build(document, settings.intruder, rules, solver.registry, {}, true, checkpoint)
+	if cancelled: return
+	var errors: Array = solver.standing(_graph, settings)
+	if not errors.is_empty():
+		_finish({"ok": false, "diagnostics": errors})
+		return
+	if _custom_only:
+		var custom := await _static_custom()
+		if not cancelled: _finish(custom)
+		return
+	var start := _graph.index(settings.start)
+	var goal := _graph.index(settings.goal)
+	var source := _graph.base[start * 4 + _graph.facing]
+	var back := await AnalysisCooperativeSearch.reverse(_graph, goal, -1, checkpoint)
+	if cancelled: return
+	if back.to_go[source] == AnalysisSearch.UNREACHED:
+		_finish({"ok": false, "diagnostics": [AnalysisRules.issue("goal", "起点无法到达终点")]})
+		return
+	var paths: Array = []
+	var weights := AnalysisObjective.coefficients(settings.risk_cost)
+	var modes := [["selected", weights[0], weights[1]], ["fastest", 0.0, 1.0], ["stealthiest", 1.0, 0.0]]
+	for index in modes.size():
+		var mode: Array = modes[index]
+		_phase("static:search", "search", 0.1 + 0.2 * index, 0.3 + 0.2 * index)
+		var found := await AnalysisCooperativeSearch.search(_graph, source, goal, mode[1], mode[2], back.to_go, AnalysisGraph.risk_units(_graph.entered(-1, start)), checkpoint)
+		if cancelled: return
+		var steps := AnalysisSearch.loopless(start, AnalysisSearch.steps(_graph, found.inbound, found.reached))
+		_append_static(paths, mode[0], AnalysisPath.measure(AnalysisPath.execute(_graph, start, steps), settings.response_time))
+	var weakest := await AnalysisCooperativeSearch.weakest(_graph, source, start, settings.response_time * 60, back, checkpoint)
+	if cancelled: return
+	_append_static(paths, "weakest", AnalysisPath.measure(AnalysisPath.execute(_graph, start, weakest), settings.response_time))
+	if not settings.waypoints.is_empty():
+		var custom := await _static_custom()
+		if cancelled: return
+		if not custom.ok:
+			_finish(custom)
+			return
+		_append_static(paths, "custom", custom.path)
+	_finish({"ok": true, "diagnostics": [], "paths": paths, "ignored_rules": _graph.ignored_rules + _sources.ignored})
+
+func _static_custom() -> Dictionary:
+	var graph := _graph
+	var state := AnalysisPath.execute(graph, graph.index(settings.start), [])
+	var combined := state.duplicate(true)
+	var current: Vector2i = settings.start
+	var removed_count := 0
+	var points: Array = settings.waypoints.duplicate()
+	points.append(settings.goal)
+	for index in points.size():
+		if not await checkpoint(): return {}
+		if state.removed.size() != removed_count:
+			graph = AnalysisGraph.new()
+			await graph.build(document, settings.intruder, rules, solver.registry, state.removed, true, checkpoint)
+			if cancelled: return {}
+			removed_count = state.removed.size()
+		var start := graph.index(current)
+		var goal := graph.index(points[index])
+		var source := graph.base[start * 4 + state.facing]
+		var back := await AnalysisCooperativeSearch.reverse(graph, goal, source, checkpoint)
+		if cancelled: return {}
+		if back.to_go[source] == AnalysisSearch.UNREACHED:
+			return {"ok": false, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, "自定义路线第 %d 段无法通行" % (index + 1))]}
+		var steps := AnalysisSearch.follow(graph, back.next, source)
+		state = AnalysisPath.execute(graph, start, steps, state)
+		combined.time = state.time
+		combined.cells.append_array(state.cells.slice(1))
+		combined.actions.append_array(state.actions)
+		combined.events.append_array(state.events)
+		combined.steps += state.steps
+		combined.destructions += state.destructions
+		current = points[index]
+	return {"ok": true, "diagnostics": [], "path": AnalysisPath.measure(combined, settings.response_time), "ignored_rules": graph.ignored_rules + _sources.ignored}
+
+func _append_static(paths: Array, label: String, path: Dictionary) -> void:
+	for previous: Dictionary in paths:
+		if previous.actions == path.actions:
+			previous.labels.append(label)
+			return
+	path["labels"] = [label]
+	paths.append(path)
+
+## Drop large driver-owned buffers on the worker before it retires, never on a UI frame.
+func release_workspace() -> void:
+	assert(done)
+	_graph = null
+	_costs = null
+	_sources = null
+	_timeline = null
+	_scene = {}
+	_best = {}
+	_latest = {}
+	_verified = {}
+	_corridor = null
+	_domain = {}
+	_failures = []
+	_repair_log = []

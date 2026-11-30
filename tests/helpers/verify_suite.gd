@@ -3,11 +3,20 @@ class_name VerifySuite extends SceneTree
 
 ## A script error aborts the running test coroutine, so finish() is never reached.
 class ErrorWatch extends Logger:
-	var error := ""
+	var _mutex := Mutex.new()
+	var _error := ""
+	var error: String:
+		get:
+			_mutex.lock()
+			var value := _error
+			_mutex.unlock()
+			return value
 	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
 			error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		if error_type != ERROR_TYPE_WARNING and error.is_empty():
-			error = "%s:%d %s" % [file.get_file(), line, code if rationale.is_empty() else rationale]
+		_mutex.lock()
+		if error_type != ERROR_TYPE_WARNING and _error.is_empty():
+			_error = "%s:%d %s" % [file.get_file(), line, code if rationale.is_empty() else rationale]
+		_mutex.unlock()
 
 const STALL_SECONDS := 20
 var checks := 0

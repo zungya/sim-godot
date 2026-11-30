@@ -144,7 +144,8 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
-| analysis_ui | 风险代价真实输入与拒绝恢复、即时换算、结果合并说明、分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
+| analysis_thread / analysis_thread_ui | 线程 / 按步完整字节相同、静态同步等价、快照隔离、请求取消 / 重启、关闭与实际退出进程 |
+| analysis_ui | 风险代价真实输入与拒绝恢复、即时换算、结果合并说明、分析页静态 / 动态表单、线程进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | analysis_timeline_ui | D15 只读动作 / 真实手势、两侧页签与常驻状态、关键时刻 / 合并等待 / 逐步显示、结果行同步、滑块与前后导航、独立内核轨迹对照、门 / 守卫 / 破坏与原生路线像素、大小窗口 |
 | analysis_settings | 清单默认兼容、固定字段 / 类型 / 范围与逐图诊断、语义延后、全部输入往返、节点 / 导出隔离、二次保存字节稳定、失败与指纹冲突 |
@@ -282,7 +283,7 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 风险�
 
 低档由 AnalysisCorridor 从预演按 PD 加权累计覆盖次数，提出静态最快路线与覆盖 / 已用格惩罚路线。走廊按半径与路线数逐步收窄；DynamicCosts 的 locations / slots 及 TemporalSearch 的状态索引只为域内数据分配代价表与时间层表。不要用全图数组再把域外值置零代替紧凑存储。全图规模上限内的中档保留原候选顺序和复核流程；只有超限中档使用宽走廊，修正也使用同一搜索域。高档继承中档全图或宽走廊候选，再按真实发现 / 偏差来源覆盖范围和已提案格加罚，每轮最多五次续路搜索，去重后复核；不能靠重复候选满足多样性。
 
-局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；普通分析步不超过 12 ms，单次内核初始化 / 推进的例外沿用阶段 4a，分别记录。分析核心里随状态、标签、帧或格子数量增长的循环，都要按固定间隔调用 `checkpoint()`（同文件惯例为每 256 项）；只在循环之外让出会让单帧超时，清空标签（R4）和插入等待（N13）都是这样漏掉的。动态任务使用 AnalysisCooperativeSearch 中与 AnalysisSearch 同名的分帧副本，`analysis` 套件用随机图对拍两者输出；改其中一版时同步另一版。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
+局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；分析由专用工作线程运行，主线程每帧只读一次锁内状态快照。分析核心只用 overlay 快照、构造后只读的登记表与任务私有数据；禁止场景树、Node / Control、主线程专用调用及可变静态状态。随状态、标签、帧或格子数量增长的循环仍按固定间隔调用 `checkpoint()`（同文件惯例为每 256 项），目的是及时响应取消；工作线程连续用大预算驱动，按步测试仍保留 12 ms 的预算口径和单次内核初始化 / 推进例外。清空标签（R4）与插入等待（N13）的经验仍要求检查循环内部，不能仅在外部检查取消。动态任务使用 AnalysisCooperativeSearch 中与 AnalysisSearch 同名的分帧副本，`analysis` 套件用随机图对拍两者输出；改其中一版时同步另一版。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
 
 测量在空闲机器上顺序执行，不与验证并行。`tools/measure_analysis_dynamic.gd -- quality --levels=low,medium` 使用原 50 图及 seed 20261127，报告成功率、平均 PD、平均用时与每图分项；`--levels=medium` 可采集旧中档基线。可选 `--snapshot-root=/absolute/path` 为每图 / 每档保存完整结果，`--output-dir=/absolute/path` 分离不同 revision 的产物。基准命令仍为 `-- benchmark small low` 等，另支持 `--time-limit=700` 检查 100×100 中档超限宽走廊。基线和新中档的完整快照逐图比较，质量门槛与基准时限见已确认计划。
 
@@ -293,3 +294,21 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 风险�
 `tools/measure_analysis_dynamic.gd -- dense-tuning --levels=medium,high` 使用 seed 20261201；`-- dense-acceptance --levels=medium,high` 使用 seed 20261202，二者均为 30 张 30×20、房间间隔 6、六名巡逻追击守卫、三摄像头、blue 抓捕，时限自动。H0–H3 仅在临时副本中按计划各运行一次调参和 40×30 基准；按四类改进图数之和、平均耗时和 600 秒过滤选定，选定后不再改。独立验收集只能在选定后运行一次，不能用其结果调参。
 
 比较键直接来自 AnalysisObjective.measured（最脆弱沿用及时事件 / PI 目标），输出更好、相同、更差、高档独有、中档独有和均无路线的逐图清单，以及 tick / PD / PI 变化。验收不允许任何类别任何地图变差，至少一类改进比例达 15%；高档自动时限基准为 40×30 ≤10 分钟、100×100 ≤60 分钟，内存 ≤1.5 GB、普通步骤 ≤12 ms。工具分别记录 max_analysis_step_phase、max_step_phase 与内核初始化 / 推进；测量顺序写入日志，长时间测量检查屏幕未锁定，不与验证并行。未达门槛按 AC-P16 停下，不换集合、调参或修改门槛。
+
+
+## analyse-thread 验证与测量
+
+`./tools/verify.sh --native analysis_thread analysis_thread_ui analysis_ui` 覆盖完整结果比较、快照隔离、请求式取消、立即重启、各取消入口的一秒回收，以及真实应用退出子进程。UI 测试在需要结果时用 UIFixture.analysis_done 等待异步完成，不把按钮释放后的固定帧数当作完成；原结果与交互断言保留。analysis_ui 记录请求到 join 的保守上界，退出测试检查进程码和全部警告 / 错误输出。
+
+大批逐字节验收单独顺序运行，不放进默认快套件的时限：
+
+```sh
+godot --headless --path . -s res://tools/verify_analysis_worker.gd -- quality /absolute/path/quality
+godot --headless --path . -s res://tools/verify_analysis_worker.gd -- high /absolute/path/high
+godot --headless --path . -s res://tools/verify_analysis_worker.gd -- extras /absolute/path/extras
+# 原生命令，使用临时项目 / 设置，不写用户项目或真实设置。
+godot --path . -s res://tools/measure_analysis_editor.gd -- small high /absolute/path/editor-small-high.json
+godot --path . -s res://tools/measure_analysis_editor.gd -- large medium /absolute/path/editor-large-medium.json
+```
+
+完整结果包括事件、轨迹、复核与诊断，使用 AnalysisResultWriter 的固定键序编码对拍；不排除任何结果字段。性能工具记录任务墙钟时间，以及分析期间逐帧处理的最大值、中位数和 P95：从 process_frame 开始，到最高 process_priority 的采样节点排入的 deferred 标记结束，覆盖 Controller、面板、画布与已排队的延后回调，不包含 RenderingServer 同步 / 图形驱动等待或帧限睡眠。Godot 的 Performance.TIME_PROCESS 是按秒发布的含渲染耗时峰值，不能逐帧采样后当成帧分布。命令行基准仍使用 measure_analysis_dynamic.gd；以同一 revision、同一机器顺序运行并记录源码哈希。native 与测量前确认屏幕未锁定，不与 verify 并行。分析计算中保持静态登记表只读；RegEx 编译后仅并发 search，不允许后台重新 compile / clear；新增共享可变数据必须加 Mutex 或改为线程私有。SceneDocument / SceneNode 的冻结与事务约定不因线程改变。

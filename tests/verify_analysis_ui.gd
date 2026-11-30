@@ -96,6 +96,7 @@ func _run() -> void:
 		await f.type_text(panel.get_node("%" + entry[0]), entry[1], true)
 		check(panel.get_node("%" + entry[0]).text == entry[2], "Invalid analysis parameter restores its value: " + entry[0])
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not state.paths.is_empty() and not state.stale and panel.results.get_root().get_child_count() == state.rows().size(), "Run fills merged result rows")
 	for index in state.rows().size():
 		var path: Dictionary = state.rows()[index]
@@ -111,9 +112,11 @@ func _run() -> void:
 	check(state.options.risk_cost == 10.0 and hint.text.contains("PD 0.4 ≈ 10.47 tick"), "Conversion responds to decimal input before submission")
 	await f.type_text(panel.get_node("%RiskCost"), "0.001", true)
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(AnalysisFixture.labelled({"paths": state.paths}, "selected").actions == AnalysisFixture.labelled({"paths": state.paths}, "fastest").actions, "Small risk cost selects fastest actions")
 	await f.type_text(panel.get_node("%RiskCost"), "100000", true)
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	var compromise := AnalysisFixture.labelled({"paths": state.paths}, "selected")
 	var quiet := AnalysisFixture.labelled({"paths": state.paths}, "stealthiest")
 	check(compromise.pd == quiet.pd and compromise.time == quiet.time, "Large risk cost reaches the stealthiest optimum despite equal-cost action ties")
@@ -125,6 +128,7 @@ func _run() -> void:
 	# Restore the fast route for the existing destruction / PD / CDP pixel checks.
 	await f.type_text(panel.get_node("%RiskCost"), "0.001", true)
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	await frames()
 	check(state.notice.contains("折中、最快相同") and panel.get_node("%Status").text.contains("折中、最快相同"), "Real completion names the merged compromise and fastest objectives")
 	check(w.left_dock.timeline_panel.summary.text.contains("折中") and not panel.events.text.contains("按勾选"), "Time chain and event details use the compromise name")
@@ -152,9 +156,11 @@ func _run() -> void:
 		check(colors.destroy and colors.event and colors.cdp, "Native canvas paints destruction, event and CDP markers: " + str(colors))
 
 	await f.click(panel.get_node("%LoadRoute"))
+	await f.analysis_done(state)
 	check(state.options.waypoints == [Vector2i(3, 4), Vector2i(10, 4)] and not state.custom.is_empty(), "Load route copies cell values without waits or model mutation")
 	await f.click(panel.get_node("%RouteTool"))
 	await f.drag(w.map_view, [Vector2i(3, 4), Vector2i(4, 5)])
+	await f.analysis_done(state)
 	check(state.options.waypoints[0] == Vector2i(4, 5) and not state.custom.is_empty(), "Dragging route point recalculates only after release")
 	at = f.cell_point(w.map_view, Vector2i(4, 5))
 	await f.move(at)
@@ -165,8 +171,10 @@ func _run() -> void:
 	f.mouse_button(at, false)
 	check(state.options.waypoints[0] == Vector2i(4, 5), "Esc cancels route drag")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(4, 5)), root, MOUSE_BUTTON_RIGHT)
+	await f.analysis_done(state)
 	check(state.options.waypoints.size() == 1, "Right click deletes a route point")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(4, 7)))
+	await f.analysis_done(state)
 	check(state.options.waypoints.back() == Vector2i(4, 7), "Route canvas click appends a waypoint")
 	check(_snapshot(f) == baseline, "All analysis settings/rules/routes/results preserve model and history")
 	# A waypoint outside the actor's directed reach must only fail the custom row.
@@ -174,6 +182,7 @@ func _run() -> void:
 	c.edit("Directed actor fixture", func(tx: SceneTransaction) -> void: tx.set_value(actor, "actions", [{"name": "right", "quota": 1}, {"name": "destroy"}, {"name": "wait", "quota": 1}]))
 	w.viewport_workspace.show_analyse()
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not state.paths.is_empty() and not state.custom_error.is_empty() and state.rows().back().has("error"), "N2 custom failure keeps all four searched labels and an error row")
 	var searched := state.paths.duplicate(true)
 	# Script drafts are stored immediately; analysis refuses without applying or discarding.
@@ -185,6 +194,7 @@ func _run() -> void:
 	var draft_snapshot := _snapshot(f)
 	await f.click(w.menu_bar.analyse_tab)
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not c.active.drafts.is_empty() and _snapshot(f) == draft_snapshot and state.paths == searched and state.notice.contains("先应用或放弃"), "N4 rejects analysis with drafts and preserves model/drafts/results")
 	await f.click(w.menu_bar.script_tab)
 	await f.click(script_panel.discard_button)
@@ -205,6 +215,7 @@ func _run() -> void:
 	await f.click(row.get_node("Header/Remove"))
 	check(state.rules.size() == 1, "Real remove button repairs stale target")
 	await f.click(panel.run_button)
+	await f.analysis_done(state)
 	check(not state.paths.is_empty(), "Regenerate results before map persistence check")
 	var result_snapshot := state.rows().duplicate(true)
 	var first_session := c.active

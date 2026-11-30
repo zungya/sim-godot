@@ -4,6 +4,8 @@ class_name AnalysisController extends Node
 var context: EditorContext
 var panel: AnalysisPanel
 var solver := SceneAnalysis.new()
+var worker := AnalysisWorker.new()
+var _snapshot_document: SceneDocument
 var _task: AnalysisTask
 var _session: DocumentSession
 var _main_result := {}
@@ -44,12 +46,14 @@ func setup(value: EditorContext, view: AnalysisPanel) -> void:
 	context.active_document_changed.connect(func() -> void:
 		if _session != null and context.active != _session: _cancel("已切换地图，分析已取消。"))
 	context.project_changed.connect(func() -> void:
-		if _session != null: _cancel("项目已关闭，分析已取消。" if context.project_root.is_empty() else ("项目已重新加载，分析已取消。" if context.project_root == _project_root else "项目已切换，分析已取消。")))
+		if _session != null: _cancel("项目已关闭，分析已取消。" if context.project_root.is_empty() else ("项目已重新加载，分析已取消。" if context.project_root == _project_root else "项目已切换，分析已取消。"))
+		if context.project_root.is_empty(): worker.shutdown())
 	context.simulation_changed.connect(func() -> void:
 		if context.simulation != null: _cancel("已开始运行，分析已取消。"))
 
 func _exit_tree() -> void:
 	_cancel("分析已取消。", false)
+	worker.shutdown()
 
 func _process(_delta: float) -> void:
 	_advance()
@@ -59,7 +63,7 @@ func cancel() -> void:
 
 func _cancel(message: String, notify := true) -> void:
 	if _task == null: return
-	_task.cancel()
+	worker.cancel()
 	_session.analysis.running = false
 	_session.analysis.phase = ""
 	_session.analysis.progress = 0.0
@@ -67,6 +71,7 @@ func _cancel(message: String, notify := true) -> void:
 	_session.analysis.notice = message
 	_task = null
 	_session = null
+	_snapshot_document = null
 	_project_root = ""
 	_main_result = {}
 	if notify:
@@ -74,19 +79,29 @@ func _cancel(message: String, notify := true) -> void:
 		context.analysis_changed.emit()
 
 func _advance() -> void:
-	if _task == null or _last_frame == Engine.get_process_frames(): return
+	if _task == null:
+		worker.collect()
+		return
+	if _last_frame == Engine.get_process_frames(): return
 	_last_frame = Engine.get_process_frames()
 	var active_task := _task
-	_task.step(12000)
+	var snapshot := worker.poll()
 	var state := _session.analysis
-	state.phase = ("自定义 · " if _custom_job else "") + _phase_text(_task.phase)
-	state.progress = _task.progress if _main_result.is_empty() else 0.85 + 0.15 * _task.progress
+	state.phase = ("自定义 · " if _custom_job else "") + _phase_text(snapshot.phase, snapshot.repair_round)
+	var recent := {}
+	for entry: Dictionary in snapshot.phases:
+		if entry.phase == "preplay": recent["preplay"] = "预演"
+		elif entry.phase.begins_with("review:"): recent["review"] = _phase_text(entry.phase, entry.round)
+		elif entry.phase.begins_with("repair:"): recent["repair"] = _phase_text(entry.phase, entry.round)
+	if not recent.is_empty(): state.phase += " · 已过：" + "、".join(recent.values())
+	state.progress = snapshot.progress if _main_result.is_empty() else 0.85 + 0.15 * snapshot.progress
 	if not _custom_job and not state.options.waypoints.is_empty(): state.progress *= 0.85
-	if state.options.time_limit == null and _task.settings.has("time_limit") and _task.settings.time_limit != null: state.auto_time_limit = _task.settings.time_limit
+	if state.options.time_limit == null and snapshot.time_limit != null: state.auto_time_limit = snapshot.time_limit
 	context.analysis_progress_changed.emit()
 	if _task != active_task: return
-	if not _task.done: return
-	var result := _task.result
+	if not snapshot.done: return
+	var result: Dictionary = snapshot.result
+	worker.complete()
 	_task = null
 	if _custom_job:
 		_finish_custom(result)
@@ -95,12 +110,12 @@ func _advance() -> void:
 		if result.ok and state.show_custom: _custom()
 		else: _finish()
 
-func _phase_text(value: String) -> String:
-	if value.begins_with("review:"): return "复核第 %s 条" % value.get_slice(":", 2) + (" · 修正第 %d 轮" % _task.repair_round if _task.repair_round > 0 else "")
-	if value.begins_with("repair:"): return "修正第 %d 轮" % _task.repair_round
+func _phase_text(value: String, round: int) -> String:
+	if value.begins_with("review:"): return "复核第 %s 条" % value.get_slice(":", 2) + (" · 修正第 %d 轮" % round if round > 0 else "")
+	if value.begins_with("repair:"): return "修正第 %d 轮" % round
 	if value == "preplay": return "预演"
 	if value == "prepare:preplay_copy": return "预演 · 准备"
-	if value == "pending" or value.begins_with("prepare"): return "准备"
+	if value in ["pending", "static:prepare"] or value.begins_with("prepare"): return "准备"
 	if value == "complete": return "完成"
 	return "搜索"
 
@@ -124,6 +139,7 @@ func _finish() -> void:
 	state.phase = ""
 	state.progress = 1.0
 	_session = null
+	_snapshot_document = null
 	_project_root = ""
 	_main_result = {}
 	context.analysis_changed.emit()
@@ -223,7 +239,9 @@ func run() -> void:
 	_project_root = context.project_root
 	_custom_job = false
 	_main_result = {}
-	_task = solver.create_task(_session.document, options, state.rules, state.cache)
+	_snapshot_document = _session.document.overlay({}, [])
+	_task = solver.create_task(_snapshot_document, options, state.rules, state.cache)
+	worker.start(_task)
 	context.analysis_changed.emit()
 	_advance()
 
@@ -232,21 +250,14 @@ func _custom() -> void:
 		_session = context.active
 		_project_root = context.project_root
 	var state := _session.analysis
-	var parsed := AnalysisRequest.parse(_session.document, state.options, state.rules, solver.registry)
-	if not parsed.ok:
-		_finish_custom(parsed)
-		return
-	# custom_route's dynamic branch uses this same custom-only task; it never enters the automatic pool.
-	var dynamic := AnalysisDynamicRules.new(_session.document, parsed.value.intruder, state.rules, solver.registry)
-	if dynamic.sources.is_empty():
-		_finish_custom(solver.custom_route(_session.document, state.options, state.rules, state.cache))
-		return
+	_snapshot_document = _session.document.overlay({}, [])
 	state.running = true
 	state.progress = 0.85 if not _main_result.is_empty() else 0.0
 	state.phase = "自定义 · 准备"
 	state.notice = "正在复核自定义路线。"
 	_custom_job = true
-	_task = solver.create_task(_session.document, state.options, state.rules, state.cache, true)
+	_task = solver.create_task(_snapshot_document, state.options, state.rules, state.cache, true)
+	worker.start(_task)
 	context.analysis_changed.emit()
 
 func begin_tool(field: String) -> void:
