@@ -20,14 +20,13 @@ func _reject(doc: SceneDocument, options: Dictionary, rules: Variant, field: Str
 func _boundary() -> void:
 	var doc := F.document(4, 4)
 	for entry in [["intruder", "missing"], ["intruder", "image"], ["intruder", false], ["start", Vector2i(-1, 0)],
-		["goal", Vector2i(4, 0)], ["goal", [2, 2]], ["pd_weight", 0], ["pd_weight", INF], ["pd_weight", "1"],
-		["tick_weight", 1001], ["tick_weight", true], ["response_time", -1], ["response_time", 1000001],
-		["response_time", 0.5], ["use_ticks", 1], ["waypoints", "bad"], ["unexpected", 1]]:
+		["goal", Vector2i(4, 0)], ["goal", [2, 2]], ["risk_cost", 0], ["risk_cost", -0.5], ["risk_cost", INF], ["risk_cost", NAN], ["risk_cost", "1"],
+		["risk_cost", 100000.01], ["risk_cost", true], ["response_time", -1], ["response_time", 1000001],
+		["response_time", 0.5], ["waypoints", "bad"], ["unexpected", 1]]:
 		var options := {"goal": Vector2i(3, 3), entry[0]: entry[1]}
 		_reject(doc, options, [], entry[0])
 	_reject(doc, {}, [], "goal")
 	_reject(doc, {"goal": Vector2i.ZERO}, [], "goal")
-	_reject(doc, {"goal": Vector2i(3, 3), "use_pd": false, "use_ticks": false}, [], "use_pd")
 	_reject(doc, {"goal": Vector2i(3, 3), "waypoints": [null]}, [], "waypoints[0]")
 	_reject(doc, {"goal": Vector2i(3, 3)}, {}, "rules")
 	for row in [null, {}, {"type": "missing", "node_type": "terrain", "target": "all", "pd": 0.5},
@@ -47,6 +46,33 @@ func _boundary() -> void:
 		tx.set_value(id, "position", Vector2i.ONE))
 	_reject(doc, {"goal": Vector2i(3, 3)}, [], "intruder")
 	check(solver.analyse(doc, {"goal": Vector2i(3, 3), "intruder": "character"}).ok, "Explicit intruder resolves ambiguous red actors")
+
+func _risk_cost() -> void:
+	var settings: Dictionary = AnalysisRequest.parse(F.document(3, 1), {"goal": Vector2i(2, 0)}, [], solver.registry).value
+	check(settings.risk_cost == 10.0 and var_to_bytes(1.0 / settings.risk_cost) == var_to_bytes(0.1), "Default reciprocal is bit-identical to the former tick coefficient")
+	for cost in [0.001, 0.5, 10.0, 100000.0]:
+		settings.risk_cost = cost
+		var key := AnalysisObjective.key("selected", 500000000, 180, settings)
+		check(is_equal_approx(key[0] * cost, 3.0 + cost * 0.5) and key[1] == 180, "Compromise is normalized tick + risk_cost × risk with time as tie-breaker")
+	settings.risk_cost = 2.0
+	var earlier := AnalysisObjective.key("selected", 500000000, 60, settings)
+	var later := AnalysisObjective.key("selected", 0, 120, settings)
+	check(earlier[0] == later[0] and AnalysisObjective.before(earlier, later), "Equal compromise cost prefers fewer ticks")
+	var doc := F.document(5, 3, func(tx: SceneTransaction) -> void:
+		tx.set_value("character", "position", Vector2i(0, 2))
+		SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 1): true, Vector2i(2, 1): true, Vector2i(3, 1): true})
+		var area := SimulationFixture.node(tx, &"area")
+		tx.set_value(area, "cells", {Vector2i(2, 2): true}))
+	var rules := [F.rule("area", "all", "enter", 0.8)]
+	for cost in [1e-280, 1e-300]:
+		var tiny := solver.analyse(doc, {"goal": Vector2i(4, 2), "risk_cost": cost}, rules)
+		var path := F.labelled(tiny, "selected")
+		check(tiny.ok and path.time == 240 and path.cells.back() == Vector2i(4, 2) and is_finite(AnalysisObjective.measured("selected", path, {"risk_cost": cost})[0]), "Very small positive risk costs remain searchable without overflowing")
+	var small := solver.analyse(doc, {"goal": Vector2i(4, 2), "risk_cost": 0.001}, rules)
+	var large := solver.analyse(doc, {"goal": Vector2i(4, 2), "risk_cost": 100000.0}, rules)
+	check(F.labelled(small, "selected").actions == F.labelled(small, "fastest").actions and F.labelled(large, "selected").actions == F.labelled(large, "stealthiest").actions and F.labelled(small, "selected").actions != F.labelled(large, "selected").actions, "Same map trades a short risky route for a longer quiet one as risk cost grows")
+	for mode in ["fastest", "stealthiest", "weakest"]:
+		check(F.labelled(small, mode) == F.labelled(large, mode) or F.labelled(small, mode).actions == F.labelled(large, mode).actions, "Other objectives retain their actions: " + mode)
 
 func _registry() -> void:
 	for entry in [["terrain", ["pass", "destroy"]], ["area", ["pass", "enter"]], ["detection", ["pass", "enter"]],
@@ -89,8 +115,8 @@ func _rules_and_metrics() -> void:
 	check(not measured.events[1].timely and measured.events[1].remaining_ticks == 1.0, "Event details preserve strict response inequality")
 	measured = AnalysisPath.measure(run, 3)
 	check(measured.pi == 0 and measured.cdp == null, "No timely event produces PI zero and no CDP")
-	var empty := solver.analyse(F.document(3, 1), {"goal": Vector2i(2, 0), "use_pd": false})
-	check(empty.ok and F.labelled(empty, "selected").actions == F.labelled(empty, "fastest").actions, "Tick-only reference agrees with fastest path")
+	var empty := solver.analyse(F.document(3, 1), {"goal": Vector2i(2, 0), "risk_cost": 0.001})
+	check(empty.ok and F.labelled(empty, "selected").actions == F.labelled(empty, "fastest").actions, "Risk-free compromise agrees with fastest path")
 
 func _breach_and_geometry() -> void:
 	var doc := F.document(3, 1, func(tx: SceneTransaction) -> void:
@@ -226,9 +252,9 @@ func _risk_ties() -> void:
 	var slow := solver.custom_route(doc, {"goal": Vector2i(3, 1), "waypoints": [Vector2i(0, 3), Vector2i(3, 3)]}, rules)
 	check(slow.path.time == 420 and is_equal_approx(slow.path.pd, quiet.pd), "Longer corridor has the same real PD")
 	check(AnalysisOracle.new().path_risk(slow.path) == AnalysisOracle.new().path_risk(quiet), "Risk sums are identical regardless of event order")
-	for weight in [0.1, 0.3, 1.0, 7.0, 1000.0]:
-		var empty := solver.analyse(F.document(4, 4), {"goal": Vector2i(3, 3), "use_pd": false, "tick_weight": weight})
-		check(F.labelled(empty, "selected").actions == F.labelled(empty, "fastest").actions, "R2 blank 4x4 single-tick reference at weight " + str(weight))
+	for weight in [0.001, 0.3, 10.0, 70.0, 100000.0]:
+		var empty := solver.analyse(F.document(4, 4), {"goal": Vector2i(3, 3), "risk_cost": weight})
+		check(F.labelled(empty, "selected").actions == F.labelled(empty, "fastest").actions, "R2 blank 4x4 risk-free compromise at risk cost " + str(weight))
 
 func _random_oracles() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -275,12 +301,13 @@ func _random_oracles() -> void:
 			check(result == solver.analyse(data.document, options, data.rules), "Repeated solve is deterministic map %d" % exact)
 			for label in ["fastest", "stealthiest", "selected", "weakest"]:
 				check(F.kernel_replay(data.document, data.intruder, F.labelled(result, label), data.rules).ok, "Independent optimum replays in kernel: " + label)
-			for weight in [0.1, 0.3, 7.0]:
-				for ticks in [false, true]:
-					var only := {"goal": data.goal, "use_pd": not ticks, "use_ticks": ticks, "pd_weight": weight, "tick_weight": weight}
-					var single := solver.analyse(data.document, only, data.rules)
-					var label := "fastest" if ticks else "stealthiest"
-					check(F.labelled(single, "selected").actions == F.labelled(single, label).actions, "Single reference reuses %s at weight %s" % [label, weight])
+			for risk_cost in [0.3, 10.0, 70.0]:
+				var varied := solver.analyse(data.document, {"goal": data.goal, "response_time": response, "risk_cost": risk_cost}, data.rules)
+				var optimum := oracle.best(graph, goal, oracle.solve(graph, 2, opening, risk_cost))
+				var compromise := F.labelled(varied, "selected")
+				check(absf(oracle.path_risk(compromise) / oracle.SCALE + compromise.ticks / risk_cost - optimum[0]) < 1e-8, "Independent compromise optimum at risk cost %s" % risk_cost)
+				for label in ["fastest", "stealthiest", "weakest"]:
+					check(F.labelled(varied, label).actions == F.labelled(result, label).actions, "Risk cost does not affect " + label)
 			states += graph.cells.size()
 			exact += 1
 		check(exact == 100, "Independent enumeration completes 100 maps per policy")
@@ -313,6 +340,7 @@ func _random_oracles() -> void:
 
 func _run() -> void:
 	_boundary()
+	_risk_cost()
 	_registry()
 	_rules_and_metrics()
 	_breach_and_geometry()

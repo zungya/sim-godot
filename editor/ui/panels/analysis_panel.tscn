@@ -78,46 +78,20 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
 
-[node name="References" type="HBoxContainer" parent="Scroll/Content"]
-layout_mode = 2
-
-
-[node name="UsePD" type="CheckBox" parent="Scroll/Content/References"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "PD"
-button_pressed = true
-
-[node name="UseTicks" type="CheckBox" parent="Scroll/Content/References"]
-layout_mode = 2
-unique_name_in_owner = true
-text = "tick"
-button_pressed = true
-
 [node name="Parameters" type="GridContainer" parent="Scroll/Content"]
 layout_mode = 2
 columns = 2
 
-[node name="PDWeightLabel" type="Label" parent="Scroll/Content/Parameters"]
+[node name="RiskCostLabel" type="Label" parent="Scroll/Content/Parameters"]
 layout_mode = 2
-text = "PD 权重"
+text = "风险代价"
 
-[node name="PDWeight" type="LineEdit" parent="Scroll/Content/Parameters"]
+[node name="RiskCost" type="LineEdit" parent="Scroll/Content/Parameters"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "1"
-expand_to_text_length = false
-
-[node name="TickWeightLabel" type="Label" parent="Scroll/Content/Parameters"]
-layout_mode = 2
-text = "tick 权重"
-
-[node name="TickWeight" type="LineEdit" parent="Scroll/Content/Parameters"]
-layout_mode = 2
-unique_name_in_owner = true
-size_flags_horizontal = 3
-text = "0.1"
+text = "10"
+tooltip_text = "每单位风险 −ln(1−PD) 折合的 tick 数。折中同时比较耗时与风险。"
 expand_to_text_length = false
 
 [node name="ResponseLabel" type="Label" parent="Scroll/Content/Parameters"]
@@ -152,12 +126,18 @@ unique_name_in_owner = true
 size_flags_horizontal = 3
 fit_to_longest_item = false
 
+[node name="RiskHint" type="Label" parent="Scroll/Content"]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+
 [node name="StrengthHint" type="Label" parent="Scroll/Content"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，多候选与加强修正，去重后按实际条数复核；主要改进最快 / 按勾选，耗时约为中档的 5–9 倍，单图可能更多。"
+text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，多候选与加强修正，去重后按实际条数复核；主要改进最快 / 折中，耗时约为中档的 5–9 倍，单图可能更多。"
 
 [node name="TimeHint" type="Label" parent="Scroll/Content"]
 layout_mode = 2

@@ -1,11 +1,10 @@
 ## Project-manifest input codec. Geometry, references and relationships are checked only at analysis time.
 class_name AnalysisSettings extends RefCounted
-const FIELDS := ["intruder", "start", "goal", "waypoints", "use_pd", "use_ticks", "pd_weight", "tick_weight", "response_time", "time_limit", "strength", "rules"]
+const FIELDS := ["intruder", "start", "goal", "waypoints", "risk_cost", "response_time", "time_limit", "strength", "rules"]
 const RULE_FIELDS := ["node_type", "target", "type", "pd"]
 
 static func defaults() -> Dictionary:
-	return {"intruder": "", "start": null, "goal": null, "waypoints": [], "use_pd": true, "use_ticks": true,
-		"pd_weight": 1.0, "tick_weight": 0.1, "response_time": 0, "time_limit": null, "strength": "medium", "rules": []}
+	return {"intruder": "", "start": null, "goal": null, "waypoints": [], "risk_cost": 10.0, "response_time": 0, "time_limit": null, "strength": "medium", "rules": []}
 
 static func options(value: Dictionary) -> Dictionary:
 	var result := value.duplicate(true)
@@ -24,7 +23,7 @@ static func pack(inputs: Dictionary, rules: Array) -> Dictionary:
 		elif key == "waypoints": result[key] = inputs.waypoints.map(func(cell: Vector2i) -> Array: return [cell.x, cell.y])
 		elif key == "rules":
 			for row: Dictionary in rules: result.rules.append({"node_type": row.node_type, "target": row.target, "type": row.type, "pd": float(row.pd)})
-		else: result[key] = float(inputs[key]) if key in ["pd_weight", "tick_weight"] else inputs[key]
+		else: result[key] = float(inputs[key]) if key == "risk_cost" else inputs[key]
 	return result
 
 static func decode(value: Variant) -> Dictionary:
@@ -36,9 +35,7 @@ static func decode(value: Variant) -> Dictionary:
 	if not value.waypoints is Array: _issue(issues, "waypoints", "路线点必须是数组。")
 	else:
 		for index in value.waypoints.size(): _cell(value.waypoints[index], "waypoints[%d]" % index, issues)
-	for key in ["use_pd", "use_ticks"]:
-		if not value[key] is bool: _issue(issues, key, "路径参考必须是布尔值。")
-	for key in ["pd_weight", "tick_weight"]: _number(value[key], key, 0.0, 1000.0, true, issues)
+	_number(value.risk_cost, "risk_cost", 0.0, 100000.0, true, issues)
 	_integer(value.response_time, "response_time", 0, 1000000, issues)
 	if value.time_limit != null: _integer(value.time_limit, "time_limit", 1, 100000, issues)
 	if not value.strength is String or value.strength not in ["low", "medium", "high"]: _issue(issues, "strength", "搜索强度必须是 low、medium 或 high。")
@@ -77,7 +74,7 @@ static func _integer(value: Variant, path: String, low: int, high: int, issues: 
 
 static func _number(value: Variant, path: String, low: float, high: float, exclusive: bool, issues: Array[Diagnostic]) -> void:
 	if (not value is int and not value is float) or not is_finite(float(value)) or value < low or value > high or (exclusive and value == low):
-		_issue(issues, path, "权重必须大于 0 且不超过 1000。" if exclusive else "PD 必须是 0–1 的有限数值。")
+		_issue(issues, path, "风险代价必须大于 0 且不超过 100000。" if exclusive else "PD 必须是 0–1 的有限数值。")
 
 static func _field(path: String, key: String) -> String:
 	return key if path.is_empty() else path + "." + key

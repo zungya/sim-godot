@@ -147,7 +147,7 @@ func run() -> void:
 	var custom := SceneAnalysis.new().custom_route(c.active.document, state.options, state.rules, state.cache)
 	_check(state.custom.actions == custom.path.actions and state.custom.events == custom.path.events, "Separate stepped custom review equals the public custom_route result")
 	var timeline := state.cache.lookup(c.active.document, ids.actor, 10)
-	for change in [["PD", "0.25"], ["PDWeight", "1.5"], ["Response", "1"]]:
+	for change in [["PD", "0.25"], ["RiskCost", "15"], ["Response", "1"]]:
 		await f.type_text(panel.rules_box.get_child(0).pd if change[0] == "PD" else panel.get_node("%" + change[0]), change[1], true)
 		await _run_done()
 		_check(state.cache.lookup(c.active.document, ids.actor, 10) == timeline and state.outcome.preplay_reused and panel.get_node("%Status").text.contains("复用预演缓存"), "PD, weight and response-only edits reuse per-map preplay: " + change[0])
@@ -244,7 +244,7 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	_check(state.phase.contains("搜索") and panel.run_button.disabled and not panel.get_node("%TimeLimit").editable and panel.get_node("%Strength").disabled and panel.rules_box.get_child(0).pd.editable == false, "Search runs across frames with all analysis inputs locked")
 	var inputs := [state.options.duplicate(true), state.rules.duplicate(true)]
 	var points: Array = state.options.waypoints.duplicate()
-	w.analysis_controller.set_option("pd_weight", 99.0)
+	w.analysis_controller.set_option("risk_cost", 99.0)
 	w.analysis_controller.set_rule(-1, AnalysisFixture.rule("area", "all", "enter", 0.1))
 	w.analysis_controller.begin_tool("route")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(8, 3)))

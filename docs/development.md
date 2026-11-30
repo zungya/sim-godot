@@ -8,7 +8,7 @@
 
 ## 启动与修改入口
 
-Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v9，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
+Godot 4.7 打开 project.godot 后 F5 使用 WorkspacePreview；它通过公开接口创建开发地图，项目在 user://workspace_preview_v10，已有清单时读取已有项目。正常入口为 editor/application.tscn，开始于项目管理页。仓库 fixture 只提供图片，自动测试使用临时目录。[开发底图](../tests/fixtures/workspace/README.md)。
 
 | 修改内容 | 入口 |
 | --- | --- |
@@ -95,7 +95,7 @@ uv run --project pysim --locked python tools/measure_navigation_kernel.py --root
 
 ## 文件、恢复与布局
 
-ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。每图分析输入由 AnalysisSettings 结构校验 / 规范化并随清单保存，ProjectController 装载到独立 AnalysisState、记录 saved_analysis；DocumentSession 将输入差异纳入 dirty，设置不进撤销历史。缺失 analysis 默认且干净，结构非法仅回退该图并经 analysis:<uid> 通道报告 Validation 警告，几何和引用留到分析时检查。重新读取不复用内存状态，干净外部重载从磁盘恢复；有未保存设置时只报告冲突。分析设置修改不写节点，无变化保存保留清单字节与 revision。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
+ProjectController 在保存前提交输入、应用各场景草稿，失败显示 Output；ProjectStorage 复用未变文件并原子提交清单。每图分析输入由 AnalysisSettings 结构校验 / 规范化并随 v10 清单保存（v9 按版本拒绝，不迁移），risk_cost 取代原路径参考和权重字段，默认 10、范围 (0, 100000]，允许小数；ProjectController 装载到独立 AnalysisState、记录 saved_analysis；DocumentSession 将输入差异纳入 dirty，设置不进撤销历史。缺失 analysis 默认且干净，结构非法仅回退该图并经 analysis:<uid> 通道报告 Validation 警告，几何和引用留到分析时检查。重新读取不复用内存状态，干净外部重载从磁盘恢复；有未保存设置时只报告冲突。分析设置修改不写节点，无变化保存保留清单字节与 revision。资产在创建地图时导入，源文件只读；外部指纹变化不能被覆盖。导出应用当前文档草稿，不更新 disk_texts / 保存点。旧文件和未使用资产没有自动清理策略。
 
 正常草稿与模型并发变化保留冲突，关联草稿一次应用；带草稿节点不能被移除。损坏文档只保留整场景原文，联合解码修复，失败不建立替代模型。关闭 / 退出按保存 / 放弃 / 取消，保存失败不继续关闭。DiagnosticStore 与活动日志分离，warning 可显示但不标红、不阻止保存。
 
@@ -144,7 +144,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | object_placement | detection 真实选区 / 显隐、jump 菜单放置 / 移动 / 点选 / 取消、cell 表单拒绝、共享对象删除动作 |
 | terrain_editing / terrain_shapes / terrain_inspector / terrain_occupancy | 笔划、取消、占位、属性、数值精度与边界 |
 | node_document_ui / scene_documents / document_edgecases / editor_actions_ui / workspace_slice | 中心模式、文本 / Inspector 同步、诊断、保存关闭、损坏修复与动作计数 |
-| analysis_ui | 分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
+| analysis_ui | 风险代价真实输入与拒绝恢复、即时换算、结果合并说明、分析页静态 / 动态表单、分帧进度与全部取消时机、预演缓存、N9 路线隔离、原生路径 / 动态 PD / CDP / 等待像素、草稿拒绝、每图状态、保存 / 重载后的动态取消、大小窗口 |
 | analyse_mode_ui | 三模式真实点击、常驻画布与 BottomDock、动作作用域、焦点释放、生命周期回退、模型与导出快照 |
 | analysis_timeline_ui | D15 只读动作 / 真实手势、两侧页签与常驻状态、关键时刻 / 合并等待 / 逐步显示、结果行同步、滑块与前后导航、独立内核轨迹对照、门 / 守卫 / 破坏与原生路线像素、大小窗口 |
 | analysis_settings | 清单默认兼容、固定字段 / 类型 / 范围与逐图诊断、语义延后、全部输入往返、节点 / 导出隔离、二次保存字节稳定、失败与指纹冲突 |
@@ -156,7 +156,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 新数据变更验证完整属性往返、第二次保存字节稳定、失败不改节点身份 / 历史、范围 / 引用、补默认值与未知 / 缺失拒绝；UI 修改覆盖真实输入与需要的布局。已有检查通过后，仅因新增变化或未解决问题补跑。
 
-静态分析局部验证用 `./tools/verify.sh analysis`。夹具仅创建内存场景；测试专用 AnalysisOracle 不调用生产动作图、搜索或路径执行代码，独立建立格子、朝向与已破坏对象集合的全部可达动作状态：无 jump 时枚举全部真实动作，有 jump 时强制完成破坏后立即进入被破开格。它对照四种目标最优值及同风险时的最早到达时间，另在各 100 张可达地图上用多种权重验证单项勾选的动作完全复用对应路径。真实内核回放独立读取实际位置、剩余地形格与破坏事件，核对动作完成时间和每次 PD 来源 / 时刻；定点覆盖破开后跳入、转向、多破坏目标和相反事件顺序的同风险路线。固定随机种子保证用例可复现；测试另覆盖 0 / 1 的 PD、Quota 1–5、初始朝向和跳跃。分析规则扩展只添加可信模块并在 AnalysisRules.MODULES 登记，新增测试与核心保持分离，不向场景格式或 Python 仿真写入分析属性。
+静态分析局部验证用 `./tools/verify.sh analysis`。夹具仅创建内存场景；测试专用 AnalysisOracle 不调用生产动作图、搜索或路径执行代码，独立建立格子、朝向与已破坏对象集合的全部可达动作状态：无 jump 时枚举全部真实动作，有 jump 时强制完成破坏后立即进入被破开格。它对照四种目标最优值及同风险时的最早到达时间，另在各 100 张可达地图上用多种风险代价验证折中最优值，并核对其余三类动作不受风险代价影响。真实内核回放独立读取实际位置、剩余地形格与破坏事件，核对动作完成时间和每次 PD 来源 / 时刻；定点覆盖破开后跳入、转向、多破坏目标和相反事件顺序的同风险路线。固定随机种子保证用例可复现；测试另覆盖 0 / 1 的 PD、Quota 1–5、初始朝向和跳跃。分析规则扩展只添加可信模块并在 AnalysisRules.MODULES 登记，新增测试与核心保持分离，不向场景格式或 Python 仿真写入分析属性。
 
 ## 命令行与开发工具
 
@@ -181,7 +181,7 @@ godot --path . -s res://tools/shot_scene.gd -- --startup --output=res://.godot/p
 
 行为树数据、观测等级与确定性执行规则见[行为树格式](behavior_tree.md)。behavior_tree / route 在 PropertySpec 边界校验、规范编码与复制，SceneNode 递归冻结容器；SceneRules 负责网格与 REQUIRED_REFERENCE。root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑，控件只绑定冻结模型与选择路径，提交时构造候选交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑继续可用。BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身静态输入和获准使用的初始地形；内核在请求阶段先评估同刻全部行为树，再统一提交意图。每角色状态与事件游标独立，reset 重建；不在宿主重复实现行为树。SimulationPanel 经 Simulation.behavior_state 读取复制的类型路径与记忆，再使用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
 
-节点 / 项目 / 导出 / 协议当前为 9 / 9 / 8 / 5；F5 使用 user://workspace_preview_v9。版本拒绝测试仅保留节点 / 项目 8、10、9.0、字符串 9、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
+节点 / 项目 / 导出 / 协议当前为 9 / 10 / 8 / 5；F5 使用 user://workspace_preview_v10。版本拒绝测试分别覆盖节点 8、10、9.0、字符串 9、null，以及项目 9、11、10.0、字符串 10、null；通用未知字段覆盖保留，不保留旧字段或类型移除的证明用例。behavior_format、behavior_format_ui 覆盖嵌套结构 / 行号、限制、冻结、默认值、必选引用、网格拒绝与 Script / 下拉控件。sim_observation 覆盖三档等级、当前地形格顺序、blocked、全局携带 / 移除与 world.state 不变。behavior_runtime 验证节点语义、复位、地图知识与寻路；behavior_simulation 验证内核时序、权限、重置与两种协议宿主的确定性；behavior_ui 使用真实 TCP / 控件与 native 像素验证自动移动、暂停、重置及数据隔离。behavior_tree_ui 用真实分组菜单、树选择、参数与模板验证结构编辑、单步撤销、拒绝恢复、大小窗口与运行只读；route_ui 覆盖真实添加 / 拖动 / Esc、Script 隐藏输入、列表修改 / 排序 / 清空、网格 / 数量拒绝、保存重开、显隐、运行查看及原生编号 / 连线 / 循环闭合像素。behavior_runtime 的 AC3.6 两项检查分别锁定往返巡逻有限扫描和根再评估不重复记录敌人（R4、R5）。
 
 运行与导出只应用当前地图的草稿；其他地图即使有非法文本或 SOURCE_CONFLICT 也不得被应用、清除或阻止当前地图运行。保存项目仍应用各场景草稿。simulation_ui 覆盖当前草稿合法 / 非法、其他地图混合合法 / 非法 / 冲突草稿，以及运行前后其模型、历史、诊断、修改标记与磁盘不变。
 
@@ -267,7 +267,7 @@ NodeTypes.signal_declaration 从 signal_payload 的 keys_from 查找字段声明
 
 Analyse 界面局部验证：`./tools/verify.sh --native analysis_ui analyse_mode_ui analysis`。AnalysisState 由 DocumentSession 持有，面板不写模型；输入随清单保存，结果 / 缓存仅在内存，CanvasTool 释放时才提交分析坐标，Esc 取消。当前地图的 Script 草稿必须由用户应用或放弃后才能分析。交付运行完整 `./tools/verify.sh --native`；10 个路线点的 40×30 / 100×100 性能单独测量，不与验证并行。
 
-analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 权重跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。耗时 / 步数另用 0–99999 的代表值和边界值核对单元格文本误差、完整 tooltip 与实际字体宽度，防止大数值精度丢失或截断。
+analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 风险代价跨真实地图页签、草稿下全部路线操作的原子拒绝、空路线与未选终点、过期输入点命中及原生像素、规则类型组合耗尽，以及 1440×900 / 960×600 下含五标签合并行的七列可视范围。耗时 / 步数另用 0–99999 的代表值和边界值核对单元格文本误差、完整 tooltip 与实际字体宽度，防止大数值精度丢失或截断。
 
 动态核心局部验证用 `./tools/verify.sh analysis_dynamic analysis`，原 analysis 断言保持不变。默认验证包含新 headless 套件。动态界面局部验证为 `./tools/verify.sh --native analysis_ui`；交付运行完整 `--native`。运行前确认屏幕未锁定，测试只激活自身窗口，临时项目及设置由 UIFixture 清理，不打开浏览器。
 

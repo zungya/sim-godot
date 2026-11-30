@@ -32,7 +32,7 @@ static func run(graph: AnalysisGraph, route: Array, costs: AnalysisDynamicCosts,
 				if AnalysisObjective.before(value, best):
 					best = value
 					chosen = delay
-				if waiting + moving == 0 or mode == "fastest" or (mode == "selected" and not settings.use_pd): break
+				if waiting + moving == 0 or mode == "fastest": break
 			if wait == 0: break
 			delay += wait
 		if chosen < 0: chosen = 0 # The verifier reports the actual failed step; higher levels may repair it.

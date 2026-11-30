@@ -142,7 +142,7 @@ func _copies_cache() -> void:
 	var task := solver.create_task(doc, {"intruder": "character", "goal": Vector2i(3, 0), "time_limit": 8, "strength": "low"}, rules, cache)
 	var first := await _drive(task)
 	check(first.ok and not first.preplay_reused, "Initial preplay is cached")
-	var second := await _drive(solver.create_task(doc, {"intruder": "character", "goal": Vector2i(2, 0), "time_limit": 7, "strength": "low", "pd_weight": 2.0, "response_time": 1}, [F.rule("camera", "all", "camera_enter", 0.8)], cache))
+	var second := await _drive(solver.create_task(doc, {"intruder": "character", "goal": Vector2i(2, 0), "time_limit": 7, "strength": "low", "risk_cost": 20.0, "response_time": 1}, [F.rule("camera", "all", "camera_enter", 0.8)], cache))
 	check(second.ok and second.preplay_reused, "PD, weights, response and goal changes reuse a longer forecast")
 	check(cache.lookup(doc, "character", 9) == null and cache.lookup(doc, "character_2", 8) == null, "Longer horizon or changed intruder invalidate lookup")
 	var timeline := cache.lookup(doc, "character", 8)
@@ -328,7 +328,7 @@ func _accurate(trial: int, rng: RandomNumberGenerator) -> Dictionary:
 		tx.set_value(camera, "position", Vector2i(0, 1))
 		tx.set_value(camera, "collision_layer", 4)
 		tx.set_value(camera, "detection_action", [{"ticks": 1 + trial % 3, "cells": {Vector2i.ZERO: true, Vector2i(1, 0): true}}, {"ticks": 1 + trial % 2, "cells": {Vector2i(1, 1): true, Vector2i(2, 1): true}}]))
-	var options := {"goal": Vector2i(2, 1), "time_limit": 4 + trial % 2, "response_time": trial % 4, "pd_weight": float(1 + trial % 3), "tick_weight": [0.1, 0.5, 1.0][trial % 3]}
+	var options := {"goal": Vector2i(2, 1), "time_limit": 4 + trial % 2, "response_time": trial % 4, "risk_cost": [10.0, 4.0, 3.0][trial % 3]}
 	return {"doc": doc, "options": options, "rules": [F.rule("character", "all", "vision_enter", [0.2, 0.4, 1.0][trial % 3]), F.rule("camera", "all", "camera_enter", 0.4)]}
 
 func _exhaustive() -> void:

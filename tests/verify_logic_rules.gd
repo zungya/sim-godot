@@ -8,7 +8,7 @@ func _init() -> void:
 
 func _format() -> void:
 	var doc := LogicCases.create("logic_pick")
-	check(NodeCodec.VERSION == 9 and ProjectStorage.VERSION == 9 and SceneExport.VERSION == 8 and SimulationProtocol.VERSION == 5, "Independent format versions advance together")
+	check(NodeCodec.VERSION == 9 and ProjectStorage.VERSION == 10 and SceneExport.VERSION == 8 and SimulationProtocol.VERSION == 5, "Independent format versions advance together")
 	check(doc.children("map") == PackedStringArray(["image", "grid", "entity", "semantic", "rule", "signal", "behavior"]) and NodeTypes.is_reserved_id("rule") and not NodeTypes.is_reserved_id("trigger"), "Rule category and reserved identities follow the new structure")
 	check(NodeTypes.item_types_for("rule") == PackedStringArray(["rule"]) and doc.node("rule_1").parent == "rule" and NodeTypes.item_types_for("signal") == PackedStringArray(["signalFormatOut"]), "Rule numbering starts at one and channels stay under Signal")
 	var schema := SceneExport.schema()

@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [架构](architecture.md) · [开发与验证](development.md)
 
-节点与清单是编辑器私有格式：sim-node / 9、sim-project / 9。外部程序读取 sim-scene / 8 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 的 logic 段按类别描述每个规则类型的 type、中文 label 与参数 PropertySpec；参数含 required / loaded 等引用约束。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
+节点与清单是编辑器私有格式：sim-node / 9、sim-project / 10。外部程序读取 sim-scene / 8 导出文件；它包含已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态。sim-schema 的 logic 段按类别描述每个规则类型的 type、中文 label 与参数 PropertySpec；参数含 required / loaded 等引用约束。sim-schema 描述当前登记的类型与属性，携带节点和导出版本号。
 
 ## 通用 JSON 与属性 kind
 
@@ -360,7 +360,7 @@ Inspector 的通道字段编辑在一个事务内同步所有引用动作：新�
 ```json
 {
 	"format": "sim-project",
-	"version": 9,
+	"version": 10,
 	"revision": "saved-revision",
 	"current_scene": "a13fa4e4-e7d3-4cab-9845-84fb12b186d1",
 	"scenes": [
@@ -375,10 +375,7 @@ Inspector 的通道字段编辑在一个事务内同步所有引用动作：新�
 				"start": null,
 				"goal": null,
 				"waypoints": [],
-				"use_pd": true,
-				"use_ticks": true,
-				"pd_weight": 1.0,
-				"tick_weight": 0.1,
+				"risk_cost": 10.0,
 				"response_time": 0,
 				"time_limit": null,
 				"strength": "medium",
@@ -400,8 +397,7 @@ Inspector 的通道字段编辑在一个事务内同步所有引用动作：新�
 | `intruder` | 字符串，默认空；保存稳定节点 ID，空值在分析时按现有规则选择唯一红方 |
 | `start` / `goal` | `null` 或 `[x, y]`；坐标为有符号 32 位整数；默认 `null`，表示未显式指定（起点在分析时取角色位置） |
 | `waypoints` | 格坐标数组，每项同上但不允许 `null`；默认 `[]` |
-| `use_pd` / `use_ticks` | 布尔值，默认都为 `true` |
-| `pd_weight` / `tick_weight` | 大于 0 且不超过 1000 的有限数值，默认 1.0 / 0.1 |
+| `risk_cost` | 大于 0 且不超过 100000 的有限数值，可带小数，默认 10.0；每单位风险 −ln(1−PD) 折合的 tick |
 | `response_time` | 0–1000000 的整数 tick，默认 0 |
 | `time_limit` | `null`（自动）或 1–100000 的整数 tick，默认 `null`；自动计算出的值不保存 |
 | `strength` | `low` / `medium` / `high`，默认 `medium` |
@@ -409,7 +405,7 @@ Inspector 的通道字段编辑在一个事务内同步所有引用动作：新�
 
 例如一条规则为 `{"node_type":"area","target":"node:area_1","type":"enter","pd":0.4}`。这里的 PD 规则属于编辑器分析设置，与场景中的逻辑规则分开。
 
-没有 `analysis` 的 v9 清单照常打开，每张地图使用默认空设置，不报警告、不标记修改，打开时不写盘；明确保存时为每张地图写出 `analysis`，所以 sim-project 仍为 **v9**。读取先经过 StrictJson；JSON 语法错误仍是整个清单的错误。有效 JSON 中的分析设置若字段、类型或范围非法，则仅该地图退回默认设置，Validation 以 `ANALYSIS_SETTINGS` 警告报告地图 uid、清单文件、行号和 `scenes[i].analysis...` 字段路径，不阻止其他地图和模型加载，也不使项目自动变脏。下次明确保存会写出回退后的设置。
+没有 `analysis` 的 v10 清单照常打开，每张地图使用默认空设置，不报警告、不标记修改，打开时不写盘；明确保存时为每张地图写出 `analysis`，清单版本为 **v10**；v9 项目按版本拒绝，不迁移。读取先经过 StrictJson；JSON 语法错误仍是整个清单的错误。有效 JSON 中的分析设置若字段、类型或范围非法，则仅该地图退回默认设置，Validation 以 `ANALYSIS_SETTINGS` 警告报告地图 uid、清单文件、行号和 `scenes[i].analysis...` 字段路径，不阻止其他地图和模型加载，也不使项目自动变脏。下次明确保存会写出回退后的设置。
 
 读取不检查引用存在性、规则适用性或地图几何：已删除目标、未知规则标识、格子越界 / 被占据等留到开始分析时报诊断，规则行保留失效引用。只有输入保存；搜索结果、预演缓存、任务进度、自动时间上限、选中行和断点不写入清单、节点文件或导出。
 
@@ -502,9 +498,9 @@ schema 的 format 为 sim-schema，含 node_version=9、export_version=8、fixed
 
 新增登记属性不增加节点版本。读取磁盘缺失属性时使用登记默认值，每项生成 PROPERTY_DEFAULTED warning（含节点、字段、文件和行），文档标记已修改；保存补齐后 warning 清除。正常 Script 草稿缺失属性报 MISSING_PROPERTY，未知属性始终报 UNKNOWN_PROPERTY。
 
-当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 9」，不将旧项目打开成一组损坏场景。v8 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 9、sim-project 9、sim-scene 8。
+当前是开发阶段，没有必须保留的项目或导出文件。不兼容变更包括改名、删除、改变含义、收紧范围、改变 parent、新增固定节点：增加对应的节点 / 项目 / 导出版本，旧版本明确拒绝，旧项目重建，不写迁移或兼容代码，不保留过时格式测试。结构变化会使旧清单失效时同步增加项目版本，项目管理页在进入项目之前显示「仅支持 sim-project 格式版本 10」，不将旧项目打开成一组损坏场景。v8 及其他旧版节点文本报 VERSION；当前仅支持 sim-node 9、sim-project 10、sim-scene 8。
 
-导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v9。
+导出版本独立：只增加字段 / 属性时版本不变，外部读取方忽略未知字段；不兼容变化增加导出版本并拒绝旧版本。schema 的两种版本号标明它描述哪套节点与导出契约。新增同版本属性的磁盘默认值规则保留，新增类型不改变已有同版本节点。编辑器不会自动删除旧项目，F5 开发预览改用 user://workspace_preview_v10。
 
 ## 诊断与事务
 

@@ -143,4 +143,4 @@ flee 的相邻候选必须在网格内、方向在 Action 栏内且不是上述�
 ]}
 ```
 
-格式版本为 sim-node 9、sim-project 9、sim-scene 8，协议为 sim-protocol 5。旧版本明确拒绝，不迁移；当前版本缺少登记属性的磁盘补默认值规则仍适用，正常 Script 草稿缺属性仍拒绝。
+格式版本为 sim-node 9、sim-project 10、sim-scene 8，协议为 sim-protocol 5。旧版本明确拒绝，不迁移；当前版本缺少登记属性的磁盘补默认值规则仍适用，正常 Script 草稿缺属性仍拒绝。

@@ -22,20 +22,12 @@ func analyse(document: SceneDocument, options: Dictionary, rules: Variant = [], 
 	if back.to_go[source] == AnalysisSearch.UNREACHED:
 		return {"ok": false, "diagnostics": [AnalysisRules.issue("goal", "起点无法到达终点")]}
 	var paths: Array = []
-	var modes := [["fastest", 0.0, 1.0], ["stealthiest", 1.0, 0.0]]
-	if settings.use_pd and settings.use_ticks: modes.push_front(["selected", settings.pd_weight, settings.tick_weight])
+	var weights := AnalysisObjective.coefficients(settings.risk_cost)
+	var modes := [["selected", weights[0], weights[1]], ["fastest", 0.0, 1.0], ["stealthiest", 1.0, 0.0]]
 	for mode: Array in modes:
 		var found := AnalysisSearch.search(graph, source, goal, mode[1], mode[2], back.to_go, AnalysisGraph.risk_units(graph.entered(-1, start)))
 		var steps := AnalysisSearch.loopless(start, AnalysisSearch.steps(graph, found.inbound, found.reached))
 		_append(paths, mode[0], AnalysisPath.measure(AnalysisPath.execute(graph, start, steps), settings.response_time))
-	if not settings.use_pd or not settings.use_ticks:
-		var label := "fastest" if settings.use_ticks else "stealthiest"
-		var selected: Dictionary
-		for path: Dictionary in paths:
-			if label in path.labels: selected = path
-		selected.labels.push_front("selected")
-		paths.erase(selected)
-		paths.push_front(selected)
 	var weakest := AnalysisSearch.weakest(graph, source, start, settings.response_time * 60, back)
 	_append(paths, "weakest", AnalysisPath.measure(AnalysisPath.execute(graph, start, weakest), settings.response_time))
 	if not settings.waypoints.is_empty():

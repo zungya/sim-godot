@@ -116,6 +116,7 @@ func _finish() -> void:
 		elif _main_result.get("dynamic", false):
 			state.notice = "动态分析完成 · %d tick · %s强度 · %s。" % [_main_result.time_limit, {"low": "低", "medium": "中", "high": "高"}[_main_result.strength], "已复用预演缓存" if _main_result.preplay_reused else "预演已生成"]
 		else: state.notice = "分析完成。"
+		if _main_result.ok: state.notice += " " + panel.route_summary(state.paths)
 		if not state.ignored_rules.is_empty(): state.notice += " %d 处规则未生效，详见规则与结果说明。" % state.ignored_rules.size()
 	else:
 		state.notice = "自定义路线已更新。" if state.custom_error.is_empty() else "自定义路线不可通行，其他搜索结果保留。"
@@ -171,11 +172,11 @@ func set_option(field: String, value: Variant) -> void:
 	var parsed := AnalysisRequest.parse(context.active.document, candidate, [], solver.registry)
 	var errors: Array = parsed.diagnostics.filter(func(issue: Diagnostic) -> bool:
 		if issue.field == field: return true
-		if field in ["use_pd", "use_ticks"] and issue.field == "use_pd": return true
 		return field == "start" and issue.field == "goal" and value is Vector2i and candidate.has("goal") and value == candidate.goal)
 	if not errors.is_empty():
 		_refuse(errors[0].message)
 		return
+	if field == "risk_cost": candidate.risk_cost = float(value)
 	if field in ["start", "goal"] and not _standable(parsed.value, [value]): return
 	if field in ["intruder", "start", "goal"]: state.auto_time_limit = 0
 	state.options = candidate

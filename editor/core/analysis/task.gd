@@ -310,12 +310,10 @@ func _metadata() -> Dictionary:
 func _static_routes(back: Dictionary) -> Dictionary:
 	var source := _graph.base[_graph.index(settings.start) * 4 + _graph.facing]
 	var result := {}
+	var weights := AnalysisObjective.coefficients(settings.risk_cost)
 	for mode: String in ["fastest", "stealthiest", "selected"]:
-		var risk: float = settings.pd_weight if mode == "selected" else (1.0 if mode == "stealthiest" else 0.0)
-		var time: float = settings.tick_weight if mode == "selected" else (1.0 if mode == "fastest" else 0.0)
-		if mode == "selected" and (not settings.use_pd or not settings.use_ticks):
-			result[mode] = result["fastest" if settings.use_ticks else "stealthiest"]
-			continue
+		var risk: float = weights[0] if mode == "selected" else (1.0 if mode == "stealthiest" else 0.0)
+		var time: float = weights[1] if mode == "selected" else (1.0 if mode == "fastest" else 0.0)
 		var found: Dictionary = await AnalysisCooperativeSearch.search(_graph, source, _graph.index(settings.goal), risk, time, back.to_go, AnalysisGraph.risk_units(_graph.entered(-1, _graph.index(settings.start))), checkpoint)
 		if cancelled: return {}
 		var steps := AnalysisSearch.loopless(_graph.index(settings.start), AnalysisSearch.steps(_graph, found.inbound, found.reached))

@@ -10,9 +10,9 @@ signal clear_route_requested
 signal row_requested(index: int)
 
 const RULE_ROW := preload("res://editor/ui/panels/analysis_rule_row.tscn")
-const SHORT_LABELS := {"selected": "选", "fastest": "快", "stealthiest": "隐", "weakest": "脆", "custom": "自"}
+const SHORT_LABELS := {"selected": "折", "fastest": "快", "stealthiest": "隐", "weakest": "脆", "custom": "自"}
 const COLUMN_WIDTHS := [40, 42, 42, 28, 44, 44, 32]
-const LABELS := {"selected": "按勾选", "fastest": "最快", "stealthiest": "最隐蔽", "weakest": "最脆弱", "custom": "自定义"}
+const LABELS := {"selected": "折中", "fastest": "最快", "stealthiest": "最隐蔽", "weakest": "最脆弱", "custom": "自定义"}
 var context: EditorContext
 var registry := AnalysisRules.new()
 var _rendering := false
@@ -34,11 +34,8 @@ func _ready() -> void:
 	actor.item_selected.connect(func(index: int) -> void: option_requested.emit("intruder", actor.get_item_metadata(index)))
 	for entry in [["StartTool", "start"], ["GoalTool", "goal"], ["RouteTool", "route"]]:
 		get_node("%" + entry[0]).pressed.connect(func() -> void: tool_requested.emit(entry[1]))
-	%UsePD.toggled.connect(func(value: bool) -> void:
-		if not _rendering: option_requested.emit("use_pd", value))
-	%UseTicks.toggled.connect(func(value: bool) -> void:
-		if not _rendering: option_requested.emit("use_ticks", value))
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
+	%RiskCost.text_changed.connect(func(_text: String) -> void: _refresh_conversion())
+	for entry in [["RiskCost", "risk_cost"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		var field: LineEdit = get_node("%" + entry[0])
 		field.text_submitted.connect(func(_text: String) -> void: _number(field, entry[1]))
 		field.focus_exited.connect(func() -> void: _number(field, entry[1]))
@@ -83,7 +80,7 @@ func _show_number(field: LineEdit, key: String) -> void:
 
 func commit_pending() -> void:
 	if _session == null or _session.is_broken() or _session.analysis.running: return
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
+	for entry in [["RiskCost", "risk_cost"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		_number(get_node("%" + entry[0]), entry[1])
 	for row: AnalysisRuleRow in rules_box.get_children(): row.commit()
 	# Normalize rejected/accepted text while the original map is still active.
@@ -91,7 +88,7 @@ func commit_pending() -> void:
 
 func refresh() -> void:
 	if _session != context.active:
-		for field in [%PDWeight, %TickWeight, %Response, %TimeLimit]:
+		for field in [%RiskCost, %Response, %TimeLimit]:
 			field.set_block_signals(true)
 			field.release_focus()
 		for row: AnalysisRuleRow in rules_box.get_children(): row.clear_binding()
@@ -112,22 +109,21 @@ func refresh() -> void:
 		if parsed.value.intruder == id: actor.select(actor.item_count - 1)
 	refresh_progress()
 	%Endpoints.text = "起点：%s  终点：%s" % [str(parsed.value.start) if parsed.value.has("start") else "未选", str(state.options.goal) if state.options.has("goal") else "未选"]
-	%UsePD.button_pressed = state.options.use_pd
-	%UseTicks.button_pressed = state.options.use_ticks
-	for entry in [["PDWeight", "pd_weight"], ["TickWeight", "tick_weight"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
+	for entry in [["RiskCost", "risk_cost"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		var field: LineEdit = get_node("%" + entry[0])
 		if not _shown.has(entry[1]) or field.text == _shown[entry[1]]: _show_number(field, entry[1])
 		get_node("%" + entry[0]).set_block_signals(false)
+	_refresh_conversion()
 	var locked := state.running or context.simulation != null
 	for index in %Strength.item_count:
 		if %Strength.get_item_metadata(index) == state.options.strength: %Strength.select(index)
-	for button: BaseButton in [actor, %UsePD, %UseTicks, %Strength, %StartTool, %GoalTool, %RouteTool, %LoadRoute, %ClearRoute, %RemovePoint]: button.disabled = locked
-	for field: LineEdit in [%PDWeight, %TickWeight, %Response, %TimeLimit]: field.editable = not locked
+	for button: BaseButton in [actor, %Strength, %StartTool, %GoalTool, %RouteTool, %LoadRoute, %ClearRoute, %RemovePoint]: button.disabled = locked
+	for field: LineEdit in [%RiskCost, %Response, %TimeLimit]: field.editable = not locked
 	%Points.mouse_filter = Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP
 	%Points.focus_mode = Control.FOCUS_NONE if locked else Control.FOCUS_ALL
 	results.visible = not state.running
 	events.visible = not state.running
-	run_button.disabled = locked or not (state.options.use_pd or state.options.use_ticks)
+	run_button.disabled = locked
 	var errors := registry.validate(doc, state.rules)
 	%AddRule.disabled = locked or registry.new_rule(doc, state.rules, "", -1, true).is_empty()
 	# Rows are retained while editing; their controls never own a scene-data copy.
@@ -231,3 +227,27 @@ func refresh_progress() -> void:
 	%Status.text = "%s · %d%%" % [state.phase, roundi(state.progress * 100)] if state.running else state.notice
 	%TimeHint.text = "自动上限：%d tick（静态最快耗时的 2 倍）。" % state.auto_time_limit if state.auto_time_limit > 0 else "自动上限：开始动态分析后计算。"
 	if not state.running and not state.outcome.is_empty() and not state.outcome.get("dynamic", false): %TimeHint.text = "无生效动态规则；时间上限与搜索强度不参与静态分析。"
+
+func _refresh_conversion() -> void:
+	var parsed := StrictJson.parse(%RiskCost.text)
+	if not parsed.ok or (not parsed.value is int and not parsed.value is float) or not is_finite(float(parsed.value)) or parsed.value <= 0 or parsed.value > 100000:
+		%RiskHint.text = "风险代价须大于 0 且不超过 100000。"
+		return
+	var examples := PackedStringArray()
+	for pd in [0.4, 0.64, 0.87]:
+		var ticks: float = -log(1.0 - pd) * parsed.value
+		var text := String.num(ticks, 2) if ticks >= 0.01 else String.num_scientific(ticks)
+		examples.append("PD %s ≈ %s tick" % [pd, text])
+	%RiskHint.text = " · ".join(examples)
+
+func route_summary(paths: Array) -> String:
+	var count := 0
+	var groups := PackedStringArray()
+	for path: Dictionary in paths:
+		var labels := PackedStringArray()
+		for label: String in path.labels:
+			if label != "custom": labels.append(LABELS[label])
+		count += labels.size()
+		if labels.size() > 1: groups.append("、".join(labels) + "相同")
+	var text := "%d 类得到 %d 条路线" % [count, paths.size()]
+	return text + ("：" + "；".join(groups) if not groups.is_empty() else "，各类路线不同") + "。"

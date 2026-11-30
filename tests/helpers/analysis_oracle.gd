@@ -232,7 +232,7 @@ func explore(t: Truth, c0: int, f0: int, m0: int, goal: int, restricted: bool) -
 	first.append(to.size())
 	return {"ok": true, "cells": cells, "first": first, "to": to, "units": units, "risks": risks}
 
-func solve(g: Dictionary, mode: int, opening: int) -> Dictionary:
+func solve(g: Dictionary, mode: int, opening: int, risk_cost := 10.0) -> Dictionary:
 	var n: int = g.cells.size()
 	var main := PackedFloat64Array()
 	main.resize(n)
@@ -258,7 +258,7 @@ func solve(g: Dictionary, mode: int, opening: int) -> Dictionary:
 		for e in range(first[u], first[u + 1]):
 			var v := to[e]
 			if done[v] != 0: continue
-			var step: float = float(units[e]) if mode == 0 else (float(risks[e]) if mode == 1 else risks[e] / SCALE + 0.1 * units[e] / 60.0)
+			var step: float = float(units[e]) if mode == 0 else (float(risks[e]) if mode == 1 else risks[e] / SCALE + units[e] / 60.0 / risk_cost)
 			var value := main[u] + step
 			var at := time[u] + units[e]
 			if value < main[v] or (value == main[v] and at < time[v]):

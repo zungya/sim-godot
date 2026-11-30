@@ -2,7 +2,7 @@
 
 [文档导航](README.md) · [场景格式](scene_format.md) · [开发与验证](development.md)
 
-协议名称 `sim-protocol`，版本 `5`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 9、sim-node / 9、sim-scene / 8，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
+协议名称 `sim-protocol`，版本 `5`，由命令行运行器与编辑器共用。项目与场景仍使用 sim-project / 10、sim-node / 9、sim-scene / 8，协议单独版本化；开发阶段不兼容的协议改动增加版本，不保留兼容分支。
 
 Python 程序也可用 [pysim](python_sim.md) 直接读取导出场景，在进程内调用同一协议的字典 / JSON 行接口，无需 TCP 或 Godot。已支持行为树和 none / capture / fps 全部规则；错误代码、中文消息和全部服务端字段均由真实命令行对拍核对。
 

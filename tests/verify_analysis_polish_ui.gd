@@ -36,7 +36,7 @@ func _run() -> void:
 	await f.click(w.menu_bar.analyse_tab)
 	var panel := w.analysis_panel
 	var strength_hint: String = panel.get_node("%StrengthHint").text
-	check(strength_hint.contains("最快") and strength_hint.contains("按勾选") and strength_hint.contains("耗时") and not strength_hint.contains("3–5"), "N16 intensity explains the high objectives and time cost without promising a fixed distinct count")
+	check(strength_hint.contains("最快") and strength_hint.contains("折中") and strength_hint.contains("耗时") and not strength_hint.contains("3–5"), "N16 intensity explains the high objectives and time cost without promising a fixed distinct count")
 	await f.click(panel.get_node("%GoalTool"))
 	check(w.map_view.navigation_hint.text.contains("分析 ·") and not w.map_view.navigation_hint.text.contains("Analyse 只读"), "Active analysis tool presents its own instructions")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(4, 1)))

@@ -48,8 +48,7 @@ func _run() -> void:
 	controller.set_option("intruder", ids.actor)
 	controller.set_option("start", Vector2i(2, 2))
 	controller.set_option("goal", Vector2i(5, 2))
-	controller.set_option("pd_weight", 1.5)
-	controller.set_option("tick_weight", 0.25)
+	controller.set_option("risk_cost", 1.5)
 	controller.set_option("response_time", 4)
 	controller.set_option("time_limit", 30)
 	controller.set_option("strength", "high")
@@ -67,7 +66,7 @@ func _run() -> void:
 	var history := a.history.state_id()
 	var exported := SceneExport.text(a.document)
 	var disk := FileAccess.get_file_as_bytes(_manifest())
-	for edit in [["intruder", ids.other], ["start", Vector2i(1, 2)], ["goal", Vector2i(6, 2)], ["use_pd", false], ["use_ticks", false], ["pd_weight", 2.0], ["tick_weight", 0.5], ["response_time", 5], ["time_limit", null], ["strength", "low"]]:
+	for edit in [["intruder", ids.other], ["start", Vector2i(1, 2)], ["goal", Vector2i(6, 2)], ["risk_cost", 2.0], ["response_time", 5], ["time_limit", null], ["strength", "low"]]:
 		var field: String = edit[0]
 		var original: Variant = state.options[field]
 		controller.set_option(field, edit[1])
@@ -86,10 +85,10 @@ func _run() -> void:
 		if not state.running: break
 		await frames(1)
 	check(not state.running and not state.paths.is_empty() and not c.is_project_dirty(), "Computing and selecting results does not dirty a saved project")
-	await f.type_text(w.analysis_panel.get_node("%PDWeight"), "2.75")
+	await f.type_text(w.analysis_panel.get_node("%RiskCost"), "2.75")
 	c.actions.trigger(&"project.save")
 	settings = state.settings()
-	check(settings.pd_weight == 2.75 and not c.is_project_dirty() and _nodes() == nodes, "Normal Save commits focused pending analysis text and reuses every node file")
+	check(settings.risk_cost == 2.75 and not c.is_project_dirty() and _nodes() == nodes, "Normal Save commits focused pending analysis text and reuses every node file")
 	check(w.project_controller.save(), "A second UI save succeeds")
 	disk = FileAccess.get_file_as_bytes(_manifest())
 	check(w.project_controller.save() and FileAccess.get_file_as_bytes(_manifest()) == disk, "Unchanged UI saves preserve exact manifest bytes")
@@ -138,12 +137,12 @@ func _external(settings: Dictionary, nodes: Dictionary) -> void:
 	w.project_controller.revert()
 	await frames()
 	a = c.active
-	w.analysis_controller.set_option("pd_weight", 3.5)
+	w.analysis_controller.set_option("risk_cost", 3.5)
 	var before := FileAccess.get_file_as_bytes(_manifest())
 	check(FileAccess.set_unix_permissions(f.folder, 320) == OK, "Make the disposable manifest directory unwritable")
 	var saved := w.project_controller.save()
 	var restored := FileAccess.set_unix_permissions(f.folder, 448)
-	check(restored == OK and not saved and f.has_issue("WRITE_MANIFEST") and FileAccess.get_file_as_bytes(_manifest()) == before and a.analysis.options.pd_weight == 3.5 and a.is_dirty(), "Failed atomic manifest write preserves old disk and unsaved analysis settings")
+	check(restored == OK and not saved and f.has_issue("WRITE_MANIFEST") and FileAccess.get_file_as_bytes(_manifest()) == before and a.analysis.options.risk_cost == 3.5 and a.is_dirty(), "Failed atomic manifest write preserves old disk and unsaved analysis settings")
 	check(w.project_controller.save() and not c.is_project_dirty() and _nodes() == nodes, "Retry after restoring permissions saves the retained settings")
 	# Keep the original all-field fixture for the semantic-read checks below.
 	value = _read()
@@ -168,18 +167,18 @@ func _recovery(nodes: Dictionary) -> void:
 	w.analysis_controller.run()
 	await frames()
 	check(not c.active.analysis.running and c.active.analysis.paths.is_empty() and c.active.analysis.notice.contains("规则目标不存在"), "Analysis reports semantic input failure through the existing request validation")
-	value.scenes[0].analysis.pd_weight = 0
+	value.scenes[0].analysis.risk_cost = 0
 	_write(value)
 	w.project_controller.revert()
 	await frames()
 	var panel: ValidationPanel = w.bottom_dock.get_node("%ValidationPanel")
 	var issues := panel.visible_diagnostics()
-	check(c.active.analysis.settings() == AnalysisSettings.defaults() and not c.is_project_dirty() and issues.any(func(issue: Diagnostic) -> bool: return issue.code == "ANALYSIS_SETTINGS" and issue.scene_uid == c.active.uid and issue.field == "scenes[0].analysis.pd_weight" and issue.line > 0), "Malformed settings fall back per map with a located diagnostic in the actual Validation panel")
+	check(c.active.analysis.settings() == AnalysisSettings.defaults() and not c.is_project_dirty() and issues.any(func(issue: Diagnostic) -> bool: return issue.code == "ANALYSIS_SETTINGS" and issue.scene_uid == c.active.uid and issue.field == "scenes[0].analysis.risk_cost" and issue.line > 0), "Malformed settings fall back per map with a located diagnostic in the actual Validation panel")
 	check(c.documents[1].analysis.options.response_time == 11 and c.documents.all(func(session: DocumentSession) -> bool: return not session.is_broken()) and _nodes() == nodes, "Malformed analysis leaves other maps and all scene models intact")
 	for scene: Dictionary in value.scenes: scene.erase("analysis")
 	_write(value)
 	var before := FileAccess.get_file_as_bytes(_manifest())
 	w.project_controller.revert()
 	await frames()
-	check(c.documents.all(func(session: DocumentSession) -> bool: return session.analysis.settings() == AnalysisSettings.defaults()) and not c.is_project_dirty() and c.diagnostics.all().is_empty() and FileAccess.get_file_as_bytes(_manifest()) == before, "Legacy v9 without analysis opens with clean defaults and never writes on open")
+	check(c.documents.all(func(session: DocumentSession) -> bool: return session.analysis.settings() == AnalysisSettings.defaults()) and not c.is_project_dirty() and c.diagnostics.all().is_empty() and FileAccess.get_file_as_bytes(_manifest()) == before, "V10 without analysis opens with clean defaults and never writes on open")
 	check(w.project_controller.save() and _read().scenes.all(func(scene: Dictionary) -> bool: return scene.has("analysis")) and _nodes() == nodes, "Explicit Save adds defaults for each legacy map without touching nodes")

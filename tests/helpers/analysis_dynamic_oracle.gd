@@ -123,9 +123,7 @@ static func key(mode: String, metrics: Dictionary, time: int, settings: Dictiona
 	if mode == "fastest": return [time, metrics.risk]
 	if mode == "stealthiest": return [metrics.risk, time]
 	if mode == "weakest": return [metrics.timely_risk, time]
-	if not settings.use_pd: return [time, metrics.risk]
-	if not settings.use_ticks: return [metrics.risk, time]
-	return [settings.pd_weight * metrics.risk / SCALE + settings.tick_weight * time / 60.0, time]
+	return [1.0 * metrics.risk / SCALE + (1.0 / settings.risk_cost) * time / 60.0, time]
 
 func exhaustive(doc: SceneDocument, settings: Dictionary, rules: Array) -> Dictionary:
 	_doc = doc
