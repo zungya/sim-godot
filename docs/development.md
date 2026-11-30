@@ -282,7 +282,7 @@ analysis_ui 的返工回归还覆盖拖动时按右键、未提交 PD / 风险�
 
 低档由 AnalysisCorridor 从预演按 PD 加权累计覆盖次数，提出静态最快路线与覆盖 / 已用格惩罚路线。走廊按半径与路线数逐步收窄；DynamicCosts 的 locations / slots 及 TemporalSearch 的状态索引只为域内数据分配代价表与时间层表。不要用全图数组再把域外值置零代替紧凑存储。全图规模上限内的中档保留原候选顺序和复核流程；只有超限中档使用宽走廊，修正也使用同一搜索域。高档继承中档全图或宽走廊候选，再按真实发现 / 偏差来源覆盖范围和已提案格加罚，每轮最多五次续路搜索，去重后复核；不能靠重复候选满足多样性。
 
-局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；普通分析步不超过 12 ms，单次内核初始化 / 推进的例外沿用阶段 4a，分别记录。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
+局部验证 `./tools/verify.sh --native analysis_polish analysis_polish_ui analysis_dynamic analysis_ui analysis_timeline_ui`；普通分析步不超过 12 ms，单次内核初始化 / 推进的例外沿用阶段 4a，分别记录。分析核心里随状态、标签、帧或格子数量增长的循环，都要按固定间隔调用 `checkpoint()`（同文件惯例为每 256 项）；只在循环之外让出会让单帧超时，清空标签（R4）和插入等待（N13）都是这样漏掉的。动态任务使用 AnalysisCooperativeSearch 中与 AnalysisSearch 同名的分帧副本，`analysis` 套件用随机图对拍两者输出；改其中一版时同步另一版。分析结果、时间链、断点与轨迹的已有真实性断言保留；新低档不与旧中档共用候选池，跨档复核序号只在旧中档到高档之间比较。界面通过真实控件与 native 像素检查过期灰显和恢复，不在默认测试中输出截图。
 
 测量在空闲机器上顺序执行，不与验证并行。`tools/measure_analysis_dynamic.gd -- quality --levels=low,medium` 使用原 50 图及 seed 20261127，报告成功率、平均 PD、平均用时与每图分项；`--levels=medium` 可采集旧中档基线。可选 `--snapshot-root=/absolute/path` 为每图 / 每档保存完整结果，`--output-dir=/absolute/path` 分离不同 revision 的产物。基准命令仍为 `-- benchmark small low` 等，另支持 `--time-limit=700` 检查 100×100 中档超限宽走廊。基线和新中档的完整快照逐图比较，质量门槛与基准时限见已确认计划。
 
