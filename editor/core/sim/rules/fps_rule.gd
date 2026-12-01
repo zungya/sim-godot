@@ -51,7 +51,7 @@ func complete_action(kernel, actor: String, _action: String, target: Dictionary)
 
 func after_time(kernel) -> void:
 	for actor in kernel.actors:
-		if kernel.exists(actor) and _health[actor] == 0: kernel.eliminate(actor, _by[actor], "health", "「%s」 was defeated by 「%s」 and is eliminated" % [kernel.properties(actor).name, kernel.properties(_by[actor]).name], false)
+		if kernel.exists(actor) and _health[actor] == 0: kernel.eliminate(actor, _by[actor], "health", "\"%s\" was defeated by \"%s\" and is eliminated" % [kernel.properties(actor).name, kernel.properties(_by[actor]).name], false)
 
 func character_fields(actor: String, _scope: StringName) -> Dictionary:
 	return {"health": _health[actor]}

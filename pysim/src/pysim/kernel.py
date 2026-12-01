@@ -90,7 +90,7 @@ class Kernel:
         for item in turn['carried']:
             self._removed.remove(item)
             self.properties(item)['position'] = self.properties(actor)['position']
-            self.record_rule_event('drop', actor, {'actor': actor, 'source': item}, f"「{self.properties(actor)['name']}」 dropped 「{self.properties(item)['name']}」")
+            self.record_rule_event('drop', actor, {'actor': actor, 'source': item}, f"\"{self.properties(actor)['name']}\" dropped \"{self.properties(item)['name']}\"")
         turn['carried'].clear()
         if detect:
             self._update_detection()

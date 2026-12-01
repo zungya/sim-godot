@@ -23,9 +23,9 @@ class CaptureRule(NoneRule):
             if node['type'] != 'character' or not kernel.exists(node['id']) or p['faction'] == moving['faction'] or p['position'] != destination:
                 continue
             if moving['faction'] == self.catcher:
-                kernel.eliminate(node['id'], actor, 'capture', f"「{moving['name']}」 captured 「{p['name']}」; the target is eliminated")
+                kernel.eliminate(node['id'], actor, 'capture', f"\"{moving['name']}\" captured \"{p['name']}\"; the target is eliminated")
             else:
-                kernel.eliminate(actor, node['id'], 'capture', f"「{moving['name']}」 was captured by 「{p['name']}」 and is eliminated")
+                kernel.eliminate(actor, node['id'], 'capture', f"\"{moving['name']}\" was captured by \"{p['name']}\" and is eliminated")
                 return
 
 
@@ -64,7 +64,7 @@ class FpsRule(NoneRule):
         for actor in kernel.actors:
             if kernel.exists(actor) and self.health[actor] == 0:
                 by = self.by[actor]
-                kernel.eliminate(actor, by, 'health', f"「{kernel.properties(actor)['name']}」 was defeated by 「{kernel.properties(by)['name']}」 and is eliminated", detect=False)
+                kernel.eliminate(actor, by, 'health', f"\"{kernel.properties(actor)['name']}\" was defeated by \"{kernel.properties(by)['name']}\" and is eliminated", detect=False)
 
     def character_fields(self, actor, scope):
         return {'health': self.health[actor]}

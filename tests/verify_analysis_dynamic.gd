@@ -61,7 +61,8 @@ func _readable_failure(run: AnalysisKernelReview, code: String, step: int, time:
 	var failure: Dictionary = run.result.failure
 	check(failure.code == code and failure.step == step and failure.time == time and failure.tick == time / 60.0, "Readable failure preserves code, step and native time")
 	check(failure.reason.contains("第 %d 步" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem: " + failure.reason)
-	check(names.all(func(name: String) -> bool: return failure.reason.contains("「%s」" % name)), "Failure names the related scene objects")
+	var quoted := "\"%s\"" if code == "eliminated" else "「%s」"
+	check(names.all(func(name: String) -> bool: return failure.reason.contains(quoted % name)), "Failure names the related scene objects")
 	check(["{", "}", "actor_id", "target_missing", "success", "cause", "character_2"].all(func(token: String) -> bool: return not failure.reason.contains(token)), "Failure does not print dictionaries or internal fields")
 
 func _camera_permissions() -> void:

@@ -410,7 +410,7 @@ def parse_scene(source: str | bytes) -> Scene:
     try:
         return Scene(loads(source))
     except JsonError as error:
-        raise SceneError(error.code, error.path, f'{error.message}（line {error.line}）') from error
+        raise SceneError(error.code, error.path, f'{error.message} (line {error.line})') from error
 
 
 def load_scene(path: str | Path) -> Scene:

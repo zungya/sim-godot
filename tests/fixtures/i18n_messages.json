@@ -1,0 +1,6 @@
+{
+  "capture": "\"Alpha\" captured \"Bravo\"; the target is eliminated",
+  "runner_capture": "\"Alpha\" was captured by \"Bravo\" and is eliminated",
+  "health": "\"Bravo\" was defeated by \"Alpha\" and is eliminated",
+  "drop": "\"Bravo\" dropped \"Key\""
+}

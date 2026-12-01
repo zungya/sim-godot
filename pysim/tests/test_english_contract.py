@@ -11,13 +11,15 @@ from pysim import EXPORT_VERSION, PROTOCOL_VERSION, Scene, SceneError, Session
 from pysim.gateway.hub import EXTERNAL_BUSY, LINK_BUSY
 from pysim.json_text import JsonError, dumps, loads
 from pysim.scene import SCHEMA
-from test_scene import example
+from conftest import ROOT
+from test_rules import scene as rule_scene
+from test_scene import example, node
 
-HAN = re.compile(r'[\u4e00-\u9fff]')
+NON_ENGLISH = re.compile(r'[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]')
 
 
 def test_schema_and_busy_messages_are_fixed_english():
-    assert not HAN.search(json.dumps(SCHEMA, ensure_ascii=False))
+    assert not NON_ENGLISH.search(json.dumps(SCHEMA, ensure_ascii=False))
     assert (EXPORT_VERSION, PROTOCOL_VERSION) == (8, 5)
     assert json.loads(LINK_BUSY)['message'] == 'A simulation is already attached to the panel.'
     assert json.loads(EXTERNAL_BUSY)['message'] == 'A client is already connected.'
@@ -52,7 +54,7 @@ def test_json_error_templates(source, message):
     with pytest.raises(JsonError) as issue:
         loads(source)
     assert issue.value.message == message
-    assert not HAN.search(message)
+    assert not NON_ENGLISH.search(message)
 
 
 @pytest.mark.parametrize('module,args', [
@@ -65,12 +67,74 @@ def test_cli_fixed_text_is_english(module, args):
     result = subprocess.run([sys.executable, '-m', module, *args], capture_output=True, text=True, timeout=15)
     assert result.returncode == (0 if '--help' in args else 2)
     assert result.stdout or result.stderr
-    assert not HAN.search(result.stdout + result.stderr)
+    assert not NON_ENGLISH.search(result.stdout + result.stderr)
+
+
+def test_missing_torch_import_error_is_fixed_english():
+    script = '''
+import importlib.abc
+import sys
+sys.path.insert(0, sys.argv[1])
+class NoTorch(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == 'torch':
+            raise ModuleNotFoundError("No module named 'torch'", name='torch')
+sys.meta_path.insert(0, NoTorch())
+try:
+    import pysim.rl
+except ImportError as error:
+    print(str(error))
+else:
+    raise AssertionError('Expected optional dependency hint')
+'''
+    result = subprocess.run([sys.executable, '-I', '-c', script, str(ROOT / 'pysim/src')],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0 and result.stderr == ''
+    assert result.stdout == ('pysim.rl requires the optional PyTorch dependency; '
+                             'run uv sync --project pysim --extra torch, or install pysim[torch].\n')
+    assert not NON_ENGLISH.search(result.stdout)
+
+
+def test_check_syntax_error_uses_ascii_line_parentheses(tmp_path):
+    file = tmp_path / 'invalid.json'
+    file.write_text('{\n "name": 1')
+    result = subprocess.run([sys.executable, '-m', 'pysim', 'check', str(file)],
+                            capture_output=True, text=True, timeout=15)
+    assert result.returncode == 1 and result.stdout == ''
+    assert 'JSON_SYNTAX' in result.stderr
+    assert result.stderr.endswith('Expected a comma or closing brace (line 2)\n')
+    assert not NON_ENGLISH.search(result.stderr)
+
+
+def test_library_descriptions_match_godot_shared_fixture():
+    actual = {}
+    for catcher, label in [('red', 'capture'), ('blue', 'runner_capture')]:
+        data = rule_scene({'type': 'capture', 'catcher': catcher})
+        for actor, name in zip(data['nodes'], ['Alpha', 'Bravo']):
+            actor['properties']['name'] = name
+        session = Session(Scene(data))
+        session.start()
+        session.actions({'c0': 'right', 'c1': 'wait'})
+        actual[label] = session.kernel.elimination('c1' if catcher == 'red' else 'c0')['message']
+    data = rule_scene({'type': 'fps', 'health': 1, 'attack_quota': 1, 'attack_damage': 1})
+    for actor, name in zip(data['nodes'], ['Alpha', 'Bravo']):
+        actor['properties']['name'] = name
+    data['nodes'][1]['properties']['actions'].append({'name': 'pick', 'quota': 1})
+    data['nodes'].append(node('object', 'key', name='Key', position=[1, 0]))
+    session = Session(Scene(data))
+    session.start()
+    assert session.actions({'c0': 'wait', 'c1': 'pick'})[0]['type'] == 'request'
+    session.actions({'c0': 'attack', 'c1': 'wait'})
+    actual['health'] = session.kernel.elimination('c1')['message']
+    actual['drop'], = [event['message'] for event in session.kernel.world_events if event['kind'] == 'drop']
+    expected = json.loads((ROOT / 'tests/fixtures/i18n_messages.json').read_text())
+    assert actual == expected
+    assert not NON_ENGLISH.search(json.dumps(actual, ensure_ascii=False))
 
 
 def test_user_data_and_echoes_are_not_translated(tmp_path):
     raw = example()
-    raw['name'] = '地图😀'
+    raw['name'] = '地图「样例」（Ａ）😀'
     raw['nodes'][0]['properties']['name'] = '角色中文😀'
     before = deepcopy(raw)
     scene = Scene(raw)
@@ -82,9 +146,9 @@ def test_user_data_and_echoes_are_not_translated(tmp_path):
     raw['nodes'][0]['properties']['quota'] = True
     with pytest.raises(SceneError) as error:
         Scene(raw)
-    assert not HAN.search(error.value.message)
+    assert not NON_ENGLISH.search(error.value.message)
     file = tmp_path / 'scene.simscene.json'
     file.write_text(dumps(raw))
     result = subprocess.run([sys.executable, '-m', 'pysim', 'check', str(file)], capture_output=True, text=True, timeout=15)
     assert result.returncode == 1 and 'nodes[0].properties.quota' in result.stderr
-    assert not HAN.search(result.stderr)
+    assert not NON_ENGLISH.search(result.stderr)

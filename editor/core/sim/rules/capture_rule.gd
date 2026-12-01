@@ -23,7 +23,7 @@ func after_action(kernel, actor: String, action: String, destination: Vector2i) 
 	# Nodes retain document order; actor scheduling order is deliberately separate.
 	for node: Dictionary in kernel.nodes.values():
 		if node.type != "character" or not kernel.exists(node.id) or node.properties.faction == moving.faction or node.properties.position != destination: continue
-		if moving.faction == _catcher: kernel.eliminate(node.id, actor, "capture", "「%s」 captured 「%s」; the target is eliminated" % [moving.name, node.properties.name])
+		if moving.faction == _catcher: kernel.eliminate(node.id, actor, "capture", "\"%s\" captured \"%s\"; the target is eliminated" % [moving.name, node.properties.name])
 		else:
-			kernel.eliminate(actor, node.id, "capture", "「%s」 was captured by 「%s」 and is eliminated" % [moving.name, node.properties.name])
+			kernel.eliminate(actor, node.id, "capture", "\"%s\" was captured by \"%s\" and is eliminated" % [moving.name, node.properties.name])
 			return
