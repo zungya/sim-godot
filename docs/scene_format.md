@@ -93,9 +93,17 @@
 }
 ```
 
-外层六个字段全部必需，不接受未知字段。format 为 sim-node，version 为整数 9；id / type / parent 为字符串，在正常文本编辑中不可修改。properties 含该类型全部登记属性，未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺失属性报 MISSING_PROPERTY，磁盘缺失属性按[格式演进](#格式演进)补默认值。
+**外层字段：** 六个字段全部必需，不接受未知字段。
 
-id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分大小写唯一。对象不能使用下表任何保留 id，包括大小写变体。对象名称在同一场景内按原字符串唯一，改名不改变 id 或引用。
+- format 为 sim-node，version 为整数 9。
+- id / type / parent 为字符串，正常的文本编辑不能修改它们。
+- properties 含该类型的全部登记属性。未知属性报 UNKNOWN_PROPERTY；正常 Script 草稿缺少属性报 MISSING_PROPERTY；磁盘文件缺少属性时按[格式演进](#格式演进)补默认值。
+
+**id 与名称：**
+
+- id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能是 `.` 或 `..`，在场景内不区分大小写唯一。
+- 对象不能使用下表中的任何保留 id，包括大小写变体。
+- 对象名称在同一场景内按原字符串唯一；改名不改变 id，也不影响引用。
 
 ### 固定结构
 
@@ -112,24 +120,44 @@ id 匹配 `[A-Za-z0-9_.-]{1,128}`，不能为 `.` 或 `..`；场景内不区分�
 | signal | LogicLayer | map | 无属性，properties 为 {} |
 | behavior | LogicLayer | map | 无属性，properties 为 {} |
 
-固定节点齐全且身份 / 类型 / parent 必须匹配。visible 是本地显示开关，父层隐藏不改写子节点属性。
+固定节点必须齐全，身份、类型和 parent 都要匹配。visible 是本地显示开关，父层隐藏时不改写子节点的属性。
 
-Basemap.path / size 在创建地图、磁盘读取或损坏场景修复时确定，正常 Script 编辑只读。纹理单独加载，按文件哈希及实际图片尺寸校验。offset 允许负数；测量端点的每个分量非负且位于 [0, size] 内，两端不能重合；real_length_m 大于 0。
+**Basemap：**
 
-Grid 的 columns / rows 各为 1–10000，总数 columns × rows 不超过 10000；cell_m 为大于 0 的有限数，单位米。底图比例与格距从测量值推导：
+- path / size 在创建地图、读取磁盘或修复损坏场景时确定，正常的 Script 编辑中只读。
+- 纹理单独加载，按文件哈希和实际的图片尺寸校验。
+- offset 允许负数；测量端点的每个分量非负，且在 [0, size] 内，两个端点不能重合；real_length_m 大于 0。
+
+**Grid：** columns / rows 各为 1–10000，总数 columns × rows 不超过 10000；cell_m 为大于 0 的有限数，单位米。底图比例与格距从测量值推导：
 
 ```text
 meters_per_pixel = real_length_m / distance(measure_start, measure_end)
 cell_px = cell_m / meters_per_pixel
 ```
 
-推导值不保存。手动调整行列不要求继续覆盖整张底图；缩小时通过事务删除所有 cells 属性和 cell_frames 各帧的范围外格子，撤销可恢复；单格 cell 属性不裁剪，位置或端点越界时拒绝整个缩小事务。
+**调整行列：**
+
+- 推导值不保存。手动调整行列后，网格不必继续覆盖整张底图。
+- 缩小时，在同一事务中删除所有 cells 属性和 cell_frames 各帧中超出范围的格子，可以撤销。
+- 单格的 cell 属性不裁剪：位置或端点会越界时，拒绝整个缩小事务。
 
 ### 地图交互规则
 
-Map 在 name、visible 后依次登记 interaction_rule（enum none / capture / fps，默认 none）、capture_catcher（enum red / blue，默认 red）、fps_health（int 1–100，默认 4）、fps_attack_quota（int 1–100，默认 1）、fps_attack_damage（int 1–100，默认 1）。五项 sim=true，后三项所属规则 fps，capture_catcher 所属规则 capture，选择器为公共设置。完整标签与规则见[交互规则](interaction_rules.md#设置保存与导出)。
+Map 在 name、visible 之后依次登记以下五项，全部 sim=true：
 
-PropertySpec.rule / schema 的 rule 标记专属设置，Inspector 只显示所选规则的分组；未选规则的设置仍在节点文本中保留，切回恢复。当前版本 v9 的磁盘节点缺失时补默认值并逐项报 PROPERTY_DEFAULTED，文档标记已修改；普通 Script 必须包含全部字段。运行 health 不写入节点；角色 actions 不保存 attack，只有行为树 act 可引用规则动作。
+| 属性 | 类型与默认值 | 所属规则 |
+| --- | --- | --- |
+| interaction_rule | enum none / capture / fps，默认 none | 公共（选择器） |
+| capture_catcher | enum red / blue，默认 red | capture |
+| fps_health | int 1–100，默认 4 | fps |
+| fps_attack_quota | int 1–100，默认 1 | fps |
+| fps_attack_damage | int 1–100，默认 1 | fps |
+
+完整的标签与规则见[交互规则](interaction_rules.md#设置保存与导出)。
+
+- PropertySpec.rule 和 schema 中的 rule 标出规则专属的设置，Inspector 只显示所选规则的分组；未选规则的设置仍保留在节点文本里，切回来就恢复。
+- 当前版本 v9 的磁盘节点缺少这些属性时补默认值，逐项报 PROPERTY_DEFAULTED，文档标记为已修改；普通的 Script 必须包含全部字段。
+- 运行中的 health 不写入节点。角色的 actions 不保存 attack；只有行为树的 act 可以引用规则动作。
 
 ### 对象属性
 
@@ -160,9 +188,20 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | can_be_destroyed | bool | false | true |
 | destroy_quota_cost | int，1–100，单位 quota | 5 | true |
 
-新节点 kind 为空、cells 为空。entrance_preset 是门预设：除棕色 [0.55, 0.38, 0.22] 外与 wall_preset 数值一致；加载 / 切换种类会写入 TerrainPresets 的完整预设覆盖值；卸载只清空 kind，保留当前属性和格子。kind 为空时不绘制、不占位，种类属性在 Inspector 禁用并从导出省略，节点文本仍保留它们。规则动作只能引用已加载地形；卸载仍被开 / 关动作引用的地形时拒绝。
+**种类：**
 
-同一格子上，两个具备 collision_layer、independent_occupy 且 requires 成立的对象（已加载 terrain、camera、character），都为 independent_occupy=true 且 Layer 按位与不为 0 时拒绝场景；任意一方未勾选或 Layer=0 时不占位。四种地形预设都写入 independent_occupy=true。隐藏、opacity、Mask 不影响该判断。加载 / 切换种类、修改 Layer、绘制或文本应用都不能产生这种冲突。
+- 新节点的 kind 和 cells 都为空。
+- entrance_preset 是门的预设：除了颜色为棕色 [0.55, 0.38, 0.22]，数值与 wall_preset 相同。
+- 加载或切换种类时，写入 TerrainPresets 的整套预设值；卸载只清空 kind，保留当前的属性和格子。
+- kind 为空时不绘制、不占位；种类属性在 Inspector 中禁用，导出时省略，但节点文本仍保留它们。
+- 规则动作只能引用已加载的地形；卸载仍被开门 / 关门动作引用的地形时，操作被拒绝。
+
+**占位规则：** 能占位的对象是已加载的 terrain、camera 和 character（具备 collision_layer、independent_occupy，且 requires 成立）。
+
+- 同一格子上的两个这类对象都是 independent_occupy=true、且 Layer 按位与不为 0 时，拒绝该场景；任意一方没勾选或 Layer=0 时不占位。
+- 四种地形预设都写入 independent_occupy=true。
+- 隐藏、opacity、Mask 不影响这个判断。
+- 加载或切换种类、修改 Layer、绘制、应用文本，都不能产生这种冲突。
 
 ### camera
 
@@ -181,11 +220,18 @@ terrain 的 kind 属于空字符串、ground_preset、floor_preset、wall_preset
 | destroy_quota_cost | int，1–100 | 5 | true | destory / QuotaCost（quota） |
 | detection_action | cell_frames | [{"ticks": 1, "cells": []}] | true | detectionAction / 动画帧 |
 
-camera 无 requires 属性。camera、character 的 position 参与实体占位；检测帧中的格子绝不参与占位，保存地图绝对坐标，移动 camera 不平移它们。缩小网格在同一事务中裁剪所有帧，position 越界则整次拒绝。帧校验定位到具体嵌套路径与行号，例如 properties.detection_action[2].cells[3]。帧选择、移动预览与待创建状态不进入 JSON；编辑时只显示选中 camera 的选中帧，仿真时循环显示所有未被摧毁 camera 的当前帧。
+- camera 没有 requires 属性。camera 和 character 的 position 参与实体占位。
+- 检测帧中的格子从不参与占位；它们保存地图的绝对坐标，移动 camera 时不跟着平移。
+- 缩小网格时在同一事务中裁剪所有帧；position 会越界时整次拒绝。
+- 帧的校验定位到具体的嵌套路径和行号，例如 properties.detection_action[2].cells[3]。
+- 帧选择、移动预览和待创建状态不进入 JSON。编辑时只显示选中 camera 的选中帧；仿真时循环显示所有未被摧毁的 camera 的当前帧。
 
 ### 行为树分类与数据
 
-固定 behavior 是 map 下、signal 之后的 LogicLayer，id 保留。behaviorTree 只能位于 behavior 下，只有 name、root：默认名称 behaviorTree、默认 root 为巡逻守卫模板，无显隐或画布标记。name 与 root 均导出，被角色引用时不能删除。root 的树结构、参数和模板以及路线的格式见[行为树格式](behavior_tree.md)。root / route 的全部嵌套容器冻结，保存规范键顺序与路线顺序，第二次保存字节稳定；二者的 cell 均受网格约束。
+- 固定分类 behavior 是 map 下、signal 之后的 LogicLayer，id 保留。
+- behaviorTree 只能位于 behavior 下，只有 name、root 两个属性：默认名称为 behaviorTree，默认 root 为「巡逻守卫」模板；没有显隐，也没有画布标记。name 与 root 都导出；被角色引用的树不能删除。
+- root 的树结构、参数、模板以及路线的格式见[行为树格式](behavior_tree.md)。
+- root / route 的全部嵌套容器都冻结，保存时使用规范的键顺序并保留路线顺序，第二次保存的字节不变；两者中的 cell 都受网格约束。
 
 ### 角色与行动模型
 
@@ -242,9 +288,14 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 3. 遮挡集合只含 kind 非空、independent_occupy=true、collision_layer 与角色 Layer 按位与非零的 terrain.cells。其他角色、camera、object、未加载地形、不同层地形都不遮挡；打开的门（independent_occupy=false）不遮挡。地形显隐、不透明度、Mask、阵营不改变此集合。
 4. 候选 C 可见，当且仅当从 P 中心到 C 中心的线段不穿过 P、C 以外任一遮挡格的内部；线段若恰过整数格点，则格点四周不在线段上的两个格子不能同时属于遮挡集合。只擦过一个遮挡格的角允许通过，两个斜角相接的遮挡格阻断通路。P、C 本身即使属于遮挡集合也不阻断这条线段，所以墙格自身可见；贴身感知同样接受此检查。遮挡判断对 P / C 对称。
 
-实现以整数交叉乘积比较下一个 x / y 格边的相交时刻；相等时同时跨两个轴并检查两个旁格，避免格点误差。扇形角度使用双精度标量比较，距离使用整数平方。计算只读取有效模型，与缩放、绘制、当前选择无关。
+**实现要点：** 用整数的交叉乘积比较下一个 x / y 格边的相交时刻；两者相等时同时跨过两个轴，并检查两个旁格，以免出现格点误差。扇形角度用双精度标量比较，距离用整数平方。计算只读取有效模型，与缩放、绘制和当前选择无关。
 
-画布缓存依赖网格大小、角色 position / facing / vision_range / vision_angle / awareness_range / collision_layer 和实际遮挡格集合；相关输入变化才重新计算可见格与轮廓。颜色只更新绘制，opacity 不影响视野 Alpha；相机平移 / 缩放只变换缓存几何。地形修改、种类 / Layer / IndependentOccupy 变化和网格缩放以及撤销 / 重做均按相同输入重新求值。切地图 / 重新绑定释放视图缓存，缓存不进入节点文本、项目、导出或 session.view。
+**画布缓存：**
+
+- 缓存依赖网格大小、角色的 position / facing / vision_range / vision_angle / awareness_range / collision_layer，以及实际的遮挡格集合；只有这些输入变化时才重新计算可见格和轮廓。
+- 颜色变化只更新绘制，opacity 不影响视野的 Alpha；相机平移和缩放只变换缓存的几何。
+- 修改地形、改变种类 / Layer / IndependentOccupy、缩放网格，以及撤销 / 重做，都按相同的输入重新求值。
+- 切换地图或重新绑定时释放视图缓存；缓存不进入节点文本、项目、导出或 session.view。
 
 #### 行动约定
 
@@ -256,7 +307,11 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 - 同一时刻先结算全部到期动作，按 action_priority 从小到大，每个动作读取前一个动作完成后的状态；全部结算后才提出这一时刻的请求，所有决策基于同一份世界状态，提交意图不改变它。两人抢同一格时 Priority 小的先进入；两人互换位置都失败；尾随是否成功取决于前后角色的 Priority。
 - 同一时刻的完整顺序是：整数时刻先切换全部 camera 帧并更新检测，再执行到期 every 规则，之后按 Priority 逐个结算动作并在每次结算后更新检测，最后请求全部到期角色的动作。分数时刻同样在每次动作结算后更新检测，不能等到整数 tick 才判断。动作触发的事件当下执行，随后才更新检测。
 - 方向、wait、pick 的 c 来自动作行 quota；destroy 来自决策时目标的 destroy_quota_cost，jump 来自决策时所站 jump 的 quota_cost。destroy / jump 的动作行不能有本地 quota。
-- directInput 在编辑器中按 Priority 逐个请求一个动作；formatInput 在编辑器与命令行中均由外部协议托管，同一时刻合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后才恢复时间。behaviorTree 在所有宿主的请求阶段自动评估并提交动作，各角色基于同一份已结算世界；评估、复位、记忆与寻路规则见[行为树](behavior_tree.md#执行与复位)。命令行中的 directInput 原地 wait 并提示。观测、稳定的事件 / 原因代码、精确 time / elapsed 与回合控制见[仿真外部协议 v5](sim_protocol.md)。
+- 三种控制方式的输入：
+  - directInput 在编辑器中按 Priority 逐个请求一个动作；在命令行中原地 wait，并给出提示。
+  - formatInput 在编辑器和命令行中都由外部协议托管，同一时刻的角色合成一条请求，按 Priority 排列。编辑器中两种输入同时等待，全部提交后时间才继续。
+  - behaviorTree 在所有宿主的请求阶段自动评估并提交动作，各角色都基于同一份已结算的世界；评估、复位、记忆和寻路规则见[行为树](behavior_tree.md#执行与复位)。
+  - 观测、稳定的事件与原因代码、精确的 time / elapsed 和回合控制，见[仿真外部协议 v5](sim_protocol.md)。
 - 运行视野使用上面的纯数值几何规则，位置和朝向取运行状态。编辑器的显隐只控制显示，隐藏的角色和地形照常参与调度、占位与视线判断。Mask 目前没有运行语义；area 只用于进出检测（见下文「检测与规则」）。
 
 **编辑器中的运行：**
@@ -272,7 +327,16 @@ camera 无 requires 属性。camera、character 的 position 参与实体占位�
 
 #### 检测与规则
 
-camera 循环读取 detection_action 的绝对格子；detection 使用 cells。敌方角色的进入 / 离开分别分派 enemy_enter / enemy_exit，停留不重复。area 使用 cells，检测所有在场角色，不按阵营或 Layer / Mask 过滤。三类检测源共用更新：来源按文档顺序，角色按 action_priority 升序；初始化也更新一次，开局在范围内记进入，出局记离开。camera 被摧毁时移除检测源，不产生离开事件。完整时机、条件、动作与执行顺序见[规则与通道](#规则与通道)。
+| 检测源 | 检测范围 | 检测谁 | 分派的时机 |
+| --- | --- | --- | --- |
+| camera | 循环读取 detection_action 的绝对格子 | 敌方角色 | enemy_enter / enemy_exit |
+| detection | cells | 敌方角色 | enemy_enter / enemy_exit |
+| area | cells | 所有在场角色，不按阵营或 Layer / Mask 过滤 | area_enter / area_exit |
+
+- 停留在范围内不重复触发。
+- 三类检测源共用同一次更新：来源按文档顺序，角色按 action_priority 升序。初始化时也更新一次：开局就在范围内的记为进入，出局的记为离开。
+- camera 被摧毁时移除这个检测源，不产生离开事件。
+- 完整的时机、条件、动作与执行顺序见[规则与通道](#规则与通道)。
 
 #### pick、destroy 与 jump
 
@@ -280,13 +344,24 @@ camera 循环读取 detection_action 的绝对格子；detection 使用 cells。
 - destroy 在按决策时朝向的面前一格有可摧毁目标时可选，不区分阵营。先按 camera、object、已加载 terrain 格子的类型顺序，再按同类型文档顺序取第一个 can_be_destroyed=true 的目标。决策时锁定对象 id、地形格坐标与目标的 destroy_quota_cost。完成时对象 / 格子仍在，则移除并分派 destroyed 时机；terrain 只移除该格，群中其他格子保留。目标已消失时失败，不重新选目标。未加载地形和 character 不参与目标选择。
 - jump 在角色位于某个 jump 的 start（S）时可选，同一 S 有多个 jump 时取文档顺序第一个。决策时锁定该 jump 的 id、end（E）与 quota_cost，E 当时被占也不禁用。完成时按移动相同的占位规则判断 E；可通行则直接移入，朝向不变，否则失败。S 与 E 相同时不与角色自身冲突。
 
-以上动作在完成前不改变世界；失败也消耗全部锁定耗时并保留失败原因。被拾取 / 摧毁的对象不再参与显示、交互、占位和检测；内部可保留 id / 名称元数据以说明已锁定目标的失败和携带物品，不重新使用这些 id。角色各自保存动作结果与相关检测 / 事件记录；「上一个动作」独立保存，后续 signal 或检测不会覆盖动作结果。
+**动作的共同规则：**
 
-运行画布按编辑器显隐显示所有未移除 camera 的当前帧，与选中状态无关；移除的对象 / 格子不显示。打开的地形群使用较淡填充和绿色轮廓，区别于关闭状态。颜色、opacity、visible 仍只来自编辑文档，不进入运行输入。Output 按实际执行顺序记录检测 / 区域进出、规则执行、开 / 关门及失败原因、拾取、摧毁、jump、对外信号，带精确 tick；例如 `[tick 1/5] 规则「警报」→「目标」：text=发现敌人`，整数与约分分数格式与运行页签一致。
+- 以上动作在完成前不改变世界；失败也消耗全部锁定的耗时，并保留失败原因。
+- 被拾取或摧毁的对象不再参与显示、交互、占位和检测。内部可以保留它的 id 和名称，用来说明已锁定目标的失败和携带的物品；这些 id 不会被重新使用。
+- 各角色分别保存动作结果和相关的检测与事件记录；「上一个动作」单独保存，之后的 signal 或检测不会覆盖动作结果。
+- destroy_quota_cost 和 jump.quota_cost 为 1–100 quota，默认 5 / 1，Inspector 标签为 QuotaCost。整数输入拒绝非法文本、小数和越界值，恢复原值并提示属性标签。
 
-destroy_quota_cost 和 jump.quota_cost 为 1–100 quota，默认 5 / 1，Inspector 标签为 QuotaCost。整数输入拒绝非法文本、小数及越界，恢复原值并提示属性标签。
+**运行时的显示与日志：**
 
-规则动作 attack 追加到 fps 场景的可用动作末尾，不写入角色 actions。角色 Inspector 的 Action 栏末尾以只读行显示共享耗时和伤害，随 Map 设置、规则切换与撤销 / 重做同步，非 fps 隐藏。抓捕、同刻攻击、出局、检测退出、掉落和自动结束的完整结算规则见[地图交互规则](interaction_rules.md)。出局者不再行动、占格、提供视野或出现在 seen / global 中，world.state 保留身份与最后位置；其未完成动作作废。
+- 运行画布按编辑器的显隐，显示所有未移除的 camera 的当前帧，与是否选中无关；已移除的对象和格子不显示。
+- 打开的地形群用较淡的填充和绿色轮廓，与关闭状态区分。颜色、opacity、visible 仍只取自编辑文档，不进入运行输入。
+- Output 按实际执行顺序记录检测和区域进出、规则执行、开门 / 关门及失败原因、拾取、摧毁、jump 和对外信号，带精确的 tick，例如 `[tick 1/5] 规则「警报」→「目标」：text=发现敌人`；整数与约分分数的格式与「运行」页签一致。
+
+**规则动作 attack：**
+
+- 追加到 fps 场景可用动作的末尾，不写入角色的 actions。角色 Inspector 的 Action 列表末尾用一行只读的条目显示共享的耗时和伤害，随 Map 设置、规则切换和撤销 / 重做同步；非 fps 场景隐藏这一行。
+- 出局者不再行动、占格、提供视野，也不再出现在 seen / global 中；world.state 保留它的身份和最后的位置；它未完成的动作作废。
+- 抓捕、同刻攻击、出局、检测退出、掉落和自动结束的完整结算规则见[地图交互规则](interaction_rules.md)。
 
 ### object 与 area
 
@@ -304,9 +379,19 @@ destroy_quota_cost 和 jump.quota_cost 为 1–100 quota，默认 5 / 1，Inspec
 | can_be_picked | bool | true | true / pickup |
 | custom_properties | key_values | [] | true / property |
 
-object 无 requires 和 independent_occupy，不参与占位，可与墙、camera 或其他 object 同格。画布单格物品图标使用自身颜色与不透明度；放置完成才创建节点。can_be_picked=false 禁止运行时拾取；规则是否被引用不影响此开关。custom_properties 的所有文本值原样导出，空列表表示没有自定义属性。
+**object：**
 
-area 的属性为 name、visible、cells、opacity、color、collision_mask；与 detection 相比，没有 faction，name 默认 area、color 默认 [0.35, 0.8, 0.45]。其余为 visible=true、cells=[]、opacity=0.5、collision_mask=0；仅 name、cells、collision_mask 参与模拟。Visibility / Collision 分组、六种选区工具与 detection 相同，不参与占位；角色的进出会分派 area_enter / area_exit，缩小网格同事务裁剪 area.cells。
+- 没有 requires 和 independent_occupy，不参与占位，可以与墙、camera 或其他 object 同格。
+- 画布上的单格物品图标使用自身的颜色和不透明度；放置完成后才创建节点。
+- can_be_picked=false 时运行中不能拾取；规则是否引用它不影响这个开关。
+- custom_properties 的所有文本值原样导出，空列表表示没有自定义属性。
+
+**area：** 属性为 name、visible、cells、opacity、color、collision_mask。
+
+- 与 detection 相比没有 faction；name 默认 area，color 默认 [0.35, 0.8, 0.45]，其余默认 visible=true、cells=[]、opacity=0.5、collision_mask=0。
+- 只有 name、cells、collision_mask 参与模拟。
+- Visibility / Collision 分组和六种选区工具与 detection 相同；不参与占位。
+- 角色的进出分派 area_enter / area_exit；缩小网格时在同一事务中裁剪 area.cells。
 
 ### detection 与 jump
 
@@ -320,7 +405,9 @@ area 的属性为 name、visible、cells、opacity、color、collision_mask；�
 | color | color | [1.0, 0.55, 0.2] | false |
 | collision_mask | bitmask32 | 0 | true |
 
-detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask 仅携带数据，没有运行语义。faction 在 cells 之后，默认 blue，选项 red / blue，标签为红方 / 蓝方，sim=true。camera 的 faction 在 position 之后，定义与 detection 相同。Visibility 分组显示 visible、opacity、color；Collision 显示 Mask。
+- detection 没有 Layer 和 IndependentOccupy，选区不参与占位；Mask 只携带数据，没有运行语义。
+- faction 在 cells 之后，默认 blue，选项 red / blue，标签为红方 / 蓝方，sim=true。camera 的 faction 在 position 之后，定义与 detection 相同。
+- Visibility 分组显示 visible、opacity、color；Collision 分组显示 Mask。
 
 | jump 属性 | kind / 范围 | 默认值 | sim |
 | --- | --- | --- | --- |
@@ -330,20 +417,32 @@ detection 无 Layer 和 IndependentOccupy，选区不参与占位；Mask 仅携�
 | end | cell | [0, 0] | true |
 | quota_cost | int，1–100，quota | 1 | true |
 
-jump 不含实体或碰撞属性，起终点可同格，必须在当前网格内。放置操作将创建与两个端点设置合成一个事务；待创建状态和移动预览不保存。缩小网格时 terrain、area、detection 与 camera 各帧的格子被裁剪，character / object / camera 位置或 jump 的端点越界则整次拒绝，诊断定位到 position / start / end。
+- jump 不含实体或碰撞属性；起点和终点可以同格，必须在当前网格内。
+- 放置时，创建节点和设置两个端点合成一个事务；待创建状态和移动预览不保存。
 
-删除对象通过事务检查未应用草稿及引用；失败不改变模型、历史或草稿。layer / mask 按完整 32 位保存；第 N 层对应 2^(N-1)。
+**缩小网格：** terrain、area、detection 和 camera 各帧的格子被裁剪；character / object / camera 的位置或 jump 的端点会越界时，整次拒绝，诊断定位到 position / start / end。
+
+**其他：**
+
+- 删除对象时，通过事务检查未应用的草稿和引用；失败时不改变模型、历史或草稿。
+- layer / mask 按完整的 32 位保存；第 N 层对应 2^(N-1)。
 
 ### 规则与通道
 
-固定分类 rule 位于 semantic 与 signal 之间，标题 Rule。rule 是保留 id，规则只能建在该分类，自动 id 为 rule_1、rule_2……；类型名为保留 id 时通用编号从 _1 起。signal 下只提供 signalFormatOut（对外信号）。规则及通道没有 visible，也不在画布绘制。
+- 固定分类 rule 位于 semantic 与 signal 之间，标题为 Rule。rule 是保留 id，规则只能建在这个分类下，自动 id 为 rule_1、rule_2……（类型名本身是保留 id 时，通用编号从 _1 开始）。
+- signal 分类下只提供 signalFormatOut（对外信号）。
+- 规则和通道都没有 visible，也不在画布上绘制。
 
 | 类型 | 属性（按顺序） | 默认值 / 范围 |
 | --- | --- | --- |
 | rule | name、max_runs、when、conditions、actions | rule、0、[]、[]、[]；全部 sim=true |
 | signalFormatOut | name、fields | 名称默认 signalFormatOut；字段为 key_values，默认 []；两项 sim=true，数量不限 |
 
-max_runs 是 0–2147483647 的整数，0 不限、1 只执行一次；start / reset 重新计数。when、conditions、actions 均为各 0–100 行的 logic_rows，可以为空。when 为空时永不执行，Inspector 显示提示但可保存。行字段恰为 type 加该类别登记参数，未知类型、缺失 / 未知字段、错误参数全部拒绝。引用用稳定 id；除了 eliminated.character 可以为空，其余引用必填、存在且类型符合。三个列表的类别由 PropertySpec.category 与 schema.logic 决定。
+- max_runs 是 0–2147483647 的整数，0 表示不限，1 表示只执行一次；start / reset 时重新计数。
+- when、conditions、actions 都是 0–100 行的 logic_rows，可以为空。when 为空的规则永不执行，Inspector 会提示，但可以保存。
+- 每行的字段恰好是 type 加上该类别登记的参数；未知的类型、缺少或未知的字段、错误的参数都拒绝。
+- 引用使用稳定 id。除了 eliminated.character 可以为空，其余引用都必填，且必须存在、类型符合。
+- 三个列表的类别由 PropertySpec.category 与 schema.logic 决定。
 
 | when.type | 参数 | 时点 / 触发者 |
 | --- | --- | --- |
@@ -373,7 +472,11 @@ max_runs 是 0–2147483647 的整数，0 不限、1 只执行一次；start / r
 | close | terrain → 已加载 terrain | 仅关闭曾由规则打开且当前仍打开的地形；恢复占位前检查剩余 cells 上共享 Layer 的在场占位 character / camera，有冲突则保持打开，记录 success=false 和文档顺序第一个 by；成功记录 success=true。没有打开则无变化、无事件 |
 | signal | target → signalFormatOut、payload | payload 恰为 fields；字段 key 序列与目标通道实例一致，记录 signal |
 
-signalFormatOut 的 fields 是有序声明：每行 key 为字段名，value 为新动作的默认值，沿用 key_values 的完整限制（0–100 行、key 为 1–64 码位的非重复单行文本且首尾无空白、value 为 0–256 码位单行文本）。规则的 payload 恰为 {"fields": [...]}，key 序列必须与目标通道的 fields 完全相同，包含顺序；值由每个动作分别填写。信号事件的 name 取通道名称，动作没有单独的信号名。
+**通道字段：**
+
+- signalFormatOut 的 fields 是有序的声明：每行的 key 是字段名，value 是新动作的默认值。它沿用 key_values 的全部限制：0–100 行；key 为 1–64 码位、不重复的单行文本，首尾没有空白；value 为 0–256 码位的单行文本。
+- 规则的 payload 恰好是 {"fields": [...]}，key 序列必须与目标通道的 fields 完全相同（包括顺序），值由每个动作各自填写。
+- 信号事件的 name 取通道名称，动作本身没有单独的信号名。
 
 **字段的同步：**
 
@@ -396,9 +499,17 @@ signalFormatOut 的 fields 是有序声明：每行 key 为字段名，value 为
 }
 ```
 
-运行只修改私有副本。terrain.open 表示当前打开的格子，成功关门后列表缩小，占位、视线、全局观测、行为树地图知识和画布同时恢复。日志顺序如 pick → rule → open / signal，eliminated → rule → 动作 → drop → 检测离开。对外信号与完整字段进入世界事件，不进入角色观测；[协议 v5](sim_protocol.md) 给出字段顺序。
+**运行时：**
 
-删除被规则行引用的目标会拒绝，提示 `不能删除「X」：规则「Y」仍引用它。`，诊断定位到参数，例如 properties.actions[1].terrain；重命名不改变引用。名称 / max_runs 和三个列表均可在 Inspector 编辑，也可在 Script 编辑完整规则。登记菜单生成参数与通道格式字段，引用支持转到；实体末尾的「规则」组提供反向引用和预填模板。行排序、模板创建及通道快速新建均走事务，非法输入恢复原值；展开状态不保存。
+- 运行只修改私有副本。terrain.open 表示当前打开的格子；成功关门后列表缩小，占位、视线、全局观测、行为树的地图知识和画布同时恢复。
+- 日志顺序例如 pick → rule → open / signal，以及 eliminated → rule → 动作 → drop → 检测离开。
+- 对外信号和完整的字段进入世界事件，不进入角色观测；字段顺序见[协议 v5](sim_protocol.md)。
+
+**编辑：**
+
+- 删除被规则行引用的目标会被拒绝，提示 `不能删除「X」：规则「Y」仍引用它。`，诊断定位到参数，例如 properties.actions[1].terrain；重命名不改变引用。
+- 名称、max_runs 和三个列表都可以在 Inspector 中编辑，也可以在 Script 中编辑完整的规则。登记表生成参数与通道字段的菜单，引用支持「转到」；实体末尾的「规则」组提供反向引用和预填的模板。
+- 行排序、从模板创建和快速新建通道都走事务，非法输入恢复原值；展开状态不保存。
 
 ## 私有项目格式
 
@@ -479,7 +590,13 @@ signalFormatOut 的 fields 是有序声明：每行 key 为字段名，value 为
 
 ### 节点与原子保存
 
-nodes 的键为节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simnode.json，文本声明的 id 与键相同。路径不允许绝对路径、反斜杠、冒号、空段、`.` / `..`、非法文件名、符号链接或中间文件。资产由 Basemap.path 推导，没有单独资产列表。
+**路径：**
+
+- nodes 的键是节点 id，路径严格匹配 scenes/<uid>/<revision>/<id>.simnode.json，节点文本中声明的 id 与键相同。
+- 路径不允许是绝对路径，也不允许含反斜杠、冒号、空段、`.` / `..`、非法文件名、符号链接或中间文件。
+- 资产由 Basemap.path 推导，没有单独的资产列表。
+
+**保存：**
 
 - 创建地图时导入底图的副本。保存时复用未变的节点，其余节点写新版本，最后原子替换清单。
 - 只改分析设置时不写节点文件；规范化后的清单和输入都没变时，保存是空操作（revision 也不变），第二次保存的整个清单逐字节相同。
@@ -631,8 +748,13 @@ godot --headless --no-header --path /absolute/editor -s res://tools/export_scene
 
 ## 诊断与事务
 
-StrictJson 提供字段路径到行号，NodeCodec 生成节点并调用 SceneRules；EditorContext 在 SceneTransaction 候选副本上应用全部草稿，成功一个撤销步骤，失败不修改有效模型。损坏场景则联合解码全部原文与草稿。
+**应用草稿：** StrictJson 提供从字段路径到行号的映射，NodeCodec 生成节点并调用 SceneRules；EditorContext 在 SceneTransaction 的候选副本上应用全部草稿，成功时形成一步撤销，失败时不修改有效模型。损坏的场景则把全部原文和草稿合在一起解码。
 
-Diagnostic 只有 severity、code、message、scene_uid、node_id、file、line、field；line 从 1 开始，field 形如 properties.cells[3]。重复名称、引用和占位错误可分别定位到受影响节点；消息面向用户，code 为程序使用的稳定标识。warning 不阻止保存，Output 的活动日志清空不影响当前诊断。
+**Diagnostic** 只有 severity、code、message、scene_uid、node_id、file、line、field 这些字段：
 
-验证入口：`./tools/verify.sh strict_json scene_model node_codec project_storage editor_state scene_export`；涉及真实编辑器流程时加 scene_documents、document_edgecases、scene_export_ui 等相应 UI 套件。
+- line 从 1 开始，field 形如 properties.cells[3]。
+- 名称重复、引用和占位错误可以分别定位到受影响的每个节点。
+- message 面向用户，code 是供程序使用的稳定标识。
+- warning 不阻止保存；清空 Output 的活动日志不影响当前的诊断。
+
+**验证：** `./tools/verify.sh strict_json scene_model node_codec project_storage editor_state scene_export`；涉及真实的编辑器流程时，再加上 scene_documents、document_edgecases、scene_export_ui 等相应的 UI 套件。
