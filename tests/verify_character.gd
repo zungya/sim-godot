@@ -65,7 +65,7 @@ func _place(f: UIFixture) -> String:
 
 func _fields(f: UIFixture, id: String) -> void:
 	var inspector := f.workspace.inspector
-	check(inspector.row_for("faction").options.get_item_text(0) == "红方" and inspector.row_for("faction").options.get_item_text(1) == "蓝方", "Faction labels are red and blue teams")
+	check(inspector.row_for("faction").options.get_item_text(0) == "Red" and inspector.row_for("faction").options.get_item_text(1) == "Blue", "Faction labels are red and blue teams")
 	await _option(f, inspector.row_for("faction").options, 1)
 	check(f.context.selected_node().props.faction == "blue", "Faction selection stores the registered enum")
 	for field in ["vision_range", "vision_angle", "awareness_range", "quota"]:
@@ -83,7 +83,7 @@ func _fields(f: UIFixture, id: String) -> void:
 		f.context.undo()
 		check(is_same(original, f.context.selected_node()), "Integer edit is one undo step: " + field)
 	await f.type_text(inspector.filter_edit, "controller")
-	check(inspector.row_for("controller").options.get_item_text(1) == "FormatInput(resp)" and inspector.row_for("controller").options.get_item_text(2) == "行为树", "Controller labels come from registration")
+	check(inspector.row_for("controller").options.get_item_text(1) == "FormatInput(resp)" and inspector.row_for("controller").options.get_item_text(2) == "behaviorTree", "Controller labels come from registration")
 	await _option(f, inspector.row_for("controller").options, 1)
 	check(f.context.selected_node().props.controller == "formatInput", "Controller selection stores data without execution")
 	await f.type_text(inspector.filter_edit, "actions")

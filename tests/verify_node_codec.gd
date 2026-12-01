@@ -53,7 +53,7 @@ func _reject(value: Dictionary, code: String, title: String) -> NodeCodec.NodePa
 	var result := NodeCodec.parse_node(JSON.stringify(value, "\t", false, true) + "\n", "nodes/test.simnode.json")
 	check(result.node == null and _has(result.diagnostics, code), title)
 	for diagnostic in result.diagnostics:
-		check(diagnostic.file == "nodes/test.simnode.json" and diagnostic.line >= 1 and not diagnostic.field.is_empty() and RegEx.create_from_string("[一-鿿]").search(diagnostic.message) != null, "Parse diagnostic contains precise file/field/line and Chinese message")
+		check(diagnostic.file == "nodes/test.simnode.json" and diagnostic.line >= 1 and not diagnostic.field.is_empty() and RegEx.create_from_string("[A-Za-z]").search(diagnostic.message) != null, "Parse diagnostic contains precise file/field/line and English message")
 	return result
 
 func _sources(doc: SceneDocument) -> Dictionary:
@@ -191,7 +191,7 @@ func _init() -> void:
 	unsupported.properties.columns = 10000
 	unsupported.properties.rows = 2
 	var old_node := NodeCodec.parse_node(NodeCodec.write(unsupported))
-	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "仅支持 sim-node 格式版本 9", "Version eight produces only the exact version diagnostic before invalid grid rules")
+	check(old_node.node == null and old_node.diagnostics.size() == 1 and old_node.diagnostics[0].code == "VERSION" and old_node.diagnostics[0].message == "Only sim-node version 9 is supported", "Version eight produces only the exact version diagnostic before invalid grid rules")
 	value = NodeCodec.encode(doc.node("map"))
 	value.format = "other"
 	_reject(value, "FORMAT", "Wrong format rejected")

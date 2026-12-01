@@ -4,26 +4,26 @@
 
 这份文档定义地图级的交互规则——追逃抓捕和 fps 攻击——在数据格式、结算顺序、出局和外部协议上的全部细节，写给编写外部程序、在其他程序里复现仿真或修改内核的人。编辑器里的操作见[使用说明](instruction/usage.zh.md#46-地图交互规则)。
 
-每张地图选一种交互规则：无（none，默认）、追逃碰撞抓捕（capture）或 fps。
+每张地图选一种交互规则：None（none，默认）、Collision capture（capture）或 fps。
 
 - 规则属于仿真内核，与角色用 directInput、formatInput 还是行为树控制无关；同一场景的所有角色共用规则设置。
 - 规则模块来自仓库里的可信登记表，不加载用户脚本。
-- 选「无」时只有基本的占位、移动、事件和行为树，角色之间没有对抗。
+- 选「None」时只有基本的占位、移动、事件和行为树，角色之间没有对抗。
 
 ## 设置、保存与导出
 
-选中地图根节点，在 Inspector 的「交互规则」里选择。
+选中地图根节点，在 Inspector 的「Interaction rule」里选择。
 
 - 只显示所选规则的专属分组。切换规则时，其他规则的设置仍保留在节点文本里，切回来就恢复；导出只带所选规则的设置。
 - 下表五项都是模拟属性，顺序固定：
 
 | Map 属性 | 类型与范围 | 默认值 | 分组 / 标签 | 所属规则 |
 | --- | --- | --- | --- | --- |
-| interaction_rule | enum none / capture / fps | none | 交互规则 / 交互规则 | 公共 |
-| capture_catcher | enum red / blue | red | 追逃 / 捕方（红方 / 蓝方） | capture |
+| interaction_rule | enum none / capture / fps | none | Interaction rule / Interaction rule | 公共 |
+| capture_catcher | enum red / blue | red | capture / Catcher（Red / Blue） | capture |
 | fps_health | int 1–100 | 4 | fps / health | fps |
-| fps_attack_quota | int 1–100 | 1 | fps / attack 耗时（quota） | fps |
-| fps_attack_damage | int 1–100 | 1 | fps / attack 伤害（health） | fps |
+| fps_attack_quota | int 1–100 | 1 | fps / attack cost (quota) | fps |
+| fps_attack_damage | int 1–100 | 1 | fps / attack damage (health) | fps |
 
 **输入与版本：**
 
@@ -157,7 +157,7 @@ health 是运行数据，不保存到节点或项目。不能给不同的角色�
 **「运行」页签：**
 
 - 优先显示所选角色；没有选中角色时，显示当前待输入的角色。
-- fps 的 health 随攻击更新，出局后仍显示 0。所有规则下的出局者都显示「已出局」、抓捕或击倒的原因、造成出局的角色名称和精确的 tick。
+- fps 的 health 随攻击更新，出局后仍显示 0。所有规则下的出局者都显示英文的抓捕或击倒原因、造成出局的角色名称和精确的 tick。
 - 出局者没有动作按钮；其他不是当前输入角色的按钮禁用，选回当前的 directInput 角色后才能提交动作。
 - Output 记录攻击、抓捕和出局；画布隐藏出局的角色；外部角色全部出局时自动结束。
 - 重新运行或外部 reset 会重建初始的 health 和在场状态。运行不会修改文档、撤销历史、草稿或磁盘，停止后恢复编辑时的初始值。

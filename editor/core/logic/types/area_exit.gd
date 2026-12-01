@@ -3,8 +3,8 @@ extends LogicType
 func _init() -> void:
 	id = "area_exit"
 	category = "when"
-	label = "角色离开区域"
-	template_label = "角色离开时"
+	label = "Character exits area"
+	template_label = "On character exit"
 
 func parameters() -> Array[PropertySpec]:
 	return [node_parameter("area", ["area"])]

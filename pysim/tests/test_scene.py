@@ -35,7 +35,7 @@ def reject(scene, code, path):
     assert issue.value.path == path
     assert scene == before
     if code == 'UPDATE_REQUIRED':
-        assert 'pysim 需要更新' in issue.value.message
+        assert 'pysim needs an update' in issue.value.message
 
 
 @pytest.mark.parametrize('key,value,code,path', [

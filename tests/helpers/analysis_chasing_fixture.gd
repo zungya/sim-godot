@@ -8,7 +8,7 @@ static func generate(rng: RandomNumberGenerator, trial: int) -> Dictionary:
 	var tx := SceneTransaction.new(data.doc, "Chasing quality fixture")
 	var stationary := tx.add_node("behavior", &"behaviorTree")
 	tx.set_value(stationary.id, "name", "看见即追的定点守卫")
-	tx.set_value(stationary.id, "root", BehaviorTemplates.all()["定点守卫"])
+	tx.set_value(stationary.id, "root", BehaviorTemplates.all()["Stationary guard"])
 	for index in data.guards.size():
 		var id: String = data.guards[index]
 		tx.set_value(id, "name", "定点守卫" if index == 0 else "巡逻守卫%d" % index)

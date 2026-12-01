@@ -5,11 +5,11 @@ extends RefCounted
 static func load_image(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return {"ok": false, "error": "无法打开底图文件，请检查文件是否存在以及读取权限。"}
+		return {"ok": false, "error": "Cannot open the basemap file; check that it exists and is readable."}
 	var bytes := file.get_buffer(file.get_length())
 	file.close()
 	if bytes.is_empty():
-		return {"ok": false, "error": "底图文件为空，请重新选择图片。"}
+		return {"ok": false, "error": "The basemap file is empty; choose another image."}
 	var source := Image.new()
 	var source_format := _detect_format(bytes)
 	var error := ERR_FILE_UNRECOGNIZED
@@ -25,7 +25,7 @@ static func load_image(path: String) -> Dictionary:
 		source = _load_with_system_decoder(path)
 		used_system_decoder = not source.is_empty()
 	if source.is_empty():
-		return {"ok": false, "error": "无法解码底图，请重新导出 PNG，或选择 JPEG / WebP / BMP 图片。"}
+		return {"ok": false, "error": "Cannot decode the basemap; export it as PNG or choose a JPEG / WebP / BMP image."}
 	if source.get_format() not in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
 		source.convert(Image.FORMAT_RGBA8)
 	return {"ok": true, "image": source, "source_format": source_format, "system_decoder": used_system_decoder}

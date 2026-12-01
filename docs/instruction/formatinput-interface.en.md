@@ -8,7 +8,7 @@ This document is for authors of external programs. Characters whose Controller i
 - **Formal definition:** fields and their order are defined by [仿真外部协议 v5](../sim_protocol.md) (Chinese); automated tests check byte for byte that the implementation matches it. Where this page disagrees with it, that document wins.
 - **Two identical kernels:** the Godot kernel and the Python kernel (pysim) emit exactly the same bytes, so an external program never needs to know which one it is talking to.
 - **Examples:** Complete messages and structural fragments contain validatable JSON with no omitted fields. Comments in `jsonc` blocks are explanatory; wire messages are compact single-line JSON.
-- **Text:** the application's UI and the human-readable `message` strings are in Chinese. UI labels appear here in the original with an English gloss.
+- **Text:** protocol `message` strings and registered field/type labels use fixed English. Other editor UI text remains Chinese in this stage; user-supplied names and values are preserved.
 
 ## 1. Connection and framing
 
@@ -18,7 +18,7 @@ simulation process ──(sim port 5577)──► panel middleware ◄──(ext
 
 - **Where to connect:** the external program is a TCP client of the panel's external program port, `127.0.0.1:5578` by default; the panel web page shows the port actually in use. Do not connect to 5577, which is where simulation processes attach.
 - **Mode:** the panel must be in 「外部程序」 (external program) mode, switched on the web page or set with `--mode external` at start. In 「人工输入」 (manual input) mode, messages from the external program are only recorded, never forwarded, and no request reaches it.
-- **One at a time:** the panel serves a single external program. Any extra connection receives `{"type":"error","code":"busy","message":"已有客户端连接。"}` and is closed.
+- **One at a time:** the panel serves a single external program. Any extra connection receives `{"type":"error","code":"busy","message":"A client is already connected."}` and is closed.
 - **Framing:** every message is one UTF-8 JSON object on one line, terminated by LF (`\n`); CRLF is accepted. Every server message is exactly one line too.
 - **Strict parsing:** invalid JSON, duplicate keys, missing fields, wrong types and unknown fields are all rejected with an error.
 - **No timeout, no heartbeat:** the simulation waits for a reply indefinitely, so the external program may take as long as it needs.
@@ -631,11 +631,11 @@ Entries follow the order of the query; each `observation` has the structure of s
 
 <!-- protocol-schema: error -->
 ```jsonc
-{"type": "error", "code": "invalid_action", "message": "动作当前不可用。",
+{"type": "error", "code": "invalid_action", "message": "Action is currently unavailable.",
  "character": "character", "action": "attack", "reason": "unavailable"}
 ```
 
-Programs should test `code` and the extra fields and never parse `message`, a Chinese explanation for humans.
+Programs should test `code` and the extra fields and never parse `message`, a fixed English explanation for humans.
 
 | code | Trigger | Extra fields |
 | --- | --- | --- |

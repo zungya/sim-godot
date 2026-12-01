@@ -12,15 +12,15 @@ func _init() -> void:
 	if DisplayServer.get_name() == "headless": OS.low_processor_usage_mode_sleep_usec = 0
 	var args := OS.get_cmdline_user_args()
 	if args.size() not in [2, 4] or (args.size() == 4 and args[2] != "--connect"):
-		_fail("用法：run_sim.gd -- <绝对项目目录> <地图 uid 或唯一名称> [--connect 5577]")
+		_fail("Usage: run_sim.gd -- <absolute-project-directory> <scene-uid-or-unique-name> [--connect 5577]")
 		return
 	if not args[0].is_absolute_path():
-		_fail("项目目录必须是绝对路径。")
+		_fail("Project directory must be an absolute path.")
 		return
 	var port := 5577
 	if args.size() == 4:
 		if not args[3].is_valid_int() or args[3].to_int() < 1 or args[3].to_int() > 65535:
-			_fail("端口必须是 1–65535 的整数。")
+			_fail("Port must be an integer from 1 to 65535.")
 			return
 		port = args[3].to_int()
 	var project := ProjectStorage.load_project(args[0])
@@ -35,22 +35,22 @@ func _init() -> void:
 			break
 		if (scene.document.display_name() if scene.document != null else scene.name) == args[1]: matches.append(scene)
 	if matches.size() != 1:
-		_fail("找不到地图：" + args[1] if matches.is_empty() else "地图名称不唯一，请使用 uid：" + args[1])
+		_fail("Scene not found: " + args[1] if matches.is_empty() else "Scene name is ambiguous; use its uid: " + args[1])
 		return
 	var scene := matches[0]
 	if scene.document == null:
 		for issue in scene.diagnostics: printerr(issue.message)
-		_fail("地图已损坏，无法运行：" + args[1])
+		_fail("Cannot run a broken scene: " + args[1])
 		return
 	for warning in scene.warnings: printerr("warning %s · %s" % [warning.code, warning.message])
 	var exported := SceneExport.encode(scene.document)
 	var protocol := SimulationProtocol.new(exported)
 	if protocol.controlled.is_empty():
-		_fail("地图没有 formatInput 角色，无法启动命令行运行器。")
+		_fail("The scene has no formatInput character; the command-line runner cannot start.")
 		return
 	for id in protocol.kernel.actors:
 		var props := protocol.kernel.properties(id)
-		if props.controller == "directInput": printerr("「%s」的 %s 在命令行运行器中原地等待。" % [props.name, props.controller])
+		if props.controller == "directInput": printerr("%s (%s) waits in place in the command-line runner." % [props.name, props.controller])
 	_scene_uid = scene.uid
 	_link = SimulationLink.new(protocol, port)
 

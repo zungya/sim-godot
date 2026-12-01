@@ -20,8 +20,8 @@ static var ITEM_TYPES := {
 	&"area": {"parent": "semantic", "properties": _area_props()},
 	&"jump": {"parent": "semantic", "properties": _jump_props()},
 	&"detection": {"parent": "semantic", "properties": _detection_props()},
-	&"rule": {"label": "规则", "parent": "rule", "properties": _rule_props()},
-	&"signalFormatOut": {"label": "对外信号", "parent": "signal", "properties": _signal_props(), "signal_payload": _signal_payload()}}
+	&"rule": {"label": "rule", "parent": "rule", "properties": _rule_props()},
+	&"signalFormatOut": {"label": "signalFormatOut", "parent": "signal", "properties": _signal_props(), "signal_payload": _signal_payload()}}
 static var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_.-]{1,128}$")
 static var _registry := _build()
 
@@ -109,7 +109,7 @@ static func _visible() -> PropertySpec:
 
 static func _named(type: StringName, visible := true) -> Array[PropertySpec]:
 	var properties: Array[PropertySpec] = [PropertySpec.new("name", &"string", String(type))]
-	properties[0].label = "名称"
+	properties[0].label = "Name"
 	if visible: properties.append(_visible())
 	return properties
 
@@ -140,12 +140,12 @@ static func _build() -> Dictionary:
 static func _terrain_props() -> Array[PropertySpec]:
 	var properties := _named(&"terrain")
 	var kind := PropertySpec.new("kind", &"enum", "")
-	kind.label = "地形种类"
+	kind.label = "Terrain kind"
 	kind.options = PackedStringArray(["", "ground_preset", "floor_preset", "wall_preset", "entrance_preset"])
-	kind.option_labels[""] = "未加载地形"
+	kind.option_labels[""] = "No terrain loaded"
 	var cells: Dictionary[Vector2i, bool] = {}
 	var coordinates := PropertySpec.new("cells", &"cells", cells)
-	coordinates.label = "选中单元格"
+	coordinates.label = "Selected cells"
 	properties.append_array([kind, coordinates])
 	var attributes := _entity_attributes()
 	for attribute in attributes: attribute.requires = "kind"
@@ -163,18 +163,18 @@ static func _integer(name: String, value: int, lower: int, upper: int, label: St
 static func _faction(value: String) -> PropertySpec:
 	var spec := PropertySpec.new("faction", &"enum", value)
 	spec.options = PackedStringArray(["red", "blue"])
-	spec.option_labels = {"red": "红方", "blue": "蓝方"}
-	spec.label = "阵营"
+	spec.option_labels = {"red": "Red", "blue": "Blue"}
+	spec.label = "Faction"
 	return spec
 
 static func _entity_attributes(independent := true) -> Array[PropertySpec]:
 	var opacity := _number("opacity", &"float", 1.0, 0, 1)
 	opacity.editor = &"percent"
-	opacity.label = "不透明度"
+	opacity.label = "Opacity"
 	opacity.suffix = "%"
 	opacity.sim = false
 	var color := PropertySpec.new("color", &"color", Color.WHITE)
-	color.label = "颜色"
+	color.label = "Color"
 	color.sim = false
 	var attributes: Array[PropertySpec] = [opacity, color,
 		PropertySpec.new("collision_layer", &"bitmask32", 1), PropertySpec.new("collision_mask", &"bitmask32", 0),
@@ -192,9 +192,9 @@ static func _entity_attributes(independent := true) -> Array[PropertySpec]:
 static func _jump_props() -> Array[PropertySpec]:
 	var properties := _named(&"jump")
 	var start := PropertySpec.new("start", &"cell", Vector2i.ZERO)
-	start.label = "起点 S"
+	start.label = "Start S"
 	var end := PropertySpec.new("end", &"cell", Vector2i.ZERO)
-	end.label = "终点 E"
+	end.label = "End E"
 	var cost := _integer("quota_cost", 1, 1, 100, "QuotaCost", "quota")
 	properties.append_array([start, end, cost])
 	return properties
@@ -202,15 +202,15 @@ static func _jump_props() -> Array[PropertySpec]:
 static func _selection_props(type: StringName, tint: Color) -> Array[PropertySpec]:
 	var properties := _named(type)
 	var cells := PropertySpec.new("cells", &"cells", {})
-	cells.label = "选中单元格"
+	cells.label = "Selected cells"
 	var opacity := _number("opacity", &"float", 0.5, 0, 1)
 	opacity.editor = &"percent"
-	opacity.label = "不透明度"
+	opacity.label = "Opacity"
 	opacity.suffix = "%"
 	opacity.sim = false
 	opacity.group = "Visibility"
 	var color := PropertySpec.new("color", &"color", tint)
-	color.label = "颜色"
+	color.label = "Color"
 	color.sim = false
 	color.group = "Visibility"
 	var mask := PropertySpec.new("collision_mask", &"bitmask32", 0)
@@ -230,7 +230,7 @@ static func _area_props() -> Array[PropertySpec]:
 static func _camera_props() -> Array[PropertySpec]:
 	var properties := _named(&"camera")
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
-	position.label = "位置"
+	position.label = "Position"
 	properties.append_array([position, _faction("blue")])
 	# Shared visibility, collision and destruction definitions retain their labels and limits.
 	for spec in _entity_attributes():
@@ -238,38 +238,38 @@ static func _camera_props() -> Array[PropertySpec]:
 		elif spec.name == "collision_layer": spec.default = 4
 		properties.append(spec)
 	var frames := PropertySpec.new("detection_action", &"cell_frames", [{"ticks": 1, "cells": {}}])
-	frames.label = "动画帧"
+	frames.label = "Animation frames"
 	frames.group = "detectionAction"
 	properties.append(frames)
 	return properties
 
 static func _rule_props() -> Array[PropertySpec]:
 	var properties := _named(&"rule", false)
-	properties.append(_integer("max_runs", 0, 0, 2147483647, "最多执行次数"))
+	properties.append(_integer("max_runs", 0, 0, 2147483647, "Maximum runs"))
 	for category in ["when", "conditions", "actions"]:
 		var rows := PropertySpec.new(category, &"logic_rows", [])
 		rows.category = category
-		rows.label = {"when": "当", "conditions": "如果", "actions": "执行"}[category]
+		rows.label = {"when": "When", "conditions": "Conditions", "actions": "Actions"}[category]
 		properties.append(rows)
 	return properties
 
 static func _signal_props() -> Array[PropertySpec]:
 	var properties := _named(&"signalFormatOut", false)
 	var fields := PropertySpec.new("fields", &"key_values", [])
-	fields.label = "字段"
+	fields.label = "Fields"
 	properties.append(fields)
 	return properties
 
 static func _signal_payload() -> Array[PropertySpec]:
 	var fields := PropertySpec.new("fields", &"key_values", [])
-	fields.label = "字段值"
+	fields.label = "Field values"
 	fields.keys_from = "fields"
 	return [fields]
 
 static func _object_props() -> Array[PropertySpec]:
 	var properties := _named(&"object", false)
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
-	position.label = "位置"
+	position.label = "Position"
 	properties.append_array([position, _visible()])
 	for spec in _entity_attributes(false):
 		if spec.name == "color": spec.default = Color(0.95, 0.75, 0.25)
@@ -279,7 +279,7 @@ static func _object_props() -> Array[PropertySpec]:
 	picked.label = "canBePicked"
 	picked.group = "pickup"
 	var custom := PropertySpec.new("custom_properties", &"key_values", [])
-	custom.label = "自定义属性"
+	custom.label = "Custom properties"
 	custom.group = "property"
 	properties.append_array([picked, custom])
 	return properties
@@ -287,14 +287,14 @@ static func _object_props() -> Array[PropertySpec]:
 static func _behavior_props() -> Array[PropertySpec]:
 	var properties := _named(&"behaviorTree", false)
 	var root := PropertySpec.new("root", &"behavior_tree", BehaviorTemplates.patrol_guard())
-	root.label = "行为树"
+	root.label = "Behavior tree"
 	properties.append(root)
 	return properties
 
 static func _character_props() -> Array[PropertySpec]:
 	var properties := _named(&"character", false)
 	var position := PropertySpec.new("position", &"cell", Vector2i.ZERO)
-	position.label = "位置"
+	position.label = "Position"
 	properties.append_array([position, _faction("red"), _visible()])
 	for spec in _entity_attributes().slice(0, 5):
 		if spec.name == "color": spec.default = Color(0.9, 0.3, 0.3)
@@ -302,8 +302,8 @@ static func _character_props() -> Array[PropertySpec]:
 		properties.append(spec)
 	var facing := PropertySpec.new("facing", &"enum", "up")
 	facing.options = PackedStringArray(["up", "down", "left", "right"])
-	facing.option_labels = {"up": "上", "down": "下", "left": "左", "right": "右"}
-	facing.label = "初始朝向"
+	facing.option_labels = {"up": "Up", "down": "Down", "left": "Left", "right": "Right"}
+	facing.label = "Initial facing"
 	facing.group = "vision"
 	var priority := _integer("action_priority", 1, 1, 10, "Priority", "", "controller")
 	priority.unique = true
@@ -312,27 +312,27 @@ static func _character_props() -> Array[PropertySpec]:
 	actions.group = "controller"
 	var controller := PropertySpec.new("controller", &"enum", "directInput")
 	controller.options = PackedStringArray(["directInput", "formatInput", "behaviorTree"])
-	controller.option_labels = {"formatInput": "FormatInput(resp)", "behaviorTree": "行为树"}
+	controller.option_labels = {"formatInput": "FormatInput(resp)", "behaviorTree": "behaviorTree"}
 	controller.label = "Controller"
 	controller.group = "controller"
 	var observation := PropertySpec.new("observation_level", &"enum", "local")
 	observation.options = PackedStringArray(["local", "map", "global"])
-	observation.option_labels = {"local": "仅自身观测", "map": "开局地图 + 自身观测", "global": "全局（上帝视角）"}
-	observation.label = "观测"
+	observation.option_labels = {"local": "Local", "map": "Map", "global": "Global"}
+	observation.label = "Observation"
 	observation.group = "vision"
 	var behavior := PropertySpec.new("behavior", &"node_ref", "")
 	behavior.targets = PackedStringArray(["behaviorTree"])
-	behavior.label = "行为树"
+	behavior.label = "Behavior tree"
 	behavior.group = "controller"
 	var route := PropertySpec.new("route", &"route", [])
-	route.label = "路线"
+	route.label = "Route"
 	route.group = "patrol"
 	var mode := PropertySpec.new("route_mode", &"enum", "loop")
 	mode.options = PackedStringArray(["loop", "pingpong"])
-	mode.option_labels = {"loop": "循环", "pingpong": "往返"}
-	mode.label = "路线模式"
+	mode.option_labels = {"loop": "Loop", "pingpong": "Ping-pong"}
+	mode.label = "Route mode"
 	mode.group = "patrol"
-	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "视野范围", "格", "vision"),
-		_integer("vision_angle", 90, 1, 360, "视野角度", "°", "vision"), _integer("awareness_range", 1, 0, 5, "贴身感知", "圈", "vision"),
-		observation, priority, actions, _integer("quota", 1, 1, 5, "Quota", "次 / tick", "controller"), controller, behavior, route, mode])
+	properties.append_array([facing, _integer("vision_range", 5, 1, 30, "Vision range", "cells", "vision"),
+		_integer("vision_angle", 90, 1, 360, "Vision angle", "°", "vision"), _integer("awareness_range", 1, 0, 5, "Awareness range", "rings", "vision"),
+		observation, priority, actions, _integer("quota", 1, 1, 5, "Quota", "actions / tick", "controller"), controller, behavior, route, mode])
 	return properties

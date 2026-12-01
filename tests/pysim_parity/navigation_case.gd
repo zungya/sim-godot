@@ -11,7 +11,7 @@ static func create(asset: String, seed: int) -> SceneDocument:
 	_actor(tx, Vector2i(2, 1), {"type": "patrol"}, [Vector2i(1, 1)])
 	_actor(tx, Vector2i(14, 1), {"type": "patrol"}, [Vector2i(14, 14), Vector2i(1, 14), Vector2i(1, 2), Vector2i(14, 1)], 3, 24)
 	_actor(tx, Vector2i(7, 8), BehaviorTemplates.patrol_guard(), [Vector2i(1, 8)], 1, 3)
-	_actor(tx, Vector2i(9, 8), BehaviorTemplates.all()["逃跑者"], [Vector2i(9, 8)], 1, 3)
+	_actor(tx, Vector2i(9, 8), BehaviorTemplates.all()["Fleeing actor"], [Vector2i(9, 8)], 1, 3)
 	var door := SimulationFixture.terrain(tx, "entrance_preset", {Vector2i(14, 7): true})
 	SimulationFixture.logic(tx, [{"type": "every", "ticks": 3}], [{"type": "open", "terrain": door}])
 	SimulationFixture.logic(tx, [{"type": "every", "ticks": 5}], [{"type": "close", "terrain": door}])

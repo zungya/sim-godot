@@ -60,7 +60,7 @@ func _readable_failure(run: AnalysisKernelReview, code: String, step: int, time:
 	check(not run.result.ok, "Readable diagnostic is still a failed native review")
 	var failure: Dictionary = run.result.failure
 	check(failure.code == code and failure.step == step and failure.time == time and failure.tick == time / 60.0, "Readable failure preserves code, step and native time")
-	check(failure.reason.contains("第 %d 步" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem in Chinese: " + failure.reason)
+	check(failure.reason.contains("第 %d 步" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem: " + failure.reason)
 	check(names.all(func(name: String) -> bool: return failure.reason.contains("「%s」" % name)), "Failure names the related scene objects")
 	check(["{", "}", "actor_id", "target_missing", "success", "cause", "character_2"].all(func(token: String) -> bool: return not failure.reason.contains(token)), "Failure does not print dictionaries or internal fields")
 
@@ -237,7 +237,7 @@ func _events_failures() -> void:
 		tx.set_value("map", "capture_catcher", "blue"))
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "eliminated" and run.result.failure.step == 1, "Capture rejects even a nonblocking destination")
-	_readable_failure(run, "eliminated", 1, 60, ["入侵者", "拦路守卫"], "抓捕")
+	_readable_failure(run, "eliminated", 1, 60, ["入侵者", "拦路守卫"], "captured")
 	# Destruction at a frame-switch tick retains the prior enter, never later camera events.
 	doc = F.document(3, 2, func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "facing", "right")

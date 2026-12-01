@@ -12,21 +12,21 @@ def port(value):
         if 1 <= number <= 65535: return number
     except ValueError:
         pass
-    raise argparse.ArgumentTypeError('端口必须为 1–65535 的整数。')
+    raise argparse.ArgumentTypeError('Port must be an integer from 1 to 65535.')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    check = sub.add_parser('check', help='严格校验 sim-scene 导出')
+    check = sub.add_parser('check', help='Strictly validate a sim-scene export')
     check.add_argument('scene')
-    run = sub.add_parser('run', help='使用随机可用动作运行一个回合')
+    run = sub.add_parser('run', help='Run an episode using random available actions')
     run.add_argument('scene')
     run.add_argument('--steps', type=int, default=10)
     run.add_argument('--seed', type=int, default=0)
-    connect = sub.add_parser('connect', help='作为仿真进程接入面板的仿真端口')
+    connect = sub.add_parser('connect', help='Attach a simulation to the panel\'s simulation port')
     connect.add_argument('scene')
-    connect.add_argument('--port', type=port, default=5577, help='面板仿真端口，默认 5577')
+    connect.add_argument('--port', type=port, default=5577, help='Panel simulation port (default: 5577)')
     args = parser.parse_args()
     if args.command == 'connect':
         return attach(args.scene, args.port)

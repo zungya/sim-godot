@@ -51,7 +51,7 @@ func _run() -> void:
 		check(c.selected_node().props.root == BehaviorTemplates.all()[names[index]], "Template menu replaces the entire tree: " + names[index])
 		await _undo(f, before, names[index] + " replacement")
 	await _template(f, editor, 0)
-	check(editor.get_node("Operations/Remove").disabled and editor.tree.get_root().get_text(0) == "巡逻", "The Chinese tree shows its root and refuses root deletion")
+	check(editor.get_node("Operations/Remove").disabled and editor.tree.get_root().get_text(0) == "Patrol", "The tree shows its root and refuses root deletion")
 	before = c.selected_node().props.root
 	await _type(f, editor.wrap_button, "selector")
 	check(c.selected_node().props.root == {"type": "selector", "children": [{"type": "patrol"}]}, "Wrapping the root preserves its entire subtree")
@@ -63,7 +63,7 @@ func _run() -> void:
 	await _undo(f, before, "Nested wrap")
 	before = c.selected_node().props.root
 	await f.type_text(editor.get_node("Parameters/Ticks"), "7", true)
-	check(c.selected_node().props.root.children[0].ticks == 7 and editor.tree.get_root().get_children()[0].get_text(0) == "冷却 · 7 tick", "Strict tick editing updates the parameter summary")
+	check(c.selected_node().props.root.children[0].ticks == 7 and editor.tree.get_root().get_children()[0].get_text(0) == "Cooldown · 7 tick", "Strict tick editing updates the parameter summary")
 	await _undo(f, before, "Parameter change")
 	for text in ["1.0", "bad", "0", "10001"]:
 		var node := c.selected_node()
@@ -102,7 +102,7 @@ func _run() -> void:
 		var node := c.selected_node()
 		var history := c.active.history.state_id()
 		await _type(f, editor.type_button, type)
-		check(is_same(node, c.selected_node()) and history == c.active.history.state_id() and editor.type_button.text == "类型：选择" and issues[0].code == "PROPERTY_RANGE", "An incompatible type change is rejected without dropping children: " + type)
+		check(is_same(node, c.selected_node()) and history == c.active.history.state_id() and editor.type_button.text == "类型：Selector" and issues[0].code == "PROPERTY_RANGE", "An incompatible type change is rejected without dropping children: " + type)
 	await _select(f, editor, [1])
 	before = c.selected_node().props.root
 	await f.click(editor.get_node("Operations/Remove"))
@@ -146,7 +146,7 @@ func _run() -> void:
 		var item: TreeItem = pending.pop_back()
 		types[item.get_tooltip_text(0)] = item.get_text(0)
 		pending.append_array(item.get_children())
-	check(types.size() == 17 and types.at == "已到达 · (3, 2)" and types.wait == "等待 · 3 tick" and types.has_memory == "有记忆 · last_enemy", "The tree lists every registered node with Chinese names and parameter summaries")
+	check(types.size() == 17 and types.at == "At · (3, 2)" and types.wait == "Wait · 3 tick" and types.has_memory == "Has memory · last_enemy", "The tree lists every registered node with registered English names and parameter summaries")
 	for dimensions in [Vector2i(960, 600), Vector2i(1440, 900)]:
 		root.size = dimensions
 		await frames()

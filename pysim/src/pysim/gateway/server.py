@@ -20,10 +20,10 @@ import zlib
 from .. import SceneError, Session, parse_scene
 from ..protocol import decode_client_line
 from . import settings
-from .hub import EXTERNAL_BUSY, FORWARDED, LINK_ACCEPTED, LINK_BUSY, MANUAL, MODE_LABELS, SENT, UNFORWARDED, Hub, HubError
+from .hub import EXTERNAL_BUSY, FORWARDED, LINK_ACCEPTED, LINK_BUSY, MANUAL, SENT, UNFORWARDED, Hub, HubError
 from .recording import Journal, StreamUpdates, error_summary, json_line, parse_external, parse_message, replay
 
-PORT_LABELS = {'sim': '仿真端口', 'external': '外部程序端口', 'panel': '面板端口'}
+PORT_LABELS = {'sim': 'Simulation port', 'external': 'External program port', 'panel': 'Panel web port'}
 
 
 class GatewayError(ValueError):
@@ -95,7 +95,7 @@ class Gateway:
         try:
             self.journal = Journal(self.record, self.memory_limit)
         except OSError as issue:
-            raise OSError(f'无法打开记录文件 {self.record}：{issue}') from issue
+            raise OSError(f'Cannot open recording file {self.record}: {issue}') from issue
         try:
             configured, warnings = await asyncio.to_thread(settings.load, self.config)
             self._config_messages = warnings
@@ -108,13 +108,13 @@ class Gateway:
             try:
                 self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
             except OSError as issue:
-                raise OSError(f'无法监听 127.0.0.1:{panel_port}（{PORT_LABELS["panel"]}）：{issue}') from issue
+                raise OSError(f'Cannot listen on 127.0.0.1:{panel_port} ({PORT_LABELS["panel"]}): {issue}') from issue
             self._http.daemon_threads = True
             self._http.gateway = self
             self.panel_port = self._http.server_address[1]
             self._http_thread = threading.Thread(target=self._http.serve_forever, name='panel-http', daemon=True)
             self._http_thread.start()
-            self.journal.event('', 'ready', sim_port=self.sim_port, port=self.port, panel=self.panel_url(), mode=self.hub.mode, message='面板已就绪')
+            self.journal.event('', 'ready', sim_port=self.sim_port, port=self.port, panel=self.panel_url(), mode=self.hub.mode, message='Panel ready')
         except BaseException:
             await self.close()
             raise
@@ -124,7 +124,7 @@ class Gateway:
         try:
             server = await asyncio.start_server(lambda reader, writer: self._spawn(handler(reader, writer)), '127.0.0.1', port)
         except OSError as issue:
-            raise OSError(f'无法监听 127.0.0.1:{port}（{PORT_LABELS[kind]}）：{issue}') from issue
+            raise OSError(f'Cannot listen on 127.0.0.1:{port} ({PORT_LABELS[kind]}): {issue}') from issue
         return server
 
     async def _listen_external(self, port):
@@ -155,7 +155,7 @@ class Gateway:
         with self._lock:
             pysim = {'file': self._pysim_file, 'running': self._pysim is not None and self._pysim.returncode is None, 'message': self._pysim_message}
             port_settings = {'message': self._port_message, 'warnings': self._config_messages,
-                             'reason': '外部程序已连接，断开后才能修改端口。' if self.hub.external is not None else ''}
+                             'reason': 'Disconnect the external program before changing its port.' if self.hub.external is not None else ''}
             return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim, 'port_settings': port_settings}
 
     def _next_id(self):
@@ -169,14 +169,14 @@ class Gateway:
             busy = self._sim_writer is not None
             if not busy: self._sim_writer, self._session = writer, id
         if busy:
-            self.journal.event(self._session, 'sim_rejected', message='面板已有仿真接入，新的仿真进程收到 busy 后被关闭')
+            self.journal.event(self._session, 'sim_rejected', message='A simulation is already attached; the new simulation received busy and was closed')
             await self._refuse(reader, writer, LINK_BUSY)
             return
-        reason, pending, attached = '仿真进程断开', b'', False
+        reason, pending, attached = 'Simulation disconnected', b'', False
         try:
             writer.write(LINK_ACCEPTED)
             await writer.drain()
-            self.journal.event(id, 'sim_attached', sim=id, message='仿真进程已接入')
+            self.journal.event(id, 'sim_attached', sim=id, message='Simulation attached')
             while True:
                 chunk = await reader.read(1 << 20)
                 if not chunk: break
@@ -196,14 +196,14 @@ class Gateway:
                     self.journal.line(id, 'kernel', status, raw, parsed, kernel_line=self._kernel_line)
                     if status == FORWARDED: forwarded.append(raw)
                 if forwarded and target is not None: await self._write_external(target, b''.join(forwarded))
-            if attached and not pending: reason = '仿真进程关闭了链路'
+            if attached and not pending: reason = 'Simulation closed the link'
         except ConnectionError:
-            reason = '仿真进程断开'
+            reason = 'Simulation disconnected'
         except OSError as issue:
             self.journal.event(id, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
-            reason = '仿真链路 IO 失败'
+            reason = 'Simulation link IO failed'
         except asyncio.CancelledError:
-            reason = '面板停止'
+            reason = 'Panel stopped'
             raise
         finally:
             if pending: self.journal.line(id, 'kernel', UNFORWARDED, pending, parse_message(pending), partial=True)
@@ -225,12 +225,12 @@ class Gateway:
             session = self._session
             if accepted: self._external_writer = writer
         if not accepted:
-            self.journal.event(session, 'external_rejected', external=id, message='已有外部程序连接，新连接收到 busy 后被关闭')
+            self.journal.event(session, 'external_rejected', external=id, message='An external program is already connected; the new connection received busy and was closed')
             await self._refuse(reader, writer, EXTERNAL_BUSY)
             return
-        self.journal.event(session, 'external_connected', external=id, message='外部程序已连接')
-        if hello and await self._write_external(writer, hello): self.journal.event(session, 'hello_sent', external=id, message='已向外部程序发送 hello')
-        reason, pending = '外部程序断开', b''
+        self.journal.event(session, 'external_connected', external=id, message='External program connected')
+        if hello and await self._write_external(writer, hello): self.journal.event(session, 'hello_sent', external=id, message='Sent hello to the external program')
+        reason, pending = 'External program disconnected', b''
         try:
             while True:
                 chunk = await reader.read(1 << 20)
@@ -248,12 +248,12 @@ class Gateway:
                 # One external read stays one write, so the kernel keeps its receive-then-advance turn.
                 if forwarded and target is not None: await self._write(target, b''.join(forwarded))
         except ConnectionError:
-            reason = '外部程序断开'
+            reason = 'External program disconnected'
         except OSError as issue:
             self.journal.event(self._session, 'io_error', code='CONNECTION_IO', path='', message=str(issue))
-            reason = '外部程序连接 IO 失败'
+            reason = 'External program connection IO failed'
         except asyncio.CancelledError:
-            reason = '面板停止'
+            reason = 'Panel stopped'
             raise
         finally:
             with self._lock:
@@ -301,7 +301,7 @@ class Gateway:
         with self._lock:
             changed = self.hub.set_mode(mode)
             session = self._session
-        if changed: self.journal.event(session, 'mode_changed', mode=mode, message=f'切换为{MODE_LABELS[mode]}模式')
+        if changed: self.journal.event(session, 'mode_changed', mode=mode, message=f'Switched to {mode} mode')
         return self.status()
 
     async def control(self, kind, world_state=True):
@@ -334,14 +334,14 @@ class Gateway:
             mark = self.hub.transfer(session, source['kernel_line'] if source else None, kind, confirmed, view)
             writer, external = self._external_writer, self.hub.external
         if writer.is_closing() or not await self._write_external(writer, raw):
-            raise GatewayError('TRANSFER_UNAVAILABLE', 'seq', '外部程序连接已关闭。', 409)
+            raise GatewayError('TRANSFER_UNAVAILABLE', 'seq', 'The external program connection is closed.', 409)
         self.journal.line(session, 'transfer', SENT, raw, parsed, source_seq=seq,
                           mark=mark, confirmed=confirmed, external=external)
         return self.status()
 
     async def set_external_port(self, port):
         if not settings.valid_port(port):
-            raise GatewayError('PORT_INVALID', 'port', '端口必须为 1–65535 的整数。')
+            raise GatewayError('PORT_INVALID', 'port', 'Port must be an integer from 1 to 65535.')
         async with self._port_lock:
             self._check_port_change()
             if port == self.port:
@@ -364,34 +364,34 @@ class Gateway:
             with self._lock:
                 self.port, self._port_message = port, ''
             self.journal.event(self._session, 'port_changed', previous_port=previous, port=port,
-                               message=f'外部程序端口已由 {previous} 改为 {port}。')
+                               message=f'External program port changed from {previous} to {port}.')
             if self.config is not None:
                 try:
                     warnings = await asyncio.to_thread(settings.save, self.config, port)
                 except (OSError, ValueError, RecursionError) as issue:
-                    message = f'端口 {port} 已生效，未保存：{issue}'
+                    message = f'Port {port} is active but was not saved: {issue}'
                     with self._lock:
                         self._port_message = message
                     self._port_event('port_save_error', 'PORT_SAVE', str(self.config), message, port=port)
                 else:
                     with self._lock:
                         self._config_messages = warnings
-                        self._port_message = f'端口 {port} 已保存。'
-                    self.journal.event(self._session, 'port_saved', port=port, message=f'外部程序端口 {port} 已保存。')
+                        self._port_message = f'Port {port} saved.'
+                    self.journal.event(self._session, 'port_saved', port=port, message=f'External program port {port} saved.')
             return self.status()
 
     def _check_port_change(self):
         if self.hub.external is not None:
-            raise GatewayError('PORT_CONNECTED', 'port', '外部程序已连接，断开后才能修改端口。', 409)
+            raise GatewayError('PORT_CONNECTED', 'port', 'Disconnect the external program before changing its port.', 409)
         if self._stopping.is_set():
-            raise GatewayError('PORT_UNAVAILABLE', 'port', '面板正在停止。', 409)
+            raise GatewayError('PORT_UNAVAILABLE', 'port', 'The panel is stopping.', 409)
 
     async def launch_pysim(self, name, content):
         """Strictly validated upload → private temporary copy → `python -m pysim connect` on the simulation port."""
         if self.hub.sim is not None or self._sim_writer is not None:
-            raise GatewayError('SIM_ATTACHED', 'pysim', '面板已有仿真接入，结束后才能启动 pysim。', 409)
+            raise GatewayError('SIM_ATTACHED', 'pysim', 'End the attached simulation before starting pysim.', 409)
         if self._pysim is not None and self._pysim.returncode is None:
-            raise GatewayError('PYSIM_RUNNING', 'pysim', '面板启动的 pysim 仿真进程仍在运行。', 409)
+            raise GatewayError('PYSIM_RUNNING', 'pysim', 'The pysim simulation started by the panel is still running.', 409)
         try:
             Session(parse_scene(content))
         except SceneError as issue:
@@ -404,7 +404,7 @@ class Gateway:
         process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'pysim', 'connect', str(copy), '--port', str(self.sim_port),
                                                        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         with self._lock: self._pysim, self._pysim_file, self._pysim_message = process, name, '正在接入面板…'
-        self.journal.event(self._session, 'pysim_started', file=name, message=f'已启动 pysim 仿真进程：{name}')
+        self.journal.event(self._session, 'pysim_started', file=name, message=f'Started pysim simulation: {name}')
         self._spawn(self._watch_pysim(process, name))
         return self.status()
 
@@ -415,7 +415,7 @@ class Gateway:
         errors = await process.stderr.read()
         code = await process.wait()
         text = errors.decode('utf-8', errors='replace').strip()
-        message = f'pysim 仿真进程已退出（退出码 {code}）' + (f'：{text}' if text else '')
+        message = f'pysim simulation exited (exit code {code})' + (f': {text}' if text else '')
         with self._lock:
             if self._pysim is process: self._pysim_message = message
         self.journal.event(self._session, 'pysim_exited', code=code, file=name, message=message)
@@ -484,7 +484,7 @@ class _Handler(BaseHTTPRequestHandler):
             elif url.path == '/api/events':
                 self._events(gateway, url)
             else:
-                self._reply(404, json_line({'message': '找不到页面。'}))
+                self._reply(404, json_line({'message': 'Page not found.'}))
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
         except ValueError as issue:
@@ -537,9 +537,9 @@ class _Handler(BaseHTTPRequestHandler):
         self.close_connection = True
 
     def _json(self, raw):
-        if self.headers.get('Content-Type') != 'application/json': raise GatewayError('INPUT_TYPE', 'Content-Type', '请求必须为 JSON。')
+        if self.headers.get('Content-Type') != 'application/json': raise GatewayError('INPUT_TYPE', 'Content-Type', 'Request must use JSON.')
         value = json.loads(raw.decode('utf-8'))
-        if type(value) is not dict: raise GatewayError('INPUT_INVALID', 'body', '请求必须是 JSON 对象。')
+        if type(value) is not dict: raise GatewayError('INPUT_INVALID', 'body', 'Request must be a JSON object.')
         return value
 
     def _call(self, coroutine):
@@ -552,42 +552,42 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             origin = self.headers.get('Origin')
             if origin and origin not in (f'http://127.0.0.1:{gateway.panel_port}', f'http://localhost:{gateway.panel_port}'):
-                raise GatewayError('ORIGIN', 'Origin', '请求必须来自本地面板。')
+                raise GatewayError('ORIGIN', 'Origin', 'Request must originate from the local panel.')
             size = int(self.headers.get('Content-Length', '0'))
-            if not 0 < size <= 64 * 1024 * 1024: raise GatewayError('INPUT_SIZE', 'body', '输入必须为 1 字节至 64 MiB。')
+            if not 0 < size <= 64 * 1024 * 1024: raise GatewayError('INPUT_SIZE', 'body', 'Input size must be from 1 byte to 64 MiB.')
             raw = self.rfile.read(size)
             if url.path == '/api/mode':
                 value = self._json(raw)
-                if set(value) != {'mode'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 mode。')
+                if set(value) != {'mode'}: raise GatewayError('INPUT_INVALID', 'body', 'Request may contain only mode.')
                 self._reply(200, json_line(self._call(gateway.set_mode(value['mode']))))
             elif url.path == '/api/control':
                 value = self._json(raw)
                 if 'type' not in value or set(value) - {'type', 'world_state'} or (value.get('type') != 'start' and 'world_state' in value):
-                    raise GatewayError('INPUT_INVALID', 'body', '控制请求只能包含 type，以及开始时的 world_state。')
+                    raise GatewayError('INPUT_INVALID', 'body', 'Control request may contain only type and, for start, world_state.')
                 self._reply(200, json_line(self._call(gateway.control(value['type'], value.get('world_state', True)))))
             elif url.path == '/api/actions':
                 value = self._json(raw)
-                if set(value) != {'actions'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 actions。')
+                if set(value) != {'actions'}: raise GatewayError('INPUT_INVALID', 'body', 'Request may contain only actions.')
                 self._reply(200, json_line(self._call(gateway.submit(value['actions']))))
             elif url.path == '/api/transfer':
                 value = self._json(raw)
                 if (set(value) != {'session', 'seq', 'confirmed', 'view'} or type(value['session']) is not str
                         or type(value['seq']) is not int or value['seq'] < 1 or type(value['confirmed']) is not bool
                         or value['view'] not in ('live', 'replay')):
-                    raise GatewayError('INPUT_INVALID', 'body', '转发请求必须包含有效的 session、seq、confirmed 和 view。')
+                    raise GatewayError('INPUT_INVALID', 'body', 'Transfer request must contain valid session, seq, confirmed and view fields.')
                 self._reply(200, json_line(self._call(gateway.transfer(**value))))
             elif url.path == '/api/port':
                 value = self._json(raw)
-                if set(value) != {'port'}: raise GatewayError('INPUT_INVALID', 'body', '请求只能包含 port。')
+                if set(value) != {'port'}: raise GatewayError('INPUT_INVALID', 'body', 'Request may contain only port.')
                 self._reply(200, json_line(self._call(gateway.set_external_port(value['port']))))
             elif url.path == '/api/pysim':
                 name = parse_qs(url.query).get('name', [''])[0].strip()
-                if not name: raise GatewayError('INPUT_INVALID', 'name', '请选择导出文件。')
+                if not name: raise GatewayError('INPUT_INVALID', 'name', 'Select an exported scene file.')
                 self._reply(200, json_line(self._call(gateway.launch_pysim(name, raw))))
             elif url.path == '/api/replay':
                 self._reply(200, json_line({'replay': replay(raw.decode('utf-8'))}))
             else:
-                self._reply(404, json_line({'message': '找不到接口。'}))
+                self._reply(404, json_line({'message': 'Endpoint not found.'}))
         except (GatewayError, HubError, SceneError) as issue:
             path = issue.path or ('$' if isinstance(issue, SceneError) else '')
             status = issue.status if isinstance(issue, GatewayError) else 409 if isinstance(issue, HubError) and issue.code in HubError.STATE_CODES else 400

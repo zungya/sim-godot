@@ -161,7 +161,7 @@ def test_both_simulation_processes_through_the_panel(godot, generated, hosts, ga
             extra = Attached(godot, case, kind, host.gateway.sim_port, 'second-simulation')
             assert extra.process.wait(timeout=20) != 0 and extra.process.stdout.read() == b''
             extra.close()
-            assert '面板已有仿真接入' in extra.stderr_path.read_text()
+            assert 'A simulation is already attached to the panel.' in extra.stderr_path.read_text()
             assert through.batch(['{"type":"未知😀"}\r\n'], fragment=True)[0]['code'] == 'unknown_type'
         assert len(through.batch([b'\xff\n', b'{bad\r\n', b'{"type":"end"}\n'])) == 3
         if index == 0:

@@ -20,7 +20,7 @@ def attach(scene_path, port, stdout=None, stderr=None):
     try:
         sock = socket.create_connection(('127.0.0.1', port), timeout=10)
     except OSError as issue:
-        print(f'无法连接面板 127.0.0.1:{port}（仿真端口）：{issue}', file=stderr, flush=True)
+        print(f'Cannot connect to panel 127.0.0.1:{port} (simulation port): {issue}', file=stderr, flush=True)
         return 1
     accepted = False
     with sock:
@@ -33,7 +33,7 @@ def attach(scene_path, port, stdout=None, stderr=None):
             while b'\n' not in pending:
                 chunk = sock.recv(65536)
                 if not chunk:
-                    print(f'面板 127.0.0.1:{port} 在接入前关闭了连接。', file=stderr, flush=True)
+                    print(f'Panel 127.0.0.1:{port} closed the connection before attachment.', file=stderr, flush=True)
                     return 1
                 pending += chunk
             line, pending = pending.split(b'\n', 1)
@@ -61,7 +61,7 @@ def attach(scene_path, port, stdout=None, stderr=None):
         except ConnectionError as issue:
             if accepted:
                 return 0
-            print(f'面板 127.0.0.1:{port} 在接入前断开：{issue}', file=stderr, flush=True)
+            print(f'Panel 127.0.0.1:{port} disconnected before attachment: {issue}', file=stderr, flush=True)
             return 1
 
 
@@ -74,5 +74,5 @@ def _link(line):
     if message == ACCEPTED:
         return ''
     if isinstance(message, dict) and message.get('type') == 'link' and message.get('status') == 'busy':
-        return str(message.get('message', '面板已有仿真接入。'))
-    return '面板返回了无法识别的接入结果：' + line.decode('utf-8', errors='replace')
+        return str(message.get('message', 'A simulation is already attached to the panel.'))
+    return 'The panel returned an unrecognized attachment result: ' + line.decode('utf-8', errors='replace')

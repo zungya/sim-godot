@@ -12,11 +12,11 @@ MANUAL, EXTERNAL = 'manual', 'external'
 MODES = (MANUAL, EXTERNAL)
 MODE_LABELS = {MANUAL: '人工输入', EXTERNAL: '外部程序'}
 LINK_ACCEPTED = (json.dumps({'type': 'link', 'status': 'accepted'}, separators=(',', ':')) + '\n').encode()
-LINK_BUSY = (json.dumps({'type': 'link', 'status': 'busy', 'message': '面板已有仿真接入。'}, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
-EXTERNAL_BUSY = encode(error(ERROR_BUSY, '已有客户端连接。')).encode('utf-8')
+LINK_BUSY = (json.dumps({'type': 'link', 'status': 'busy', 'message': 'A simulation is already attached to the panel.'}, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
+EXTERNAL_BUSY = encode(error(ERROR_BUSY, 'A client is already connected.')).encode('utf-8')
 FORWARDED, UNFORWARDED, ABSORBED, SENT = 'forwarded', 'unforwarded', 'absorbed', 'sent'
 CONTROLS = ('start', 'end', 'reset', 'close')
-REQUEST_CONFIRMATION = '这条 request 已过期。外部程序的回复会作用于内核当前待回复的请求（actions 不带请求编号）。'
+REQUEST_CONFIRMATION = 'This request has expired. External replies apply to the currently pending kernel request (actions carries no request identifier).'
 
 
 class HubError(ValueError):
@@ -130,21 +130,21 @@ class Hub:
         return FORWARDED, {key: predicted[key] for key in ('code', 'message')} if predicted else None
 
     def transfer_status(self):
-        if self.mode != EXTERNAL: reason = '请先切换到外部程序模式。'
-        elif self.sim is None: reason = '当前没有仿真接入。'
-        elif self.external is None: reason = '当前没有外部程序连接。'
+        if self.mode != EXTERNAL: reason = 'Switch to external mode first.'
+        elif self.sim is None: reason = 'There is no attached simulation.'
+        elif self.external is None: reason = 'There is no connected external program.'
         else: reason = ''
         return {'reason': reason, 'request_line': self.request_line if self.preflight.waiting else None,
                 'current_label': '当前待回复', 'previous_label': '已过期', 'confirmation': REQUEST_CONFIRMATION}
 
     def transfer(self, session, line, kind, confirmed, view='live'):
         if view != 'live':
-            raise HubError('TRANSFER_UNAVAILABLE', 'view', '离线回放不能手动转发。')
+            raise HubError('TRANSFER_UNAVAILABLE', 'view', 'Offline replay does not support manual transfer.')
         status = self.transfer_status()
         if status['reason']:
             raise HubError('TRANSFER_UNAVAILABLE', 'seq', status['reason'])
         if session != self.sim or line is None:
-            raise HubError('TRANSFER_UNAVAILABLE', 'seq', '只能转发当前仿真接入中仍保留的完整内核消息。')
+            raise HubError('TRANSFER_UNAVAILABLE', 'seq', 'Only retained complete kernel messages from the current simulation can be transferred.')
         mark = ''
         if kind == 'request':
             mark = 'pending' if line == status['request_line'] else 'expired'
@@ -154,7 +154,7 @@ class Hub:
 
     # Panel side
     def set_mode(self, mode):
-        if mode not in MODES: raise HubError('MODE_INVALID', 'mode', '模式必须是 manual 或 external。')
+        if mode not in MODES: raise HubError('MODE_INVALID', 'mode', 'Mode must be manual or external.')
         changed = mode != self.mode
         self.mode = mode
         return changed
@@ -165,11 +165,11 @@ class Hub:
                 'reset': attached and self.started, 'close': attached}
 
     def control(self, kind, world_state=True):
-        if kind not in CONTROLS: raise HubError('CONTROL_INVALID', 'type', '控制必须是 start、end、reset 或 close。')
-        if not self.controls()[kind]: raise HubError('CONTROL_UNAVAILABLE', 'type', f'当前不能{CONTROL_LABELS[kind]}。')
+        if kind not in CONTROLS: raise HubError('CONTROL_INVALID', 'type', 'Control must be start, end, reset or close.')
+        if not self.controls()[kind]: raise HubError('CONTROL_UNAVAILABLE', 'type', f'Control {kind} is currently unavailable.')
         message = {'type': kind}
         if kind == 'start':
-            if type(world_state) is not bool: raise HubError('INPUT_INVALID', 'world_state', 'world_state 必须是布尔值。')
+            if type(world_state) is not bool: raise HubError('INPUT_INVALID', 'world_state', 'world_state must be a boolean.')
             message['world_state'] = world_state
             self.started, self.world_state = True, world_state
         self.preflight.sent(kind)
@@ -177,14 +177,14 @@ class Hub:
 
     def submit(self, actions):
         """Manual answer for the pending request; checked against that request so the form cannot drift."""
-        if self.mode != MANUAL: raise HubError('MODE_EXTERNAL', 'mode', '外部程序模式下不能人工提交。')
-        if self.pending is None or self.answered: raise HubError('NOT_WAITING', 'actions', '当前没有待回复的 request。')
-        if type(actions) is not dict: raise HubError('INPUT_INVALID', 'actions', 'actions 必须是对象。')
+        if self.mode != MANUAL: raise HubError('MODE_EXTERNAL', 'mode', 'Manual submission is unavailable in external mode.')
+        if self.pending is None or self.answered: raise HubError('NOT_WAITING', 'actions', 'There is no pending request.')
+        if type(actions) is not dict: raise HubError('INPUT_INVALID', 'actions', 'actions must be an object.')
         agents = {agent['character']: agent for agent in self.pending.get('agents', [])}
-        if set(actions) != set(agents): raise HubError('MISSING_ACTIONS', 'actions', 'actions 必须恰好覆盖当前 request 的全部角色。')
+        if set(actions) != set(agents): raise HubError('MISSING_ACTIONS', 'actions', 'actions must cover exactly all characters in the current request.')
         for id, action in actions.items():
             row = next((row for row in agents[id]['observation']['actions'] if row['name'] == action), None) if type(action) is str else None
-            if row is None or not row['enabled']: raise HubError('ACTION_UNAVAILABLE', f'actions.{id}', f'「{self.names.get(id, id)}」不能选择动作：{action}')
+            if row is None or not row['enabled']: raise HubError('ACTION_UNAVAILABLE', f'actions.{id}', f'{self.names.get(id, id)} cannot select action: {action}')
         self.answered, self.rejection = True, ''
         self.preflight.sent('actions')
         return encode({'type': 'actions', 'actions': {agent: actions[agent] for agent in agents}}).encode('utf-8')

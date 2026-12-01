@@ -44,36 +44,36 @@ func receive(line: String) -> Array[Dictionary]:
 	var parsed := StrictJson.parse(line)
 	if not parsed.ok: return [error("malformed_json", parsed.message)]
 	if not parsed.value is Dictionary or not parsed.value.has("type") or typeof(parsed.value.type) != TYPE_STRING:
-		return [error("invalid_message", "消息必须是包含字符串 type 的 JSON 对象。")]
+		return [error("invalid_message", "Message must be a JSON object with a string type.")]
 	var message: Dictionary = parsed.value
 	if message.type not in ["start", "actions", "observe", "end", "reset", "close"]:
-		return [error("unknown_type", "未知消息类型：" + message.type)]
-	if not _valid_message(message): return [error("invalid_message", "消息字段缺失、类型错误、重复或包含未知字段。")]
+		return [error("unknown_type", "Unknown message type: " + message.type)]
+	if not _valid_message(message): return [error("invalid_message", "Message fields are missing, invalid, duplicated or unknown.")]
 	if message.type == "close":
 		closed = true
 		if started and not ended: return [_end("client")]
 		return []
 	if not started:
-		if message.type != "start": return [error("not_started", "请先发送 start。")]
+		if message.type != "start": return [error("not_started", "Send start first.")]
 		_world_state = message.world_state
 		started = true
 		return [_start_episode(not _editor)]
 	if message.type == "reset": return [_start_episode()]
-	if ended: return [error("episode_ended", "回合已结束，只接受 reset 或 close。")]
+	if ended: return [error("episode_ended", "The episode has ended; only reset or close is accepted.")]
 	match message.type:
-		"start": return [error("invalid_message", "已经开始，请使用 reset 开始新回合。")]
+		"start": return [error("invalid_message", "Already started; use reset to start a new episode.")]
 		"end":
 			if _editor: closed = true
 			return [_end("client")]
 		"actions", "observe":
-			if pending.is_empty(): return [error("not_waiting", "当前没有待回复的 request。")]
+			if pending.is_empty(): return [error("not_waiting", "There is no pending request.")]
 			if message.type == "actions":
-				if input_paused: return [error("not_waiting", "编辑器已暂停，请继续后重发动作。")]
+				if input_paused: return [error("not_waiting", "The editor is paused; resume and resend actions.")]
 				return _actions(message.actions)
 			var agents: Array = []
 			for id: String in message.characters:
-				if id not in kernel.actors: return [error("unknown_character", "未知角色：" + id, {"character": id})]
-				if not kernel.exists(id): return [error("eliminated", "角色已出局：" + id, {"character": id})]
+				if id not in kernel.actors: return [error("unknown_character", "Unknown character: " + id, {"character": id})]
+				if not kernel.exists(id): return [error("eliminated", "Character has been eliminated: " + id, {"character": id})]
 				var observation := SimulationObservation.encode(kernel, id, _agent_cursors[id])
 				agents.append({"character": id, "observation": observation})
 			return [{"type": "observation", "agents": agents}]
@@ -127,18 +127,18 @@ func _request() -> Dictionary:
 
 func _actions(actions: Dictionary) -> Array[Dictionary]:
 	for id: String in actions:
-		if id not in kernel.actors: return [error("unknown_character", "未知角色：" + id, {"character": id})]
-	if actions.size() != pending.size(): return [error("missing_actions", "actions 必须恰好覆盖当前 request 的全部角色。")]
+		if id not in kernel.actors: return [error("unknown_character", "Unknown character: " + id, {"character": id})]
+	if actions.size() != pending.size(): return [error("missing_actions", "actions must cover exactly all characters in the current request.")]
 	for id in pending:
-		if not actions.has(id): return [error("missing_actions", "actions 必须恰好覆盖当前 request 的全部角色。")]
+		if not actions.has(id): return [error("missing_actions", "actions must cover exactly all characters in the current request.")]
 	# Check the whole batch before scheduling any intention.
 	for id in pending:
 		var found := false
 		for action in kernel.available_actions(id):
 			if action.name != actions[id]: continue
 			found = true
-			if not action.enabled: return [error("invalid_action", "动作当前不可用。", {"character": id, "action": actions[id], "reason": "unavailable"})]
-		if not found: return [error("invalid_action", "动作不在该角色的 Action 栏中。", {"character": id, "action": actions[id], "reason": "not_listed"})]
+			if not action.enabled: return [error("invalid_action", "Action is currently unavailable.", {"character": id, "action": actions[id], "reason": "unavailable"})]
+		if not found: return [error("invalid_action", "Action is not listed in the character's Action list.", {"character": id, "action": actions[id], "reason": "not_listed"})]
 	for id in pending: kernel.submit(id, actions[id])
 	pending.clear()
 	return []

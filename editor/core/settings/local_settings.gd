@@ -4,16 +4,16 @@ class_name LocalSettings extends RefCounted
 
 const PATH := "user://settings.cfg"
 static var CATEGORIES := {
-	&"run": {"label": "运行", "settings": _run_settings()},
+	&"run": {"label": "Run", "settings": _run_settings()},
 }
 var path := PATH
 var _values := {}
 
 static func _run_settings() -> Array[SettingSpec]:
-	var port := SettingSpec.new(&"sim_port", &"port", 5577, "仿真端口")
+	var port := SettingSpec.new(&"sim_port", &"port", 5577, "Simulation port")
 	port.hint = "运行有 formatInput 角色的地图时，编辑器接入本机监控面板的这个端口（1–65535）；编辑器启动面板时也把它交给面板。"
 	port.locked_while_running = true
-	var uv := SettingSpec.new(&"uv_path", &"program", "", "uv 路径")
+	var uv := SettingSpec.new(&"uv_path", &"program", "", "uv path")
 	uv.program = "uv"
 	uv.hint = "启动监控面板所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动面板时生效。"
 	return [port, uv]

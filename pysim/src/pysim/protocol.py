@@ -32,19 +32,19 @@ def decode_client_line(line):
         line = line.removesuffix('\n').removeprefix('\ufeff').partition('\x00')[0]
         return json_text.loads(line), None
     except UnicodeError:
-        return None, error('malformed_json', '消息必须使用有效 UTF-8。')
+        return None, error('malformed_json', 'Message must use valid UTF-8.')
     except json_text.JsonError as issue:
         return None, error('malformed_json', issue.message)
 
 
 def client_message_error(message):
     if type(message) is not dict or 'type' not in message or type(message['type']) is not str:
-        return error('invalid_message', '消息必须是包含字符串 type 的 JSON 对象。')
+        return error('invalid_message', 'Message must be a JSON object with a string type.')
     kind = message['type']
     if kind not in CLIENT_TYPES:
-        return error('unknown_type', '未知消息类型：' + kind)
+        return error('unknown_type', 'Unknown message type: ' + kind)
     if not _valid_client_fields(message):
-        return error('invalid_message', '消息字段缺失、类型错误、重复或包含未知字段。')
+        return error('invalid_message', 'Message fields are missing, invalid, duplicated or unknown.')
 
 
 def _valid_client_fields(message):
@@ -77,7 +77,7 @@ class Session:
         self.kernel = Kernel(self._scene)
         self.controlled = [id for id in self.kernel.actors if self.kernel.properties(id)['controller'] == 'formatInput']
         if not self.controlled:
-            raise SceneError('NO_CONTROLLED', 'nodes', '地图没有 formatInput 角色，无法建立会话。')
+            raise SceneError('NO_CONTROLLED', 'nodes', 'The scene has no formatInput character; a session cannot be created.')
         self.pending = []
         self.episode = 0
         self.started = self.ended = self.closed = False
@@ -119,29 +119,29 @@ class Session:
             return [self._end()] if self.started and not self.ended else []
         if not self.started:
             if kind != 'start':
-                return [error('not_started', '请先发送 start。')]
+                return [error('not_started', 'Send start first.')]
             self._world_state = message['world_state']
             self.started = True
             return [self._start_episode()]
         if kind == 'reset':
             return [self._start_episode()]
         if self.ended:
-            return [error('episode_ended', '回合已结束，只接受 reset 或 close。')]
+            return [error('episode_ended', 'The episode has ended; only reset or close is accepted.')]
         if kind == 'start':
-            return [error('invalid_message', '已经开始，请使用 reset 开始新回合。')]
+            return [error('invalid_message', 'Already started; use reset to start a new episode.')]
         if kind == 'end':
             return [self._end()]
         if kind in ('actions', 'observe'):
             if not self.pending:
-                return [error('not_waiting', '当前没有待回复的 request。')]
+                return [error('not_waiting', 'There is no pending request.')]
             if kind == 'actions':
                 return self._actions(message['actions'])
             agents = []
             for id in message['characters']:
                 if id not in self.kernel.actors:
-                    return [error('unknown_character', '未知角色：' + id, {'character': id})]
+                    return [error('unknown_character', 'Unknown character: ' + id, {'character': id})]
                 if not self.kernel.exists(id):
-                    return [error('eliminated', '角色已出局：' + id, {'character': id})]
+                    return [error('eliminated', 'Character has been eliminated: ' + id, {'character': id})]
                 agents.append({'character': id, 'observation': observation.encode(self.kernel, id, self._agent_cursors[id])})
             return [{'type': 'observation', 'agents': agents}]
         return []
@@ -180,17 +180,17 @@ class Session:
     def _actions(self, actions):
         for id in actions:
             if id not in self.kernel.actors:
-                return [error('unknown_character', '未知角色：' + id, {'character': id})]
+                return [error('unknown_character', 'Unknown character: ' + id, {'character': id})]
         if len(actions) != len(self.pending) or any(id not in actions for id in self.pending):
-            return [error('missing_actions', 'actions 必须恰好覆盖当前 request 的全部角色。')]
+            return [error('missing_actions', 'actions must cover exactly all characters in the current request.')]
         for id in self.pending:
             for action in self.kernel.available_actions(id):
                 if action['name'] == actions[id]:
                     if not action['enabled']:
-                        return [error('invalid_action', '动作当前不可用。', {'character': id, 'action': actions[id], 'reason': 'unavailable'})]
+                        return [error('invalid_action', 'Action is currently unavailable.', {'character': id, 'action': actions[id], 'reason': 'unavailable'})]
                     break
             else:
-                return [error('invalid_action', '动作不在该角色的 Action 栏中。', {'character': id, 'action': actions[id], 'reason': 'not_listed'})]
+                return [error('invalid_action', 'Action is not listed in the character\'s Action list.', {'character': id, 'action': actions[id], 'reason': 'not_listed'})]
         for id in self.pending:
             accepted = self.kernel.submit(id, actions[id])
             assert accepted

@@ -122,7 +122,7 @@ func eliminate(actor: String, by: String, cause: String, message: String, detect
 	for item: String in _turns[actor].carried:
 		_removed.erase(item)
 		properties(item).position = properties(actor).position
-		record_rule_event("drop", actor, {"actor": actor, "source": item}, "「%s」掉落「%s」" % [properties(actor).name, properties(item).name])
+		record_rule_event("drop", actor, {"actor": actor, "source": item}, "「%s」 dropped 「%s」" % [properties(actor).name, properties(item).name])
 	_turns[actor].carried.clear()
 	if detect: _update_detection()
 

@@ -57,7 +57,7 @@ func _run() -> void:
 	f.write(old_folder.path_join(ProjectStorage.MANIFEST), '{"format":"sim-project","version":9,"revision":"old","current_scene":"","scenes":[{"old":"ignored"}]}')
 	var old_project := ProjectStorage.load_project(old_folder)
 	check(not old_project.manifest_ok and old_project.diagnostics.size() == 1 and old_project.diagnostics[0].code == "PROJECT_VERSION" and old_project.scenes.is_empty(), "Old project is rejected once before its old scene structure is decoded")
-	check(not manager.open_project(old_folder) and manager.visible and f.context.project_root.is_empty() and manager.error_dialog.dialog_text == "仅支持 sim-project 格式版本 10。", "Project manager keeps an old project closed and shows the exact version message")
+	check(not manager.open_project(old_folder) and manager.visible and f.context.project_root.is_empty() and manager.error_dialog.dialog_text == "Only sim-project version 10 is supported.", "Project manager keeps an old project closed and shows the exact version message")
 	manager.error_dialog.hide()
 	f.write(folder.path_join("notes.txt"), "keep notes")
 	manager.open_project(folder + "/")

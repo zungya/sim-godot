@@ -9,7 +9,7 @@
 | 节点文本 sim-node | 9 | 编辑器私有 |
 | 项目清单 sim-project | 10 | 编辑器私有 |
 | 场景导出 sim-scene | 8 | 外部程序读取：已经解析、补齐并通过场景校验的模拟数据，不依赖项目目录或编辑器状态 |
-| schema sim-schema | 带节点和导出的版本号 | 描述当前登记的类型与属性；其中 logic 段按类别列出每种规则类型的 type、中文 label 和参数 PropertySpec，参数含 required / loaded 等引用约束 |
+| schema sim-schema | 带节点和导出的版本号 | 描述当前登记的类型与属性；其中 logic 段按类别列出每种规则类型的 type、固定英文 label 和参数 PropertySpec，参数含 required / loaded 等引用约束 |
 
 ## 通用 JSON 与属性 kind
 

@@ -13,44 +13,44 @@ static func check(value: Variant, json := false) -> Dictionary:
 
 static func _check(value: Variant, json: bool, path: String, depth: int, count: Array) -> Dictionary:
 	count[0] += 1
-	if count[0] > 200: return _issue("PROPERTY_RANGE", "行为树最多 200 个节点", path)
-	if depth > 16: return _issue("PROPERTY_RANGE", "行为树深度最多 16 层", path)
-	if not value is Dictionary: return _issue("PROPERTY_TYPE", "行为树节点必须为对象", path)
-	if not value.has("type"): return _issue("MISSING_PROPERTY", "行为树节点缺少 type", path + ".type")
-	if typeof(value.type) != TYPE_STRING or not PARAMETERS.has(value.type): return _issue("PROPERTY_RANGE", "未知行为树节点类型", path + ".type")
+	if count[0] > 200: return _issue("PROPERTY_RANGE", "A behavior tree can contain at most 200 nodes", path)
+	if depth > 16: return _issue("PROPERTY_RANGE", "Behavior tree depth must not exceed 16 levels", path)
+	if not value is Dictionary: return _issue("PROPERTY_TYPE", "Behavior tree node must be an object", path)
+	if not value.has("type"): return _issue("MISSING_PROPERTY", "Behavior tree node is missing type", path + ".type")
+	if typeof(value.type) != TYPE_STRING or not PARAMETERS.has(value.type): return _issue("PROPERTY_RANGE", "Unknown behavior tree node type", path + ".type")
 	var fields: Array = ["type"] + PARAMETERS[value.type]
 	if value.type in ["at", "move_to"] and value.has("target"):
-		if typeof(value.target) != TYPE_STRING or value.target not in TARGETS: return _issue("PROPERTY_RANGE", "目标必须为 cell、home 或 last_enemy", path + ".target")
+		if typeof(value.target) != TYPE_STRING or value.target not in TARGETS: return _issue("PROPERTY_RANGE", "Target must be cell, home or last_enemy", path + ".target")
 		if value.target == "cell": fields.append("cell")
 	if value.type in BRANCHES: fields.append("children")
 	for field in fields:
-		if not value.has(field): return _issue("MISSING_PROPERTY", "行为树节点缺少 " + field, path + "." + field)
+		if not value.has(field): return _issue("MISSING_PROPERTY", "Behavior tree node is missing " + field, path + "." + field)
 	for field in value:
-		if field not in fields: return _issue("UNKNOWN_PROPERTY", "行为树节点含未知字段：" + str(field), path + "." + str(field))
+		if field not in fields: return _issue("UNKNOWN_PROPERTY", "Behavior tree node contains an unknown field: " + str(field), path + "." + str(field))
 	for field in PARAMETERS[value.type]:
 		var param: Variant = value[field]
 		var here: String = path + "." + field
 		match field:
 			"ticks", "max_distance":
-				if typeof(param) != TYPE_INT: return _issue("PROPERTY_TYPE", "参数必须为整数", here)
-				if param < (1 if field == "ticks" else 0) or param > 10000: return _issue("PROPERTY_RANGE", "参数超出允许范围", here)
+				if typeof(param) != TYPE_INT: return _issue("PROPERTY_TYPE", "Parameter must be an integer", here)
+				if param < (1 if field == "ticks" else 0) or param > 10000: return _issue("PROPERTY_RANGE", "Parameter is outside the allowed range", here)
 			"key":
-				if typeof(param) != TYPE_STRING or param != "last_enemy": return _issue("PROPERTY_RANGE", "记忆项必须为 last_enemy", here)
+				if typeof(param) != TYPE_STRING or param != "last_enemy": return _issue("PROPERTY_RANGE", "Memory key must be last_enemy", here)
 			"action":
-				if typeof(param) != TYPE_STRING or param not in PropertySpec.ACTION_NAMES + InteractionRules.action_names(): return _issue("PROPERTY_RANGE", "未知动作", here)
+				if typeof(param) != TYPE_STRING or param not in PropertySpec.ACTION_NAMES + InteractionRules.action_names(): return _issue("PROPERTY_RANGE", "Unknown action", here)
 	if "cell" in fields:
 		var cell: Variant = value.cell
 		if json:
-			if not cell is Array or cell.size() != 2: return _issue("PROPERTY_TYPE", "格子必须为两个整数", path + ".cell")
+			if not cell is Array or cell.size() != 2: return _issue("PROPERTY_TYPE", "Cell must contain two integers", path + ".cell")
 			for index in 2:
-				if typeof(cell[index]) != TYPE_INT: return _issue("PROPERTY_TYPE", "格子分量必须为整数", path + ".cell[%d]" % index)
-				if cell[index] < 0 or cell[index] > 2147483647: return _issue("PROPERTY_RANGE", "格子分量超出允许范围", path + ".cell[%d]" % index)
+				if typeof(cell[index]) != TYPE_INT: return _issue("PROPERTY_TYPE", "Cell components must be integers", path + ".cell[%d]" % index)
+				if cell[index] < 0 or cell[index] > 2147483647: return _issue("PROPERTY_RANGE", "Cell component is outside the allowed range", path + ".cell[%d]" % index)
 		else:
-			if typeof(cell) != TYPE_VECTOR2I: return _issue("PROPERTY_TYPE", "格子必须为整数坐标", path + ".cell")
-			if cell.x < 0 or cell.y < 0: return _issue("PROPERTY_RANGE", "格子坐标必须非负", path + ".cell")
+			if typeof(cell) != TYPE_VECTOR2I: return _issue("PROPERTY_TYPE", "Cell must use integer coordinates", path + ".cell")
+			if cell.x < 0 or cell.y < 0: return _issue("PROPERTY_RANGE", "Cell coordinates must be nonnegative", path + ".cell")
 	if "children" in fields:
-		if not value.children is Array: return _issue("PROPERTY_TYPE", "children 必须为数组", path + ".children")
-		if value.type not in ["selector", "sequence"] and value.children.size() > 1: return _issue("PROPERTY_RANGE", "装饰节点最多一个子节点", path + ".children")
+		if not value.children is Array: return _issue("PROPERTY_TYPE", "children must be an array", path + ".children")
+		if value.type not in ["selector", "sequence"] and value.children.size() > 1: return _issue("PROPERTY_RANGE", "A decorator can have at most one child", path + ".children")
 		for index in value.children.size():
 			var issue := _check(value.children[index], json, path + ".children[%d]" % index, depth + 1, count)
 			if not issue.is_empty(): return issue

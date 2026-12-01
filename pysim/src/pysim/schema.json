@@ -63,7 +63,7 @@
 					"kind": "string",
 					"default": "Map",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -77,7 +77,7 @@
 					"kind": "enum",
 					"default": "none",
 					"sim": true,
-					"label": "交互规则",
+					"label": "Interaction rule",
 					"options": [
 						"none",
 						"capture",
@@ -89,7 +89,7 @@
 					"kind": "enum",
 					"default": "red",
 					"sim": true,
-					"label": "捕方",
+					"label": "Catcher",
 					"options": [
 						"red",
 						"blue"
@@ -111,7 +111,7 @@
 					"kind": "int",
 					"default": 1,
 					"sim": true,
-					"label": "attack 耗时（quota）",
+					"label": "attack cost (quota)",
 					"min": 1,
 					"max": 100,
 					"rule": "fps"
@@ -121,7 +121,7 @@
 					"kind": "int",
 					"default": 1,
 					"sim": true,
-					"label": "attack 伤害（health）",
+					"label": "attack damage (health)",
 					"min": 1,
 					"max": 100,
 					"rule": "fps"
@@ -253,7 +253,7 @@
 					"kind": "string",
 					"default": "behaviorTree",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "root",
@@ -296,7 +296,7 @@
 						]
 					},
 					"sim": true,
-					"label": "行为树"
+					"label": "Behavior tree"
 				}
 			]
 		},
@@ -308,7 +308,7 @@
 					"kind": "string",
 					"default": "terrain",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -322,7 +322,7 @@
 					"kind": "enum",
 					"default": "",
 					"sim": true,
-					"label": "地形种类",
+					"label": "Terrain kind",
 					"options": [
 						"",
 						"ground_preset",
@@ -336,14 +336,14 @@
 					"kind": "cells",
 					"default": [],
 					"sim": true,
-					"label": "选中单元格"
+					"label": "Selected cells"
 				},
 				{
 					"name": "opacity",
 					"kind": "float",
 					"default": 1.0,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0,
 					"requires": "kind"
@@ -353,7 +353,7 @@
 					"kind": "color",
 					"default": [1.0, 1.0, 1.0],
 					"sim": false,
-					"label": "颜色",
+					"label": "Color",
 					"requires": "kind"
 				},
 				{
@@ -408,14 +408,14 @@
 					"kind": "string",
 					"default": "object",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "position",
 					"kind": "cell",
 					"default": [0, 0],
 					"sim": true,
-					"label": "位置"
+					"label": "Position"
 				},
 				{
 					"name": "visible",
@@ -429,7 +429,7 @@
 					"kind": "float",
 					"default": 1.0,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0
 				},
@@ -438,7 +438,7 @@
 					"kind": "color",
 					"default": [0.95, 0.75, 0.25],
 					"sim": false,
-					"label": "颜色"
+					"label": "Color"
 				},
 				{
 					"name": "collision_layer",
@@ -482,7 +482,7 @@
 					"kind": "key_values",
 					"default": [],
 					"sim": true,
-					"label": "自定义属性"
+					"label": "Custom properties"
 				}
 			]
 		},
@@ -494,21 +494,21 @@
 					"kind": "string",
 					"default": "character",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "position",
 					"kind": "cell",
 					"default": [0, 0],
 					"sim": true,
-					"label": "位置"
+					"label": "Position"
 				},
 				{
 					"name": "faction",
 					"kind": "enum",
 					"default": "red",
 					"sim": true,
-					"label": "阵营",
+					"label": "Faction",
 					"options": [
 						"red",
 						"blue"
@@ -526,7 +526,7 @@
 					"kind": "float",
 					"default": 1.0,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0
 				},
@@ -535,7 +535,7 @@
 					"kind": "color",
 					"default": [0.9, 0.3, 0.3],
 					"sim": false,
-					"label": "颜色"
+					"label": "Color"
 				},
 				{
 					"name": "collision_layer",
@@ -563,7 +563,7 @@
 					"kind": "enum",
 					"default": "up",
 					"sim": true,
-					"label": "初始朝向",
+					"label": "Initial facing",
 					"options": [
 						"up",
 						"down",
@@ -576,7 +576,7 @@
 					"kind": "int",
 					"default": 5,
 					"sim": true,
-					"label": "视野范围",
+					"label": "Vision range",
 					"min": 1,
 					"max": 30
 				},
@@ -585,7 +585,7 @@
 					"kind": "int",
 					"default": 90,
 					"sim": true,
-					"label": "视野角度",
+					"label": "Vision angle",
 					"min": 1,
 					"max": 360
 				},
@@ -594,7 +594,7 @@
 					"kind": "int",
 					"default": 1,
 					"sim": true,
-					"label": "贴身感知",
+					"label": "Awareness range",
 					"min": 0,
 					"max": 5
 				},
@@ -603,7 +603,7 @@
 					"kind": "enum",
 					"default": "local",
 					"sim": true,
-					"label": "观测",
+					"label": "Observation",
 					"options": [
 						"local",
 						"map",
@@ -674,7 +674,7 @@
 					"kind": "node_ref",
 					"default": "",
 					"sim": true,
-					"label": "行为树",
+					"label": "Behavior tree",
 					"targets": [
 						"behaviorTree"
 					]
@@ -684,14 +684,14 @@
 					"kind": "route",
 					"default": [],
 					"sim": true,
-					"label": "路线"
+					"label": "Route"
 				},
 				{
 					"name": "route_mode",
 					"kind": "enum",
 					"default": "loop",
 					"sim": true,
-					"label": "路线模式",
+					"label": "Route mode",
 					"options": [
 						"loop",
 						"pingpong"
@@ -708,7 +708,7 @@
 					"kind": "string",
 					"default": "camera",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -722,14 +722,14 @@
 					"kind": "cell",
 					"default": [0, 0],
 					"sim": true,
-					"label": "位置"
+					"label": "Position"
 				},
 				{
 					"name": "faction",
 					"kind": "enum",
 					"default": "blue",
 					"sim": true,
-					"label": "阵营",
+					"label": "Faction",
 					"options": [
 						"red",
 						"blue"
@@ -740,7 +740,7 @@
 					"kind": "float",
 					"default": 1.0,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0
 				},
@@ -749,7 +749,7 @@
 					"kind": "color",
 					"default": [0.3, 0.75, 1.0],
 					"sim": false,
-					"label": "颜色"
+					"label": "Color"
 				},
 				{
 					"name": "collision_layer",
@@ -798,7 +798,7 @@
 						}
 					],
 					"sim": true,
-					"label": "动画帧"
+					"label": "Animation frames"
 				}
 			]
 		},
@@ -810,7 +810,7 @@
 					"kind": "string",
 					"default": "area",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -824,14 +824,14 @@
 					"kind": "cells",
 					"default": [],
 					"sim": true,
-					"label": "选中单元格"
+					"label": "Selected cells"
 				},
 				{
 					"name": "opacity",
 					"kind": "float",
 					"default": 0.5,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0
 				},
@@ -840,7 +840,7 @@
 					"kind": "color",
 					"default": [0.35, 0.8, 0.45],
 					"sim": false,
-					"label": "颜色"
+					"label": "Color"
 				},
 				{
 					"name": "collision_mask",
@@ -859,7 +859,7 @@
 					"kind": "string",
 					"default": "jump",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -873,14 +873,14 @@
 					"kind": "cell",
 					"default": [0, 0],
 					"sim": true,
-					"label": "起点 S"
+					"label": "Start S"
 				},
 				{
 					"name": "end",
 					"kind": "cell",
 					"default": [0, 0],
 					"sim": true,
-					"label": "终点 E"
+					"label": "End E"
 				},
 				{
 					"name": "quota_cost",
@@ -901,7 +901,7 @@
 					"kind": "string",
 					"default": "detection",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "visible",
@@ -915,14 +915,14 @@
 					"kind": "cells",
 					"default": [],
 					"sim": true,
-					"label": "选中单元格"
+					"label": "Selected cells"
 				},
 				{
 					"name": "faction",
 					"kind": "enum",
 					"default": "blue",
 					"sim": true,
-					"label": "阵营",
+					"label": "Faction",
 					"options": [
 						"red",
 						"blue"
@@ -933,7 +933,7 @@
 					"kind": "float",
 					"default": 0.5,
 					"sim": false,
-					"label": "不透明度",
+					"label": "Opacity",
 					"min": 0.0,
 					"max": 1.0
 				},
@@ -942,7 +942,7 @@
 					"kind": "color",
 					"default": [1.0, 0.55, 0.2],
 					"sim": false,
-					"label": "颜色"
+					"label": "Color"
 				},
 				{
 					"name": "collision_mask",
@@ -961,14 +961,14 @@
 					"kind": "string",
 					"default": "rule",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "max_runs",
 					"kind": "int",
 					"default": 0,
 					"sim": true,
-					"label": "最多执行次数",
+					"label": "Maximum runs",
 					"min": 0,
 					"max": 2147483647
 				},
@@ -977,7 +977,7 @@
 					"kind": "logic_rows",
 					"default": [],
 					"sim": true,
-					"label": "当",
+					"label": "When",
 					"category": "when"
 				},
 				{
@@ -985,7 +985,7 @@
 					"kind": "logic_rows",
 					"default": [],
 					"sim": true,
-					"label": "如果",
+					"label": "Conditions",
 					"category": "conditions"
 				},
 				{
@@ -993,7 +993,7 @@
 					"kind": "logic_rows",
 					"default": [],
 					"sim": true,
-					"label": "执行",
+					"label": "Actions",
 					"category": "actions"
 				}
 			]
@@ -1006,14 +1006,14 @@
 					"kind": "string",
 					"default": "signalFormatOut",
 					"sim": true,
-					"label": "名称"
+					"label": "Name"
 				},
 				{
 					"name": "fields",
 					"kind": "key_values",
 					"default": [],
 					"sim": true,
-					"label": "字段"
+					"label": "Fields"
 				}
 			],
 			"signal_payload": [
@@ -1022,7 +1022,7 @@
 					"kind": "key_values",
 					"default": [],
 					"sim": true,
-					"label": "字段值",
+					"label": "Field values",
 					"keys_from": "fields"
 				}
 			]
@@ -1032,14 +1032,14 @@
 		"when": [
 			{
 				"type": "picked_up",
-				"label": "物品被拾取",
+				"label": "Object picked up",
 				"parameters": [
 					{
 						"name": "object",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "物品",
+						"label": "Object",
 						"required": true,
 						"targets": [
 							"object"
@@ -1049,14 +1049,14 @@
 			},
 			{
 				"type": "destroyed",
-				"label": "被摧毁",
+				"label": "Destroyed",
 				"parameters": [
 					{
 						"name": "target",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "目标",
+						"label": "Target",
 						"required": true,
 						"targets": [
 							"object",
@@ -1068,14 +1068,14 @@
 			},
 			{
 				"type": "enemy_enter",
-				"label": "敌人进入检测",
+				"label": "Enemy enters detection",
 				"parameters": [
 					{
 						"name": "detector",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "检测源",
+						"label": "Detector",
 						"required": true,
 						"targets": [
 							"camera",
@@ -1086,14 +1086,14 @@
 			},
 			{
 				"type": "enemy_exit",
-				"label": "敌人离开检测",
+				"label": "Enemy exits detection",
 				"parameters": [
 					{
 						"name": "detector",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "检测源",
+						"label": "Detector",
 						"required": true,
 						"targets": [
 							"camera",
@@ -1104,14 +1104,14 @@
 			},
 			{
 				"type": "area_enter",
-				"label": "角色进入区域",
+				"label": "Character enters area",
 				"parameters": [
 					{
 						"name": "area",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "区域",
+						"label": "Area",
 						"required": true,
 						"targets": [
 							"area"
@@ -1121,14 +1121,14 @@
 			},
 			{
 				"type": "area_exit",
-				"label": "角色离开区域",
+				"label": "Character exits area",
 				"parameters": [
 					{
 						"name": "area",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "区域",
+						"label": "Area",
 						"required": true,
 						"targets": [
 							"area"
@@ -1138,14 +1138,14 @@
 			},
 			{
 				"type": "eliminated",
-				"label": "角色出局",
+				"label": "Character eliminated",
 				"parameters": [
 					{
 						"name": "character",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "角色",
+						"label": "Character",
 						"targets": [
 							"character"
 						]
@@ -1154,14 +1154,14 @@
 			},
 			{
 				"type": "every",
-				"label": "每隔 N tick",
+				"label": "Every N ticks",
 				"parameters": [
 					{
 						"name": "ticks",
 						"kind": "int",
 						"default": 1,
 						"sim": true,
-						"label": "间隔 tick",
+						"label": "Interval (tick)",
 						"min": 1,
 						"max": 2147483647
 					}
@@ -1171,14 +1171,14 @@
 		"conditions": [
 			{
 				"type": "actor_faction",
-				"label": "触发者阵营为",
+				"label": "Actor faction is",
 				"parameters": [
 					{
 						"name": "faction",
 						"kind": "enum",
 						"default": "red",
 						"sim": true,
-						"label": "阵营",
+						"label": "Faction",
 						"options": [
 							"red",
 							"blue"
@@ -1188,14 +1188,14 @@
 			},
 			{
 				"type": "actor_is",
-				"label": "触发者是",
+				"label": "Actor is",
 				"parameters": [
 					{
 						"name": "character",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "角色",
+						"label": "Character",
 						"required": true,
 						"targets": [
 							"character"
@@ -1205,14 +1205,14 @@
 			},
 			{
 				"type": "actor_carries",
-				"label": "触发者携带",
+				"label": "Actor carries",
 				"parameters": [
 					{
 						"name": "object",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "物品",
+						"label": "Object",
 						"required": true,
 						"targets": [
 							"object"
@@ -1224,14 +1224,14 @@
 		"actions": [
 			{
 				"type": "open",
-				"label": "打开地形",
+				"label": "Open terrain",
 				"parameters": [
 					{
 						"name": "terrain",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "地形",
+						"label": "Terrain",
 						"required": true,
 						"loaded": true,
 						"targets": [
@@ -1242,14 +1242,14 @@
 			},
 			{
 				"type": "close",
-				"label": "关闭地形",
+				"label": "Close terrain",
 				"parameters": [
 					{
 						"name": "terrain",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "地形",
+						"label": "Terrain",
 						"required": true,
 						"loaded": true,
 						"targets": [
@@ -1260,14 +1260,14 @@
 			},
 			{
 				"type": "signal",
-				"label": "发送信号",
+				"label": "Send signal",
 				"parameters": [
 					{
 						"name": "target",
 						"kind": "node_ref",
 						"default": "",
 						"sim": true,
-						"label": "通道",
+						"label": "Channel",
 						"required": true,
 						"targets": [
 							"signalFormatOut"
@@ -1278,7 +1278,7 @@
 						"kind": "signal_payload",
 						"default": {},
 						"sim": true,
-						"label": "信号内容"
+						"label": "Signal payload"
 					}
 				]
 			}

@@ -37,7 +37,7 @@ func _run() -> void:
 	var inspector := w.inspector
 	await f.tree_click("signal", MOUSE_BUTTON_RIGHT)
 	var menu := w.tree_panel.context_menu
-	check(menu.item_count == 1 and menu.get_item_text(0) == "对外信号" and menu.get_item_metadata(0) == "signalFormatOut", "Signal category exposes only the registered output type")
+	check(menu.item_count == 1 and menu.get_item_text(0) == "signalFormatOut" and menu.get_item_metadata(0) == "signalFormatOut", "Signal category exposes only the registered output type")
 	await f.menu_pick(menu, 0)
 	var channel := c.selected_id()
 	check(c.selected_node().props == {"name": "signalFormatOut", "fields": []}, "New channel starts with its complete registered defaults")
@@ -128,7 +128,7 @@ func _run() -> void:
 	reference = actions.row_at(0).parameter_for("target").reference
 	await f.click(reference.button)
 	var create_index := reference.menu.item_count - 1
-	check(reference.menu.get_item_text(create_index) == "新建 对外信号" and not reference.menu.is_item_disabled(create_index), "Quick creation only offers output channels and stays available")
+	check(reference.menu.get_item_text(create_index) == "新建 signalFormatOut" and not reference.menu.is_item_disabled(create_index), "Quick creation only offers output channels and stays available")
 	await f.menu_pick(reference.menu, create_index)
 	var quick: String = c.selected_node().props.actions[0].target
 	check(c.active.document.node(quick).type == &"signalFormatOut" and c.selected_node().props.actions[0].payload.fields.is_empty(), "Quick creation applies the new channel's empty declaration")
@@ -159,8 +159,8 @@ func _run() -> void:
 	for category in ["when", "conditions", "actions"]:
 		for entry in LogicTypes.entries(category):
 			for parameter in entry.parameters():
-				if RegEx.create_from_string("[一-鿿]").search(parameter.label) == null: bad_labels.append(parameter.name)
-	check(bad_labels.is_empty(), "Every rule parameter has its declared Chinese UI label")
+				if RegEx.create_from_string("[一-鿿]").search(parameter.label) != null: bad_labels.append(parameter.name)
+	check(bad_labels.is_empty(), "Every rule parameter has its declared English UI label")
 	for dimensions in [Vector2i(960, 600), Vector2i(1440, 900)]:
 		root.size = dimensions
 		c.select(rule)

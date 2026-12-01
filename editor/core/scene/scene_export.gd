@@ -21,7 +21,7 @@ static func save(doc: SceneDocument, path: String) -> String:
 	if file == null:
 		var error := FileAccess.get_open_error()
 		DirAccess.remove_absolute(temporary)
-		return "无法写入导出文件：%s（%s）" % [path, error_string(error)]
+		return "Cannot write export file: %s (%s)" % [path, error_string(error)]
 	file.store_string(text(doc))
 	file.flush()
 	var error := file.get_error()
@@ -29,7 +29,7 @@ static func save(doc: SceneDocument, path: String) -> String:
 	if error == OK: error = DirAccess.rename_absolute(temporary, path)
 	if error != OK:
 		DirAccess.remove_absolute(temporary)
-		return "导出失败：%s（%s）" % [path, error_string(error)]
+		return "Export failed: %s (%s)" % [path, error_string(error)]
 	return ""
 
 static func schema() -> Dictionary:

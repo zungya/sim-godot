@@ -58,32 +58,32 @@ size_flags_horizontal = 3
 
 [node name="Menu" type="PopupMenu" parent="Operations/Add"]
 
-[node name="组合" type="PopupMenu" parent="Operations/Add/Menu"]
+[node name="Composites" type="PopupMenu" parent="Operations/Add/Menu"]
 
-[node name="装饰" type="PopupMenu" parent="Operations/Add/Menu"]
+[node name="Decorators" type="PopupMenu" parent="Operations/Add/Menu"]
 
-[node name="条件" type="PopupMenu" parent="Operations/Add/Menu"]
+[node name="Conditions" type="PopupMenu" parent="Operations/Add/Menu"]
 
-[node name="动作" type="PopupMenu" parent="Operations/Add/Menu"]
+[node name="Actions" type="PopupMenu" parent="Operations/Add/Menu"]
 
 [node name="Menu" type="PopupMenu" parent="Operations/Wrap"]
 
-[node name="组合" type="PopupMenu" parent="Operations/Wrap/Menu"]
+[node name="Composites" type="PopupMenu" parent="Operations/Wrap/Menu"]
 
-[node name="装饰" type="PopupMenu" parent="Operations/Wrap/Menu"]
+[node name="Decorators" type="PopupMenu" parent="Operations/Wrap/Menu"]
 
-[node name="条件" type="PopupMenu" parent="Operations/Wrap/Menu"]
+[node name="Conditions" type="PopupMenu" parent="Operations/Wrap/Menu"]
 
-[node name="动作" type="PopupMenu" parent="Operations/Wrap/Menu"]
+[node name="Actions" type="PopupMenu" parent="Operations/Wrap/Menu"]
 
 [node name="Menu" type="PopupMenu" parent="Type"]
 
-[node name="组合" type="PopupMenu" parent="Type/Menu"]
+[node name="Composites" type="PopupMenu" parent="Type/Menu"]
 
-[node name="装饰" type="PopupMenu" parent="Type/Menu"]
+[node name="Decorators" type="PopupMenu" parent="Type/Menu"]
 
-[node name="条件" type="PopupMenu" parent="Type/Menu"]
+[node name="Conditions" type="PopupMenu" parent="Type/Menu"]
 
-[node name="动作" type="PopupMenu" parent="Type/Menu"]
+[node name="Actions" type="PopupMenu" parent="Type/Menu"]
 
 [node name="Menu" type="PopupMenu" parent="Template"]

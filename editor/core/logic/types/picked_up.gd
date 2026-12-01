@@ -3,8 +3,8 @@ extends LogicType
 func _init() -> void:
 	id = "picked_up"
 	category = "when"
-	label = "物品被拾取"
-	template_label = "被拾取时"
+	label = "Object picked up"
+	template_label = "On pickup"
 
 func parameters() -> Array[PropertySpec]:
 	return [node_parameter("object", ["object"])]

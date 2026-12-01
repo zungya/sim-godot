@@ -37,7 +37,7 @@ def _round(digits, dist, delta, rest, ten):
 
 def float_text(value: float) -> str:
     if not math.isfinite(value):
-        raise ValueError("JSON 数值必须为有限数")
+        raise ValueError("JSON numbers must be finite")
     if value == 0:
         return "0.0"
     sign = "-" if value < 0 else ""

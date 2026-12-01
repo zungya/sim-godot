@@ -93,7 +93,7 @@ func _run() -> void:
 	await _undo(f, before, "Delete row")
 	await _add(f, conditions, "actor_faction")
 	var faction := conditions.row_at(0).parameter_for("faction")
-	check(faction.options.get_item_text(0) == "红方" and faction.options.get_item_text(1) == "蓝方", "Faction labels come from parameter option declarations")
+	check(faction.options.get_item_text(0) == "Red" and faction.options.get_item_text(1) == "Blue", "Faction labels come from parameter option declarations")
 	before = c.selected_node()
 	await f.click(faction.options)
 	await f.menu_pick(faction.options.get_popup(), 1)

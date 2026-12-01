@@ -237,7 +237,7 @@ func _link_results() -> void:
 	var busy := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(_scene()), port))
 	await busy.accept("busy")
 	for index in 5: await busy.pump()
-	check(busy.link().state == SimulationLink.State.BUSY and busy.link().reason == "面板已有仿真接入。" and busy.hello.type == "hello", "A busy link line refuses the simulation with the panel's reason after its hello")
+	check(busy.link().state == SimulationLink.State.BUSY and busy.link().reason == "A simulation is already attached to the panel." and busy.hello.type == "hello", "A busy link line refuses the simulation with the panel's reason after its hello")
 	busy.close()
 	var early := SimulationPanelFixture.new(self, func(port: int) -> SimulationLink: return SimulationLink.new(SimulationProtocol.new(_scene()), port))
 	start = Time.get_ticks_msec()
@@ -250,7 +250,7 @@ func _link_results() -> void:
 	var dropped := await _panel(_scene())
 	dropped.stream.disconnect_from_host()
 	for index in 5: await dropped.pump()
-	check(dropped.link().state == SimulationLink.State.CLOSED and dropped.link().reason == "面板连接已断开。", "A panel that closes after acceptance ends the link; nothing reconnects or resends")
+	check(dropped.link().state == SimulationLink.State.CLOSED and dropped.link().reason == "The panel connection was closed.", "A panel that closes after acceptance ends the link; nothing reconnects or resends")
 	dropped.close()
 
 func _run() -> void:

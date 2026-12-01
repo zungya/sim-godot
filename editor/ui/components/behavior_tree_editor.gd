@@ -51,7 +51,7 @@ func _ready() -> void:
 func _configure_types(button: Button) -> void:
 	var menu: PopupMenu = button.get_node("Menu")
 	for group: String in BehaviorTreePresentation.GROUPS:
-		if button == wrap_button and group not in ["组合", "装饰"]: continue
+		if button == wrap_button and group not in ["Composites", "Decorators"]: continue
 		var submenu: PopupMenu = menu.get_node(NodePath(group))
 		menu.add_submenu_node_item(group, submenu)
 		for type: String in BehaviorTreePresentation.GROUPS[group]:

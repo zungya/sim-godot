@@ -19,7 +19,7 @@ func _run() -> void:
 	await f.menu_pick(w.tree_panel.context_menu, 0)
 	var tree := c.selected_id()
 	check(c.selected_node().type == &"behaviorTree" and c.selected_node().props.root == BehaviorTemplates.patrol_guard() and not c.active.document.supports_visibility(tree) and w.map_view.scene.visible_markers().is_empty(), "Behavior menu creates the default patrol guard without canvas or visibility state")
-	check(w.inspector.row_for("root").behavior_editor.visible and w.inspector.row_for("root").behavior_editor.tree.get_root().get_text(0) == "选择", "Tree Inspector exposes the registered editor")
+	check(w.inspector.row_for("root").behavior_editor.visible and w.inspector.row_for("root").behavior_editor.tree.get_root().get_text(0) == "Selector", "Tree Inspector exposes the registered editor")
 	var actor := f.add_node(&"character")
 	var original := c.selected_node()
 	var history := c.active.history.state_id()

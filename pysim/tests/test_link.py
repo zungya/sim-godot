@@ -81,9 +81,9 @@ def test_panel_closing_an_accepted_link_is_a_normal_exit(exported):
 
 
 @pytest.mark.parametrize('line,reason', [
-    (b'{"type":"link","status":"busy","message":"\xe9\x9d\xa2\xe6\x9d\xbf\xe5\xb7\xb2\xe6\x9c\x89\xe4\xbb\xbf\xe7\x9c\x9f\xe6\x8e\xa5\xe5\x85\xa5\xe3\x80\x82"}\n', '面板已有仿真接入。'),
-    (b'{"type":"start","world_state":true}\n', '无法识别的接入结果'),
-    (b'', '在接入前关闭了连接'),
+    (b'{"type":"link","status":"busy","message":"A simulation is already attached to the panel."}\n', 'A simulation is already attached to the panel.'),
+    (b'{"type":"start","world_state":true}\n', 'unrecognized attachment result'),
+    (b'', 'closed the connection before attachment'),
 ])
 def test_refused_link_exits_nonzero_with_empty_stdout(exported, line, reason):
     panel = Panel(exported)
@@ -102,7 +102,7 @@ def test_no_panel_and_invalid_files_exit_nonzero_with_empty_stdout(exported, tmp
     no_controlled['nodes'][0]['properties']['controller'] = 'directInput'
     (tmp_path / 'direct.json').write_text(json.dumps(no_controlled))
     (tmp_path / 'bad.json').write_text('{bad')
-    for path, args, reason in [(exported, ['--port', str(port)], f'无法连接面板 127.0.0.1:{port}（仿真端口）'), (tmp_path / 'missing.json', [], 'SCENE_IO'),
-                               (tmp_path / 'bad.json', [], 'JSON_SYNTAX'), (tmp_path / 'direct.json', [], 'NO_CONTROLLED'), (exported, ['--port', '0'], '端口')]:
+    for path, args, reason in [(exported, ['--port', str(port)], f'Cannot connect to panel 127.0.0.1:{port} (simulation port)'), (tmp_path / 'missing.json', [], 'SCENE_IO'),
+                               (tmp_path / 'bad.json', [], 'JSON_SYNTAX'), (tmp_path / 'direct.json', [], 'NO_CONTROLLED'), (exported, ['--port', '0'], 'Port')]:
         result = subprocess.run([sys.executable, '-m', 'pysim', 'connect', str(path), *args], capture_output=True, text=True, timeout=15)
         assert result.returncode != 0 and result.stdout == '' and reason in result.stderr, (path, result.stderr)

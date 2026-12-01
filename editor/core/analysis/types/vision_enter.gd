@@ -2,7 +2,7 @@ extends AnalysisRuleType
 
 func _init() -> void:
 	id = "vision_enter"
-	label = "进入视野增加"
+	label = "Increase on vision entry"
 	node_types = ["character"]
 	dynamic = true
 	event = "vision_enter"

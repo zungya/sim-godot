@@ -33,7 +33,7 @@ class _Reader:
         token = self.peek()
         if token in ('{', '['):
             if depth == 64:
-                self.fail("JSON 嵌套不能超过 64 层")
+                self.fail("JSON nesting must not exceed 64 levels")
             self.pos += 1
             return self.object(depth + 1, path) if token == '{' else self.array(depth + 1, path)
         if token == '"':
@@ -44,7 +44,7 @@ class _Reader:
             if self.source.startswith(literal, self.pos):
                 self.pos += len(literal)
                 return value
-        self.fail("此处应为 JSON 值")
+        self.fail("Expected a JSON value")
 
     def object(self, depth, path):
         result = {}
@@ -54,13 +54,13 @@ class _Reader:
             return result
         while True:
             if self.peek() != '"':
-                self.fail("对象键必须使用双引号")
+                self.fail("Object keys must use double quotes")
             key = self.string()
             if key in result:
-                self.fail("对象键重复：" + key)
+                self.fail("Duplicate object key: " + key)
             self.space()
             if self.peek() != ':':
-                self.fail("对象键后缺少冒号")
+                self.fail("Expected a colon after the object key")
             self.pos += 1
             result[key] = self.value(depth, key if not path else path + '.' + key)
             self.space()
@@ -68,7 +68,7 @@ class _Reader:
                 self.pos += 1
                 return result
             if self.peek() != ',':
-                self.fail("此处应为逗号或右花括号")
+                self.fail("Expected a comma or closing brace")
             self.pos += 1
             self.space()
 
@@ -85,15 +85,15 @@ class _Reader:
                 self.pos += 1
                 return result
             if self.peek() != ',':
-                self.fail("此处应为逗号或右方括号")
+                self.fail("Expected a comma or closing bracket")
             self.pos += 1
 
     def hex4(self):
         digits = self.source[self.pos:self.pos + 4]
         if len(digits) != 4:
-            self.fail("Unicode 转义不完整")
+            self.fail("Incomplete Unicode escape")
         if any(c not in '0123456789abcdefABCDEF' for c in digits):
-            self.fail("Unicode 转义无效")
+            self.fail("Invalid Unicode escape")
         self.pos += 4
         return int(digits, 16)
 
@@ -107,9 +107,9 @@ class _Reader:
                 # Godot String's existing NUL decoding maps it to U+FFFD.
                 return json.loads(self.source[start:self.pos]).replace('\x00', '\ufffd')
             if ord(token) < 32:
-                self.fail("字符串中不能包含未转义的控制字符")
+                self.fail("Strings must not contain unescaped control characters")
             if 0xd800 <= ord(token) <= 0xdfff:
-                self.fail("Unicode 代理项无效")
+                self.fail("Invalid Unicode surrogate")
             self.pos += 1
             if token != '\\':
                 continue
@@ -119,16 +119,16 @@ class _Reader:
                 code = self.hex4()
                 if 0xd800 <= code <= 0xdbff:
                     if self.source[self.pos:self.pos + 2] != '\\u':
-                        self.fail("Unicode 高代理项后必须有低代理项")
+                        self.fail("A Unicode high surrogate must be followed by a low surrogate")
                     self.pos += 2
                     low = self.hex4()
                     if not 0xdc00 <= low <= 0xdfff:
-                        self.fail("Unicode 低代理项无效")
+                        self.fail("Invalid Unicode low surrogate")
                 elif 0xdc00 <= code <= 0xdfff:
-                    self.fail("Unicode 低代理项缺少对应的高代理项")
+                    self.fail("A Unicode low surrogate requires a preceding high surrogate")
             elif escape not in ('"', '\\', '/', 'b', 'f', 'n', 'r', 't'):
-                self.fail("字符串转义无效")
-        self.fail("字符串缺少结束双引号")
+                self.fail("Invalid string escape")
+        self.fail("Missing closing double quote in string")
 
     def digit(self):
         return bool(self.peek()) and '0' <= self.peek() <= '9'
@@ -138,7 +138,7 @@ class _Reader:
         if self.peek() == '-':
             self.pos += 1
         if not self.digit():
-            self.fail("JSON 数值格式无效")
+            self.fail("Invalid JSON number")
         if self.peek() == '0':
             self.pos += 1
         else:
@@ -147,7 +147,7 @@ class _Reader:
         if self.peek() == '.':
             self.pos += 1
             if not self.digit():
-                self.fail("小数点后必须有数字")
+                self.fail("Expected a digit after the decimal point")
             while self.digit():
                 self.pos += 1
         if self.peek() in ('e', 'E'):
@@ -155,7 +155,7 @@ class _Reader:
             if self.peek() in ('+', '-'):
                 self.pos += 1
             if not self.digit():
-                self.fail("指数部分必须有数字")
+                self.fail("Expected a digit in the exponent")
             while self.digit():
                 self.pos += 1
         digits = self.source[start:self.pos]
@@ -163,11 +163,11 @@ class _Reader:
             magnitude = digits.removeprefix('-')
             limit = '9223372036854775808' if digits.startswith('-') else '9223372036854775807'
             if len(magnitude) > len(limit) or (len(magnitude) == len(limit) and magnitude > limit):
-                self.fail("整数超出 64 位有符号整数范围")
+                self.fail("Integer is outside the signed 64-bit range")
             return int(digits)
         result = float(digits)
         if not math.isfinite(result):
-            self.fail("JSON 数值必须为有限数")
+            self.fail("JSON numbers must be finite")
         return result
 
 
@@ -176,14 +176,14 @@ def loads(source: str | bytes):
         try:
             source = source.decode('utf-8', errors='strict')
         except UnicodeDecodeError as error:
-            raise JsonError("消息必须使用有效 UTF-8。") from error
+            raise JsonError("Message must use valid UTF-8.") from error
     if not isinstance(source, str):
         raise TypeError("JSON source must be str or bytes")
     reader = _Reader(source)
     value = reader.value()
     reader.space()
     if reader.pos != len(source):
-        reader.fail("JSON 值后存在多余内容")
+        reader.fail("Unexpected content after the JSON value")
     return value
 
 
@@ -194,11 +194,11 @@ def _check_output(value):
         return False
     if kind is int:
         if not -(1 << 63) <= value < 1 << 63:
-            raise ValueError("整数超出 64 位有符号整数范围")
+            raise ValueError("Integer is outside the signed 64-bit range")
         return False
     if kind is float:
         if not math.isfinite(value):
-            raise ValueError("JSON 数值必须为有限数")
+            raise ValueError("JSON numbers must be finite")
         return True
     if isinstance(value, str):
         return False
@@ -226,7 +226,7 @@ def dumps(value) -> str:
     try:
         text.encode('utf-8')
     except UnicodeEncodeError as issue:
-        raise ValueError("Unicode 代理项无效") from issue
+        raise ValueError("Invalid Unicode surrogate") from issue
     if floats:
         # Python's float repr round-trips the original double. Only numeric tokens need Grisu2.
         text = _FLOAT_TOKENS.sub(lambda match: float_text(float(match[1])) if match[1] else match[0], text)

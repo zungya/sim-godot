@@ -35,7 +35,9 @@ func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: S
 	if not _select(target, row.target):
 		_item(target, "已失效：" + row.target, row.target)
 		target.select(target.item_count - 1)
-	for button: OptionButton in [node_type, kind, target]: button.disabled = locked
+	for button: OptionButton in [node_type, kind, target]:
+		button.disabled = locked
+		button.tooltip_text = button.text
 	pd.editable = not locked
 	$Header/Remove.disabled = locked
 	pd.text = str(row.pd)

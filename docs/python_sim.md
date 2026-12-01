@@ -195,7 +195,7 @@ session.close()
 
 - hello 返回单个字典；start、actions、observe、end、reset、close 返回消息字典的列表。
 - 成功的 actions 不另发确认，便捷接口直接推进到下一次请求；出错时返回 error，保留原来待决策的批次。
-- 错误的顺序、中文 message、字段顺序、事件游标和观测权限都与命令行协议一致。
+- 错误的顺序、固定英文 message、字段顺序、事件游标和观测权限都与命令行协议一致。
 - reset 保留 world_state 的选择并把 episode 加一，完整重建内核和游标；close 之后忽略后续输入。
 
 **两个通用接口**，都包含同样的宿主推进步骤：

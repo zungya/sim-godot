@@ -3,7 +3,7 @@ extends LogicType
 func _init() -> void:
 	id = "actor_carries"
 	category = "conditions"
-	label = "触发者携带"
+	label = "Actor carries"
 
 func parameters() -> Array[PropertySpec]:
 	return [node_parameter("object", ["object"])]

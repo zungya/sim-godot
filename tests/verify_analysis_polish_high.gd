@@ -52,7 +52,7 @@ func _repairs() -> void:
 		tx.set_value(guard, "vision_angle", 90)
 		tx.set_value(guard, "awareness_range", 0)
 		BehaviorFixture.assign(tx, guard)
-		tx.set_value("behaviorTree", "root", BehaviorTemplates.all()["定点守卫"]))
+		tx.set_value("behaviorTree", "root", BehaviorTemplates.all()["Stationary guard"]))
 	var task := SceneAnalysis.new().create_task(doc, {"goal": Vector2i(6, 0), "time_limit": 14, "strength": "high"}, [F.rule("character", "all", "vision_enter", 0.4)])
 	while not task.done:
 		task.step(12000)
@@ -85,7 +85,7 @@ func _dataset() -> void:
 		same = same and x == y
 		var stationary: SceneNode = first.doc.node(first.guards[0])
 		var patrol: SceneNode = first.doc.node(first.guards[1])
-		types = types and stationary.props.route.is_empty() and not patrol.props.route.is_empty() and first.doc.node(stationary.props.behavior).props.root == BehaviorTemplates.all()["定点守卫"] and first.doc.node(patrol.props.behavior).props.root == BehaviorTemplates.patrol_guard()
+		types = types and stationary.props.route.is_empty() and not patrol.props.route.is_empty() and first.doc.node(stationary.props.behavior).props.root == BehaviorTemplates.all()["Stationary guard"] and first.doc.node(patrol.props.behavior).props.root == BehaviorTemplates.patrol_guard()
 	check(same and AnalysisChasingFixture.COUNT == 30, "AC-P7 fixed seed reproduces the 30-map dataset layout and configuration")
 	check(types, "Each chasing map has both stationary and patrolling guards that chase and remember")
 

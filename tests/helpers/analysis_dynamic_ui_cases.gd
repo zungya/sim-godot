@@ -145,7 +145,7 @@ func run() -> void:
 	_check(state.auto_time_limit == 10 and panel.get_node("%TimeHint").text.contains("10 tick"), "Automatic numeric horizon is displayed after preparation")
 	_check(seen.any(func(phase: String) -> bool: return phase.contains("预演")) and seen.any(func(phase: String) -> bool: return phase.contains("复核第")), "Live status presents preplay and numbered native reviews")
 	await _select_label("fastest") # New low can avoid all events on the selected route.
-	_check(not state.paths.is_empty() and not state.custom.is_empty() and panel.events.text.contains("内核复核") and panel.events.text.contains("修正") and panel.events.text.contains("进入视野") and panel.events.text.contains("进入检测帧"), "Result details include native review and both dynamic event kinds")
+	_check(not state.paths.is_empty() and not state.custom.is_empty() and panel.events.text.contains("内核复核") and panel.events.text.contains("修正") and panel.events.text.contains("Increase on vision entry") and panel.events.text.contains("Increase on camera entry"), "Result details include native review and both dynamic event kinds")
 	_check(panel.rules_box.get_child(0).get_node("Invalid").text.contains("同阵营") and panel.rules_box.get_child(1).get_node("Invalid").text.contains("自身"), "Rules display friendly and intruder-self inactive reasons")
 	var options := state.options.duplicate(true)
 	options.waypoints = []
@@ -334,4 +334,4 @@ func _failure() -> void:
 	w.analysis_controller.set_rule(-1, AnalysisFixture.rule("terrain", "kind:wall_preset", "destroy", 0.3))
 	await _run_done()
 	_check(state.paths.is_empty() and not state.outcome.failures.is_empty() and seen.any(func(phase: String) -> bool: return phase.contains("修正第")), "Reactive failure displays numbered correction phases and no successful result")
-	_check(w.analysis_panel.events.text.contains("抓捕") and w.analysis_panel.events.text.contains("第 ") and w.analysis_panel.events.text.contains("tick") and not w.analysis_panel.events.text.contains("{ "), "Readable failed-candidate details are visible even when every route fails")
+	_check(w.analysis_panel.events.text.contains("captured") and w.analysis_panel.events.text.contains("第 ") and w.analysis_panel.events.text.contains("tick") and not w.analysis_panel.events.text.contains("{ "), "Readable failed-candidate details are visible even when every route fails")

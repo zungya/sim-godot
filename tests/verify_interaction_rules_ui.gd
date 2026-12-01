@@ -83,7 +83,7 @@ func _fps(f: UIFixture) -> Array[String]:
 		var after := _sample(f, Vector2i(13, 10))
 		check(before.b > after.b + 0.15, "Native pixels erase the eliminated actor at its last position: %s -> %s" % [before, after])
 	var text := w.viewport_workspace.output_panel.output_label.get_parsed_text()
-	check(text.contains("攻击") and text.contains("health 1 → 0") and text.contains("已出局"), "Output records attack damage and health elimination")
+	check(text.contains("攻击") and text.contains("health 1 → 0") and text.contains("is eliminated"), "Output records attack damage and health elimination")
 	await f.click(w.menu_bar.stop_button)
 	check(f.snapshot(c.active.document) == baseline and c.active.history.state_id() == history and ProjectStorage.fingerprint(f.folder) == disk and not w.map_view.scene.marker_at(Vector2i(13, 10), second).is_empty(), "Stopping restores the editable initial actors without changing model, history or disk")
 	return [first, second]
@@ -115,7 +115,7 @@ func _capture(f: UIFixture, actors: Array[String]) -> void:
 	await frames(4)
 	check(c.simulation == null and f.snapshot(c.active.document) == baseline and c.active.history.state_id() == history and ProjectStorage.fingerprint(f.folder) == disk, "Automatic editor end restores initial data and leaves model/history/files untouched")
 	var text := w.viewport_workspace.output_panel.output_label.get_parsed_text()
-	check(text.contains("抓捕") and text.contains("已出局"), "The terminal capture/elimination logs reach Output before automatic teardown")
+	check(text.contains("captured") and text.contains("is eliminated"), "The terminal capture/elimination logs reach Output before automatic teardown")
 	client.close()
 
 func _disk_defaults(f: UIFixture) -> void:

@@ -1,4 +1,4 @@
-"""本地监控面板：仿真进程与外部程序唯一的交汇点。"""
+"""Local monitoring panel: the shared connection point for simulations and external programs."""
 import argparse
 import asyncio
 from pathlib import Path
@@ -15,7 +15,7 @@ def port(value):
         if valid_port(number): return number
     except ValueError:
         pass
-    raise argparse.ArgumentTypeError('端口必须为 1–65535 的整数。')
+    raise argparse.ArgumentTypeError('Port must be an integer from 1 to 65535.')
 
 
 async def run(args):
@@ -33,15 +33,15 @@ async def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sim-port', type=port, default=5577, help='仿真进程接入的端口，默认 5577')
-    parser.add_argument('--listen', type=port, help='只覆盖本次运行的外部程序端口')
-    parser.add_argument('--config', default='~/.config/sim-front/gateway.json', help='面板设置文件（默认 %(default)s）')
-    parser.add_argument('--panel', type=port, default=8765, help='面板网页端口，默认 8765')
-    parser.add_argument('--mode', choices=MODES, default='manual', help='启动时的模式：manual（人工输入，默认）或 external（外部程序）')
-    parser.add_argument('--record', help='持续追加 JSONL 原始记录')
+    parser.add_argument('--sim-port', type=port, default=5577, help='Simulation attachment port (default: 5577)')
+    parser.add_argument('--listen', type=port, help='Override the external program port for this run only')
+    parser.add_argument('--config', default='~/.config/sim-front/gateway.json', help='Panel settings file (default: %(default)s)')
+    parser.add_argument('--panel', type=port, default=8765, help='Panel web port (default: 8765)')
+    parser.add_argument('--mode', choices=MODES, default='manual', help='Startup mode: manual input (default) or external program')
+    parser.add_argument('--record', help='Append raw JSONL records continuously')
     args = parser.parse_args()
-    if not args.config.strip(): parser.error('--config 不能为空。')
-    if args.record is not None and not args.record.strip(): parser.error('--record 不能为空。')
+    if not args.config.strip(): parser.error('--config must not be empty.')
+    if args.record is not None and not args.record.strip(): parser.error('--record must not be empty.')
     try:
         asyncio.run(run(args))
     except (GatewayError, OSError) as issue:

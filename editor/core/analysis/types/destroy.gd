@@ -2,6 +2,6 @@ extends AnalysisRuleType
 
 func _init() -> void:
 	id = "destroy"
-	label = "破坏增加"
+	label = "Increase on destruction"
 	node_types = ["terrain", "object"]
 	event = "destroy"

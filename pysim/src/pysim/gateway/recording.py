@@ -291,12 +291,12 @@ class Journal:
     def flush(self):
         ready = threading.Event()
         self._queue.put(('flush', ready))
-        if not ready.wait(10): raise TimeoutError('记录线程未完成写入')
+        if not ready.wait(10): raise TimeoutError('Recording thread did not finish writing')
 
     def close(self):
         self._queue.put(('stop', None))
         self._thread.join(10)
-        if self._thread.is_alive(): raise TimeoutError('记录线程未停止')
+        if self._thread.is_alive(): raise TimeoutError('Recording thread did not stop')
 
     def _work(self):
         while True:
@@ -395,28 +395,28 @@ def _check_phase_two(row):
     if 'kernel_line' in row:
         if (kind != 'line' or row['origin'] != 'kernel' or row['partial']
                 or type(row['kernel_line']) is not int or row['kernel_line'] < 1):
-            raise ValueError('内核消息编号无效')
+            raise ValueError('Invalid kernel message number')
     if 'preflight' in row:
         note = row['preflight']
         if (kind != 'line' or row['origin'] != 'external' or row['status'] != 'forwarded' or row['partial']
                 or type(note) is not dict or set(note) != {'code', 'message'}
                 or not all(type(value) is str and value for value in note.values())):
-            raise ValueError('预检标注无效')
+            raise ValueError('Invalid preflight annotation')
     if kind == 'line' and row['origin'] == 'transfer':
         if (row['status'] != 'sent' or row['partial'] or not row['session']
                 or type(row['source_seq']) is not int or not 0 < row['source_seq'] < row['seq']
                 or row['mark'] not in REQUEST_MARKS or type(row['confirmed']) is not bool
                 or (row['mark'] == 'expired' and not row['confirmed'])
                 or type(row['external']) is not str or not row['external']):
-            raise ValueError('手动转发记录无效')
+            raise ValueError('Invalid manual transfer record')
     if kind in PORT_EVENT_FIELDS:
         if type(row['message']) is not str or not row['message']:
-            raise ValueError('端口或设置事件的说明无效')
+            raise ValueError('Invalid port or settings event message')
         for key in PORT_EVENT_FIELDS[kind]:
             if type(row[key]) is not int or not 1 <= row[key] <= 65535:
-                raise ValueError('事件端口无效')
+                raise ValueError('Invalid event port')
         if kind not in ('port_changed', 'port_saved') and not all(type(row[key]) is str and row[key] for key in ('code', 'path')):
-            raise ValueError('端口或设置事件的诊断无效')
+            raise ValueError('Invalid port or settings event diagnostic')
 
 
 def replay(text):
@@ -426,17 +426,17 @@ def replay(text):
         try:
             row = json.loads(line)
             if not isinstance(row, dict) or row['format'] != RECORD_FORMAT or type(row['version']) is not int or row['version'] != RECORD_VERSION:
-                raise ValueError(f'只支持 {RECORD_FORMAT} 版本 {RECORD_VERSION} 的记录')
-            if type(row['seq']) is not int or not isinstance(row['timestamp'], str) or not isinstance(row['session'], str) or not isinstance(row['kind'], str): raise ValueError('记录字段类型错误')
+                raise ValueError(f'Only {RECORD_FORMAT} version {RECORD_VERSION} recordings are supported')
+            if type(row['seq']) is not int or not isinstance(row['timestamp'], str) or not isinstance(row['session'], str) or not isinstance(row['kind'], str): raise ValueError('Invalid recording field types')
             if row['kind'] == 'line':
-                if row['origin'] not in ORIGINS or row['status'] not in STATUSES or type(row['partial']) is not bool: raise ValueError('行的来源、转发状态或完成状态无效')
+                if row['origin'] not in ORIGINS or row['status'] not in STATUSES or type(row['partial']) is not bool: raise ValueError('Invalid line origin, forwarding status or completion status')
                 b64decode(row['raw_b64'], validate=True)
             elif row['kind'] not in LIFECYCLE:
-                raise ValueError('未知的记录类型：' + row['kind'])
+                raise ValueError('Unknown recording kind: ' + row['kind'])
             _check_phase_two(row)
             view = projection.apply(row)
         except (KeyError, TypeError, ValueError, UnicodeError, RecursionError) as issue:
-            raise ValueError(f'第 {line_number} 行：{issue}') from issue
+            raise ValueError(f'Line {line_number}: {issue}') from issue
         rows.append({**row, 'view': view})
-    if not rows: raise ValueError('记录文件为空')
+    if not rows: raise ValueError('Recording file is empty')
     return {'cursor': rows[-1]['seq'], 'reset': True, 'records': rows, 'sessions': projection.snapshot()}

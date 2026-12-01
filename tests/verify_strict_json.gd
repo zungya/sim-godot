@@ -13,7 +13,7 @@ func _init() -> void:
 		check(StrictJson.parse(source).ok, "Accept standard JSON: " + source)
 	for source in ["", "// comment\n1", "/* comment */1", "[1,]", "{\"a\":1,}", "{\"a\":1,\"a\":2}", "{\"a\":1,\"\\u0061\":2}", "NaN", "Infinity", "-Infinity", "01", "-01", "+1", "1.", ".1", "1e", "1e+", "1e999", "'text'", "\"raw\nline\"", "\"\u0001\"", "\"\\x20\"", "\"\\uXYZ0\"", "\"\\uD800\"", "\"\\uDC00\"", "\"\\uD800\\u0041\"", "[", "{", "\"unfinished", "true false", "{} trailing", "9223372036854775808", "-9223372036854775809"]:
 		var result := StrictJson.parse(source)
-		check(not result.ok and chinese.search(result.message) != null, "Reject invalid JSON with Chinese diagnostic: " + source)
+		check(not result.ok and not result.message.is_empty() and chinese.search(result.message) == null, "Reject invalid JSON with fixed English diagnostic: " + source)
 	check(StrictJson.parse("[".repeat(64) + "0" + "]".repeat(64)).ok, "64 levels are accepted")
 	check(not StrictJson.parse("[".repeat(65) + "0" + "]".repeat(65)).ok, "65 levels are rejected")
 	for source in ["0", "4294967295", "9223372036854775807", "-9223372036854775808"]:

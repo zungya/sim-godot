@@ -3,13 +3,13 @@ extends SceneTree
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() not in [1, 3]:
-		_fail("用法：export_scene.gd -- <项目目录> [<uid 或名称> <输出文件>]")
+		_fail("Usage: export_scene.gd -- <project-directory> [<uid-or-name> <output-file>]")
 		return
 	if not args[0].is_absolute_path():
-		_fail("项目目录必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。")
+		_fail("Project directory must be an absolute path; Godot --path changes the working directory, so relative paths do not refer to the caller's directory.")
 		return
 	if args.size() == 3 and not args[2].is_absolute_path():
-		_fail("输出文件必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。")
+		_fail("Output file must be an absolute path; Godot --path changes the working directory, so relative paths do not refer to the caller's directory.")
 		return
 	var project := ProjectStorage.load_project(args[0])
 	if not project.manifest_ok:
@@ -33,17 +33,17 @@ func _init() -> void:
 		var name := scene.document.display_name() if scene.document != null else scene.name
 		if name == args[1]: matches.append(scene)
 	if matches.size() != 1:
-		_fail("找不到场景：" + args[1] if matches.is_empty() else "场景名称匹配多个场景，请使用 uid：" + args[1])
+		_fail("Scene not found: " + args[1] if matches.is_empty() else "Scene name is ambiguous; use its uid: " + args[1])
 		return
 	var scene := matches[0]
 	if scene.document == null:
-		_fail("场景已损坏，无法导出：" + args[1])
+		_fail("Cannot export a broken scene: " + args[1])
 		return
 	var message := SceneExport.save(scene.document, args[2])
 	if not message.is_empty():
 		_fail(message)
 		return
-	print("场景已导出 · " + args[2])
+	print("Scene exported · " + args[2])
 	quit()
 
 func _fail(message: String) -> void:

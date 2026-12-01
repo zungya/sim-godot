@@ -599,7 +599,7 @@ def test_godot_existing_nul_decode(godot, generated):
     peer = Peer(godot, generated[1][0])
     try:
         reply = peer.batch(['{"type":"a\\u0000b"}\n'])[0]
-        assert reply == {'type': 'error', 'code': 'unknown_type', 'message': '未知消息类型：a\ufffdb'}
+        assert reply == {'type': 'error', 'code': 'unknown_type', 'message': 'Unknown message type: a\ufffdb'}
         peer.send({'type': 'close'})
     finally:
         peer.close()
@@ -652,3 +652,17 @@ def test_actual_editor_and_cli_exports(godot, generated):
         args = ['--steps', '3', '--seed', '0'] if command == 'run' else []
         result = subprocess.run([__import__('sys').executable, '-m', 'pysim', command, str(folder / 'editor.simscene.json'), *args], capture_output=True, text=True, timeout=10)
         assert result.returncode == 0, result.stderr
+
+
+def test_fixed_english_json_errors_over_real_links(godot, generated):
+    """The same English errors traverse Godot and Python transports unchanged."""
+    from test_english_contract import JSON_ERROR_CASES
+    peer = Peer(godot, generated[1][0])
+    try:
+        for source, message in JSON_ERROR_CASES:
+            reply = peer.batch([source + '\n'])[0]
+            assert reply['code'] == 'malformed_json' and reply['message'] == message
+        assert peer.send({'type': 'end'})[0]['message'] == 'Send start first.'
+        peer.send({'type': 'close'})
+    finally:
+        peer.close()

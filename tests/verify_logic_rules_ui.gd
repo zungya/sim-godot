@@ -8,7 +8,7 @@ func _run() -> void:
 	check(f.row("rule").get_text(0) == "Rule" and f.row("rule").get_next().get_metadata(0) == "signal" and f.row("rule").get_button_by_id(0, SceneTreePanel.VISIBILITY_BUTTON) == -1, "Rule is a fixed logic category before Signal without visibility")
 	await f.tree_click("rule", MOUSE_BUTTON_RIGHT)
 	var menu := f.workspace.tree_panel.context_menu
-	check(menu.item_count == 1 and menu.get_item_text(0) == "规则" and menu.get_item_metadata(0) == "rule", "Rule menu exposes the registered Chinese rule type")
+	check(menu.item_count == 1 and menu.get_item_text(0) == "rule" and menu.get_item_metadata(0) == "rule", "Rule menu exposes the registered rule type")
 	await f.menu_pick(menu, 0)
 	var id := f.context.selected_id()
 	check(id == "rule_1" and f.context.selected_node().props == {"name": "rule", "max_runs": 0, "when": [], "conditions": [], "actions": []}, "Real menu creates rule_1 with all five defaults")
@@ -23,7 +23,7 @@ func _run() -> void:
 	await f.type_text(inspector.row_for("max_runs").integer_edit, "1.5", true)
 	check(is_same(original, f.context.selected_node()) and f.context.active.history.state_id() == state and inspector.row_for("max_runs").integer_edit.text == "0", "Invalid count restores the form and preserves model/history")
 	await f.tree_click("signal", MOUSE_BUTTON_RIGHT)
-	check(menu.item_count == 1 and menu.get_item_text(0) == "对外信号", "Signal menu exposes only the declared output channel")
+	check(menu.item_count == 1 and menu.get_item_text(0) == "signalFormatOut", "Signal menu exposes only the declared output channel")
 	await f.menu_pick(menu, 0)
 	await f.tree_click("signal", MOUSE_BUTTON_RIGHT)
 	check(not menu.is_item_disabled(0), "Output channels have no count limit")
@@ -43,7 +43,7 @@ func _run() -> void:
 	raw.properties.actions = [{"type": "open", "terrain": door}, {"type": "signal", "target": channel, "payload": {"fields": [{"key": "队伍", "value": "红方"}]}}, {"type": "signal", "target": "signalFormatOut", "payload": {"fields": [{"key": "text", "value": "开门通知"}]}}]
 	await f.type_text(panel.editor, NodeCodec.write(raw))
 	await f.click(panel.apply_button)
-	check(f.context.selected_node().props.actions.size() == 3 and inspector.row_for("actions").logic_editor.row_at(0).get_node("Summary").text.contains("打开地形") and inspector.row_for("actions").logic_editor.row_at(1).get_node("Summary").text.contains("目标"), "Real Script apply updates the ordered row editors")
+	check(f.context.selected_node().props.actions.size() == 3 and inspector.row_for("actions").logic_editor.row_at(0).get_node("Summary").text.contains("Open terrain") and inspector.row_for("actions").logic_editor.row_at(1).get_node("Summary").text.contains("目标"), "Real Script apply updates the ordered row editors")
 	original = f.context.selected_node()
 	f.context.undo()
 	check(f.context.selected_node().props.actions.is_empty(), "One undo restores the complete Script rule edit")

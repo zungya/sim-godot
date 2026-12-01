@@ -4,7 +4,7 @@ class_name AnalysisRules extends RefCounted
 const MODULES := [preload("res://editor/core/analysis/types/pass.gd"),
 	preload("res://editor/core/analysis/types/enter.gd"), preload("res://editor/core/analysis/types/destroy.gd"),
 	preload("res://editor/core/analysis/types/vision_enter.gd"), preload("res://editor/core/analysis/types/camera_enter.gd")]
-const TERRAIN_TARGETS := {"wall_preset": "全部墙体", "entrance_preset": "全部门", "ground_preset": "全部地面", "floor_preset": "全部地板"}
+const TERRAIN_TARGETS := {"wall_preset": "All wall_preset", "entrance_preset": "All entrance_preset", "ground_preset": "All ground_preset", "floor_preset": "All floor_preset"}
 var _types := {}
 
 func _init(modules: Array = MODULES) -> void:
@@ -99,7 +99,7 @@ func targets(document: SceneDocument, node_type: String) -> Array:
 	var result: Array = []
 	if node_type == "terrain":
 		for kind in TERRAIN_TARGETS: result.append({"id": "kind:" + kind, "label": TERRAIN_TARGETS[kind]})
-	else: result.append({"id": "all", "label": "全部"})
+	else: result.append({"id": "all", "label": "All"})
 	for id in document.ids():
 		var node := document.node(id)
 		if String(node.type) == node_type: result.append({"id": "node:" + id, "label": node.props.name + " · " + id})

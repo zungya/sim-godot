@@ -496,8 +496,8 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 **新增时机 / 条件 / 动作：**
 
-- 在 editor/core/logic/types/ 添加可信的 LogicType 子模块，声明 id、category、中文 label、parameters（PropertySpec），实现 matches / accepts / execute 中对应的钩子，再登记到 LogicTypes.MODULES。
-- 需要从实体快速创建时声明 template_label，模板来源从 when / actions 引用参数的 targets 推导；枚举的中文选项写在参数的 option_labels。
+- 在 editor/core/logic/types/ 添加可信的 LogicType 子模块，声明 id、category、固定英文 label、parameters（PropertySpec），实现 matches / accepts / execute 中对应的钩子，再登记到 LogicTypes.MODULES。
+- 需要从实体快速创建时声明 template_label，模板来源从 when / actions 引用参数的 targets 推导；枚举的固定英文选项写在参数的 option_labels。
 - 引用参数声明 targets、required，开关门的目标再声明 loaded；信号 payload 的字段由目标类型登记。
 - PropertySpec.logic_rows、SceneRules 与 schema.logic 共用参数声明，类型名单不另写在 UI 或序列化分支里。
 - 新时机在 Simulation 对应的公共流程里分派，明确它与动作、出局、掉落、检测和 every 的先后。会引发新时机的动作，需另外规定连锁顺序与上限；当前版本没有规则连锁。

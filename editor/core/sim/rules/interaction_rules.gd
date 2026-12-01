@@ -5,8 +5,8 @@ const MODULES := [preload("res://editor/core/sim/rules/none_rule.gd"), preload("
 
 static func map_properties() -> Array[PropertySpec]:
 	var choice := PropertySpec.new("interaction_rule", &"enum", "none")
-	choice.label = "交互规则"
-	choice.group = "交互规则"
+	choice.label = "Interaction rule"
+	choice.group = "Interaction rule"
 	var specs: Array[PropertySpec] = [choice]
 	for module in MODULES:
 		choice.options.append(module.ID)

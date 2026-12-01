@@ -58,7 +58,7 @@ func _registry(f: UIFixture) -> void:
 		for spec in LocalSettings.specs(category):
 			var row := window.row(category, spec.key)
 			rows_match = rows_match and row != null and row.get_node("Title").text == spec.label and row.get_node("Hint").text == spec.hint
-	check(titles == labels and titles == PackedStringArray(["运行"]) and rows_match, "Categories and rows are generated from the LocalSettings registry")
+	check(titles == labels and titles == PackedStringArray(["Run"]) and rows_match, "Categories and rows are generated from the LocalSettings registry")
 	var demo := SettingSpec.new(&"demo_port", &"port", 6000, "演示端口")
 	demo.hint = "只用于验证登记"
 	var demo_specs: Array[SettingSpec] = [demo]
@@ -192,7 +192,7 @@ func _storage(f: UIFixture, port: int, uv: String) -> void:
 	c.log_message.connect(record)
 	f.write(c.settings.path, "[run]\nexternal_port=6000\nsim_port=0\nuv_path=5\n\n[other]\nkept=1\n")
 	c.load_settings()
-	check(c.simulation_port == 5577 and c.settings.value(&"run", &"uv_path") == "" and logs.size() == 4 and logs[0].contains("[run] external_port") and logs[1].contains("仿真端口") and logs[2].contains("uv 路径")
+	check(c.simulation_port == 5577 and c.settings.value(&"run", &"uv_path") == "" and logs.size() == 4 and logs[0].contains("[run] external_port") and logs[1].contains("Simulation port") and logs[2].contains("uv path")
 		and logs[3].contains("[other] kept"), "The renamed external_port, invalid and unregistered stored entries are reported, not clamped, and defaults stay in use: " + str(logs))
 	check(c.set_setting(&"run", &"sim_port", port).is_empty() and _stored(c.settings.path, "sim_port") == port and _stored(c.settings.path, "uv_path") == 5
 		and FileAccess.get_file_as_string(c.settings.path).contains("kept=1"), "Saving one setting keeps the other stored entries as they were")

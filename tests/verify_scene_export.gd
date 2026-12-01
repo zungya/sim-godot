@@ -227,12 +227,12 @@ func _tools(doc: SceneDocument, folder: String) -> void:
 	var parsed := StrictJson.parse(schema.text)
 	check(schema.code == 0 and parsed.ok and parsed.value == SceneExport.schema(), "dump_schema --no-header emits a complete strict canonical JSON document")
 	var invalid := _cli("export_scene.gd", [])
-	check(invalid.code != 0 and invalid.text.contains("用法"), "Invalid CLI arguments return a usage message and nonzero status")
+	check(invalid.code != 0 and invalid.text.contains("Usage"), "Invalid CLI arguments return a usage message and nonzero status")
 	var relative := "export-relative-" + doc.uid + ".simscene.json"
 	var relative_output := _cli("export_scene.gd", [folder, doc.uid, relative])
 	var relative_project := _cli("export_scene.gd", ["relative-project"])
-	check(relative_output.code != 0 and relative_output.text.contains("绝对路径") and relative_project.code != 0
-		and relative_project.text.contains("绝对路径") and not FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join(relative))
+	check(relative_output.code != 0 and relative_output.text.contains("absolute path") and relative_project.code != 0
+		and relative_project.text.contains("absolute path") and not FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join(relative))
 		and not FileAccess.file_exists(folder.path_join(relative)), "CLI rejects relative project/output paths explicitly and writes no export file")
 
 func _write(path: String, text: String) -> void:

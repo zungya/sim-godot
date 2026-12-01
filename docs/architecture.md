@@ -426,7 +426,7 @@ Analyse 模式的界面用法见[使用说明](instruction/usage.zh.md#48-analys
 ### 静态分析核心
 
 - **[SceneAnalysis](../editor/core/analysis/analysis.gd)：** `analyse(document, options, rules, cache)` 和 `custom_route(document, options, rules, cache)` 只读有效的 SceneDocument，返回结果或带字段路径的 Diagnostic；cache 可省略。它不持有编辑器状态，不写模型、历史、项目或导出。分析表单、地图会话和画布都通过这些公共 API 调用核心。
-- **[AnalysisRules](../editor/core/analysis/rules.gd)：** 登记可信的规则模块（id、中文 label、适用节点类型、dynamic 标记和事件钩子）。经过、从区外进入和破坏分别由 `types/` 下的模块声明；单个节点的规则覆盖同种类的分类规则。
+- **[AnalysisRules](../editor/core/analysis/rules.gd)：** 登记可信的规则模块（id、固定英文 label、适用节点类型、dynamic 标记和事件钩子）。经过、从区外进入和破坏分别由 `types/` 下的模块声明；单个节点的规则覆盖同种类的分类规则。
   - 目标写法：terrain 用 `kind:wall_preset` / `entrance_preset` / `ground_preset` / `floor_preset` 或 `node:稳定ID`；area、detection、object 用 `all` 或节点目标。
   - 规则行的字段为 `node_type`、`target`、`type`、`pd`。核心只读调用者提供的规则；编辑器把规则作为每张地图的分析输入，保存在项目清单里。
 - **[AnalysisRequest](../editor/core/analysis/request.gd)：** 校验参数和规则。`options` 包含可选的 `intruder`、`start`、`risk_cost`、`response_time`、`waypoints`，以及必填的 `goal`；格坐标用 Vector2i，响应时间用整数 tick。只有一名红方时可以省略入侵者，起点默认为其位置。

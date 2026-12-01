@@ -120,7 +120,7 @@ func _fps(f: UIFixture, actors: Array[String]) -> void:
 	await f.click(panel.action_button("wait"))
 	await _until(f, 120)
 	await f.tree_click(actors[1])
-	check(panel.health_label.text == "health：0" and panel.presence_label.text.contains("已出局") and panel.presence_label.text.contains("击倒") and panel.presence_label.text.contains(c.active.document.node(actors[0]).props.name) and panel.presence_label.text.contains("tick 2"), "A health-eliminated actor retains zero health, attacker, reason and exact time")
+	check(panel.health_label.text == "health：0" and panel.presence_label.text.contains("is eliminated") and panel.presence_label.text.contains("defeated") and panel.presence_label.text.contains(c.active.document.node(actors[0]).props.name) and panel.presence_label.text.contains("tick 2"), "A health-eliminated actor retains zero health, attacker, reason and exact time")
 	check(panel.get_node("Scroll/Content/Actions").get_children().all(func(button: Button) -> bool: return not button.visible), "Eliminated actors expose no actions")
 	var snapshot := c.simulation.kernel.elimination(actors[1])
 	snapshot.message = "changed by consumer"
@@ -148,7 +148,7 @@ func _capture_and_none(f: UIFixture, actors: Array[String]) -> void:
 	await f.click(panel.action_button("wait"))
 	await _until(f, 60)
 	await f.tree_click(actors[1])
-	check(not panel.health_label.visible and panel.presence_label.text.contains("已出局") and panel.presence_label.text.contains("抓捕") and panel.presence_label.text.contains(c.active.document.node(actors[0]).props.name), "A captured selected actor shows its captor and capture reason")
+	check(not panel.health_label.visible and panel.presence_label.text.contains("is eliminated") and panel.presence_label.text.contains("captured") and panel.presence_label.text.contains(c.active.document.node(actors[0]).props.name), "A captured selected actor shows its captor and capture reason")
 	await f.click(w.menu_bar.stop_button)
 	c.edit("No rule presence fixture", func(tx: SceneTransaction) -> void: tx.set_value("map", "interaction_rule", "none"))
 	await f.click(w.menu_bar.run_button)

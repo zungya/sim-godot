@@ -186,8 +186,8 @@ def test_hub_manual_form_lists_reasons_and_checks_the_answer_against_the_request
     assert hub.submit({'character': 'wait'}) == b'{"type":"actions","actions":{"character":"wait"}}\n' and not hub.form()['available']
     with pytest.raises(HubError) as issue: hub.submit({'character': 'wait'})
     assert issue.value.code == 'NOT_WAITING'
-    hub.kernel(error('not_waiting', '编辑器已暂停，请继续后重发动作。'))
-    assert hub.form()['available'] and '编辑器已暂停' in hub.form()['rejection']
+    hub.kernel(error('not_waiting', 'The editor is paused; resume and resend actions.'))
+    assert hub.form()['available'] and 'editor is paused' in hub.form()['rejection']
     hub.set_mode('external')
     with pytest.raises(HubError) as issue: hub.submit({'character': 'wait'})
     assert issue.value.code == 'MODE_EXTERNAL'
@@ -218,12 +218,12 @@ def test_hub_session_detail_keeps_the_actual_world_state_while_a_request_waits()
 
 def test_hub_transfer_marks_follow_the_current_link_and_kernel_progress():
     hub = Hub()
-    assert '模式' in hub.transfer_status()['reason']
+    assert 'mode' in hub.transfer_status()['reason']
     hub.set_mode('external')
     assert hub.external_decision({'type': 'unknown'}) == (UNFORWARDED, None)
-    assert '仿真' in hub.transfer_status()['reason']
+    assert 'simulation' in hub.transfer_status()['reason']
     hub.attach('s1', b'h\n', {'scene': {'nodes': [{'id': 'character', 'type': 'character', 'properties': {}}]}})
-    assert '连接' in hub.transfer_status()['reason']
+    assert 'connected' in hub.transfer_status()['reason']
     hub.connect_external('e1')
     hub.control('start')
     hub.kernel(REQUEST, 2)
@@ -236,9 +236,9 @@ def test_hub_transfer_marks_follow_the_current_link_and_kernel_progress():
     hub.external_line({'type': 'observe', 'characters': ['character']})
     with pytest.raises(HubError) as issue:
         hub.transfer('s1', 2, 'request', False)
-    assert issue.value.code == 'CONFIRM_REQUIRED' and 'actions 不带请求编号' in issue.value.message
+    assert issue.value.code == 'CONFIRM_REQUIRED' and 'actions carries no request identifier' in issue.value.message
     assert hub.transfer('s1', 2, 'request', True) == 'expired'
-    hub.kernel(error('invalid_action', '动作当前不可用。'))
+    hub.kernel(error('invalid_action', 'Action is currently unavailable.'))
     assert hub.transfer('s1', 2, 'request', False) == 'pending'
     hub.kernel({'type': 'observation', 'agents': []})
     hub.external_line({'type': 'actions', 'actions': {'character': 'wait'}})
@@ -396,7 +396,7 @@ def test_half_closing_the_external_program_is_a_disconnect(hosts):
     close = next(index for index, row in enumerate(rows) if row['kind'] == 'line' and row['origin'] == 'external' and row['view']['type'] == 'close')
     disconnected = next(index for index, row in enumerate(rows) if row['kind'] == 'external_disconnected')
     ended = [row for row in rows if row['kind'] == 'line' and row['origin'] == 'kernel' and row['view']['type'] == 'ended']
-    assert rows[close]['status'] == FORWARDED and close < disconnected and rows[disconnected]['message'] == '外部程序断开'
+    assert rows[close]['status'] == FORWARDED and close < disconnected and rows[disconnected]['message'] == 'External program disconnected'
     assert len(ended) == 1 and ended[0]['status'] == UNFORWARDED
     sim.close()
 
@@ -447,7 +447,7 @@ def test_manual_to_external_handoff_with_a_real_kernel(hosts):
         sock.sendall(b'{"type":"actions","actions":{"character":"wait"}}\n')
         assert json.loads(stream.readline())['time'] > 0
         status, result = host.http('/api/transfer', payload)
-        assert status == 409 and result['code'] == 'CONFIRM_REQUIRED' and 'actions 不带请求编号' in result['message']
+        assert status == 409 and result['code'] == 'CONFIRM_REQUIRED' and 'actions carries no request identifier' in result['message']
         assert not readable(sock)
         assert host.http('/api/transfer', transfer_request(request, confirmed=True))[0] == 200
         assert stream.readline() == wire
@@ -463,13 +463,13 @@ def test_manual_to_external_handoff_with_a_real_kernel(hosts):
     assert [row for row in offline['records'] if row.get('origin') == 'transfer'] == rows
     assert offline['sessions'] == host.gateway.journal.snapshot()['sessions']
     note, = [row for row in host.records() if 'preflight' in row]
-    assert note['preflight']['code'] == 'invalid_action' and '不可用' in note['preflight']['message']
+    assert note['preflight']['code'] == 'invalid_action' and 'unavailable' in note['preflight']['message']
     assert [row for row in offline['records'] if 'preflight' in row] == [note]
     malformed = {key: value for key, value in note.items() if key != 'view'}
-    with pytest.raises(ValueError, match='预检标注无效'):
+    with pytest.raises(ValueError, match='Invalid preflight annotation'):
         replay(json_line({**malformed, 'preflight': {'code': 1, 'message': '错误'}}))
     invalid = {key: value for key, value in rows[-1].items() if key != 'view'}
-    with pytest.raises(ValueError, match='手动转发记录无效'):
+    with pytest.raises(ValueError, match='Invalid manual transfer record'):
         replay(json_line({**invalid, 'confirmed': False}))
 
 
@@ -576,10 +576,10 @@ def test_record_v2_exports_and_replays_and_rejects_v1(hosts, exported, tmp_path)
     assert replayed['sessions'] == host.gateway.journal.snapshot()['sessions']
     assert host.http('/api/replay', text, 'application/x-ndjson')[1]['replay'] == replayed
     old = json.dumps({**rows[0], 'version': 1})
-    with pytest.raises(ValueError, match='只支持 sim-gateway-record 版本 2'): replay(old)
-    with pytest.raises(ValueError, match='未知的记录类型'): replay(json.dumps({**rows[0], 'kind': 'connected'}))
+    with pytest.raises(ValueError, match='Only sim-gateway-record version 2'): replay(old)
+    with pytest.raises(ValueError, match='Unknown recording kind'): replay(json.dumps({**rows[0], 'kind': 'connected'}))
     status, result = host.http('/api/replay', old, 'application/x-ndjson')
-    assert status == 400 and '版本 2' in result['message']
+    assert status == 400 and 'version 2' in result['message']
 
 
 def test_launch_pysim_from_the_panel(exported):
@@ -608,7 +608,7 @@ def _launch_pysim(host, exported):
     assert temp.is_dir() and [path.read_bytes() for path in temp.iterdir()] == [content]
     assert host.http('/api/pysim?name=again.json', content, 'application/octet-stream')[0] == 409
     host.http('/api/control', {'type': 'close'})
-    host.wait(lambda status: not status['pysim']['running'] and '退出码 0' in status['pysim']['message'])
+    host.wait(lambda status: not status['pysim']['running'] and 'exit code 0' in status['pysim']['message'])
     host.http('/api/pysim?name=scene.simscene.json', content, 'application/octet-stream')
     host.wait(lambda status: status['sim'] is not None)
 
@@ -638,7 +638,7 @@ def test_unparseable_kernel_output_is_recorded_without_stopping_the_journal(tmp_
     try:
         for raw in (b'\xff\n', b'{bad\n', b'[]\n', b'{"type":1}\n'):
             journal.line('s', 'kernel', UNFORWARDED, raw, parse_message(raw))
-        journal.event('s', 'sim_detached', message='仿真进程断开')
+        journal.event('s', 'sim_detached', message='Simulation disconnected')
         journal.flush()
         views = [row['view'] for row in journal.snapshot()['records']]
         assert [view['type'] for view in views[:2]] == ['unparseable', 'unparseable'] and views[2]['type'] == 'json' and views[-1]['level'] == 'warning'
@@ -671,13 +671,13 @@ def test_cli_ready_line_mode_and_shutdown(tmp_path):
         process.stdout.close(); process.stderr.close()
 
 
-@pytest.mark.parametrize('blocked,label', [(0, '仿真端口'), (1, '外部程序端口'), (2, '面板端口')])
+@pytest.mark.parametrize('blocked,label', [(0, 'Simulation port'), (1, 'External program port'), (2, 'Panel web port')])
 def test_cli_occupied_port_names_port_and_purpose(blocked, label, tmp_path):
     ports = [free_port(), free_port(), free_port()]
     with socket.socket() as occupied:
         occupied.bind(('127.0.0.1', ports[blocked])); occupied.listen()
         code, out, err = _cli(tmp_path / 'gateway.json', '--sim-port', str(ports[0]), '--listen', str(ports[1]), '--panel', str(ports[2]))
-    assert code == 1 and out == '' and f'127.0.0.1:{ports[blocked]}（{label}）' in err
+    assert code == 1 and out == '' and f'127.0.0.1:{ports[blocked]} ({label})' in err
 
 
 def _stop_cli(process):
@@ -736,7 +736,7 @@ def test_port_change_and_cli_override_persist_only_on_apply(hosts, tmp_path):
         _stop_cli(process)
     with socket.create_server(('127.0.0.1', changed)):
         code, out, err = _cli(config, '--sim-port', str(free_port()), '--panel', str(free_port()))
-        assert code == 1 and not out and f'{changed}（外部程序端口）' in err
+        assert code == 1 and not out and f'{changed} (External program port)' in err
     before = config.read_bytes()
     process, ready = launch('--listen', str(override))
     try:
@@ -753,10 +753,10 @@ def test_port_change_and_cli_override_persist_only_on_apply(hosts, tmp_path):
 
 @pytest.mark.parametrize('contents,warning,kept', [
     (b'{}', '', {}),
-    (b'[]', 'JSON 对象', {}),
-    (b'{"external_port":false,"extra":{"x":1}}', '1–65535', {'extra': {'x': 1}}),
-    (b'{"external_port":4567,"extra":["x",2]}', '未登记设置', {'extra': ['x', 2]}),
-    (b'{"external_port":1', '无法读取设置', None),
+    (b'[]', 'JSON object', {}),
+    (b'{"external_port":false,"extra":{"x":1}}', '1 to 65535', {'extra': {'x': 1}}),
+    (b'{"external_port":4567,"extra":["x",2]}', 'unregistered setting', {'extra': ['x', 2]}),
+    (b'{"external_port":1', 'Cannot read settings', None),
 ])
 def test_port_setting_shape_warnings_and_save_policy(hosts, tmp_path, capsys, contents, warning, kept):
     from pysim.gateway.settings import DEFAULT_EXTERNAL_PORT, load
@@ -776,7 +776,7 @@ def test_port_setting_shape_warnings_and_save_policy(hosts, tmp_path, capsys, co
     with host.external():
         host.wait(lambda status: status['external'] is not None)
     if kept is None:
-        assert '未保存' in result['port_settings']['message'] and '修复或删除' in result['port_settings']['message']
+        assert 'not saved' in result['port_settings']['message'] and 'repair or remove' in result['port_settings']['message']
         assert config.read_bytes() == contents
     else:
         assert json.loads(config.read_text()) == {**kept, 'external_port': new_port}
@@ -811,5 +811,5 @@ def test_port_activates_before_atomic_save_and_survives_io_failure(hosts, tmp_pa
             host.wait(lambda status: status['external'] is not None)
     finally:
         release.set()
-    assert '未保存' in result.result(timeout=5)['port_settings']['message']
+    assert 'not saved' in result.result(timeout=5)['port_settings']['message']
     assert config.read_bytes() == before

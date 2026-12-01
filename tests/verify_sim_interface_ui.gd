@@ -45,7 +45,7 @@ func _settings(f: UIFixture) -> void:
 	await f.menu_pick(menu, menu.get_item_index(4))
 	var window := f.application.settings_window
 	var row := window.row(&"run", &"sim_port")
-	check(window.visible and window.current_category() == &"run" and row.get_node("Title").text == "仿真端口" and row.port_edit.text == "5577", "Actual Run menu opens the run settings with the simulation port")
+	check(window.visible and window.current_category() == &"run" and row.get_node("Title").text == "Simulation port" and row.port_edit.text == "5577", "Actual Run menu opens the run settings with the simulation port")
 	var port := _free_port()
 	await f.type_text(row.port_edit, str(port), true)
 	window.hide()
@@ -110,7 +110,7 @@ func _run() -> void:
 	await frames(3)
 	panel.close()
 	await frames(8)
-	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("运行已结束") and w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("面板连接已断开") and _baseline(f) == baseline, "Losing the panel link mid-run ends the run with its reason; nothing pauses, reconnects or resends")
+	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("运行已结束") and w.viewport_workspace.output_panel.output_label.get_parsed_text().contains("The panel connection was closed.") and _baseline(f) == baseline, "Losing the panel link mid-run ends the run with its reason; nothing pauses, reconnects or resends")
 	panel = await _started(f)
 	await f.click(w.menu_bar.pause_button)
 	panel.send({"type": "reset"})
@@ -145,7 +145,7 @@ func _run() -> void:
 	await f.click(w.menu_bar.run_button)
 	await busy.accept("busy")
 	await frames(5)
-	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("无法运行") and w.status_bar.msg_lbl.text.contains("面板已有仿真接入"), "A busy panel refuses the run with the panel's reason")
+	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("无法运行") and w.status_bar.msg_lbl.text.contains("A simulation is already attached to the panel."), "A busy panel refuses the run with the panel's reason")
 	busy.close()
 	panel = await _started(f)
 	var tabs := w.viewport_workspace.map_tabs

@@ -60,22 +60,22 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 		return result
 	var value: Variant = parsed.value
 	if not value is Dictionary:
-		_issue(result, "NODE_SCHEMA", "节点文本必须为 JSON 对象", "", file)
+		_issue(result, "NODE_SCHEMA", "Node text must be a JSON object", "", file)
 		return result
 	for field in value:
-		if not field in FIELDS: _issue(result, "NODE_SCHEMA", "未知字段：" + field, field, file)
+		if not field in FIELDS: _issue(result, "NODE_SCHEMA", "Unknown field: " + field, field, file)
 	for field in FIELDS:
-		if not value.has(field): _issue(result, "NODE_SCHEMA", "缺少字段：" + field, field, file)
+		if not value.has(field): _issue(result, "NODE_SCHEMA", "Missing field: " + field, field, file)
 	if not result.diagnostics.is_empty(): return result
-	if typeof(value.format) != TYPE_STRING or value.format != FORMAT: _issue(result, "FORMAT", "节点格式必须为 sim-node", "format", file)
-	if typeof(value.version) != TYPE_INT or value.version != VERSION: _issue(result, "VERSION", "仅支持 sim-node 格式版本 %d" % VERSION, "version", file)
+	if typeof(value.format) != TYPE_STRING or value.format != FORMAT: _issue(result, "FORMAT", "Node format must be sim-node", "format", file)
+	if typeof(value.version) != TYPE_INT or value.version != VERSION: _issue(result, "VERSION", "Only sim-node version %d is supported" % VERSION, "version", file)
 	for field in ["id", "type", "parent"]:
-		if typeof(value[field]) != TYPE_STRING: _issue(result, "NODE_SCHEMA", "字段必须为字符串：" + field, field, file)
-	if not value.properties is Dictionary: _issue(result, "PROPERTY_TYPE", "properties 必须为 JSON 对象", "properties", file)
+		if typeof(value[field]) != TYPE_STRING: _issue(result, "NODE_SCHEMA", "Field must be a string: " + field, field, file)
+	if not value.properties is Dictionary: _issue(result, "PROPERTY_TYPE", "properties must be a JSON object", "properties", file)
 	if not result.diagnostics.is_empty(): return result
 	var type := StringName(value.type)
 	if not NodeTypes.is_registered_type(type):
-		_issue(result, "NODE_TYPE", "未知节点类型：" + value.type, "type", file)
+		_issue(result, "NODE_TYPE", "Unknown node type: " + value.type, "type", file)
 		return result
 	var node := SceneNode.new()
 	node.id = value.id
@@ -83,18 +83,18 @@ static func parse_node(source: String, file := "", fill_missing := false) -> Nod
 	node.parent = value.parent
 	node.props = {}
 	for field in value.properties:
-		if not NodeTypes.has_prop(type, field): _issue(result, "UNKNOWN_PROPERTY", "未知属性：" + field, "properties." + field, file, node.id)
+		if not NodeTypes.has_prop(type, field): _issue(result, "UNKNOWN_PROPERTY", "Unknown property: " + field, "properties." + field, file, node.id)
 	for spec in NodeTypes.props(type):
 		var path := "properties." + spec.name
 		if not value.properties.has(spec.name):
 			if fill_missing:
 				node.props[spec.name] = spec.canonical(spec.default)
-				var warning := Diagnostic.create("PROPERTY_DEFAULTED", "读取时缺少属性「%s」，已补默认值。" % spec.name, node.id, path)
+				var warning := Diagnostic.create("PROPERTY_DEFAULTED", "Property %s was missing on load; its default value has been added." % spec.name, node.id, path)
 				warning.severity = &"warning"
 				warning.file = file
 				warning.line = field_line(result.lines, path)
 				result.warnings.append(warning)
-			else: _issue(result, "MISSING_PROPERTY", "缺少属性：" + spec.name, path, file, node.id)
+			else: _issue(result, "MISSING_PROPERTY", "Missing property: " + spec.name, path, file, node.id)
 			continue
 		var decoded: Variant = spec.decode(value.properties[spec.name])
 		if decoded is PropertySpec.DecodeError: _issue(result, decoded.code, decoded.message, path + decoded.path, file, node.id)
@@ -125,7 +125,7 @@ static func decode_scene(uid: String, sources: Dictionary, files: Dictionary) ->
 		result.diagnostics.append_array(parsed.diagnostics)
 		if parsed.node == null: continue
 		if parsed.node.id != id:
-			var diagnostic := Diagnostic.create("NODE_ID", "文本中的节点 id 必须与清单键一致", id, "id")
+			var diagnostic := Diagnostic.create("NODE_ID", "Node id in the text must match the manifest key", id, "id")
 			diagnostic.scene_uid = uid
 			diagnostic.file = file
 			diagnostic.line = field_line(parsed.lines, "id")

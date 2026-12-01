@@ -17,7 +17,7 @@
 
 - **连哪里：** 外部程序作为 TCP 客户端连接面板的外部程序端口，默认 `127.0.0.1:5578`，实际端口以面板网页上显示的为准。不要连 5577，那是仿真进程接入用的。
 - **模式：** 面板要处于「外部程序」模式（网页上切换，或启动时加 `--mode external`）。「人工输入」模式下，外部程序发的消息只被记录、不转给仿真，也收不到 request。
-- **一次一个：** 面板同时只服务一个外部程序。多余的连接收到 `{"type":"error","code":"busy","message":"已有客户端连接。"}` 后被关闭。
+- **一次一个：** 面板同时只服务一个外部程序。多余的连接收到 `{"type":"error","code":"busy","message":"A client is already connected."}` 后被关闭。
 - **分帧：** 每条消息是一个 UTF-8 JSON 对象，占一行，以 LF（`\n`）结尾，CRLF 也可以。服务端每条消息也恰好一行。
 - **严格解析：** 非法 JSON、重复键、缺字段、类型不对、多余字段都会被拒绝并回 error。
 - **没有超时和心跳：** 仿真等待回复时不限时间，外部程序可以慢慢算。
@@ -630,11 +630,11 @@ hello 给的是完整初始场景，包含所有角色。按角色的观测等�
 
 <!-- protocol-schema: error -->
 ```jsonc
-{"type": "error", "code": "invalid_action", "message": "动作当前不可用。",
+{"type": "error", "code": "invalid_action", "message": "Action is currently unavailable.",
  "character": "character", "action": "attack", "reason": "unavailable"}
 ```
 
-程序只判断 `code` 和附加字段，不要解析 `message`（给人看的中文说明）。
+程序只判断 `code` 和附加字段，不要解析 `message`（给人看的固定英文说明）。
 
 | code | 触发条件 | 附加字段 |
 | --- | --- | --- |

@@ -45,7 +45,7 @@ func _properties() -> void:
 		check(spec.decode(spec.encode(value)) == value, "Encode/decode roundtrip " + String(spec.kind))
 		check(spec.check(value).is_empty(), "Check accepts runtime " + String(spec.kind))
 		var error: Variant = spec.decode(case[3])
-		check(error is PropertySpec.DecodeError and RegEx.create_from_string("[一-鿿]").search(error.message) != null, "Type rejection with Chinese diagnostic " + String(spec.kind))
+		check(error is PropertySpec.DecodeError and RegEx.create_from_string("[A-Za-z]").search(error.message) != null, "Type rejection with English diagnostic " + String(spec.kind))
 		check(not spec.check(case[3]).is_empty(), "Runtime type rejection " + String(spec.kind))
 		check(spec.decode(case[4]) is PropertySpec.DecodeError, "Range/schema rejection " + String(spec.kind))
 		check(spec.decode(null) is PropertySpec.DecodeError and not spec.check(null).is_empty(), "Null rejection " + String(spec.kind))
@@ -133,7 +133,7 @@ func _rules() -> void:
 	twin.props.collision_mask = 0
 	invalid = SceneRules.check_scene(doc.overlay({terrain.id: terrain, twin.id: twin}, []))
 	check(_has(invalid, "OCCUPANCY_OVERLAP", terrain.id) and _has(invalid, "OCCUPANCY_OVERLAP", twin.id) and invalid.size() == 2, "32nd-bit overlap diagnoses both; visibility/Mask/opacity do not exempt it")
-	check(invalid[0].message == "对象「Second terrain」与「terrain」在坐标 [7,5] 的 Layer 32 重叠。", "Overlap reports both names, shared layer and in-grid cell in Chinese")
+	check(invalid[0].message == "Objects Second terrain and terrain overlap at [7,5] on Layer 32.", "Overlap reports both names, shared layer and in-grid cell in English")
 	var conflict := CellOccupancy.conflict(doc.overlay({terrain.id: terrain, twin.id: twin}, []), CellTarget.for_node(twin), twin.props.cells)
 	check(conflict.cell == Vector2i(7, 5) and conflict.layer == 32 and conflict.other_id == terrain.id, "Preview uses same conflict information")
 	twin.props.collision_layer = 1
@@ -538,7 +538,7 @@ func _character() -> void:
 		for invalid in [0, 101, 1.5, true, "1"]: check(spec.decode(invalid) is PropertySpec.DecodeError, "QuotaCost rejects invalid runtime/JSON values")
 	for type in [&"character", &"camera", &"detection"]:
 		var spec := NodeTypes.spec(type, "faction")
-		check(spec.default == ("red" if type == &"character" else "blue") and spec.options == PackedStringArray(["red", "blue"]) and spec.option_labels == {"red": "红方", "blue": "蓝方"} and spec.decode("green") is PropertySpec.DecodeError, "Factions are registered with display names: " + String(type))
+		check(spec.default == ("red" if type == &"character" else "blue") and spec.options == PackedStringArray(["red", "blue"]) and spec.option_labels == {"red": "Red", "blue": "Blue"} and spec.decode("green") is PropertySpec.DecodeError, "Factions are registered with display names: " + String(type))
 	var actions := NodeTypes.spec(&"character", "actions")
 	var unordered := [{"name": "destroy"}, {"name": "pick", "quota": 100}, {"name": "wait", "quota": 1}, {"name": "up", "quota": 2}]
 	var ordered := [{"name": "up", "quota": 2}, {"name": "wait", "quota": 1}, {"name": "pick", "quota": 100}, {"name": "destroy"}]
@@ -579,7 +579,7 @@ func _interaction_rules() -> void:
 	var specs := NodeTypes.props(&"Map")
 	check(specs.map(func(spec: PropertySpec) -> String: return spec.name) == ["name", "visible", "interaction_rule", "capture_catcher", "fps_health", "fps_attack_quota", "fps_attack_damage"], "Map rule properties follow the contracted order")
 	check(specs.slice(2).map(func(spec: PropertySpec) -> Variant: return spec.default) == ["none", "red", 4, 1, 1] and specs.slice(2).all(func(spec: PropertySpec) -> bool: return spec.sim) and specs.slice(2).map(func(spec: PropertySpec) -> String: return spec.rule) == ["", "capture", "fps", "fps", "fps"], "Map rule defaults, ownership and sim flags are registered")
-	check(specs[2].options == PackedStringArray(["none", "capture", "fps"]) and specs[2].group == "交互规则" and specs[3].group == "追逃" and specs[3].option_labels == {"red": "红方", "blue": "蓝方"} and specs[5].label == "attack 耗时（quota）" and specs[6].label == "attack 伤害（health）", "Rule names, labels, factions and groups come from the registry")
+	check(specs[2].options == PackedStringArray(["none", "capture", "fps"]) and specs[2].group == "Interaction rule" and specs[3].group == "capture" and specs[3].option_labels == {"red": "Red", "blue": "Blue"} and specs[5].label == "attack cost (quota)" and specs[6].label == "attack damage (health)", "Rule names, labels, factions and groups come from the registry")
 	var doc := _document()
 	var original := doc.node("map")
 	for field in ["fps_health", "fps_attack_quota", "fps_attack_damage"]:

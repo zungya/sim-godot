@@ -171,7 +171,7 @@ def test_evicted_sessions_are_removed_and_fallen_behind_stream_resets(fall_behin
     journal, updates = Journal(limit=3), StreamUpdates()
     try:
         journal.event('old', 'sim_attached')
-        journal.event('old', 'sim_detached', message='仿真进程断开')
+        journal.event('old', 'sim_detached', message='Simulation disconnected')
         journal.flush()
         cursor = updates.apply(journal.changes(all_sessions=True))['cursor']
         journal.event('new', 'sim_attached')

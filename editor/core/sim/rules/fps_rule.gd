@@ -9,7 +9,7 @@ var _by: Dictionary = {}
 
 static func map_settings() -> Array[PropertySpec]:
 	var specs: Array[PropertySpec] = []
-	for row in [["health", 4, "health", ""], ["attack_quota", 1, "attack 耗时（quota）", ""], ["attack_damage", 1, "attack 伤害（health）", ""]]:
+	for row in [["health", 4, "health", ""], ["attack_quota", 1, "attack cost (quota)", ""], ["attack_damage", 1, "attack damage (health)", ""]]:
 		var spec := PropertySpec.new("fps_" + row[0], &"int", row[1])
 		spec.min_value = 1
 		spec.max_value = 100
@@ -51,7 +51,7 @@ func complete_action(kernel, actor: String, _action: String, target: Dictionary)
 
 func after_time(kernel) -> void:
 	for actor in kernel.actors:
-		if kernel.exists(actor) and _health[actor] == 0: kernel.eliminate(actor, _by[actor], "health", "「%s」被「%s」击倒，已出局" % [kernel.properties(actor).name, kernel.properties(_by[actor]).name], false)
+		if kernel.exists(actor) and _health[actor] == 0: kernel.eliminate(actor, _by[actor], "health", "「%s」 was defeated by 「%s」 and is eliminated" % [kernel.properties(actor).name, kernel.properties(_by[actor]).name], false)
 
 func character_fields(actor: String, _scope: StringName) -> Dictionary:
 	return {"health": _health[actor]}

@@ -2,7 +2,7 @@ extends AnalysisRuleType
 
 func _init() -> void:
 	id = "camera_enter"
-	label = "进入检测帧增加"
+	label = "Increase on camera entry"
 	node_types = ["camera"]
 	dynamic = true
 	event = "camera_enter"

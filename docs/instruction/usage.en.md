@@ -6,7 +6,7 @@ This guide is for people who use the editor and for authors of external programs
 
 Run all commands from the repository root. Current format versions: node files 9, project manifest 10, scene export 8, external protocol 5.
 
-The application's UI is in Chinese. Labels are quoted here as they appear on screen, with an English gloss the first time, e.g. 「运行」 (Run).
+Registered names and labels use fixed English. Other UI sentences remain Chinese in this stage; labels are quoted as they appear on screen, with an English gloss where needed, e.g. 「运行」 (Run).
 
 ## 1. Parts and data flow
 
@@ -153,13 +153,13 @@ With a terrain selected, the Terrain kind library appears at the bottom, and the
 - Only loaded, occupying terrain on the same Layer blocks sight. A wall cell itself is visible, the cells behind it are not, and sight cannot pass through the gap where two walls meet diagonally. Close awareness obeys the same blocking.
 - The highlight cannot be edited or clicked, and updates after moving the character, changing parameters, terrain or grid, and after undo or redo. The full rules are in [视野计算 (vision)](../scene_format.md#视野计算).
 
-**Observation level (「观测」 in the vision group):** decides what a formatInput character and a behaviour tree can see; both follow the same rules. The value in code font is the one used in exported files and the protocol.
+**Observation level (「Observation」 in the vision group):** decides what a formatInput character and a behaviour tree can see; both follow the same rules. The value in code font is the one used in exported files and the protocol.
 
 | Level | Sees |
 | --- | --- |
-| 仅自身观测 (own observation only, default; `local`) | Only what is in its own vision at each moment |
-| 开局地图 + 自身观测 (initial map + own observation; `map`) | Its own vision, plus the map at the start (without any other characters) |
-| 全局（上帝视角） (global, god's-eye view; `global`) | Additionally every other character on the map, the remaining items and cameras, and terrain changes |
+| Local (own observation only, default; `local`) | Only what is in its own vision at each moment |
+| Map (initial map + own observation; `map`) | Its own vision, plus the map at the start (without any other characters) |
+| Global (god's-eye view; `global`) | Additionally every other character on the map, the remaining items and cameras, and terrain changes |
 
 What each level contains exactly is in [仿真外部协议 (external protocol)](../sim_protocol.md).
 
@@ -170,9 +170,9 @@ What each level contains exactly is in [仿真外部协议 (external protocol)](
 | Priority (controller group) | 1–10, unique within a scene; lower numbers act first. A new character takes the lowest free value, and a scene holds at most 10 characters. The drop-down shows who uses each number; choosing a number already in use swaps the two characters' Priority, and one undo restores both. A duplicate written in text is rejected, not swapped |
 | Action | Shown in the fixed order up, down, left, right, wait, pick, destroy, jump. The first five are present by default at 1 quota each; directions can be removed and pick, destroy, jump added, but wait cannot be removed. Costs are integers 1–100; destroy shows 「由目标决定」 (set by the target) and jump shows 「由 jump 决定」 (set by the jump) |
 | Quota | Action opportunities per tick, 1–5 |
-| Controller | directInput, FormatInput(resp) or 行为树. Choose a tree under 「行为树」 before selecting the behaviour-tree controller (see 4.5) |
+| Controller | directInput, FormatInput(resp) or behaviorTree. Choose a tree under 「Behavior tree」 before selecting the behaviour-tree controller (see 4.5) |
 
-Costs on other objects are also in quota: QuotaCost in the `destory` group of terrain, cameras and items defaults to 5, and a jump's QuotaCost defaults to 1, all in 1–100. Camera detection frames and the 「每隔 N tick」 (every N ticks) rule interval are in ticks. The full action timeline and faction conventions are in [角色与行动模型 (characters and actions)](../scene_format.md#角色与行动模型).
+Costs on other objects are also in quota: QuotaCost in the `destory` group of terrain, cameras and items defaults to 5, and a jump's QuotaCost defaults to 1, all in 1–100. Camera detection frames and the 「Every N ticks」 (every N ticks) rule interval are in ticks. The full action timeline and faction conventions are in [角色与行动模型 (characters and actions)](../scene_format.md#角色与行动模型).
 
 These integer inputs reject decimals, non-numbers and out-of-range values, and restore the old value.
 
@@ -212,7 +212,7 @@ These integer inputs reject decimals, non-numbers and out-of-range values, and r
 
 ### 4.4 Rules and outbound signals
 
-Right-click the Rule category to create a 「规则」 (rule); the first one's id is `rule_1`. In the Inspector, edit the name, 「最多执行次数」 (maximum runs; 0 means unlimited, 1 means once), and the three lists 「当 / 如果 / 执行」 (when / if / do):
+Right-click the Rule category to create a 「rule」; the first one's id is `rule_1`. In the Inspector, edit the name, 「Maximum runs」 (maximum runs; 0 means unlimited, 1 means once), and the three lists 「When / Conditions / Actions」 (when / if / do):
 
 - Use each list's 「+ 添加」 (+ Add) to choose a trigger, condition or action. Each row shows references, faction, ticks or channel fields according to its parameters, and can be moved up, down or deleted; clicking a row title collapses it into a one-line summary.
 - Each list holds 0–100 rows. A rule without a trigger never runs, but can be saved.
@@ -220,16 +220,16 @@ Right-click the Rule category to create a 「规则」 (rule); the first one's i
 
 Common uses:
 
-1. **Pick up a key to open a door:** select the item → 「规则」 at the end of the Inspector → new rule 「被拾取时」 (when picked up) → in the new rule's 「执行」, add 「打开地形」 (open terrain) and choose the loaded door.
+1. **Pick up a key to open a door:** select the item → 「规则」 at the end of the Inspector → new rule 「On pickup」 (when picked up) → in the new rule's 「Actions」, add 「Open terrain」 (open terrain) and choose the loaded door.
 2. **Camera alarm:** select the camera → new rule 「敌人进入时」 (when an enemy enters) → add 「发送信号」 (emit signal) → in the channel drop-down choose 「新建 对外信号」 (new outbound signal), go to the channel and declare a `text` field with 「+ 添加字段」 (+ Add field), then return to the emit row and fill in the text. When no channel exists yet, adding 「发送信号」 first asks you to choose or create one, then adds the complete action in one go.
-3. **Red only, once only:** in 「如果」 add 「触发者阵营为」 (trigger's faction is), choose 「红方」 (red), and set 「最多执行次数」 to 1.
-4. **Timer:** create a rule and add 「每隔 N tick」 (every N ticks) in 「当」 with the interval. The plus and minus buttons next to the number repeat while held, and one whole adjustment is one undo step.
-5. **Report events to the external program:** create an 「对外信号」 under Signal, named e.g. 「目标」 (goal), and declare `team` (default red) and `points` (default 0); a rule emitting it fills in only the values to change, such as blue and 10. If you then rename `points` to `score` and add a `note` field, every action emitting the channel updates at once, and one undo restores everything. The external program receives these data as signal events in the world events `world.events`. **The simulation itself computes no rewards and no winners.**
+3. **Red only, once only:** in 「Conditions」 add 「Actor faction is」 (trigger's faction is), choose 「Red」 (red), and set 「Maximum runs」 to 1.
+4. **Timer:** create a rule and add 「Every N ticks」 (every N ticks) in 「When」 with the interval. The plus and minus buttons next to the number repeat while held, and one whole adjustment is one undo step.
+5. **Report events to the external program:** create an 「signalFormatOut」 under Signal, named e.g. 「目标」 (goal), and declare `team` (default red) and `points` (default 0); a rule emitting it fills in only the values to change, such as blue and 10. If you then rename `points` to `score` and add a `note` field, every action emitting the channel updates at once, and one undo restores everything. The external program receives these data as signal events in the world events `world.events`. **The simulation itself computes no rewards and no winners.**
 6. **See who uses an object:** select a terrain, item or channel; the 「规则」 group at the end lists the rules referencing it and what for, and clicking one jumps to that rule. The 「转到」 (Go to) button of a reference control jumps back to the target, and a character's behaviour-tree reference works the same way. Deleting an object still referenced by a rule is rejected, naming the rule.
 
 **Rule templates:** a new rule can start from a template, covering an item, camera or loaded terrain being destroyed, an enemy leaving a detection zone, a character entering or leaving an area, a character being eliminated, opening or closing terrain, and emitting a signal. A template prefills the current object, picks a unique name and selects the new rule; creating from a template and quick-creating a channel are each one undo step. A required target preselects the first node of a matching type; when none exists, the add menu is greyed out with a hint to create the object first, and only loaded terrain is offered for opening and closing.
 
-**Outbound signal fields:** the Signal category holds only 「对外信号」, in any number. Fields are an ordered list of text key / value pairs that can be added, removed, renamed and reordered, and every action emitting the channel updates at once; changing only a default value leaves existing actions unchanged.
+**Outbound signal fields:** the Signal category holds only 「signalFormatOut」, in any number. Fields are an ordered list of text key / value pairs that can be added, removed, renamed and reordered, and every action emitting the channel updates at once; changing only a default value leaves existing actions unchanged.
 
 - The field names on an emit row are fixed and cannot be added, removed or renamed there.
 - Switching an emit action to another channel keeps the values of same-named fields; other fields take the new channel's defaults, in its order.
@@ -238,31 +238,31 @@ Common uses:
 
 ### 4.5 Behaviour trees and patrol routes
 
-Right-click the Behavior category to create a behaviorTree; it starts from the 「巡逻守卫」 (patrol guard) template.
+Right-click the Behavior category to create a behaviorTree; it starts from the 「Patrol guard」 (patrol guard) template.
 
-- **Editing:** the Inspector shows nodes and parameters as a tree list in Chinese. You can add children grouped as composite, decorator, condition and action, wrap a node in a new parent, delete a subtree, reorder, change a node's type and edit parameters. The root cannot be deleted, and changing a type cannot drop children. Every operation is its own undo step; invalid integers or target cells are rejected and the old value restored. Script can edit the whole tree too.
-- **Templates:** the template menu at the top replaces the whole tree with 巡逻 (patrol), 巡逻守卫 (patrol guard), 定点守卫 (post guard) or 逃跑者 (runner).
-- **Using a tree:** first choose a tree under the character's 「行为树」, then switch the Controller to 行为树. Several characters may share one tree; a referenced tree cannot be deleted.
+- **Editing:** the Inspector shows nodes with fixed English names and parameters as a tree list. You can add children grouped as Composites, Decorators, Conditions and Actions, wrap a node in a new parent, delete a subtree, reorder, change a node's type and edit parameters. The root cannot be deleted, and changing a type cannot drop children. Every operation is its own undo step; invalid integers or target cells are rejected and the old value restored. Script can edit the whole tree too.
+- **Templates:** the template menu at the top replaces the whole tree with Patrol, Patrol guard, Stationary guard or Fleeing actor.
+- **Using a tree:** first choose a tree under the character's 「Behavior tree」, then switch the Controller to behaviorTree. Several characters may share one tree; a referenced tree cannot be deleted.
 
-**Patrol routes:** with a character selected, use the 「路线」 (Route) toolbar tool to click cells and add route points, and drag a numbered point to move it (Esc cancels the drag). In the Inspector you can change coordinates and wait ticks, delete, move up or down, or clear. The route mode is loop or back-and-forth; the canvas draws numbered points and connecting lines, and loop mode connects back to the start. Hiding the character also hides its route and disables the route tool.
+**Patrol routes:** with a character selected, use the 「路线」 (Route) toolbar tool to click cells and add route points, and drag a numbered point to move it (Esc cancels the drag). In the Inspector you can change coordinates and wait ticks, delete, move up or down, or clear. Route mode is Loop or Ping-pong; the canvas draws numbered points and connecting lines, and loop mode connects back to the start. Hiding the character also hides its route and disables the route tool.
 
 **At run time:** behaviour-tree characters patrol, chase, remember where they last saw an enemy, and choose actions by the tree automatically; with an empty route and no runnable branch they wait in place. Select such a character while running and the 「运行」 tab shows its tree, the node path currently running and its memory; the tree and route are read-only while running. Format, execution rules and the four templates are in [行为树 (behaviour trees)](../behavior_tree.md).
 
 ### 4.6 Map interaction rules
 
-Select the map root node and choose under 「交互规则」 (interaction rule) in the Inspector:
+Select the map root node and choose under 「Interaction rule」 (interaction rule) in the Inspector:
 
 | Rule | Description |
 | --- | --- |
-| 无 (none, default) | No capture or attack |
-| 追逃碰撞抓捕 (capture) | Set which side is the catcher (red / blue). Moving or jumping into the other side captures the runner, including a blocked move |
+| None (none, default) | No capture or attack |
+| Collision capture (capture) | Set which side is the catcher (red / blue). Moving or jumping into the other side captures the runner, including a blocked move |
 | fps | Set the shared health, attack cost and damage (integers 1–100). At run time every character automatically has attack, available only when an enemy is in sight; the nearest enemy is locked when deciding, and eliminations are settled after all attacks of the same instant |
 
 Only the chosen rule's settings are shown, and switching keeps the other rules' values.
 
 In an fps scene, every character's Action list in the Inspector ends with a read-only attack row showing its cost (quota) and damage (health). It is changed in the map's fps settings; attack is an action shared by all characters and is not stored in the character's actions.
 
-**Elimination:** a captured or defeated character disappears from the canvas, no longer acts or occupies a cell, and drops what it carries on its last cell. The 「运行」 tab shows 「已出局」 (eliminated), the cause, the opponent's name and the time, and Output records attacks, captures and eliminations. When every formatInput character is eliminated, the editor sends `ended` with the final world events and stops the run; without formatInput characters you end the run yourself. The full rules are in [地图交互规则 (interaction rules)](../interaction_rules.md).
+**Elimination:** a captured or defeated character disappears from the canvas, no longer acts or occupies a cell, and drops what it carries on its last cell. The 「运行」 tab shows the fixed English elimination reason, the opponent's name and the time, and Output records attacks, captures and eliminations. When every formatInput character is eliminated, the editor sends `ended` with the final world events and stops the run; without formatInput characters you end the run yourself. The full rules are in [地图交互规则 (interaction rules)](../interaction_rules.md).
 
 ### 4.7 Inspector, Script and diagnostics
 
@@ -540,7 +540,7 @@ The messages are exactly those received through the panel. For the batch environ
 
 ### F. Key-and-door example scene
 
-The 12×8 map has two rooms. The character picks up the key at (2,1), opens the door at (6,4), then reaches (10,1) to emit the 「到达目标」 (Goal reached) signal. The character uses FormatInput(resp) and the 「开局地图 + 自身观测」 (initial map + own observation, `map`) level.
+The 12×8 map has two rooms. The character picks up the key at (2,1), opens the door at (6,4), then reaches (10,1) to emit the 「到达目标」 (Goal reached) signal. The character uses FormatInput(resp) and the 「Map」 (initial map + own observation, `map`) level.
 
 Run these commands from the repository root. The generator prints the project directory, map uid and export path.
 

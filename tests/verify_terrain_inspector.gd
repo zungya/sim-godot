@@ -80,7 +80,7 @@ func _run() -> void:
 	check(inspector.row_for("color").color_editor.disabled and not inspector.name_edit.text.is_empty(), "Unloaded terrain keeps identity editable and disables required kind fields")
 	f.edit_cells(id, [Vector2i(5, 3), Vector2i(3, 2), Vector2i(2, 1)])
 	var cells := inspector.row_for("cells")
-	check(cells.cells_list.item_count == 0 and cells.cells_button.text == "选中单元格 (3)", "Cells bind only the count until expanded")
+	check(cells.cells_list.item_count == 0 and cells.cells_button.text == "Selected cells (3)", "Cells bind only the count until expanded")
 	await f.click(cells.cells_button)
 	check(cells.cells_list.item_count == 3 and cells.cells_list.get_item_text(0) == "<2, 1>", "Expansion lazily builds the sorted coordinate list")
 	f.edit_cells(id, [Vector2i(0, 0)])

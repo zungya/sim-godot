@@ -33,7 +33,7 @@ func accept(status := "accepted") -> Dictionary:
 	stream = listener.take_connection()
 	stream.set_no_delay(true)
 	hello = await read()
-	var line := {"type": "link", "status": "accepted"} if status == "accepted" else {"type": "link", "status": "busy", "message": "面板已有仿真接入。"}
+	var line := {"type": "link", "status": "accepted"} if status == "accepted" else {"type": "link", "status": "busy", "message": "A simulation is already attached to the panel."}
 	send_text(StrictJson.stringify(line) + "\n")
 	if _link != null:
 		start = Time.get_ticks_msec()

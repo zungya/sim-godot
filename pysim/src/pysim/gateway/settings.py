@@ -11,7 +11,7 @@ def valid_port(value):
 
 
 def _invalid_constant(value):
-    raise ValueError(f'无效 JSON 常量：{value}')
+    raise ValueError(f'Invalid JSON constant: {value}')
 
 
 def _read(path):
@@ -27,26 +27,26 @@ def load(path):
     try:
         value = _read(path)
     except (OSError, ValueError, RecursionError) as issue:
-        return DEFAULT_EXTERNAL_PORT, [f'无法读取设置，使用默认端口：{issue}']
+        return DEFAULT_EXTERNAL_PORT, [f'Cannot read settings; using the default port: {issue}']
     if type(value) is not dict:
-        return DEFAULT_EXTERNAL_PORT, ['设置顶层必须是 JSON 对象，使用默认端口。']
+        return DEFAULT_EXTERNAL_PORT, ['Settings must be a JSON object; using the default port.']
     messages = []
     port = value.get('external_port', DEFAULT_EXTERNAL_PORT)
     if not valid_port(port):
-        messages.append('external_port 必须是 1–65535 的整数，使用默认端口。')
+        messages.append('external_port must be an integer from 1 to 65535; using the default port.')
         port = DEFAULT_EXTERNAL_PORT
     return port, messages + _unknown_keys(value)
 
 
 def _unknown_keys(value):
-    return [f'忽略未登记设置 {json.dumps(key, ensure_ascii=True)}。' for key in sorted(value.keys() - {'external_port'})]
+    return [f'Ignoring unregistered setting {json.dumps(key, ensure_ascii=True)}.' for key in sorted(value.keys() - {'external_port'})]
 
 
 def save(path, port):
     try:
         value = _read(path)
     except (OSError, ValueError, RecursionError) as issue:
-        raise ValueError(f'无法读取原设置，请先修复或删除设置文件：{issue}') from issue
+        raise ValueError(f'Cannot read existing settings; repair or remove the settings file first: {issue}') from issue
     if type(value) is not dict:
         value = {}
     value['external_port'] = port

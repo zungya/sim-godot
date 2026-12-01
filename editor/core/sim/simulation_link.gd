@@ -29,7 +29,7 @@ func connect_to_panel() -> void:
 	state = State.CONNECTING
 	reason = ""
 	var result := _stream.connect_to_host("127.0.0.1", port)
-	if result != OK: _fail(State.REFUSED, "无法连接面板 127.0.0.1:%d（%s）。" % [port, error_string(result)])
+	if result != OK: _fail(State.REFUSED, "Cannot connect to panel 127.0.0.1:%d (%s)." % [port, error_string(result)])
 
 func accepted() -> bool:
 	return state == State.ACCEPTED
@@ -65,13 +65,13 @@ func poll() -> bool:
 	if state == State.CONNECTING:
 		if status == StreamPeerTCP.STATUS_CONNECTING: return false
 		if status != StreamPeerTCP.STATUS_CONNECTED:
-			_fail(State.REFUSED, "无法连接面板 127.0.0.1:%d，仿真端口没有监听。" % port)
+			_fail(State.REFUSED, "Cannot connect to panel 127.0.0.1:%d; the simulation port is not listening." % port)
 			return true
 		_stream.set_no_delay(true)
 		state = State.HANDSHAKE
 		send([protocol.hello()])
 	if status != StreamPeerTCP.STATUS_CONNECTED:
-		_fail(State.CLOSED, "面板连接已断开。" if state == State.ACCEPTED else "面板在接入前关闭了连接。")
+		_fail(State.CLOSED, "The panel connection was closed." if state == State.ACCEPTED else "The panel closed the connection before attachment.")
 		return true
 	if _closing:
 		_flush()
@@ -82,7 +82,7 @@ func poll() -> bool:
 	if available > 0:
 		var read := _stream.get_partial_data(available)
 		if read[0] != OK:
-			_fail(State.CLOSED, "面板连接已断开。")
+			_fail(State.CLOSED, "The panel connection was closed.")
 			return true
 		received = true
 		last_activity_usec = Time.get_ticks_usec()
@@ -93,7 +93,7 @@ func poll() -> bool:
 			_incoming = _incoming.slice(newline + 1)
 			if state == State.HANDSHAKE: _handshake(bytes)
 			elif valid_utf8(bytes): _queue(protocol.receive(bytes.get_string_from_utf8()))
-			else: _queue([SimulationProtocol.error("malformed_json", "消息必须使用有效 UTF-8。")])
+			else: _queue([SimulationProtocol.error("malformed_json", "Message must use valid UTF-8.")])
 			newline = _incoming.find(10)
 	_flush()
 	return received
@@ -107,9 +107,9 @@ func _handshake(bytes: PackedByteArray) -> void:
 	if message is Dictionary and message == ACCEPTED:
 		state = State.ACCEPTED
 	elif message is Dictionary and message.get("type") == "link" and message.get("status") == "busy":
-		_fail(State.BUSY, str(message.get("message", "面板已有仿真接入。")))
+		_fail(State.BUSY, str(message.get("message", "A simulation is already attached to the panel.")))
 	else:
-		_fail(State.CLOSED, "面板返回了无法识别的接入结果。")
+		_fail(State.CLOSED, "The panel returned an unrecognized attachment result.")
 
 func _queue(messages: Array[Dictionary]) -> void:
 	for message in messages: _outgoing.append_array(SimulationProtocol.encode(message).to_utf8_buffer())

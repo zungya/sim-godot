@@ -84,23 +84,23 @@ class Preflight:
         if kind not in ('actions', 'observe'):
             return None
         if not self.episode:
-            return error('not_started', '请先发送 start。')
+            return error('not_started', 'Send start first.')
         if self.ended:
-            return error('episode_ended', '回合已结束，只接受 reset 或 close。')
+            return error('episode_ended', 'The episode has ended; only reset or close is accepted.')
         if kind != 'actions' or not self.waiting:
             return None
         actions = message['actions']
         for actor in actions:
             if actor not in actors:
-                return error('unknown_character', '未知角色：' + actor)
+                return error('unknown_character', 'Unknown character: ' + actor)
         agents = {agent['character']: agent['observation']['actions'] for agent in pending['agents']}
         if actions.keys() != agents.keys():
-            return error('missing_actions', 'actions 必须恰好覆盖当前 request 的全部角色。')
+            return error('missing_actions', 'actions must cover exactly all characters in the current request.')
         for actor, available in agents.items():
             choice = actions[actor]
             row = next((row for row in available if row['name'] == choice), None)
             if row is None:
-                return error('invalid_action', f'「{actor}」的动作 {choice} 不在 Action 栏中。')
+                return error('invalid_action', f'Action {choice} is not listed in the Action list for {actor}.')
             if not row['enabled']:
-                return error('invalid_action', f'「{actor}」的动作 {choice} 当前不可用。')
+                return error('invalid_action', f'Action {choice} is currently unavailable for {actor}.')
         return None

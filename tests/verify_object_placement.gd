@@ -91,11 +91,11 @@ func _jump(f: UIFixture) -> void:
 	check(not f.workspace.viewport_workspace.is_script_active() and f.context.placement != null and view.tool.id == &"place", "Real Script context menu returns to 2D and starts pending jump placement")
 	check(is_same(before, f.context.selected_node()) and f.context.active.document.ids().size() == count and f.context.active.history.state_id() == state
 		and f.workspace.inspector.row_for("name") == null, "Pending creation preserves selection, Inspector and history")
-	check(view.navigation_hint.text.contains("起点 S"), "Placement hint starts with S")
+	check(view.navigation_hint.text.contains("Start S"), "Placement hint starts with S")
 	await f.pointer(f.cell_point(view, Vector2i(-1, -1)))
 	check(f.context.placement.points.is_empty(), "Clicking outside the grid does not consume a placement point")
 	await f.pointer(f.cell_point(view, Vector2i(4, 4)))
-	check(f.context.placement.points == [Vector2i(4, 4)] and f.context.active.document.ids().size() == count and view.navigation_hint.text.contains("终点 E")
+	check(f.context.placement.points == [Vector2i(4, 4)] and f.context.active.document.ids().size() == count and view.navigation_hint.text.contains("End E")
 		and view.tool.preview_markers()[0].cell == Vector2i(4, 4), "The first click previews S without creating a node and prompts for E")
 	await f.pointer(f.cell_point(view, Vector2i(8, 6)))
 	var id := f.context.selected_id()

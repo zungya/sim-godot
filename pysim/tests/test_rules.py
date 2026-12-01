@@ -30,7 +30,7 @@ def test_dead_observe_error_and_health_field_order():
     assert list(own) == ['id', 'faction', 'position', 'facing', 'quota', 'health', 'carried', 'last_action']
     request = s.actions({'c0': 'attack', 'c1': 'wait', 'c2': 'wait'})[0]
     assert [a['character'] for a in request['agents']] == ['c0', 'c2']
-    assert s.observe(['c1']) == [{'type': 'error', 'code': 'eliminated', 'message': '角色已出局：c1', 'character': 'c1'}]
+    assert s.observe(['c1']) == [{'type': 'error', 'code': 'eliminated', 'message': 'Character has been eliminated: c1', 'character': 'c1'}]
     observed = s.observe(['c0'])[0]['agents'][0]['observation']
     assert all(e['kind'] in ('action', 'enter', 'exit') for e in observed['events'])
     assert list(request['world']['state']['characters'][1]) == ['id', 'exists', 'position', 'facing', 'carried', 'health']

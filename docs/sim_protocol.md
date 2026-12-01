@@ -68,7 +68,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 ### 内部链路（仿真进程 ↔ 面板）
 
 1. 仿真进程连上面板的仿真端口后立即发送 hello，内容与下文的 hello 相同。
-2. 面板先回一行接入结果：`{"type":"link","status":"accepted"}`。已有仿真接入时改回 `{"type":"link","status":"busy","message":"面板已有仿真接入。"}` 并关闭连接。仿真进程收到 accepted 之前不处理其他行；收到 busy 时报告原因并结束。
+2. 面板先回一行接入结果：`{"type":"link","status":"accepted"}`。已有仿真接入时改回 `{"type":"link","status":"busy","message":"A simulation is already attached to the panel."}` 并关闭连接。仿真进程收到 accepted 之前不处理其他行；收到 busy 时报告原因并结束。
 3. 之后面板发送 v5 客户端消息，仿真进程发送 v5 服务端消息，内容和字节都不变。link 行只出现在内部链路上，不转发给外部程序。
 4. 任一方关闭连接，链路即结束，不重连、不重发。
 
@@ -96,7 +96,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 
 ### 外部程序与面板
 
-外部程序作为 TCP 客户端连接面板的外部程序端口，连上即收到面板保存的 hello（还没有仿真接入时，等接入后再收到）。面板一次只服务一个外部程序，多余的连接收到 `{"type":"error","code":"busy","message":"已有客户端连接。"}` 后被关闭。
+外部程序作为 TCP 客户端连接面板的外部程序端口，连上即收到面板保存的 hello（还没有仿真接入时，等接入后再收到）。面板一次只服务一个外部程序，多余的连接收到 `{"type":"error","code":"busy","message":"A client is already connected."}` 后被关闭。
 
 面板有「人工输入」（默认，可用 `--mode external` 改）和「外部程序」两种模式，可以在网页上随时切换。一条消息是否转发，按它到达面板时的模式判定：
 
@@ -128,7 +128,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 
 ### 编辑器宿主
 
-**接入面板：** 有 formatInput 角色的地图点「运行」时，编辑器建好内核、停在 tick 0，并接入设置中的「仿真端口」（Run →「运行设置…」，1–65535，默认 5577，保存在本机的 `user://settings.cfg`，运行期间不能修改）。
+**接入面板：** 有 formatInput 角色的地图点「运行」时，编辑器建好内核、停在 tick 0，并接入设置中的「Simulation port」（Run →「运行设置…」，1–65535，默认 5577，保存在本机的 `user://settings.cfg`，运行期间不能修改）。
 
 - 连接被拒绝时，用设置中的 uv 启动面板，就绪后再接入，并打开一次浏览器；面板已经在运行（不论是谁启动的）就直接接入。
 - uv 未设置、面板启动失败、收到 busy，或编辑器启动的面板仍在使用另一个仿真端口时，拒绝运行并说明原因。
@@ -143,7 +143,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 
 **暂停与 reset：**
 
-- 暂停冻结运行并拒绝 actions：回复 not_waiting，中文 message 说明已暂停，原 request 保留；点「运行」继续后可以重发。有待回复的 request 时，暂停期间仍可以 observe，也可以 end / reset / close。
+- 暂停冻结运行并拒绝 actions：回复 not_waiting，固定英文 message 说明已暂停，原 request 保留；点「运行」继续后可以重发。有待回复的 request 时，暂停期间仍可以 observe，也可以 end / reset / close。
 - reset 从初始场景重建所有规则的 health 和存在状态、世界和所有行为树状态（记忆、地图知识、节点进度与计时、巡逻索引与方向）并恢复运行；episode 加 1，time / elapsed 和游标归零。
 
 **结束：**
@@ -189,7 +189,7 @@ python3 /absolute/editor/tools/sim_client_example.py --port 5578 --steps 10 --se
 | request | type、episode、time、world、agents | episode 从 1 开始；world 先 events，协商要求时再 state；每项 agent 为 character、elapsed、observation |
 | observation | type、agents | observe 的回复；每项为 character、observation，按查询列表顺序 |
 | ended | type、episode、time、reason，eliminated 时追加 world | client 表示客户端结束；editor 表示编辑器结束运行；eliminated 表示所有原始 formatInput 角色出局，world 为终局增量事件及按 start 选择的 state |
-| error | type、code、message、相关字段 | message 供人阅读；程序判断 code 和附加稳定代码，不解析中文说明 |
+| error | type、code、message、相关字段 | message 供人阅读；程序判断 code 和附加稳定代码，不解析 message 原文 |
 
 ## 客户端消息与回合
 
@@ -292,7 +292,7 @@ world 先 events，start 指定 world_state=true 时再 state。世界事件每�
 | eliminated | actor（出局者）、by（致其出局的角色）、cause（capture / health） |
 | drop | actor（出局者）、source（掉落物品） |
 
-**signal：** 每个 signal 的 fields 恰好符合 hello.scene 中该通道的字段声明（key 和顺序一致）；动作只提供每个字段的文本值。通道改名后 name 跟着变，身份仍以 source 为准。没有字段时 fields=[]。这些事件只进入 world.events，角色观测只有自己的 action / enter / exit；协议不添加中文 message。
+**signal：** 每个 signal 的 fields 恰好符合 hello.scene 中该通道的字段声明（key 和顺序一致）；动作只提供每个字段的文本值。通道改名后 name 跟着变，身份仍以 source 为准。没有字段时 fields=[]。这些事件只进入 world.events，角色观测只有自己的 action / enter / exit；协议不添加人读 message。
 
 **其他约定：**
 

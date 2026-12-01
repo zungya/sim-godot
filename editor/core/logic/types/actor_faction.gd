@@ -3,11 +3,11 @@ extends LogicType
 func _init() -> void:
 	id = "actor_faction"
 	category = "conditions"
-	label = "触发者阵营为"
+	label = "Actor faction is"
 
 func parameters() -> Array[PropertySpec]:
 	var faction := PropertySpec.new("faction", &"enum", "red")
-	faction.label = "阵营"
+	faction.label = "Faction"
 	faction.options = ["red", "blue"]
 	faction.option_labels = NodeTypes.spec(&"character", "faction").option_labels
 	return [faction]

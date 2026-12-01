@@ -8,7 +8,7 @@ Controller 为 behaviorTree 的角色由仿真内核自动决策，在编辑器�
 
 **树节点在场景中的位置：** 固定分类 behavior 是 map 下位于 signal 之后的 LogicLayer。
 
-- behaviorTree 只允许 parent=behavior，没有 visible。属性依次为 name（默认 behaviorTree）和 root（默认「巡逻守卫」模板），两者都导出。
+- behaviorTree 只允许 parent=behavior，没有 visible。属性依次为 name（默认 behaviorTree）和 root（默认「Patrol guard」模板），两者都导出。
 - 角色的 behavior 属性引用一棵树，多个角色可以共用。controller=behaviorTree 时引用必须非空，否则报 REQUIRED_REFERENCE，定位到 properties.behavior。其他控制方式也保留并导出这个引用。
 - 被引用的树不能删除。
 
@@ -64,9 +64,9 @@ Controller 为 behaviorTree 的角色由仿真内核自动决策，在编辑器�
 
 **观测与控制：**
 
-- character 的 observation_level 位于 awareness_range 之后，默认 local，属于 vision 组，标签为「观测」。
+- character 的 observation_level 位于 awareness_range 之后，默认 local，属于 vision 组，标签为「Observation」。
 - controller 只有 directInput、formatInput、behaviorTree 三种取值，之后依次是 behavior、route、route_mode。
-- behavior 属于 controller 组，标签为「行为树」，targets 只允许 behaviorTree；它是模拟属性，始终导出。
+- behavior 属于 controller 组，标签为「Behavior tree」，targets 只允许 behaviorTree；它是模拟属性，始终导出。
 
 **巡逻路线 route：** 0–100 个点的有序数组，每项恰好包含 cell 和 wait，例如：
 
@@ -78,7 +78,7 @@ Controller 为 behaviorTree 的角色由仿真内核自动决策，在编辑器�
 - 缺少参数、未知字段、小数或越界都会被拒绝，定位到 properties.route[i].cell / .wait。
 - 缩小网格不裁剪路线：任何一个点越界都拒绝整次操作。
 - 数组和每行字典都被冻结；规范的键顺序为 cell、wait，点的顺序保持不变。
-- route_mode 为 loop（循环，默认）或 pingpong（往返）。route 和 route_mode 都在 patrol 组，标签为「路线」「路线模式」，都导出。
+- route_mode 为 loop（循环，默认）或 pingpong（往返）。route 和 route_mode 都在 patrol 组，标签为「Route」「Route mode」，都导出。
 
 **观测等级：** formatInput 角色和行为树遵守同一套规则。
 
@@ -92,9 +92,9 @@ hello.scene 始终是完整的，供奖励等集中式计算使用；策略必�
 
 ## 编辑与运行查看
 
-**编辑树：** 选中 behaviorTree 后，Inspector 的树形列表显示所有节点的中文名称和参数摘要。选中一个节点后可以：
+**编辑树：** 选中 behaviorTree 后，Inspector 的树形列表显示所有节点的固定英文名称和参数摘要。选中一个节点后可以：
 
-- 添加子节点（菜单分为组合、装饰、条件、动作四组）、套一层父节点、删除整棵子树，或调整同级的顺序；根节点不能删除。
+- 添加子节点（菜单分为 Composites、Decorators、Conditions、Actions 四组）、套一层父节点、删除整棵子树，或调整同级的顺序；根节点不能删除。
 - 更换类型：组合 / 装饰之间更换时保留子节点，装饰最多容纳一个子节点；有子节点时不能换成叶子，被拒绝的操作不会删除已有数据。
 - 新类型的参数取以下默认值：max_distance=0、key=last_enemy、target=home、timeout / cooldown 的 ticks=10、wait 的 ticks=1、act 的 action=wait。target 选指定格子时显示 x / y，初始为 (0, 0)。这些默认值只用于在界面上创建节点，文本解析仍要求参数齐全。
 
@@ -114,7 +114,7 @@ hello.scene 始终是完整的，供奖励等集中式计算使用；策略必�
 **运行中：**
 
 - 继续绘制选中角色的路线。树形列表可以选节点查看，但参数、模板和结构操作都是只读的；路线列表也只读。
-- 选中行为树角色时，「运行」页签显示行为树名称、进行中的中文节点路径（如「选择 › 顺序 › 追击」）和记忆（如 last_enemy = (14, 7)）；没有进行中的节点或记忆时显示「无」。切换选择时显示对应角色自己的状态，结束运行后恢复编辑。
+- 选中行为树角色时，「运行」页签显示行为树名称、进行中的英文节点路径（如「Selector › Sequence › Chase」）和记忆（如 last_enemy = (14, 7)）；没有进行中的节点或记忆时显示「无」。切换选择时显示对应角色自己的状态，结束运行后恢复编辑。
 - 运行信息是内核的快照，不进入场景、历史、保存或导出。
 
 ## 执行与复位
@@ -213,15 +213,15 @@ hello.scene 始终是完整的，供奖励等集中式计算使用；策略必�
 
 ## 模板
 
-模板由 core/scene/BehaviorTemplates 提供，每次都返回独立的容器；Inspector 顶部的模板菜单用一步撤销替换整棵树。新建的树默认使用「巡逻守卫」。
+模板由 core/scene/BehaviorTemplates 提供，每次都返回独立的容器；Inspector 顶部的模板菜单用一步撤销替换整棵树。新建的树默认使用「Patrol guard」。
 
-巡逻：
+Patrol：
 
 ```json
 {"type": "patrol"}
 ```
 
-巡逻守卫：
+Patrol guard：
 
 ```json
 {"type": "selector", "children": [
@@ -231,13 +231,13 @@ hello.scene 始终是完整的，供奖励等集中式计算使用；策略必�
 ]}
 ```
 
-定点守卫的前两个分支与巡逻守卫相同，最后一个分支为：
+Stationary guard 的前两个分支与 Patrol guard 相同，最后一个分支为：
 
 ```json
 {"type": "sequence", "children": [{"type": "move_to", "target": "home"}, {"type": "wait", "ticks": 1}]}
 ```
 
-逃跑者：
+Fleeing actor：
 
 ```json
 {"type": "selector", "children": [

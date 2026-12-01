@@ -4,10 +4,10 @@ class_name SignalFields extends RefCounted
 static func mismatch(declarations: Array, values: Array) -> Dictionary:
 	for index in maxi(declarations.size(), values.size()):
 		var path := "[%d].key" % index
-		if index >= values.size(): return {"path": path, "message": "缺少字段「%s」。" % declarations[index].key}
-		if index >= declarations.size(): return {"path": path, "message": "多出字段「%s」。" % values[index].key}
+		if index >= values.size(): return {"path": path, "message": "Missing field %s." % declarations[index].key}
+		if index >= declarations.size(): return {"path": path, "message": "Unexpected field %s." % values[index].key}
 		if declarations[index].key != values[index].key:
-			return {"path": path, "message": "此处应为字段「%s」，实际为「%s」（字段名或顺序不一致）。" % [declarations[index].key, values[index].key]}
+			return {"path": path, "message": "Expected field %s, got %s (field name or order differs)." % [declarations[index].key, values[index].key]}
 	return {}
 
 static func payload(name: String, declarations: Array, previous: Array = []) -> Dictionary:
