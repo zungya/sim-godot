@@ -75,7 +75,7 @@ PropertySpec 的 label / option_labels、逻辑规则、交互规则、行为树
 
 修改标记由 history.state_id 与 saved_state、草稿和文档顺序得出。关闭 / 退出沿用保存、放弃、取消；重新读取有修改时先确认，保存失败不能继续关闭。外部变化时，干净项目重新读取，有修改则保留内存内容并报告冲突。
 
-诊断字段为 severity、code、message、scene_uid、node_id、file、line、field；消息面向用户，行号从 1 开始。DiagnosticStore 与 Output 活动日志独立，清空日志不清除诊断；warning 不让树标红且不阻止保存。日志经 context.log_message 信号绑定到 OutputPanel，失败命令通过 output_requested 显示 Output。
+诊断字段为 severity、code、message、text、scene_uid、node_id、file、line、field；message 保存固定英文说明，text 保存供界面翻译的消息 id 与参数，显示时用 UiText.render(text)，不把译文写回 message；行号从 1 开始。DiagnosticStore 与 Output 活动日志独立，清空日志不清除诊断；warning 不让树标红且不阻止保存。日志经 context.log_message 信号绑定到 OutputPanel，失败命令通过 output_requested 显示 Output。
 
 ## 常驻工作区与输入
 

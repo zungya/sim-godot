@@ -115,6 +115,17 @@ func _run() -> void:
 		f.context.edit("User label", func(tx: SceneTransaction) -> void: tx.set_value(id, "name", "Cancel"))
 		check(f.row(id).get_text(0) == "Cancel", "An English-looking user name is never automatically translated")
 		var actor := f.add_node(&"character")
+		if locale == "zh_CN":
+			f.context.select(actor)
+			var rejected: Array = []
+			var receive := func(items: Array[Diagnostic]) -> void: rejected.assign(items)
+			f.context.edit_rejected.connect(receive)
+			var row := w.inspector.row_for("quota")
+			await f.type_text(row.integer_edit, "invalid integer", true)
+			check(not rejected.is_empty() and rejected[0].message == "%s must be an integer" % row.spec.label, "R3 form signals preserve the English diagnostic message")
+			check(UiText.render(rejected[0].text).contains("整数") and w.status_bar.msg_lbl.text == UiText.render(rejected[0].text), "R3 form rejection still appears in Chinese")
+			f.context.edit_rejected.disconnect(receive)
+
 		w.actions.trigger(&"mode.analyse")
 		w.analysis_controller.set_option("intruder", actor)
 		w.analysis_controller.set_option("goal", Vector2i(4, 0))

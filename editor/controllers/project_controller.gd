@@ -168,7 +168,7 @@ func export_scene(session: DocumentSession, path: String) -> bool:
 	return true
 
 func _external(uid: String, id: String, relative: String) -> Diagnostic:
-	var issue := Diagnostic.create("EXTERNAL_CHANGE", UiText.t("Project files changed externally. Reload before saving."), id)
+	var issue := Diagnostic.create("EXTERNAL_CHANGE", TextMessage.make("Project files changed externally. Reload before saving."), id)
 	issue.scene_uid = uid
 	issue.file = _context.project_root.path_join(relative)
 	return issue

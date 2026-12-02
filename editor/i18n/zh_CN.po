@@ -613,6 +613,9 @@ msgstr "无法保存本机设置 %s：%s"
 msgid "Cannot start analysis thread: "
 msgstr "无法启动分析线程："
 
+msgid "Cannot start analysis thread: %s"
+msgstr "无法启动分析线程：%s"
+
 msgid "Cannot start monitoring panel: %s. Select the uv executable in Settings > Run."
 msgstr "无法启动监控面板：%s。请在设置的「运行」分类中选择 uv 可执行文件。"
 

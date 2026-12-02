@@ -78,7 +78,7 @@ func _submit_ticks(index: int) -> void:
 	if control.text == str(current): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		_context.reject_form(_context.selected_id(), "detection_action[%d].ticks" % index, "PROPERTY_TYPE", UiText.t("Duration / tick must be an integer"))
+		_context.reject_form(_context.selected_id(), "detection_action[%d].ticks" % index, "PROPERTY_TYPE", "Duration / tick must be an integer")
 	else: _context.set_frame_ticks(index, parsed.value)
 	_context.active.history.seal()
 

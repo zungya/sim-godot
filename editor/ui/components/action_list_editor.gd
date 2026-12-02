@@ -95,7 +95,7 @@ func _submit(index: int) -> void:
 	if text == str(_node.props[_spec.name][index].quota): return
 	var parsed := StrictJson.parse(text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", UiText.t("Action Quota must be an integer"), "[%d].quota" % index)
+		input_rejected.emit("PROPERTY_TYPE", "Action Quota must be an integer", "[%d].quota" % index)
 		return
 	var candidate: Array = _node.props[_spec.name].duplicate(true)
 	candidate[index].quota = parsed.value

@@ -51,7 +51,7 @@ func _submit(index: int, field: String) -> void:
 	var path := "[%d].%s" % [index, "wait" if field == "Wait/Edit" else "cell"]
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", UiText.t("Route coordinates and wait ticks must be integers."), path)
+		input_rejected.emit("PROPERTY_TYPE", "Route coordinates and wait ticks must be integers.", path)
 		return
 	var candidate: Array = _spec.encode(_node.props[_spec.name])
 	if field == "Wait/Edit": candidate[index].wait = parsed.value

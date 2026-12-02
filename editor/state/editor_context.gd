@@ -153,7 +153,7 @@ func _pending_drafts(session: DocumentSession, removed: PackedStringArray) -> Ar
 	var errors: Array[Diagnostic] = []
 	for id in removed:
 		if not session.drafts.has(id): continue
-		var issue := Diagnostic.create("DRAFT_PENDING", UiText.t("Node \"%s\" has unapplied drafts. Apply or discard them before removal.") % id, id)
+		var issue := Diagnostic.create("DRAFT_PENDING", TextMessage.make("Node \"%s\" has unapplied drafts. Apply or discard them before removal.", [id]), id)
 		issue.scene_uid = session.uid
 		issue.file = _source_file(session, id)
 		errors.append(issue)
@@ -358,14 +358,14 @@ func _draft_transaction(session: DocumentSession) -> DraftValidation:
 		if parsed.node == null: continue
 		# The binding id belongs to the session; the transaction checks type and parent.
 		if parsed.node.id != id:
-			var issue := Diagnostic.create("IMMUTABLE_IDENTITY", UiText.t("Node text cannot change id, type or parent"), id, "id")
+			var issue := Diagnostic.create("IMMUTABLE_IDENTITY", TextMessage.make("Node text cannot change id, type or parent"), id, "id")
 			result.diagnostics.append(issue)
 		else: result.transaction.replace_node(parsed.node)
 	var transaction_errors := result.transaction.validate()
 	result.diagnostics.append_array(transaction_errors)
 	for id in session.drafts.ids():
 		if session.drafts.base(id) != NodeCodec.text(session.document.node(id)):
-			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", UiText.t("The node changed after the draft was created. Discard the draft or preserve its contents separately."), id))
+			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", TextMessage.make("The node changed after the draft was created. Discard the draft or preserve its contents separately."), id))
 	for issue in result.diagnostics:
 		issue.scene_uid = session.uid
 		issue.file = _source_file(session, issue.node_id)
@@ -465,7 +465,7 @@ func can_edit() -> bool:
 	return simulation == null and not analysis_active
 
 func locked_error() -> Array[Diagnostic]:
-	var errors: Array[Diagnostic] = [Diagnostic.create("ANALYSIS_READ_ONLY", UiText.t("Analyse is read-only. Switch to 2D or Script to edit the map.")) if analysis_active else Diagnostic.create("SIMULATION_RUNNING", UiText.t("Cannot edit a scene while running. End the simulation first."))]
+	var errors: Array[Diagnostic] = [Diagnostic.create("ANALYSIS_READ_ONLY", TextMessage.make("Analyse is read-only. Switch to 2D or Script to edit the map.")) if analysis_active else Diagnostic.create("SIMULATION_RUNNING", TextMessage.make("Cannot edit a scene while running. End the simulation first."))]
 	_reject(errors)
 	return errors
 

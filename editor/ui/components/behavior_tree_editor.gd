@@ -147,7 +147,7 @@ func _operate(button: Button, type: String) -> void:
 	else:
 		if selected.type in BehaviorTreeData.BRANCHES and not selected.children.is_empty():
 			if type not in BehaviorTreeData.BRANCHES or (type not in ["selector", "sequence"] and selected.children.size() > 1):
-				input_rejected.emit("PROPERTY_RANGE", UiText.t("This type cannot retain the current children. Move or delete the children first."), _path())
+				input_rejected.emit("PROPERTY_RANGE", "This type cannot retain the current children. Move or delete the children first.", _path())
 				return
 			replacement.children = selected.children
 		candidate = _replace(candidate, replacement)
@@ -188,7 +188,7 @@ func _submit(field: String) -> void:
 	if control.text == str(current): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", UiText.t("Behavior tree parameters must be integers."), _path() + "." + parameter)
+		input_rejected.emit("PROPERTY_TYPE", "Behavior tree parameters must be integers.", _path() + "." + parameter)
 		return
 	var json := BehaviorTreeData.ordered(_node.props[_spec.name], true)
 	var edited := _at(json, _selection)

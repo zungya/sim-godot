@@ -3,11 +3,31 @@ extends VerifySuite
 const F := preload("res://tests/helpers/analysis_dynamic_fixture.gd")
 func _init() -> void: call_deferred("_run")
 
+func _diagnostic_calls(source: String) -> bool:
+	for call in RegEx.create_from_string("(?:Diagnostic\\.create|AnalysisRules\\.issue|input_rejected\\.emit|\\.reject_form)\\(").search_all(source):
+		var depth := 1
+		var quote := ""
+		var escaped := false
+		var end: int = call.get_end()
+		while end < source.length() and depth > 0:
+			var ch := source[end]
+			if not quote.is_empty():
+				if escaped: escaped = false
+				elif ch == "\\": escaped = true
+				elif ch == quote: quote = ""
+			elif ch in ['"', "'"]: quote = ch
+			elif ch == "(": depth += 1
+			elif ch == ")": depth -= 1
+			end += 1
+		if source.substr(call.get_end(), end - call.get_end()).contains("UiText."): return false
+	return true
+
 func _audit(path: String, failures: Array[String]) -> void:
 	var han := RegEx.create_from_string("[\\x{4e00}-\\x{9fff}\\x{3000}-\\x{303f}\\x{ff00}-\\x{ffef}]")
 	for file in DirAccess.get_files_at(path):
 		if file.get_extension() not in ["gd", "tscn"]: continue
 		var text := FileAccess.get_file_as_string(path.path_join(file))
+		if not _diagnostic_calls(text): failures.append(path.path_join(file) + " translated diagnostic construction")
 		if file == "local_settings.gd": text = text.replace('"简体中文"', '"Chinese autonym"')
 		if han.search(text) != null: failures.append(path.path_join(file))
 		if path.begins_with("res://editor/core") and (text.contains("UiText.") or text.contains("TranslationServer.") or text.contains("tr(")):
@@ -15,7 +35,88 @@ func _audit(path: String, failures: Array[String]) -> void:
 			if RegEx.create_from_string("(?:UiText\\.|TranslationServer\\.|\\btr\\()").search(text) != null: failures.append(path.path_join(file) + " translation in core")
 	for folder in DirAccess.get_directories_at(path): _audit(path.path_join(folder), failures)
 
+func _diagnostic(issue: Diagnostic, expected: String) -> void:
+	check(issue != null and issue.message == expected, "R3 canonical English diagnostic: " + expected)
+	check(UiText.render(issue.text) != expected and RegEx.create_from_string("[\\x{4e00}-\\x{9fff}]").search(UiText.render(issue.text)) != null, "R3 diagnostic renders Chinese: " + issue.code)
+
+func _diagnostic_sources() -> void:
+	TranslationServer.set_locale("zh_CN")
+	var doc := AnalysisFixture.document(3, 2)
+	var project := SimulationFixture.project(self, [doc])
+	var context := EditorContext.new()
+	root.add_child(context)
+	var controller := ProjectController.new()
+	root.add_child(controller)
+	controller.setup(context)
+	controller.open(project)
+	var session := context.active
+	var source := NodeCodec.text(session.document.node("character"))
+	session.drafts.set_text("character", source + " ", source)
+	var errors := context.edit("Refuse removal", func(tx: SceneTransaction) -> void: tx.remove_node("character"))
+	_diagnostic(errors[0], 'Node "character" has unapplied drafts. Apply or discard them before removal.')
+	session.drafts.clear()
+	var changed := NodeCodec.encode(session.document.node("character"))
+	changed.id = "different_identity"
+	session.drafts.set_text("character", NodeCodec.write(changed), source)
+	errors = context.validate_drafts(session)
+	_diagnostic(errors.filter(func(issue: Diagnostic) -> bool: return issue.code == "IMMUTABLE_IDENTITY")[0], "Node text cannot change id, type or parent")
+
+	session.drafts.clear()
+	session.drafts.set_text("character", source + " ", source)
+	context.edit("Edit behind draft", func(tx: SceneTransaction) -> void: tx.set_value("character", "name", "Changed"))
+	errors = context.validate_drafts(session)
+	_diagnostic(errors.filter(func(issue: Diagnostic) -> bool: return issue.code == "SOURCE_CONFLICT")[0], "The node changed after the draft was created. Discard the draft or preserve its contents separately.")
+	session.drafts.clear()
+
+	context.analysis_active = true
+	_diagnostic(context.locked_error()[0], "Analyse is read-only. Switch to 2D or Script to edit the map.")
+	context.analysis_active = false
+	context.simulation = SimulationSession.new(SceneExport.encode(session.document))
+	_diagnostic(context.locked_error()[0], "Cannot edit a scene while running. End the simulation first.")
+	context.simulation.stop()
+	context.simulation = null
+
+	var external := project.path_join(session.files.map)
+	var file := FileAccess.open(external, FileAccess.WRITE)
+	file.store_string(session.disk_texts.map + " ")
+	file.close()
+	controller.check_external_changes()
+	_diagnostic(context.diagnostics.all().filter(func(issue: Diagnostic) -> bool: return issue.code == "EXTERNAL_CHANGE")[0], "Project files changed externally. Reload before saving.")
+	controller.free()
+	context.free()
+
+	var cache := BasemapCache.new()
+	var missing := temp_dir("i18n_missing_asset")
+	_diagnostic(cache.load(missing, doc), "Cannot read basemap asset.")
+	var path: String = missing.path_join(doc.node("image").props.path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("wrong hash")
+	file.close()
+	_diagnostic(cache.load(missing, doc), "Basemap content does not match the filename hash.")
+	var unsafe := temp_dir("i18n_unsafe_asset")
+	var output: Array = []
+	check(OS.execute("/bin/ln", ["-s", missing.path_join("assets"), unsafe.path_join("assets")], output, true) == 0, "Create an isolated escaping asset symlink")
+	_diagnostic(cache.load(unsafe, doc), "Unsafe basemap asset path.")
+	var png := temp_dir("i18n_asset_size").path_join("source.png")
+	Image.create(2, 2, false, Image.FORMAT_RGBA8).save_png(png)
+	var asset := ProjectStorage.import_asset(missing, png)
+	var tx := SceneTransaction.new(doc, "Different asset size")
+	tx.set_value("image", "path", asset.relative_path)
+	check(tx.validate().is_empty(), "Size mismatch is an IO diagnostic, not an invalid model")
+	tx.commit().apply(doc)
+	_diagnostic(cache.load(missing, doc), "Basemap dimensions do not match the scene declaration.")
+
+	var worker := AnalysisWorker.new()
+	worker.start_thread = func(_thread: Thread, _action: Callable) -> Error: return ERR_CANT_CREATE
+	worker.start(SceneAnalysis.new().create_task(doc, {"goal": Vector2i(2, 1)}))
+	var failed: Dictionary = worker.poll()
+	_diagnostic(failed.result.diagnostics[0], "Cannot start analysis thread: " + error_string(ERR_CANT_CREATE))
+	worker.complete()
+	TranslationServer.set_locale("en")
+
 func _run() -> void:
+	_diagnostic_sources()
 	var failures: Array[String] = []
 	_audit("res://editor", failures)
 	check(failures.is_empty(), "English editor source, only the language autonym is exempt: " + str(failures))

@@ -76,7 +76,7 @@ func _start_pending() -> void:
 		return
 	_active.failure = {"phase": "complete", "progress": 1.0, "repair_round": 0, "time_limit": null,
 		"done": true, "cancelled": false, "phases": [],
-		"result": {"ok": false, "diagnostics": [AnalysisRules.issue("thread", UiText.t("Cannot start analysis thread: ") + error_string(error))]}}
+		"result": {"ok": false, "diagnostics": [AnalysisRules.issue("thread", TextMessage.make("Cannot start analysis thread: %s", [error_string(error)]))]}}
 
 func _record_join(job: Job) -> void:
 	if job.cancelled_at == 0: return

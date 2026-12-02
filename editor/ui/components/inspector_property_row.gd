@@ -213,7 +213,7 @@ func _submit_cell(axis: int) -> void:
 	if control.text == str(current[axis]): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", UiText.t("Coordinate components must be integers"), "")
+		input_rejected.emit("PROPERTY_TYPE", "Coordinate components must be integers", "")
 	else:
 		var components: Array = [current.x, current.y]
 		components[axis] = parsed.value
@@ -226,7 +226,7 @@ func _submit_integer() -> void:
 	if not integer_edit.editable: return
 	if integer_edit.text == str(_node.props[spec.name]): return
 	var parsed := StrictJson.parse(integer_edit.text)
-	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", UiText.t("%s must be an integer") % spec.label, "")
+	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", "%s must be an integer" % spec.label, "")
 	else:
 		var value: Variant = spec.decode(parsed.value)
 		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, "%s: %s" % [spec.label, value.message], value.path)
