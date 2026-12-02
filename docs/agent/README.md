@@ -62,7 +62,7 @@
 | analyse-thread：分析移到独立工作线程 | [最终验收单](2026-11-30/012-analyse-thread-final-review.md) · [返工计划](2026-11-30/010-analyse-thread-rework-plan.md) · [计划](2026-11-30/008-analyse-thread-plan.md)（[R1 返工汇报](2026-11-30/011-analyse-thread-rework.md)、[执行汇报](2026-11-30/009-analyse-thread-execution.md)） | 已验收（sim-front 34ff070）：分析在专用线程运行，编辑器内耗时从约 180 秒降到约 80 秒，主线程每帧 ≤ 9.5 ms，取消 ≤ 0.31 秒回收，105 组结果逐字节不变；R1 修复后纯计算与改动前相差约 1.2%。N1、N3、N4 已在 architecture-followup 完成并验收，N2 摘要已接受 |
 | architecture-followup：架构审查的后续整理 | [验收单](2026-11-30/015-architecture-followup-review.md) · [计划](2026-11-30/013-architecture-followup-plan.md)（[执行汇报](2026-11-30/014-architecture-followup-execution.md)） | 已验收（sim-front 9e18770，AC-F1–AC-F7 通过）：静态分析与搜索只剩一份实现，`_work` 拆为阶段编排，新增 SimulationController 接管仿真运行，主场景改为项目管理页；改动前后 109 份完整结果逐字节相同 |
 | docs-rewrite：重新整理项目文档 | [用户确认](2026-12-01/006-docs-rewrite-final-review.md) · [收尾审读](2026-12-01/005-docs-rewrite-final-polish-claude-fix.md) · [第 3 批与汇总](2026-12-01/004-docs-rewrite-batch-3-claude-fix.md) · [第 2 批](2026-12-01/003-docs-rewrite-batch-2-claude-fix.md) · [第 1 批](2026-12-01/002-docs-rewrite-batch-1-claude-fix.md) · [计划](2026-12-01/001-docs-rewrite-plan.md) | 已完成，用户确认（sim-front 7e72cd3）：`docs/agent/` 以外 16 份给人看的文档已改写——开头说明用途，删除任务经过与行话，拆开密段，修正过时内容（清单见各批记录）；机器读取的协议示例原样保留，sim_protocol 验证与 pysim 协议 / 场景测试通过 |
-| i18n-polish：中英文界面与前端细节优化 | [阶段 3 返工汇报](2026-12-03/002-i18n-polish-phase-3-rework.md) · [阶段 3 返工计划](2026-12-03/001-i18n-polish-phase-3-rework-plan.md) · [阶段 3 执行汇报](2026-12-02/006-i18n-polish-phase-3-execution.md) · [阶段 2 验收](2026-12-02/005-i18n-polish-phase-2-review.md) · [阶段 1 验收](2026-12-02/001-i18n-polish-phase-1-review.md) · [计划](2026-12-01/007-i18n-polish-plan.md) | 阶段 1、2 已验收（521638d、2c1a695）。阶段 3 的 R5–R7 已修复，待 Claude Code 复审：窄页签强制省略号、三处本地化页签的使用说明同步、建图选项统一结构及可见操作按钮；N7、N8 a–b 已关闭，N5、N6、N9、N10 未处理，阶段 4 未开始 |
+| i18n-polish：中英文界面与前端细节优化 | [阶段 3 验收](2026-12-03/003-i18n-polish-phase-3-review.md) · [阶段 3 返工汇报](2026-12-03/002-i18n-polish-phase-3-rework.md) · [阶段 3 返工计划](2026-12-03/001-i18n-polish-phase-3-rework-plan.md) · [阶段 3 执行汇报](2026-12-02/006-i18n-polish-phase-3-execution.md) · [阶段 2 验收](2026-12-02/005-i18n-polish-phase-2-review.md) · [阶段 1 验收](2026-12-02/001-i18n-polish-phase-1-review.md) · [计划](2026-12-01/007-i18n-polish-plan.md) | 阶段 1–3 已验收（521638d、2c1a695、ec30d5f）。阶段 4（监控面板网页中英文）待 Codex 执行，需纳入 N9 翻译目录清理；N5、N6、N10 留作以后 |
 
 ## 历史任务：refactor
 
@@ -120,4 +120,4 @@
 | [2026-11-30](2026-11-30/) | analyse-risk-cost 计划、执行汇报与验收（风险代价、折中、路线合并说明及项目 v10）；local-cleanup 本机清理计划与执行记录；Godot 部分架构审查及 A2、A4 修复；analyse-thread 计划、执行、R1 返工与最终验收；architecture-followup 计划、执行与验收 |
 | [2026-12-01](2026-12-01/) | docs-rewrite 计划、三批执行、收尾审读与用户确认（重新整理项目文档）；N13 关闭；i18n-polish 计划、阶段 1 执行、返工计划与返工汇报 |
 | [2026-12-02](2026-12-02/) | i18n-polish 阶段 1 复审与验收；阶段 2 执行汇报、返工计划、R3–R4 返工汇报与复审验收；阶段 3 执行汇报 |
-| [2026-12-03](2026-12-03/) | i18n-polish 阶段 3 审查与返工计划、R5–R7 返工汇报 |
+| [2026-12-03](2026-12-03/) | i18n-polish 阶段 3 审查与返工计划、R5–R7 返工汇报与复审验收 |
