@@ -8,6 +8,8 @@
 [ext_resource type="Texture2D" path="res://editor/ui/icons/expand.svg" id="icon_expand"]
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="editor_theme"]
 
+[ext_resource type="PackedScene" path="res://editor/ui/workspace/map_tabs.tscn" id="map_tabs"]
+
 [node name="ViewportWorkspace" type="VBoxContainer"]
 theme = ExtResource("editor_theme")
 custom_minimum_size = Vector2(510, 0)
@@ -25,27 +27,14 @@ theme_type_variation = "PanelHeader"
 [node name="HBox" type="HBoxContainer" parent="SceneHeader"]
 layout_mode = 2
 
-[node name="MapTabs" type="TabBar" parent="SceneHeader/HBox"]
+[node name="MapTabs" parent="SceneHeader/HBox" instance=ExtResource("map_tabs")]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-custom_minimum_size = Vector2(0, 34)
-focus_mode = 0
-theme_type_variation = "DockTabBar"
-theme_override_font_sizes/font_size = 13
-tab_alignment = 0
-clip_tabs = true
-deselect_enabled = true
-max_tab_width = 240
-tab_count = 1
-current_tab = -1
-tab_0/title = "+"
-tab_0/disabled = true
 
 [node name="ScenePath" type="Label" parent="SceneHeader/HBox"]
 auto_translate_mode = 1
+theme_type_variation = "SmallLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
 modulate = Color(0.64, 0.68, 0.75, 1)
 text = "No map open"
 

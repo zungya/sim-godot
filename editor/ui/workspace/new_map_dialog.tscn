@@ -6,13 +6,14 @@
 [node name="NewMapDialog" type="AcceptDialog"]
 auto_translate_mode = 1
 theme = ExtResource("theme")
-title = "New Map - Choose Basemap"
-min_size = Vector2i(500, 230)
+title = "New Map"
+min_size = Vector2i(640, 340)
 dialog_hide_on_ok = false
+wrap_controls = false
 script = ExtResource("script")
 
 [node name="Margin" type="MarginContainer" parent="."]
-custom_minimum_size = Vector2(460, 150)
+custom_minimum_size = Vector2(600, 260)
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_top = 16
@@ -22,19 +23,95 @@ theme_override_constants/margin_bottom = 12
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Margin/Form"]
-auto_translate_mode = 1
+[node name="Choices" type="HBoxContainer" parent="Margin/Form"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Create a map from a basemap"
+theme_override_constants/separation = 20
 
-[node name="Hint" type="Label" parent="Margin/Form"]
+[node name="Image" type="VBoxContainer" parent="Margin/Form/Choices"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+custom_minimum_size = Vector2(275, 0)
+
+[node name="Import" type="Button" parent="Margin/Form/Choices/Image"]
+unique_name_in_owner = true
 auto_translate_mode = 1
 layout_mode = 2
-custom_minimum_size = Vector2(420, 0)
+theme_type_variation = "SectionButton"
+text = "Import basemap..."
+
+[node name="Hint" type="Label" parent="Margin/Form/Choices/Image"]
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(275, 0)
 theme_type_variation = "DimLabel"
 text = "A PNG exported from a CAD drawing is recommended; JPEG, WebP and BMP are also supported.\nMeasure a real-world length and set up the grid in a separate canvas window."
 autowrap_mode = 3
+
+[node name="Divider" type="VSeparator" parent="Margin/Form/Choices"]
+layout_mode = 2
+
+[node name="Black" type="VBoxContainer" parent="Margin/Form/Choices"]
+layout_mode = 2
+custom_minimum_size = Vector2(275, 0)
+size_flags_horizontal = 3
+
+[node name="Heading" type="Label" parent="Margin/Form/Choices/Black"]
+auto_translate_mode = 1
+layout_mode = 2
+theme_type_variation = "SectionLabel"
+text = "Use a black basemap"
+
+[node name="Fields" type="GridContainer" parent="Margin/Form/Choices/Black"]
+layout_mode = 2
+columns = 2
+
+[node name="ColumnsLabel" type="Label" parent="Margin/Form/Choices/Black/Fields"]
+auto_translate_mode = 1
+layout_mode = 2
+text = "Columns"
+
+[node name="Columns" type="LineEdit" parent="Margin/Form/Choices/Black/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "32"
+
+[node name="RowsLabel" type="Label" parent="Margin/Form/Choices/Black/Fields"]
+auto_translate_mode = 1
+layout_mode = 2
+text = "Rows"
+
+[node name="Rows" type="LineEdit" parent="Margin/Form/Choices/Black/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "24"
+
+[node name="CellSizeLabel" type="Label" parent="Margin/Form/Choices/Black/Fields"]
+auto_translate_mode = 1
+layout_mode = 2
+text = "Cell size / m"
+
+[node name="CellSize" type="LineEdit" parent="Margin/Form/Choices/Black/Fields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "1"
+
+[node name="Hint" type="Label" parent="Margin/Form/Choices/Black"]
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(275, 0)
+theme_type_variation = "DimLabel"
+text = "At most 10000 cells. No calibration is needed."
+autowrap_mode = 3
+
+[node name="Create" type="Button" parent="Margin/Form/Choices/Black"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+text = "Create"
 
 [node name="Error" type="Label" parent="Margin/Form"]
 layout_mode = 2

@@ -11,6 +11,7 @@ signal collapsed_changed(collapsed: bool)
 		_apply_visibility.call_deferred()
 var collapsed := false
 var _pages: Array[Control] = []
+var _titles := {}
 var _body: PanelContainer
 var _tabs: TabBar
 @onready var _menu_btn: MenuButton = $Strip/HBox/MenuBtn
@@ -34,9 +35,12 @@ func _refresh_pages() -> void:
 	var selected_page: Control = null
 	if current_index < previous.size():
 		selected_page = previous[current_index]
-	var titles := {}
-	for i in mini(previous.size(), _tabs.tab_count):
-		titles[previous[i]] = _tabs.get_tab_title(i)
+	if _titles.is_empty():
+		var index := 0
+		for child in _body.get_children():
+			if child is Control:
+				_titles[child] = str(child.get_meta("dock_title", _tabs.get_tab_title(index) if index < _tabs.tab_count else str(child.name)))
+				index += 1
 	_pages.clear()
 	for child in _body.get_children():
 		if child is Control:
@@ -44,18 +48,12 @@ func _refresh_pages() -> void:
 				_pages.append(child)
 			else:
 				child.visible = false
-	# Initial titles are serialized in each dock scene. Preserve them on live page changes.
-	if not previous.is_empty():
-		_tabs.set_block_signals(true)
-		_tabs.clear_tabs()
-		for page in _pages:
-			_tabs.add_tab(str(page.get_meta("dock_title", titles.get(page, str(page.name)))))
-		_tabs.set_block_signals(false)
-	else:
-		while _tabs.tab_count < _pages.size():
-			_tabs.add_tab(str(_pages[_tabs.tab_count].name))
-		while _tabs.tab_count > _pages.size():
-			_tabs.remove_tab(_tabs.tab_count - 1)
+	_tabs.set_block_signals(true)
+	_tabs.clear_tabs()
+	for page in _pages:
+		var title: String = _titles.get(page, str(page.get_meta("dock_title", str(page.name))))
+		_tabs.add_tab(title if Engine.is_editor_hint() else UiText.t(title, "dock_titles"))
+	_tabs.set_block_signals(false)
 	current_index = _pages.find(selected_page) if selected_page != null and selected_page in _pages else clampi(current_index, 0, maxi(_pages.size() - 1, 0))
 	_apply_visibility()
 

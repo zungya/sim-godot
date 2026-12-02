@@ -57,7 +57,7 @@ autowrap_mode = 3
 text = "Please select a successful analysis route."
 
 [node name="Entries" type="Tree" parent="."]
+theme_type_variation = "SecondaryTree"
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
-theme_override_font_sizes/font_size = 12

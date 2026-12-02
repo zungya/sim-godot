@@ -1,0 +1,56 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/workspace/map_tab.gd" id="script"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/file_scene.svg" id="map"]
+[ext_resource type="Texture2D" path="res://editor/ui/icons/help.svg" id="info"]
+[node name="MapTab" type="PanelContainer"]
+custom_minimum_size = Vector2(96, 34)
+theme_type_variation = &"MapTab"
+focus_mode = 2
+script = ExtResource("script")
+[node name="Content" type="HBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+[node name="Icon" type="TextureRect" parent="Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(16, 16)
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("map")
+expand_mode = 1
+stretch_mode = 5
+[node name="Title" type="Label" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+clip_text = true
+text_overrun_behavior = 3
+[node name="Status" type="Control" parent="Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(22, 22)
+size_flags_vertical = 4
+mouse_filter = 2
+[node name="Information" type="Button" parent="Content/Status"]
+auto_translate_mode = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 0
+flat = true
+icon = ExtResource("info")
+icon_max_width = 14
+tooltip_text = "Map information"
+[node name="Dirty" type="Label" parent="Content/Status"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+text = "●"
+horizontal_alignment = 1
+vertical_alignment = 1

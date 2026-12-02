@@ -602,3 +602,9 @@ godot --path . -s res://tools/measure_analysis_editor.gd -- large medium /absolu
 静态说明使用 `.tscn` 自动翻译，代码说明使用主线程 UiText.t 模板；中文只写 zh_CN.po。自动翻译只对静态说明开启，用户数据、稳定 id 和登记表不翻译。AnalysisTask / KernelReview / Playback 只传 TextMessage 的 id 与参数，主线程格式化；Diagnostic.message 仍是英文，text 是本地化展示数据。`i18n_ui` 以真实输入验证保存语言和 Save / Discard / Cancel，双语检查 1440×900 / 960×600 的设置、新地图、校准、Inspector、分析、运行和项目管理界面；重启使用替身。校准窗口的最小尺寸为 960×600，保留原内容缩放与默认大小策略。
 
 验证：`./tools/verify.sh --native i18n_contract i18n i18n_ui`；完整交付仍运行 `./tools/verify.sh --native`。不要让测试写入真实 settings.cfg 或面板设置。
+
+### 界面细节验证
+
+字号只在 editor_theme.tres 的类型变体中定义（11 / 12 / 13 / 15 / 18，展示标题 32），不在 .tscn 或动态控件里另写字号。`i18n` 扫描场景字号覆盖并校验含 msgctxt 的翻译占位符；新增同词不同义的界面文字用 `UiText.t(id, context)`，不要修改登记标签。
+
+`map_tabs` 用真实输入覆盖十张长短名字地图、大小窗口、等宽与滚动、固定状态位、保留实例和独立 +。`new_map` 覆盖纯黑表单拒绝、像素上限、校准、内容哈希、临时源清理、保存重开、网格变更和保存字节稳定；表单输入先走登记的数值校验，不增加格式兼容分支。`i18n_ui` 双语检查大小布局、强度 ? 弹出及 Esc / 框外关闭、路线短标签和合并句。所有项目和设置使用隔离临时目录。

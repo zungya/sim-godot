@@ -564,6 +564,25 @@ variation_opentype = {
 2003265652: 480.0
 }
 
+[sub_resource type="StyleBoxFlat" id="map_tab_normal"]
+content_margin_left = 7.0
+content_margin_right = 5.0
+bg_color = Color(0.1255, 0.1373, 0.1765, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+[sub_resource type="StyleBoxFlat" id="map_tab_selected"]
+content_margin_left = 7.0
+content_margin_right = 5.0
+bg_color = Color(0.204, 0.224, 0.275, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+[sub_resource type="StyleBoxFlat" id="map_tab_hover"]
+content_margin_left = 7.0
+content_margin_right = 5.0
+bg_color = Color(0.1725, 0.1922, 0.2431, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+
 [resource]
 default_font = SubResource("FontVariation_cwfou")
 default_font_size = 13
@@ -755,3 +774,57 @@ WorkspaceTab/styles/hover = SubResource("StyleBoxFlat_elg8i")
 WorkspaceTab/styles/hover_pressed = SubResource("StyleBoxFlat_1h7fq")
 WorkspaceTab/styles/normal = SubResource("StyleBoxFlat_xsops")
 WorkspaceTab/styles/pressed = SubResource("StyleBoxFlat_1h7fq")
+
+MapTab/base_type = &"PanelContainer"
+MapTab/styles/normal = SubResource("map_tab_normal")
+MapTab/styles/selected = SubResource("map_tab_selected")
+MapTab/styles/hover = SubResource("map_tab_hover")
+
+TitleLabel/base_type = &"Label"
+TitleLabel/font_sizes/font_size = 18
+
+BodyLabel/base_type = &"Label"
+BodyLabel/font_sizes/font_size = 13
+
+SmallLabel/base_type = &"Label"
+SmallLabel/font_sizes/font_size = 11
+
+SecondaryLabel/base_type = &"Label"
+SecondaryLabel/font_sizes/font_size = 12
+
+SecondaryTree/base_type = &"Tree"
+SecondaryTree/font_sizes/font_size = 12
+
+SecondaryButton/base_type = &"Button"
+SecondaryButton/font_sizes/font_size = 12
+
+SecondaryRichTextLabel/base_type = &"RichTextLabel"
+SecondaryRichTextLabel/font_sizes/normal_font_size = 12
+
+BodyCreateMapButton/base_type = &"CreateMapButton"
+BodyCreateMapButton/font_sizes/font_size = 13
+
+SecondaryDimLabel/base_type = &"DimLabel"
+SecondaryDimLabel/font_sizes/font_size = 12
+
+DisplayLabel/base_type = &"Label"
+DisplayLabel/font_sizes/font_size = 32
+
+SectionDimLabel/base_type = &"DimLabel"
+SectionDimLabel/font_sizes/font_size = 15
+
+SmallButton/base_type = &"Button"
+SmallButton/font_sizes/font_size = 11
+
+BodyCodeEdit/base_type = &"CodeEdit"
+BodyCodeEdit/font_sizes/font_size = 13
+
+SectionLabel/base_type = &"Label"
+SectionLabel/font_sizes/font_size = 15
+
+AnalysisResults/base_type = &"Tree"
+AnalysisResults/font_sizes/font_size = 12
+AnalysisResults/font_sizes/title_button_font_size = 12
+
+SectionButton/base_type = &"Button"
+SectionButton/font_sizes/font_size = 15

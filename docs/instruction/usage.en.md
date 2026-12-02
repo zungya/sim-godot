@@ -97,11 +97,20 @@ Opening project.godot in the Godot editor and pressing F5 also starts at the pro
 
 ### 3.2 Maps
 
-Press ＋ at the end of the map tabs, the create button on an empty canvas, or Mod+N to create a map:
+Press + beside the map tabs, the create button on an empty canvas, or Mod+N to create a map:
+
+Choose one of the two options in **New Map**.
+
+- **Use a black basemap:** enter Columns, Rows and Cell size / m, then press Create. Columns and rows are integers from 1 to 10000; the total is at most 10000 cells. The cell size is finite and greater than zero (the existing project numeric limit is 1e15, including columns × cell size). This creates a black image and calibrated grid directly, without the calibration window.
+- **Import basemap...:** follows the image workflow below.
 
 1. **Choose a base image:** PNG is recommended. The editor recognises PNG, JPEG, WebP and BMP by content; on macOS it can also decode AVIF / HEIF through the system.
 2. **Calibrate:** in the calibration window, measure a line on the image and enter its real length and the cell size (metres).
 3. **Confirm:** preview the grid and drag the image into alignment if needed. A map has at most 10,000 cells. Confirming imports a copy of the image and creates the map; cancelling creates nothing.
+
+Map tabs have equal widths (200 px, shrinking together to 96 px before scrolling). Long names use an ellipsis; hover to see the full name, grid dimensions and cell size. The active map has an information button; other unsaved maps show a dot in the same fixed slot. The separate + button stays visible even when tabs overflow. Editing, saving and switching between visible maps leave the tab positions unchanged.
+
+Black PNGs use 32 pixels per cell, proportionally reduced to an integer pixel size when the longest edge would exceed 16384 px. Calibration uses the full upper edge; the image is imported into assets/ by its content hash and the temporary source is deleted. It can be saved, reopened and resized like any imported map.
 
 Each map remembers its own view, selection and coordinate display. Right-click in the scene tree to delete a map, change the grid rows and columns, or create objects under a category (section 4).
 
@@ -325,7 +334,7 @@ Analyse finds routes for an intruder from a start to a goal and compares the bes
 4. **Start:** press “Start analysis”. The status area shows the current stage and progress: preplay, search, which review, which repair round. While running, the parameters and analysis tools are locked and “Cancel” stays available; cancelling keeps the settings and clears the results. Analysis runs in the background and continues if you switch to 2D or Script. Editing the map (including undo and redo), reloading, switching map, closing the project or starting the simulation cancels it with a reason.
 5. **Read the results:** each row of the result table is a route, with ticks, steps, destructions, total PD, PI and CDP.
 
-   - **Four route classes:** compromise, fastest, stealthiest and weakest, abbreviated “Bal / Fast / Hide / Weak”. Routes with identical actions share one row with joined labels, such as “BalHideWeak”; hover to see the full names and values.
+   - **Four route classes:** compromise, fastest, stealthiest and weakest, abbreviated “Bal / Fast / Stl / Weak”. Routes with identical actions share one row with joined labels, such as “BalStlWeak”; hover to see the full names and values.
    - **Merging:** when finished, the status area says how many distinct routes there actually are, e.g. “4 categories produced 2 routes: Balanced, Stealthiest, Weakest are identical.” (four classes gave two routes: compromise, stealthiest and weakest identical).
    - **Precision:** ticks and steps are displayed within 0.5, and values of 1000 and above as integers.
    - **Event details:** each detection event's source, rule, time, pd, remaining time to the goal and whether it was timely. Dynamic routes also show the kernel review result, whether it agreed with the preplay, how many repair rounds it went through, and why rejected candidates failed.
@@ -341,7 +350,7 @@ Analyse finds routes for an intruder from a start to a goal and compares the bes
 - Dynamic routes show the guard positions and vision, current camera frames, destructions and door states recorded during that route's **actual kernel review**; static routes show only the intruder, the route and destructions, without simulating guards or cameras.
 - Breakpoints change no map data, undo history or analysis settings, and are never saved.
 
-**Search intensity:**
+**Search intensity:** press ? next to Search strength for the three approaches, repair limits and relative costs. Click outside the popup or press Esc to close it. The risk conversion examples stay visible below the parameters.
 
 - **Without dynamic rules:** a static A* search is used. There is no preplay or review; the time limit and intensity are unused, and other characters, camera scans and rule-driven doors are not simulated.
 - **With dynamic rules** (character vision, camera detection frames): the scene is first played through once (the "preplay"), then movement and waiting are searched over time. Every candidate route is replayed in the real simulation kernel (the "review"), and the table shows only reviewed results. Guard pursuit, vision through breaches, rule-driven doors, occupancy and capture all show up in the review; candidates that are blocked, captured or over the time limit never become results. **A heuristic search does not guarantee the optimal route.**

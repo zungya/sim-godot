@@ -99,6 +99,10 @@ func _wire() -> void:
 	viewport_workspace.info_requested.connect(_show_map_info)
 	map_view.new_map_requested.connect(func() -> void: actions.trigger(&"map.new"))
 	new_map_dialog.image_selected.connect(grid_init_window.begin)
+	new_map_dialog.black_requested.connect(func(columns: Variant, rows: Variant, cell_m: Variant) -> void:
+		var error := project_controller.create_black_map(columns, rows, cell_m)
+		if error.is_empty(): new_map_dialog.hide()
+		else: new_map_dialog.show_error(error))
 	grid_init_window.map_created.connect(project_controller.create_map)
 	map_view.hover_changed.connect(status_bar.set_hover)
 	map_view.zoom_changed.connect(func(value: float) -> void:

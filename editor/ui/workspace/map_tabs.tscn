@@ -1,0 +1,33 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://editor/ui/workspace/map_tabs.gd" id="script"]
+[node name="MapTabs" type="Control"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 34)
+script = ExtResource("script")
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 0
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
+follow_focus = true
+[node name="Row" type="HBoxContainer" parent="Scroll"]
+layout_mode = 2
+theme_override_constants/separation = 0
+[node name="Back" type="Button" parent="."]
+auto_translate_mode = 1
+layout_mode = 0
+focus_mode = 0
+text = "‹"
+tooltip_text = "Previous maps"
+[node name="Forward" type="Button" parent="."]
+auto_translate_mode = 1
+layout_mode = 0
+focus_mode = 0
+text = "›"
+tooltip_text = "Next maps"
+[node name="Add" type="Button" parent="."]
+auto_translate_mode = 1
+layout_mode = 0
+focus_mode = 0
+text = "+"
+tooltip_text = "New Map"

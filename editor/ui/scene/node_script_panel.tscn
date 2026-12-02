@@ -26,6 +26,7 @@ text = "No node"
 theme_type_variation = "DimLabel"
 
 [node name="Editor" type="CodeEdit" parent="."]
+theme_type_variation = "BodyCodeEdit"
 layout_mode = 2
 size_flags_vertical = 3
 editable = false
@@ -34,7 +35,6 @@ highlight_current_line = true
 gutters_draw_fold_gutter = true
 auto_brace_completion_enabled = true
 line_folding = true
-theme_override_font_sizes/font_size = 13
 
 [node name="Actions" type="HFlowContainer" parent="."]
 layout_mode = 2

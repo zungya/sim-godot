@@ -609,3 +609,9 @@ EditorApplication 在进入树时由本机 LocalSettings 初始化 EditorLocale�
 UiText 位于 state，是主线程专用展示入口；TextMessage 位于 core，只保存英文 id 与参数，不访问 TranslationServer。Diagnostic 保留固定英文 message 和结构化 text；分析 warning、复核失败及时间链带展示消息，工作线程与按步驱动生成同样的数据。共享英文诊断只在 Output / Validation / 状态栏等显示边界匹配翻译模板，不修改原始诊断和文件。SimulationSession 按链路状态生成本地化原因，内核和对外消息仍与语言无关。
 
 Application 禁用继承的自动翻译，静态文本控件显式开启，动态文本用 UiText.t / render。用户名称、路径、动作 id、节点路径与模型值不能翻译；登记名称在两个 locale 中一致。唯一翻译资源为 editor/i18n/zh_CN.po。参见 [文字规范](i18n.md)。
+
+### 地图页签与建图表单
+
+ViewportWorkspace 使用静态 MapTabs / MapTab 模板。MapTabs 按 session uid 保留页签实例，只在增删时调整结构；名称、tooltip、当前 / 修改状态更新固定布局。等宽 200–96 px，缩到下限才滚动；滚动不负责选择，已可见的当前地图不移动滚动位置。独立 + 在不溢出时跟随最后一页，溢出时固定右端；状态位在信息按钮与未保存圆点之间切换。
+
+NewMapDialog 发出 image_selected 或 black_requested，由 Workspace 组装到 GridInitWindow 或 ProjectController。纯黑表单先校验范围及登记数值，再生成 PNG，沿用 ProjectStorage.import_asset 的哈希资产导入和 create_map；结束后删除自己生成的临时源。格式和仿真导出不变。搜索强度说明是 analysis_panel.tscn 的常驻 PopupPanel，通过 ? 打开，风险换算例子仍在参数区。

@@ -12,66 +12,66 @@ theme_type_variation = "StatusBarBar"
 theme_override_constants/separation = 12
 
 [node name="PosLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 custom_minimum_size = Vector2(72, 0)
 text = "(—,—)"
 
 [node name="TerrLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 custom_minimum_size = Vector2(66, 0)
 text = " "
 
 [node name="EntLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 custom_minimum_size = Vector2(100, 0)
 text = " "
 
 [node name="MsgLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 auto_translate_mode = 1
 text_overrun_behavior = 3
 theme_override_colors/font_color = Color(0.427, 0.698, 0.937, 1)
-theme_override_font_sizes/font_size = 12
 size_flags_horizontal = 3
 text = "No project or map open"
 
 [node name="ToolLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 custom_minimum_size = Vector2(84, 0)
 text = "—"
 
 [node name="Dot1" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 text = "·"
 
 [node name="ZoomLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 text = "—"
 
 [node name="Dot2" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 text = "·"
 
 [node name="MapLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 auto_translate_mode = 1
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 text = "No map"
 
 [node name="Dot3" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.604, 0.612, 0.651, 1)
-theme_override_font_sizes/font_size = 12
 text = "·"
 
 [node name="DirtyLbl" type="Label" parent="HBox"]
+theme_type_variation = "SecondaryLabel"
 theme_override_colors/font_color = Color(0.878, 0.702, 0.353, 1)
-theme_override_font_sizes/font_size = 12
 text = "—"
 
 [node name="MsgTimer" type="Timer" parent="."]

@@ -131,25 +131,28 @@ auto_translate_mode = 1
 layout_mode = 2
 text = "Search strength"
 
-[node name="Strength" type="OptionButton" parent="Scroll/Content/Parameters"]
+[node name="StrengthRow" type="HBoxContainer" parent="Scroll/Content/Parameters"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Strength" type="OptionButton" parent="Scroll/Content/Parameters/StrengthRow"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 fit_to_longest_item = false
+
+[node name="StrengthHelp" type="Button" parent="Scroll/Content/Parameters/StrengthRow"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+text = "?"
+tooltip_text = "About search strength"
 
 [node name="RiskHint" type="Label" parent="Scroll/Content"]
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-
-[node name="StrengthHint" type="Label" parent="Scroll/Content"]
-auto_translate_mode = 1
-layout_mode = 2
-unique_name_in_owner = true
-custom_minimum_size = Vector2(1, 0)
-autowrap_mode = 3
-text = "Low: corridor temporal search with one review per objective and no repairs. Medium: full map or wide corridor, up to 2 repairs. High: inherits Medium, retains more candidates and strengthens repairs; reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
 
 [node name="TimeHint" type="Label" parent="Scroll/Content"]
 auto_translate_mode = 1
@@ -251,3 +254,47 @@ auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 text = "Delete selected waypoint"
+
+[node name="StrengthPopup" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+size = Vector2i(540, 260)
+wrap_controls = false
+
+[node name="Content" type="VBoxContainer" parent="StrengthPopup"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 528.0
+offset_bottom = 288.0
+theme_override_constants/separation = 12
+
+[node name="Low" type="Label" parent="StrengthPopup/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(500, 0)
+text = "Low: corridor temporal search, one review per objective, no repairs. Fastest setting."
+autowrap_mode = 3
+
+[node name="Medium" type="Label" parent="StrengthPopup/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(500, 0)
+text = "Medium: full map or wide corridor, up to 2 repairs. Baseline running time."
+autowrap_mode = 3
+
+[node name="High" type="Label" parent="StrengthPopup/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(500, 0)
+text = "High: inherits Medium, retains more candidates and strengthens repairs (up to 5 rounds); reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
+autowrap_mode = 3
+
+[node name="Heuristic" type="Label" parent="StrengthPopup/Content"]
+unique_name_in_owner = true
+auto_translate_mode = 1
+layout_mode = 2
+custom_minimum_size = Vector2(500, 0)
+text = "Heuristic search does not guarantee an optimal route."
+autowrap_mode = 3

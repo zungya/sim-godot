@@ -129,7 +129,7 @@ func _finish() -> void:
 		if not _main_result.ok:
 			state.notice = UiText.render(_main_result.diagnostics[0].text)
 		elif _main_result.get("dynamic", false):
-			state.notice = UiText.t("Dynamic analysis complete - %d tick - %s strength - %s.") % [_main_result.time_limit, {"low": UiText.t("Low"), "medium": UiText.t("Medium"), "high": UiText.t("High")}[_main_result.strength], UiText.t("preplay cache reused") if _main_result.preplay_reused else UiText.t("preplay generated")]
+			state.notice = UiText.t("Dynamic analysis complete - %d tick - %s strength - %s.") % [_main_result.time_limit, {"low": UiText.t("Low", "analysis_strength"), "medium": UiText.t("Medium", "analysis_strength"), "high": UiText.t("High", "analysis_strength")}[_main_result.strength], UiText.t("preplay cache reused") if _main_result.preplay_reused else UiText.t("preplay generated")]
 		else: state.notice = UiText.t("Analysis complete.")
 		if _main_result.ok: state.notice += " " + panel.route_summary(state.paths)
 		if not state.ignored_rules.is_empty(): state.notice += UiText.t(" %d inactive rules; see rule and result details.") % state.ignored_rules.size()

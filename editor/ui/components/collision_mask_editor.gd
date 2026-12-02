@@ -20,7 +20,7 @@ func _ready() -> void:
 			button.focus_mode = Control.FOCUS_NONE
 			button.custom_minimum_size = Vector2(24, 25)
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			button.add_theme_font_size_override("font_size", 12)
+			button.theme_type_variation = &"SecondaryButton"
 			button.add_theme_stylebox_override("normal", _style(Color("293748")))
 			button.add_theme_stylebox_override("hover", _style(Color("354963")))
 			var selected_style := _style(Color("456f9d"))

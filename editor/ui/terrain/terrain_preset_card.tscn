@@ -78,7 +78,7 @@ mouse_filter = 2
 color = Color(0.78039217, 0.79607844, 0.8235294, 1)
 
 [node name="Name" type="Label" parent="Margin/Content" unique_id=161051061]
+theme_type_variation = "SecondaryLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
 text = "ground_preset"
 horizontal_alignment = 1

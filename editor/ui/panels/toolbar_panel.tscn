@@ -58,12 +58,12 @@ icon = ExtResource("9_lirjr")
 auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(54, 0)
+theme_type_variation = "SecondaryButton"
 layout_mode = 2
 tooltip_text = "Fit map to viewport (Home)"
 theme_override_colors/font_color = Color(0.57254905, 0.60784316, 0.6784314, 1)
 theme_override_colors/font_pressed_color = Color(0.54901963, 0.7058824, 0.9490196, 1)
 theme_override_colors/font_hover_color = Color(0.8627451, 0.88235295, 0.9254902, 1)
-theme_override_font_sizes/font_size = 12
 text = "—"
 
 [node name="ZoomIn" type="Button" parent="HBox"]
@@ -77,7 +77,7 @@ icon = ExtResource("10_k2ax4")
 
 [node name="MapSizeLbl" type="Label" parent="HBox"]
 auto_translate_mode = 1
+theme_type_variation = "SmallLabel"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.588, 0.592, 0.616, 1)
-theme_override_font_sizes/font_size = 11
 text = "No map"

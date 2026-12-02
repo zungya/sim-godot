@@ -10,7 +10,7 @@ signal clear_route_requested
 signal row_requested(index: int)
 
 const RULE_ROW := preload("res://editor/ui/panels/analysis_rule_row.tscn")
-const SHORT_LABELS := {"selected": "Bal", "fastest": "Fast", "stealthiest": "Hide", "weakest": "Weak", "custom": "Cust"}
+const SHORT_LABELS := {"selected": "Bal", "fastest": "Fast", "stealthiest": "Stl", "weakest": "Weak", "custom": "Cust"}
 const COLUMN_WIDTHS := [40, 42, 42, 28, 44, 44, 32]
 const LABELS := {"selected": "Balanced", "fastest": "Fastest", "stealthiest": "Stealthiest", "weakest": "Weakest", "custom": "Custom"}
 var context: EditorContext
@@ -25,10 +25,11 @@ var _session: DocumentSession
 @onready var run_button: Button = %Run
 
 func _ready() -> void:
-	results.add_theme_font_size_override("font_size", 12)
-	results.add_theme_font_size_override("title_button_font_size", 12)
+	results.theme_type_variation = &"AnalysisResults"
+	%RouteTool.text = UiText.t("Route", "analysis")
+	%StrengthHelp.pressed.connect(func() -> void: %StrengthPopup.popup_centered(Vector2i(540, 260)))
 	for index in 7:
-		results.set_column_title(index, [UiText.t("Route"), "tick", UiText.t("Steps"), UiText.t("Brk"), "PD", "PI", "CDP"][index])
+		results.set_column_title(index, [UiText.t("Route", "analysis"), "tick", UiText.t("Steps"), UiText.t("Brk"), "PD", "PI", "CDP"][index])
 		results.set_column_expand(index, false)
 		results.set_column_custom_minimum_width(index, COLUMN_WIDTHS[index])
 	actor.item_selected.connect(func(index: int) -> void: option_requested.emit("intruder", actor.get_item_metadata(index)))
@@ -43,7 +44,7 @@ func _ready() -> void:
 		var row := registry.new_rule(context.active.document, context.active.analysis.rules, "", -1, true)
 		if not row.is_empty(): rule_requested.emit(-1, row))
 	for level in ["low", "medium", "high"]:
-		%Strength.add_item({"low": UiText.t("Low"), "medium": UiText.t("Medium"), "high": UiText.t("High")}[level])
+		%Strength.add_item({"low": UiText.t("Low", "analysis_strength"), "medium": UiText.t("Medium", "analysis_strength"), "high": UiText.t("High", "analysis_strength")}[level])
 		%Strength.set_item_metadata(%Strength.item_count - 1, level)
 	%Strength.item_selected.connect(func(index: int) -> void: option_requested.emit("strength", %Strength.get_item_metadata(index)))
 	%Cancel.pressed.connect(cancel_requested.emit)
@@ -151,7 +152,7 @@ func refresh() -> void:
 			if ignored.rule == index: error += ("\n" if not error.is_empty() else "") + _ignored_text(doc, ignored)
 		row.present(doc, registry, state.rules[index], error, locked)
 	results.modulate = Color(0.60, 0.60, 0.60) if state.stale else Color.WHITE
-	results.set_column_title(0, UiText.t("Stale") if state.stale else UiText.t("Route"))
+	results.set_column_title(0, UiText.t("Stale") if state.stale else UiText.t("Route", "analysis"))
 	%ResultsHeading.text = UiText.t("Analysis results - Stale") if state.stale else UiText.t("Analysis results")
 	%ResultsHeading.modulate = results.modulate
 	results.clear()
@@ -197,7 +198,7 @@ func refresh() -> void:
 		events.text += UiText.t("\nRule %d - %s") % [ignored.rule + 1, _ignored_text(doc, ignored)]
 	for warning: Dictionary in state.outcome.get("warning_texts", []): events.text += "\n" + UiText.render(warning)
 	for failure: Dictionary in state.outcome.get("failures", []):
-		events.text += UiText.t("\nRejected candidate - %s: %s") % [LABELS.get(failure.get("mode", ""), UiText.t("Route")), UiText.render(failure.text)]
+		events.text += UiText.t("\nRejected candidate - %s: %s") % [LABELS.get(failure.get("mode", ""), UiText.t("Route", "analysis")), UiText.render(failure.text)]
 	%Points.clear()
 	for index in state.options.waypoints.size(): %Points.add_item("%d. %s" % [index + 1, state.options.waypoints[index]])
 	_rendering = false
@@ -251,6 +252,6 @@ func route_summary(paths: Array) -> String:
 		for label: String in path.labels:
 			if label != "custom": labels.append(UiText.t(LABELS[label]))
 		count += labels.size()
-		if labels.size() > 1: groups.append(UiText.t("%s are identical") % ", ".join(labels))
+		if labels.size() > 1: groups.append(UiText.t("%s are identical") % UiText.t(", ", "analysis_summary").join(labels))
 	var text := UiText.t("%d categories produced %d routes") % [count, paths.size()]
-	return text + (": " + "; ".join(groups) if not groups.is_empty() else UiText.t("; all routes differ")) + "."
+	return text + (UiText.t(": ", "analysis_summary") + UiText.t("; ", "analysis_summary").join(groups) if not groups.is_empty() else UiText.t("; all routes differ")) + UiText.t(".", "analysis_summary")

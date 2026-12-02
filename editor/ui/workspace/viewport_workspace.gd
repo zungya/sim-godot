@@ -17,11 +17,9 @@ enum Mode { CANVAS, SCRIPT, ANALYSE }
 @onready var output_label: RichTextLabel = output_panel.get_node("OutputPage")
 @onready var script_panel: NodeScriptPanel = %NodeScriptPanel
 @onready var terrain_panel: TerrainPanel = bottom_dock.get_node("%TerrainPanel")
-@onready var map_tabs: TabBar = %MapTabs
+@onready var map_tabs: MapTabs = %MapTabs
 @onready var _viewport_split: VSplitContainer = %ViewportSplit
 @onready var _canvas_workspace: Control = %CanvasWorkspace
-const MAP_ICON = preload("res://editor/ui/icons/file_scene.svg")
-const INFO_ICON = preload("res://editor/ui/icons/help.svg")
 var _bottom_height := 174.0
 var _mode := Mode.CANVAS
 var _context: EditorContext
@@ -32,6 +30,7 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	map_tabs.tab_selected.connect(_on_map_tab_selected)
+	map_tabs.create_requested.connect(func() -> void: _context.actions.trigger(&"map.new"))
 	map_tabs.tab_button_pressed.connect(func(index: int) -> void:
 		if index == _context.documents.find(_context.active):
 			info_requested.emit())
@@ -52,35 +51,12 @@ func bind(context: EditorContext) -> void:
 	_update_tabs()
 
 func _update_tabs() -> void:
-	map_tabs.set_block_signals(true)
-	map_tabs.clear_tabs()
-	map_tabs.deselect_enabled = _context.active == null
-	for session in _context.documents:
-		var index := map_tabs.tab_count
-		map_tabs.add_tab(session.display_name() + (" (*)" if session.is_dirty() else ""), MAP_ICON)
-		map_tabs.set_tab_icon_max_width(index, 16)
-		var tooltip := session.display_name()
-		if not session.is_broken():
-			var size := session.document.grid_size()
-			tooltip += UiText.t("\n%d × %d - %s m per cell") % [size.x, size.y, session.document.node("grid").props.cell_m]
-		map_tabs.set_tab_tooltip(index, tooltip)
-		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
-	map_tabs.add_tab("+")
-	map_tabs.set_tab_tooltip(_context.documents.size(), UiText.t("New Map"))
-	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty() or not _context.actions.is_enabled(&"map.new"))
-	map_tabs.current_tab = _context.documents.find(_context.active)
-	map_tabs.set_block_signals(false)
-	if _context.active != null: map_tabs.ensure_tab_visible(map_tabs.current_tab)
+	map_tabs.present(_context.documents, _context.active, not _context.project_root.is_empty() and _context.actions.is_enabled(&"map.new"))
 	$SceneHeader/HBox/ScenePath.visible = _context.documents.is_empty()
 	if _context.active == null or (is_analyse_active() and not can_analyse()): show_2d()
 
 func _on_map_tab_selected(index: int) -> void:
-	if index == _context.documents.size():
-		map_tabs.set_block_signals(true)
-		map_tabs.current_tab = _context.documents.find(_context.active)
-		map_tabs.set_block_signals(false)
-		_context.actions.trigger(&"map.new")
-	else: _context.activate(_context.documents[index])
+	_context.activate(_context.documents[index])
 
 func set_distraction_free(enabled: bool) -> void:
 	bottom_dock.visible = not enabled

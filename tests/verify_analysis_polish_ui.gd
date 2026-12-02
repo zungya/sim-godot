@@ -35,7 +35,7 @@ func _run() -> void:
 	check(w.map_view.navigation_hint.text.contains("edit"), "Returning to 2D restores the selected terrain editing hint")
 	await f.click(w.menu_bar.analyse_tab)
 	var panel := w.analysis_panel
-	var strength_hint: String = panel.get_node("%StrengthHint").text
+	var strength_hint: String = panel.get_node("%High").text
 	check(strength_hint.contains("Fastest") and strength_hint.contains("Balanced") and strength_hint.contains("times as long") and not strength_hint.contains("3–5"), "N16 intensity explains the high objectives and time cost without promising a fixed distinct count")
 	await f.click(panel.get_node("%GoalTool"))
 	check(w.map_view.navigation_hint.text.contains("Analyse -") and not w.map_view.navigation_hint.text.contains("Analyse is read-only"), "Active analysis tool presents its own instructions")

@@ -28,6 +28,7 @@ func _audit(path: String, failures: Array[String]) -> void:
 		if file.get_extension() not in ["gd", "tscn"]: continue
 		var text := FileAccess.get_file_as_string(path.path_join(file))
 		if not _diagnostic_calls(text): failures.append(path.path_join(file) + " translated diagnostic construction")
+		if file.get_extension() == "tscn" and text.contains("theme_override_font_sizes/"): failures.append(path.path_join(file) + " local font size")
 		if file == "local_settings.gd": text = text.replace('"简体中文"', '"Chinese autonym"')
 		if han.search(text) != null: failures.append(path.path_join(file))
 		if path.begins_with("res://editor/core") and (text.contains("UiText.") or text.contains("TranslationServer.") or text.contains("tr(")):
@@ -124,8 +125,10 @@ func _run() -> void:
 	var markers := RegEx.create_from_string("%[-+0-9.]*[sdfi]")
 	var bad_entries := PackedStringArray()
 	for id in translation.get_message_list():
-		var translated: String = translation.get_message(id)
-		if translated.is_empty() or markers.search_all(id).map(func(m: RegExMatch) -> String: return m.get_string()) != markers.search_all(translated).map(func(m: RegExMatch) -> String: return m.get_string()): bad_entries.append(id)
+		var parts: PackedStringArray = String(id).split(String.chr(4))
+		var source: String = parts[-1]
+		var translated: String = translation.get_message(source, parts[0] if parts.size() == 2 else "")
+		if translated.is_empty() or markers.search_all(source).map(func(m: RegExMatch) -> String: return m.get_string()) != markers.search_all(translated).map(func(m: RegExMatch) -> String: return m.get_string()): bad_entries.append(id)
 	check(bad_entries.is_empty(), "Every catalog entry is translated with unchanged ordered format markers: " + str(bad_entries))
 	var setting: SettingSpec = LocalSettings.specs(&"interface")[0]
 	check(setting.default == "en" and setting.options == PackedStringArray(["en", "zh_CN"]) and not setting.parse("fr").ok and not setting.check(1).is_empty(), "Language is an explicit two-option setting with an English default")

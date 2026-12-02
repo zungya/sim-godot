@@ -20,6 +20,9 @@ func _layout(locale: String) -> void:
 		w.new_map_dialog.show_form()
 		await frames()
 		_inside(w.new_map_dialog.get_ok_button(), locale + " New map " + str(size))
+		check(w.new_map_dialog.size.y <= 400, "New map opens compactly on its first display in " + locale)
+		_inside(w.new_map_dialog.import_button, locale + " Import choice " + str(size))
+		_inside(w.new_map_dialog.create_button, locale + " Black choice " + str(size))
 		w.new_map_dialog.hide()
 		w.grid_init_window.begin(f.image_path, ImageTexture.create_from_image(Image.load_from_file(f.image_path)))
 		w.grid_init_window.size = size
@@ -108,7 +111,7 @@ func _run() -> void:
 		check(w.viewport_workspace.output_panel.output_label.get_parsed_text().contains(UiText.t(source)), "Output localizes shared diagnostic templates in " + locale)
 		var validation := w.viewport_workspace.validation_panel
 		check(validation.visible_diagnostics()[0].message == source and validation.tree.get_root().get_children()[0].get_children()[0].get_text(0).contains(UiText.t(source)), "Validation renders translated text without changing its diagnostic")
-		check(w.new_map_dialog.get_ok_button().text == UiText.t("Choose Basemap...") and w.new_map_dialog.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_ALWAYS, "Dialog commands and authored static text use the selected language")
+		check(w.new_map_dialog.import_button.text == "Import basemap..." and w.new_map_dialog.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_ALWAYS, "Dialog commands and authored static text use the selected language")
 
 		check(UiText.render(SimulationSession.link_failure(SimulationLink.State.BUSY, false, 5999)) == UiText.t("A simulation is already attached to the panel."), "Link reasons are selected by status")
 		var id := f.add_node(&"object")
@@ -133,7 +136,35 @@ func _run() -> void:
 		await f.analysis_done(f.context.active.analysis)
 		var chain := w.left_dock.timeline_panel
 		check(not chain.entries.is_empty() and UiText.render(chain.entries[0].label).begins_with("起点" if locale == "zh_CN" else "Start"), "Timeline messages are localized on the main thread")
+		var panel := w.analysis_panel
+		if locale == "zh_CN":
+			check("/".join(AnalysisPanel.SHORT_LABELS.values().map(func(id: String) -> String: return UiText.t(id))) == "折/快/隐/脆/自", "N7 short labels are distinct from the Hide action")
+			check(panel.get_node("%Strength").get_item_text(0) == "低" and panel.get_node("%Strength").get_item_text(1) == "中" and panel.get_node("%Strength").get_item_text(2) == "高" and UiText.t("Low") == "低档", "N7 strength context leaves worker warnings unchanged")
+			check(panel.route_summary([{ "labels": ["selected", "stealthiest", "weakest"] }, { "labels": ["fastest"] }]) == "4 类得到 2 条路线：折中、最隐蔽、最脆弱相同。", "N7 merged routes use Chinese punctuation")
+			check(panel.route_summary([{ "labels": ["selected"] }]) == "1 类得到 1 条路线，各类路线不同。", "N7 all-different sentence has Chinese punctuation")
+			check(panel.get_node("%RouteTool").text == "路线" and panel.results.get_column_title(0) == "路线", "N4 UI route labels are translated without changing registry names")
+		var scroll: ScrollContainer = panel.get_node("Scroll")
+		scroll.ensure_control_visible(panel.get_node("%StrengthHelp"))
+		await frames()
+		await f.click(panel.get_node("%StrengthHelp"))
+		var popup: PopupPanel = panel.get_node("%StrengthPopup")
+		check(popup.visible and panel.get_node("%Heuristic").text == "Heuristic search does not guarantee an optimal route.", "Strength help opens from the adjacent ? with authored translated text")
+		# Headless Popup windows are clamped to its 1×1 virtual display. Native owns geometry checks.
+		if f.native:
+			check(popup.size.y < 400, "Help popup stays compact rather than keeping its initial wrapping height")
+			for line_id in ["Low", "Medium", "High", "Heuristic"]:
+				var line: Label = panel.get_node("%" + line_id)
+				check(line.get_viewport_rect().grow(1).encloses(line.get_global_rect()), "Help row fits without clipping: " + line_id + " rect=" + str(line.get_global_rect()) + " viewport=" + str(line.get_viewport_rect()) + " popup=" + str(popup.size))
+		f.key(KEY_ESCAPE, 0, false, popup)
+		await frames()
+		check(not popup.visible, "Esc closes strength help")
+		await f.click(panel.get_node("%StrengthHelp"))
+		await f.pointer(Vector2(10, 80))
+		check(not popup.visible, "Click outside closes strength help")
+		if locale == "zh_CN":
+			check(w.inspector_dock.get_node("Strip/HBox/Tabs").get_tab_title(0) == "分析" and w.left_dock.scene_dock.get_node("Strip/HBox/Tabs").get_tab_title(0) == "时间链", "N4 ordinary panel titles use their UI context")
 		w.actions.trigger(&"mode.canvas")
+		check(w.inspector_dock.get_node("Strip/HBox/Tabs").get_tab_title(0) == "Inspector" and w.inspector_dock.get_node("Strip/HBox/Tabs").get_tab_title(1) == "Node", "Restoring dock pages retains their authored titles")
 
 		if locale == "en": await _language_and_restart()
 		await _layout(locale)

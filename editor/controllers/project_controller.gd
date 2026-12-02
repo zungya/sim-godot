@@ -148,6 +148,36 @@ func create_map(draft: SceneDocument, source_path: String) -> bool:
 	_context.log_message.emit(UiText.t("Map created - ") + name, &"info")
 	return true
 
+## Form boundary: validate before allocating pixels or importing an asset.
+func create_black_map(columns: Variant, rows: Variant, cell_m: Variant) -> String:
+	if not columns is int or columns < 1 or columns > 10000:
+		return "Columns must be an integer from 1 to 10000."
+	if not rows is int or rows < 1 or rows > 10000:
+		return "Rows must be an integer from 1 to 10000."
+	if columns * rows > 10000: return "The grid must contain at most 10000 cells."
+	if (not cell_m is int and not cell_m is float) or not is_finite(float(cell_m)) or cell_m <= 0:
+		return "Cell size must be a finite number greater than 0."
+	var pixels_per_cell := mini(32, 16384 / maxi(columns, rows))
+	var image_size := Vector2i(columns, rows) * pixels_per_cell
+	var draft := SceneDocument.create("Black map", NodeTypes.spec(&"Basemap", "path").default,
+		image_size, Vector2.ZERO, Vector2(image_size.x, 0), columns * float(cell_m), float(cell_m), columns, rows)
+	var tx := SceneTransaction.new(draft, "Create black map")
+	tx.set_value("image", "real_length_m", columns * float(cell_m))
+	tx.set_value("grid", "cell_m", float(cell_m))
+	var errors := tx.validate()
+	if not errors.is_empty(): return errors[0].message
+	if not _context.can_edit(): return "Map creation is unavailable in the current mode."
+	var image := Image.create_empty(image_size.x, image_size.y, false, Image.FORMAT_RGB8)
+	image.fill(Color.BLACK)
+	var temporary := "user://black_basemap_%d_%d.png" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var saved := image.save_png(temporary)
+	if saved != OK:
+		DirAccess.remove_absolute(temporary)
+		return "Cannot write the temporary black basemap: %s" % error_string(saved)
+	var created := create_map(draft, ProjectSettings.globalize_path(temporary))
+	DirAccess.remove_absolute(temporary)
+	return "" if created else "Cannot create the black map. See Output for details."
+
 func delete_map(session: DocumentSession) -> void:
 	_context.remove_document(session)
 

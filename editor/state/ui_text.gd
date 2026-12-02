@@ -1,9 +1,9 @@
 ## Main-thread presentation boundary; never used by simulation, codecs or analysis workers.
 class_name UiText extends RefCounted
 
-static func t(id: String) -> String:
+static func t(id: String, context := "") -> String:
 	assert(OS.get_thread_caller_id() == OS.get_main_thread_id())
-	return TranslationServer.translate(id)
+	return TranslationServer.translate(id, context)
 
 static func render(value: Variant) -> String:
 	if not value is Dictionary: return core(str(value))

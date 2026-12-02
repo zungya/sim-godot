@@ -93,8 +93,8 @@ expand_mode = 1
 stretch_mode = 4
 
 [node name="Brand" type="Label" parent="Layout/Header/Row"]
+theme_type_variation = "TitleLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
 text = "sim-front"
 
 [node name="Tag" type="Label" parent="Layout/Header/Row"]
@@ -132,22 +132,21 @@ theme_override_constants/separation = 18
 
 [node name="Eyebrow" type="Label" parent="Layout/Content/Main"]
 auto_translate_mode = 1
+theme_type_variation = "SecondaryLabel"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.71, 0.95, 1)
-theme_override_font_sizes/font_size = 12
 text = "YOUR WORKSPACE STARTS HERE"
 
 [node name="Title" type="Label" parent="Layout/Content/Main"]
 auto_translate_mode = 1
+theme_type_variation = "DisplayLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
 text = "Project manager"
 
 [node name="Subtitle" type="Label" parent="Layout/Content/Main"]
 auto_translate_mode = 1
 layout_mode = 2
-theme_type_variation = "DimLabel"
-theme_override_font_sizes/font_size = 15
+theme_type_variation = "SectionDimLabel"
 text = "Create a project folder or open an existing one to start editing."
 
 [node name="Gap" type="Control" parent="Layout/Content/Main"]
@@ -170,8 +169,8 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
 auto_translate_mode = 1
+theme_type_variation = "TitleLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
 text = "Start a new project"
 
 [node name="Description" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
@@ -204,8 +203,8 @@ theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]
 auto_translate_mode = 1
+theme_type_variation = "TitleLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
 text = "Open a project"
 
 [node name="Description" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]

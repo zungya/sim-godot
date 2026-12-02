@@ -116,7 +116,7 @@ msgid "%s + scroll: zoom"
 msgstr "%s + 滚轮：缩放"
 
 msgid "%s are identical"
-msgstr "%s 相同"
+msgstr "%s相同"
 
 msgid "%s captured %s; the target is eliminated"
 msgstr "「%s」抓捕「%s」，后者已出局"
@@ -610,8 +610,6 @@ msgstr "无法运行："
 msgid "Cannot save local settings %s: %s"
 msgstr "无法保存本机设置 %s：%s"
 
-msgid "Cannot start analysis thread: "
-msgstr "无法启动分析线程："
 
 msgid "Cannot start analysis thread: %s"
 msgstr "无法启动分析线程：%s"
@@ -721,8 +719,6 @@ msgstr "通道「{channel['name']}」的字段缺少、多出或顺序不一致"
 msgid "Character has been eliminated: "
 msgstr "角色已出局："
 
-msgid "Choose Basemap..."
-msgstr "选择底图…"
 
 msgid "Choose Project Directory"
 msgstr "选择项目目录"
@@ -829,8 +825,6 @@ msgstr "创建项目"
 msgid "Create a custom terrain kind (reserved)"
 msgstr "创建自定义地形种类（预留入口）"
 
-msgid "Create a map from a basemap"
-msgstr "从底图建立地图"
 
 msgid "Create a new project"
 msgstr "创建项目"
@@ -1417,8 +1411,6 @@ msgstr "本机设置（Command/Ctrl+,）"
 msgid "Low"
 msgstr "低档"
 
-msgid "Low: corridor temporal search with one review per objective and no repairs. Medium: full map or wide corridor, up to 2 repairs. High: inherits Medium, retains more candidates and strengthens repairs; reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
-msgstr "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，多候选与加强修正，去重后按实际条数复核；主要改进最快 / 折中，耗时约为中档的 5–9 倍，单图可能更多。"
 
 msgid "Manifest must be a JSON object."
 msgstr "清单必须为 JSON 对象。"
@@ -1657,8 +1649,6 @@ msgstr "新建 "
 msgid "New Map"
 msgstr "创建新地图"
 
-msgid "New Map - Choose Basemap"
-msgstr "创建新地图 · 选择底图"
 
 msgid "New Map…"
 msgstr "创建新地图…"
@@ -3222,3 +3212,113 @@ msgstr "● 已修改"
 
 msgid "● Ready"
 msgstr "● 就绪"
+
+msgid "Stl"
+msgstr "隐"
+
+msgid "Import basemap..."
+msgstr "导入底图..."
+
+msgid "Use a black basemap"
+msgstr "使用纯黑底图"
+
+msgid "Columns"
+msgstr "列数"
+
+msgid "Rows"
+msgstr "行数"
+
+msgid "Cell size / m"
+msgstr "每格边长 / m"
+
+msgid "At most 10000 cells. No calibration is needed."
+msgstr "总格数不超过 10000，无需校准。"
+
+msgid "Columns must be an integer from 1 to 10000."
+msgstr "列数必须为 1–10000 的整数。"
+
+msgid "Rows must be an integer from 1 to 10000."
+msgstr "行数必须为 1–10000 的整数。"
+
+msgid "The grid must contain at most 10000 cells."
+msgstr "总格数不得超过 10000。"
+
+msgid "Cell size must be a finite number greater than 0."
+msgstr "每格边长必须是大于 0 的有限数。"
+
+msgid "Map creation is unavailable in the current mode."
+msgstr "当前模式无法创建地图。"
+
+msgid "Cannot write the temporary black basemap: %s"
+msgstr "无法写入纯黑底图临时文件：%s"
+
+msgid "Cannot create the black map. See Output for details."
+msgstr "无法创建纯黑底图，请查看 Output。"
+
+msgid "About search strength"
+msgstr "搜索强度说明"
+
+msgid "Low: corridor temporal search, one review per objective, no repairs. Fastest setting."
+msgstr "低：走廊内时间搜索，各目标复核一次，不修正，耗时最少。"
+
+msgid "Medium: full map or wide corridor, up to 2 repairs. Baseline running time."
+msgstr "中：全图或宽走廊搜索，最多修正 2 轮，作为耗时基准。"
+
+msgid "High: inherits Medium, retains more candidates and strengthens repairs (up to 5 rounds); reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
+msgstr "高：包含中档，保留更多候选并加强修正（最多 5 轮），复核不同候选。主要改善最快 / 折中，耗时通常为中档的 5–9 倍，有时更多。"
+
+msgid "Heuristic search does not guarantee an optimal route."
+msgstr "启发式搜索不保证找到最优路线。"
+
+msgid "Previous maps"
+msgstr "前面的地图"
+
+msgid "Next maps"
+msgstr "后面的地图"
+
+msgctxt "analysis_strength"
+msgid "Low"
+msgstr "低"
+
+msgctxt "analysis_strength"
+msgid "Medium"
+msgstr "中"
+
+msgctxt "analysis_strength"
+msgid "High"
+msgstr "高"
+
+msgctxt "analysis_summary"
+msgid ", "
+msgstr "、"
+
+msgctxt "analysis_summary"
+msgid ": "
+msgstr "："
+
+msgctxt "analysis_summary"
+msgid "; "
+msgstr "；"
+
+msgctxt "analysis_summary"
+msgid "."
+msgstr "。"
+
+msgctxt "analysis"
+msgid "Route"
+msgstr "路线"
+
+msgctxt "dock_titles"
+msgid "Timeline"
+msgstr "时间链"
+
+msgctxt "dock_titles"
+msgid "Analysis"
+msgstr "分析"
+
+msgctxt "dock_titles"
+msgid "Simulation"
+msgstr "运行"
+
+msgid "Map information"
+msgstr "地图信息"

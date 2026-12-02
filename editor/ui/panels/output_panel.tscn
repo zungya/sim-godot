@@ -45,10 +45,10 @@ tooltip_text = "Clear activity logs; current node diagnostics are retained"
 
 [node name="OutputPage" type="RichTextLabel" parent="."]
 unique_name_in_owner = true
+theme_type_variation = "SecondaryRichTextLabel"
 layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 scroll_following = true
 selection_enabled = true
 context_menu_enabled = true
-theme_override_font_sizes/normal_font_size = 12

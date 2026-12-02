@@ -41,9 +41,9 @@ theme_override_constants/h_separation = 1
 theme_override_constants/v_separation = 1
 
 [node name="Expand" type="Button" parent="."]
+theme_type_variation = "SmallButton"
 size_flags_horizontal = 8
 focus_mode = 0
 toggle_mode = true
 icon = ExtResource("arrow")
 text = "17–32"
-theme_override_font_sizes/font_size = 11

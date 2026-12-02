@@ -139,8 +139,8 @@ theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="Margin/Layout/Header"]
 auto_translate_mode = 1
+theme_type_variation = "TitleLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
 text = "Grid Setup"
 
 [node name="ImageTitle" type="Label" parent="Margin/Layout/Header"]
@@ -252,8 +252,8 @@ theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
 auto_translate_mode = 1
+theme_type_variation = "BodyLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
 text = "1  Measure basemap"
 
 [node name="MeasureButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
@@ -282,8 +282,8 @@ theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
 auto_translate_mode = 1
+theme_type_variation = "BodyLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
 text = "2  Set length"
 
 [node name="RealLabel" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
@@ -338,8 +338,8 @@ theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
 auto_translate_mode = 1
+theme_type_variation = "BodyLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
 text = "3  Preview and align"
 
 [node name="PreviewButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]

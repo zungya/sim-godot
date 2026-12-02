@@ -31,7 +31,7 @@ func _run() -> void:
 	check(workspace.inspector.get_node("%MapSize").text == "45 × 45" and workspace.map_view.top_ruler.visible, "Inspector and rulers show the initialized dimensions")
 	var f := UIFixture.new(self)
 	var tabs := workspace.viewport_workspace.map_tabs
-	await f.pointer(tabs.global_position + tabs.get_tab_rect(1).get_center())
+	await f.click(tabs.add_button)
 	check(workspace.new_map_dialog.visible and context.active.document == document, "The + entry preserves the example while creating another map")
 	workspace.new_map_dialog.dismiss()
 	context.edit("Saved preview", SceneOps.rename.bind("map", "Saved preview"))

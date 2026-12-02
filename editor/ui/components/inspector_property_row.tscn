@@ -72,10 +72,10 @@ allow_select = false
 [node name="Reference" parent="." instance=ExtResource("reference")]
 visible = false
 [node name="Readonly" type="Label" parent="."]
+theme_type_variation = "SecondaryLabel"
 visible = false
 autowrap_mode = 3
 custom_minimum_size = Vector2(160, 0)
-theme_override_font_sizes/font_size = 12
 
 [node name="Frames" parent="." instance=ExtResource("frames")]
 visible = false
