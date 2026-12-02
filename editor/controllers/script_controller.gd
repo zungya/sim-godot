@@ -84,7 +84,7 @@ func apply() -> void:
 	_validate_pending()
 	var errors := _context.apply_drafts(_context.active)
 	if not errors.is_empty():
-		_context.notice.emit(errors[0].message)
+		_context.notice.emit(UiText.render(errors[0].text))
 		_context.output_requested.emit()
 	_refresh()
 

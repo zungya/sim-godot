@@ -32,34 +32,34 @@ func setup(value: EditorContext, view: AnalysisPanel) -> void:
 	context.analysis_remove_requested.connect(remove_point)
 	context.document_edited.connect(func(session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void:
 		var was_running := session == _session
-		if was_running: _cancel("地图已修改，分析已取消。")
+		if was_running: _cancel(UiText.t("Map changed; analysis cancelled."))
 		session.analysis.invalidate()
-		if was_running: session.analysis.notice = "地图已修改，分析已取消；结果已过期。" if session.analysis.stale else "地图已修改，分析已取消，请开始分析。"
+		if was_running: session.analysis.notice = UiText.t("Map changed; analysis cancelled and results are stale.") if session.analysis.stale else UiText.t("Map changed; analysis cancelled. Please start an analysis.")
 		if session == context.active: context.analysis_changed.emit())
 	context.document_replaced.connect(func(session: DocumentSession) -> void:
 		var was_running := session == _session
-		if was_running: _cancel("地图已重新加载，分析已取消。")
+		if was_running: _cancel(UiText.t("Map reloaded; analysis cancelled."))
 		session.analysis.invalidate()
-		if was_running: session.analysis.notice = "地图已重新加载，分析已取消；结果已过期。" if session.analysis.stale else "地图已重新加载，分析已取消，请开始分析。"
+		if was_running: session.analysis.notice = UiText.t("Map reloaded; analysis cancelled and results are stale.") if session.analysis.stale else UiText.t("Map reloaded; analysis cancelled. Please start an analysis.")
 		if session == context.active: context.analysis_changed.emit())
 
 	context.active_document_changed.connect(func() -> void:
-		if _session != null and context.active != _session: _cancel("已切换地图，分析已取消。"))
+		if _session != null and context.active != _session: _cancel(UiText.t("Map switched; analysis cancelled.")))
 	context.project_changed.connect(func() -> void:
-		if _session != null: _cancel("项目已关闭，分析已取消。" if context.project_root.is_empty() else ("项目已重新加载，分析已取消。" if context.project_root == _project_root else "项目已切换，分析已取消。"))
+		if _session != null: _cancel(UiText.t("Project closed; analysis cancelled.") if context.project_root.is_empty() else (UiText.t("Project reloaded; analysis cancelled.") if context.project_root == _project_root else UiText.t("Project switched; analysis cancelled.")))
 		if context.project_root.is_empty(): worker.shutdown())
 	context.simulation_changed.connect(func() -> void:
-		if context.simulation != null: _cancel("已开始运行，分析已取消。"))
+		if context.simulation != null: _cancel(UiText.t("Simulation started; analysis cancelled.")))
 
 func _exit_tree() -> void:
-	_cancel("分析已取消。", false)
+	_cancel(UiText.t("Analysis cancelled."), false)
 	worker.shutdown()
 
 func _process(_delta: float) -> void:
 	_advance()
 
 func cancel() -> void:
-	_cancel("分析已取消，设置已保留。")
+	_cancel(UiText.t("Analysis cancelled; settings retained."))
 
 func _cancel(message: String, notify := true) -> void:
 	if _task == null: return
@@ -87,13 +87,13 @@ func _advance() -> void:
 	var active_task := _task
 	var snapshot := worker.poll()
 	var state := _session.analysis
-	state.phase = ("自定义 · " if _custom_job else "") + _phase_text(snapshot.phase, snapshot.repair_round)
+	state.phase = (UiText.t("Custom - ") if _custom_job else "") + _phase_text(snapshot.phase, snapshot.repair_round)
 	var recent := {}
 	for entry: Dictionary in snapshot.phases:
-		if entry.phase == "preplay": recent["preplay"] = "预演"
+		if entry.phase == "preplay": recent["preplay"] = UiText.t("Preplay")
 		elif entry.phase.begins_with("review:"): recent["review"] = _phase_text(entry.phase, entry.round)
 		elif entry.phase.begins_with("repair:"): recent["repair"] = _phase_text(entry.phase, entry.round)
-	if not recent.is_empty(): state.phase += " · 已过：" + "、".join(recent.values())
+	if not recent.is_empty(): state.phase += UiText.t(" - Completed: ") + ", ".join(recent.values())
 	state.progress = snapshot.progress if _main_result.is_empty() else 0.85 + 0.15 * snapshot.progress
 	if not _custom_job and not state.options.waypoints.is_empty(): state.progress *= 0.85
 	if state.options.time_limit == null and snapshot.time_limit != null: state.auto_time_limit = snapshot.time_limit
@@ -111,13 +111,13 @@ func _advance() -> void:
 		else: _finish()
 
 func _phase_text(value: String, round: int) -> String:
-	if value.begins_with("review:"): return "复核第 %s 条" % value.get_slice(":", 2) + (" · 修正第 %d 轮" % round if round > 0 else "")
-	if value.begins_with("repair:"): return "修正第 %d 轮" % round
-	if value == "preplay": return "预演"
-	if value == "prepare:preplay_copy": return "预演 · 准备"
-	if value in ["pending", "static:prepare"] or value.begins_with("prepare"): return "准备"
-	if value == "complete": return "完成"
-	return "搜索"
+	if value.begins_with("review:"): return UiText.t("Reviewing candidate %s") % value.get_slice(":", 2) + (UiText.t(" - Repair round %d") % round if round > 0 else "")
+	if value.begins_with("repair:"): return UiText.t("Repair round %d") % round
+	if value == "preplay": return UiText.t("Preplay")
+	if value == "prepare:preplay_copy": return UiText.t("Preplay - Preparing")
+	if value in ["pending", "static:prepare"] or value.begins_with("prepare"): return UiText.t("Preparing")
+	if value == "complete": return UiText.t("Complete")
+	return UiText.t("Searching")
 
 func _finish() -> void:
 	var state := _session.analysis
@@ -127,14 +127,14 @@ func _finish() -> void:
 		state.paths = _main_result.get("paths", [])
 		state.ignored_rules = _main_result.get("ignored_rules", [])
 		if not _main_result.ok:
-			state.notice = _main_result.diagnostics[0].message
+			state.notice = UiText.render(_main_result.diagnostics[0].text)
 		elif _main_result.get("dynamic", false):
-			state.notice = "动态分析完成 · %d tick · %s强度 · %s。" % [_main_result.time_limit, {"low": "低", "medium": "中", "high": "高"}[_main_result.strength], "已复用预演缓存" if _main_result.preplay_reused else "预演已生成"]
-		else: state.notice = "分析完成。"
+			state.notice = UiText.t("Dynamic analysis complete - %d tick - %s strength - %s.") % [_main_result.time_limit, {"low": UiText.t("Low"), "medium": UiText.t("Medium"), "high": UiText.t("High")}[_main_result.strength], UiText.t("preplay cache reused") if _main_result.preplay_reused else UiText.t("preplay generated")]
+		else: state.notice = UiText.t("Analysis complete.")
 		if _main_result.ok: state.notice += " " + panel.route_summary(state.paths)
-		if not state.ignored_rules.is_empty(): state.notice += " %d 处规则未生效，详见规则与结果说明。" % state.ignored_rules.size()
+		if not state.ignored_rules.is_empty(): state.notice += UiText.t(" %d inactive rules; see rule and result details.") % state.ignored_rules.size()
 	else:
-		state.notice = "自定义路线已更新。" if state.custom_error.is_empty() else "自定义路线不可通行，其他搜索结果保留。"
+		state.notice = UiText.t("Custom route updated.") if state.custom_error.is_empty() else UiText.t("Custom route is blocked; other search results retained.")
 	state.running = false
 	state.phase = ""
 	state.progress = 1.0
@@ -149,7 +149,7 @@ func _finish_custom(result: Dictionary) -> void:
 	var path: Dictionary = result.path.duplicate() if result.ok else {}
 	if result.ok and result.has("verification"): path.verification = {"custom": result.verification}
 	state.custom = path
-	state.custom_error = "" if result.ok else result.diagnostics[0].message
+	state.custom_error = "" if result.ok else UiText.render(result.diagnostics[0].text)
 	if _main_result.is_empty():
 		var rows := state.rows()
 		for index in rows.size():
@@ -176,7 +176,7 @@ func _refuse(message: String) -> void:
 func _may_analyse() -> bool:
 	if not _ready_document(): return false
 	if not context.active.drafts.is_empty():
-		_refuse("当前地图有未应用的 Script 草稿，请先应用或放弃草稿再分析。")
+		_refuse(UiText.t("This map has unapplied Script drafts. Apply or discard them before analysis."))
 		return false
 	return true
 
@@ -190,14 +190,14 @@ func set_option(field: String, value: Variant) -> void:
 		if issue.field == field: return true
 		return field == "start" and issue.field == "goal" and value is Vector2i and candidate.has("goal") and value == candidate.goal)
 	if not errors.is_empty():
-		_refuse(errors[0].message)
+		_refuse(UiText.render(errors[0].text))
 		return
 	if field == "risk_cost": candidate.risk_cost = float(value)
 	if field in ["start", "goal"] and not _standable(parsed.value, [value]): return
 	if field in ["intruder", "start", "goal"]: state.auto_time_limit = 0
 	state.options = candidate
 	state.clear_results()
-	state.notice = "设置已更新，请开始分析。"
+	state.notice = UiText.t("Settings updated. Please start an analysis.")
 	context.documents_changed.emit()
 	context.analysis_changed.emit()
 
@@ -214,12 +214,12 @@ func set_rule(index: int, row: Dictionary) -> void:
 	var prefix := "rules[%d]" % own
 	for issue in errors:
 		if not row.is_empty() and (issue.field == prefix or issue.field.begins_with(prefix + ".") or not issue.field.ends_with(".target")):
-			_refuse(issue.message)
+			_refuse(UiText.render(issue.text))
 			return
 	if row.is_empty() or index < 0 or row.type != state.rules[index].type or row.target != state.rules[index].target: state.auto_time_limit = 0
 	state.rules = candidate
 	state.clear_results()
-	state.notice = "PD 规则已更新，请开始分析。"
+	state.notice = UiText.t("PD rules updated. Please start an analysis.")
 	context.documents_changed.emit()
 	context.analysis_changed.emit()
 
@@ -233,8 +233,8 @@ func run() -> void:
 	state.show_custom = not state.options.waypoints.is_empty()
 	state.running = true
 	state.progress = 0.0
-	state.phase = "准备"
-	state.notice = "正在分析，完成前不显示部分结果。"
+	state.phase = UiText.t("Preparing")
+	state.notice = UiText.t("Analysis in progress; partial results are hidden.")
 	_session = context.active
 	_project_root = context.project_root
 	_custom_job = false
@@ -253,8 +253,8 @@ func _custom() -> void:
 	_snapshot_document = _session.document.overlay({}, [])
 	state.running = true
 	state.progress = 0.85 if not _main_result.is_empty() else 0.0
-	state.phase = "自定义 · 准备"
-	state.notice = "正在复核自定义路线。"
+	state.phase = UiText.t("Custom - Preparing")
+	state.notice = UiText.t("Reviewing custom route.")
 	_custom_job = true
 	_task = solver.create_task(_snapshot_document, state.options, state.rules, state.cache, true)
 	worker.start(_task)
@@ -281,7 +281,7 @@ func set_route(points: Array) -> void:
 	var parsed := AnalysisRequest.parse(context.active.document, options, [], solver.registry)
 	for issue: Diagnostic in parsed.diagnostics:
 		if issue.field.begins_with("waypoints"):
-			_refuse(issue.message)
+			_refuse(UiText.render(issue.text))
 			return
 	if not points.is_empty() and not _standable(parsed.value, points): return
 	state.options.waypoints = points
@@ -289,11 +289,11 @@ func set_route(points: Array) -> void:
 	state.custom_error = ""
 	state.show_custom = not points.is_empty() and options.has("goal")
 	if points.is_empty():
-		if not state.stale: state.notice = "路线已清空。"
+		if not state.stale: state.notice = UiText.t("Route cleared.")
 	elif not options.has("goal"):
-		state.notice = "路线点已保存，请先选择终点。"
+		state.notice = UiText.t("Waypoints saved. Please select a goal.")
 	elif state.stale:
-		state.notice = "路线已更新，结果已过期，请重新分析。"
+		state.notice = UiText.t("Route updated; results are stale. Please analyse again.")
 	else:
 		_custom()
 	if state.selected >= state.rows().size(): state.selected = 0
@@ -309,7 +309,7 @@ func load_route() -> void:
 	if not _may_analyse(): return
 	var parsed := AnalysisRequest.parse(context.active.document, context.active.analysis.options, [], solver.registry)
 	if not context.active.document.has(parsed.value.intruder):
-		_refuse("请先选择入侵者。")
+		_refuse(UiText.t("Please select an intruder first."))
 		return
 	var points: Array = []
 	for entry: Dictionary in context.active.document.node(parsed.value.intruder).props.route: points.append(entry.cell)
@@ -317,12 +317,12 @@ func load_route() -> void:
 
 func _standable(options: Dictionary, points: Array) -> bool:
 	if not context.active.document.has(options.intruder):
-		_refuse("请先选择入侵者。")
+		_refuse(UiText.t("Please select an intruder first."))
 		return false
 	var graph := AnalysisGraph.new(context.active.document, options.intruder, [], solver.registry, {}, false)
 	for cell: Vector2i in points:
 		if graph.blocked.has(graph.index(cell)):
-			_refuse("格子被障碍占据，不能放置分析点。")
+			_refuse(UiText.t("This cell is blocked; an analysis point cannot be placed here."))
 			return false
 	return true
 
@@ -332,7 +332,7 @@ func set_rule_type(index: int, node_type: String) -> void:
 	if state.rules[index].node_type == node_type: return
 	var row := solver.registry.new_rule(context.active.document, state.rules, node_type, index, true)
 	if row.is_empty():
-		_refuse("该节点类型的规则组合已全部占用。")
+		_refuse(UiText.t("All rule combinations for this node type are already in use."))
 		return
 	row.pd = state.rules[index].pd
 	set_rule(index, row)

@@ -22,49 +22,49 @@ func find(id: String) -> AnalysisRuleType:
 func validate(document: SceneDocument, rules: Variant) -> Array[Diagnostic]:
 	var issues: Array[Diagnostic] = []
 	if not rules is Array:
-		issues.append(issue("rules", "PD 规则必须为数组"))
+		issues.append(issue("rules", "PD rules must be an array"))
 		return issues
 	var identities := {}
 	for index in rules.size():
 		var path := "rules[%d]" % index
 		var row: Variant = rules[index]
 		if not row is Dictionary:
-			issues.append(issue(path, "规则必须为对象"))
+			issues.append(issue(path, "Rule must be an object"))
 			continue
 		var fields := ["type", "node_type", "target", "pd"]
 		for key in row:
-			if key not in fields: issues.append(issue(path + "." + str(key), "未知规则字段"))
+			if key not in fields: issues.append(issue(path + "." + str(key), "Unknown rule field"))
 		var valid := true
 		for key in fields:
 			if not row.has(key):
-				issues.append(issue(path + "." + key, "缺少规则字段"))
+				issues.append(issue(path + "." + key, "Missing rule field"))
 				valid = false
 		if not valid: continue
 		if not row.type is String or not _types.has(row.type):
-			issues.append(issue(path + ".type", "未知 PD 规则种类"))
+			issues.append(issue(path + ".type", "Unknown PD rule type"))
 			continue
 		var entry: AnalysisRuleType = _types[row.type]
 		if not row.node_type is String or row.node_type not in entry.node_types:
-			issues.append(issue(path + ".node_type", "节点类型不允许使用该规则"))
+			issues.append(issue(path + ".node_type", "This node type does not support the rule"))
 			continue
 		if not row.pd is float and not row.pd is int:
-			issues.append(issue(path + ".pd", "PD 必须为 0–1 的数值"))
+			issues.append(issue(path + ".pd", "PD must be a number from 0 to 1"))
 		elif not is_finite(float(row.pd)) or row.pd < 0 or row.pd > 1:
-			issues.append(issue(path + ".pd", "PD 必须为 0–1 的有限数值"))
+			issues.append(issue(path + ".pd", "PD must be a finite number from 0 to 1"))
 		if not row.target is String:
-			issues.append(issue(path + ".target", "目标必须为 all、kind:地形种类或 node:稳定 ID"))
+			issues.append(issue(path + ".target", "Target must be all, kind:terrain_kind or node:stable_id"))
 			continue
 		if row.target.begins_with("node:"):
 			var id: String = row.target.substr(5)
 			if not document.has(id) or String(document.node(id).type) != row.node_type:
-				issues.append(issue(path + ".target", "规则目标不存在或节点类型不符"))
+				issues.append(issue(path + ".target", "Rule target is missing or has the wrong node type"))
 		elif row.target.begins_with("kind:"):
 			if row.node_type != "terrain" or row.target.substr(5) not in TERRAIN_TARGETS:
-				issues.append(issue(path + ".target", "地形分类目标必须是墙、门、地面或地板"))
+				issues.append(issue(path + ".target", "Terrain kind must be wall_preset, entrance_preset, ground_preset or floor_preset"))
 		elif row.target != "all" or row.node_type == "terrain":
-			issues.append(issue(path + ".target", "地形须选择分类或节点；其他类型可选择全部或节点"))
+			issues.append(issue(path + ".target", "Select a terrain kind or node; other types support all or node targets"))
 		var identity := str([row.type, row.node_type, row.target])
-		if identities.has(identity): issues.append(issue(path, "同一目标的同一种规则只能有一条"))
+		if identities.has(identity): issues.append(issue(path, "A target can have only one rule of each type"))
 		identities[identity] = true
 	return issues
 
@@ -84,7 +84,7 @@ func resolve(node: SceneNode, rules: Array) -> Array:
 	indices.sort()
 	return indices
 
-static func issue(field: String, message: String) -> Diagnostic:
+static func issue(field: String, message: Variant) -> Diagnostic:
 	return Diagnostic.create("ANALYSIS_INPUT", message, "", field)
 
 func node_types(include_dynamic := false) -> Array[String]:

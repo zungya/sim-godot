@@ -10,7 +10,7 @@ extends PanelContainer
 @onready var zoom_lbl: Label = $HBox/ZoomLbl
 @onready var map_lbl: Label = $HBox/MapLbl
 @onready var msg_timer: Timer = $MsgTimer
-var _idle_message := "No project or map open"
+var _idle_message := UiText.t("No project or map open")
 var _project_name := ""
 
 
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func set_map_active(active: bool) -> void:
 	msg_timer.stop()
-	_idle_message = "Ready" if active else "Project open · No map open" if not _project_name.is_empty() else "No project or map open"
+	_idle_message = UiText.t("Ready") if active else UiText.t("Project open · No map open") if not _project_name.is_empty() else UiText.t("No project or map open")
 	msg_lbl.text = _idle_message
 	set_hover(Vector2i(-1, -1))
 	if active:
@@ -27,7 +27,7 @@ func set_map_active(active: bool) -> void:
 	else:
 		tool_lbl.text = "—"
 		zoom_lbl.text = "—"
-		map_lbl.text = "No map"
+		map_lbl.text = UiText.t("No map")
 		$HBox/DirtyLbl.text = "—"
 		$HBox/DirtyLbl.add_theme_color_override("font_color", EditorStyle.TEXT_DIM)
 
@@ -54,12 +54,12 @@ func set_map_size(w: int, h: int) -> void:
 
 
 func flash(msg: String) -> void:
-	msg_lbl.text = msg
+	msg_lbl.text = UiText.core(msg)
 	msg_timer.start()
 
 
 func set_dirty(dirty: bool) -> void:
-	$HBox/DirtyLbl.text = "● Modified" if dirty else "● Ready"
+	$HBox/DirtyLbl.text = UiText.t("● Modified") if dirty else UiText.t("● Ready")
 	$HBox/DirtyLbl.add_theme_color_override("font_color", Color("dcc28e") if dirty else EditorStyle.GREEN)
 
 var _context: EditorContext

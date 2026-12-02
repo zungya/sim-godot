@@ -81,7 +81,7 @@ func _submit(control: LineEdit) -> void:
 		if control.text == str(_read.call()): return
 		var parsed := StrictJson.parse(control.text)
 		if not parsed.ok:
-			input_rejected.emit("PROPERTY_TYPE", "%s必须为整数" % _spec.label, "")
+			input_rejected.emit("PROPERTY_TYPE", UiText.t("%s must be an integer") % _spec.label, "")
 			return
 		value = parsed.value
 	elif value == _read.call(): return

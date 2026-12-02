@@ -31,10 +31,10 @@ func _ready() -> void:
 		if not create_dialog.get_ok_button().disabled:
 			_create_project())
 	create_dialog.confirmed.connect(_create_project)
-	create_dialog.get_ok_button().text = "Create & open"
-	create_dialog.get_cancel_button().text = "Cancel"
-	open_dialog.get_ok_button().text = "Open project"
-	parent_dialog.get_ok_button().text = "Choose folder"
+	create_dialog.get_ok_button().text = UiText.t("Create & open")
+	create_dialog.get_cancel_button().text = UiText.t("Cancel")
+	open_dialog.get_ok_button().text = UiText.t("Open project")
+	parent_dialog.get_ok_button().text = UiText.t("Choose folder")
 	_update_create_form()
 
 func show_create_dialog() -> void:
@@ -57,16 +57,16 @@ func set_parent_folder(path: String) -> void:
 
 func _update_create_form() -> void:
 	var error := ProjectFolders.create_error(_parent_path, name_edit.text)
-	create_error_label.text = error
+	create_error_label.text = UiText.core(error)
 	create_dialog.get_ok_button().disabled = not error.is_empty()
 	var name := name_edit.text.strip_edges()
-	target_label.text = _parent_path.path_join(name) if not _parent_path.is_empty() and ProjectFolders.name_error(name).is_empty() else "Choose a parent folder and enter a project name."
+	target_label.text = _parent_path.path_join(name) if not _parent_path.is_empty() and ProjectFolders.name_error(name).is_empty() else UiText.t("Choose a parent folder and enter a project name.")
 	target_label.tooltip_text = target_label.text
 
 func _create_project() -> void:
 	var project := ProjectFolders.create(_parent_path, name_edit.text)
 	if not project.ok:
-		create_error_label.text = project.error
+		create_error_label.text = UiText.core(project.error)
 		return
 	create_dialog.hide()
 	project_opened.emit(project)
@@ -74,12 +74,12 @@ func _create_project() -> void:
 func open_project(path: String) -> bool:
 	var project := ProjectFolders.open(path)
 	if not project.ok:
-		error_dialog.dialog_text = project.error
+		error_dialog.dialog_text = UiText.core(project.error)
 		error_dialog.popup_centered()
 		return false
 	var version_error := ProjectStorage.version_diagnostic(project.path)
 	if version_error != null:
-		error_dialog.dialog_text = version_error.message
+		error_dialog.dialog_text = UiText.render(version_error.text)
 		error_dialog.popup_centered()
 		return false
 	project_opened.emit(project)

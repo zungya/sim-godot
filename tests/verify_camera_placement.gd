@@ -32,7 +32,7 @@ func _create_and_move(f: UIFixture) -> String:
 		tx.set_value(id, "detection_action", [{"ticks": 1, "cells": {Vector2i.ONE: true}}]))
 	var frames_before: Array = f.context.selected_node().props.detection_action
 	await f.click(f.workspace.toolbar.tool_buttons.move)
-	check(view.navigation_hint.text.contains("点击或拖到目标格"), "Camera movement has a single-point hint rather than jump endpoint instructions")
+	check(view.navigation_hint.text.contains("Click or drag to a destination cell"), "Camera movement has a single-point hint rather than jump endpoint instructions")
 	await f.pointer(f.cell_point(view, Vector2i(4, 3)))
 	check(f.context.selected_node().props.position == Vector2i(4, 3) and f.context.selected_node().props.detection_action == frames_before, "Clicking any target cell moves the camera and retains absolute frame cells")
 	f.context.undo()
@@ -65,7 +65,7 @@ func _create_and_move(f: UIFixture) -> String:
 func _frames(f: UIFixture, id: String) -> void:
 	var view := f.workspace.map_view
 	var frames_editor := f.workspace.inspector.row_for("detection_action").frames_editor
-	check(_row(f, 0).get_node("Controls/Delete").disabled and _row(f, 0).get_node("Select").text.contains("1 格"), "Frame rows show their index, tick input and cell count, retaining at least one frame")
+	check(_row(f, 0).get_node("Controls/Delete").disabled and _row(f, 0).get_node("Select").text.contains("1 cells"), "Frame rows show their index, tick input and cell count, retaining at least one frame")
 	await f.click(frames_editor.get_node("Add"))
 	check(f.context.selected_node().props.detection_action.size() == 2 and f.context.selected_node().props.detection_action[1] == {"ticks": 1, "cells": {}}, "Add appends an empty one-tick frame")
 	await f.click(_row(f, 1).get_node("Select"))

@@ -1,15 +1,19 @@
 ## Read-only projection of a successful route. Times use the kernel's 1/60 tick units.
 class_name AnalysisPlayback extends RefCounted
 
-const ACTIONS := {"up": "向上", "down": "向下", "left": "向左", "right": "向右", "jump": "跳跃", "destroy": "破坏", "wait": "等待", "pick": "拾取", "attack": "攻击"}
+const ACTIONS := {"up": "up", "down": "down", "left": "left", "right": "right", "jump": "jump", "destroy": "destroy", "wait": "wait", "pick": "pick", "attack": "attack"}
+
+static func _entry(time: int, kind: String, id: String, args: Array = []) -> Dictionary:
+	var label := TextMessage.make(id, args)
+	return {"time": time, "kind": kind, "text": TextMessage.english(label), "label": label}
 
 static func entries(document: SceneDocument, path: Dictionary, rules: Array, every_step: bool) -> Array:
-	var result: Array = [{"time": 0, "kind": "start", "text": "起点 · %s" % path.cells[0]}]
+	var result: Array = [_entry(0, "start", "Start - %s", [path.cells[0]])]
 	var registry := AnalysisRules.new()
 	for index in path.events.size():
 		var event: Dictionary = path.events[index]
-		result.append({"time": event.time, "kind": "pd", "text": "%s · %s · pd %s · %s%s" % [document.node(event.source).props.name,
-			registry.find(rules[event.rule].type).label, event.pd, "及时" if event.timely else "不及时", " · CDP" if path.cdp == index else ""]})
+		result.append(_entry(event.time, "pd", "%s · %s · pd %s · %s%s", [document.node(event.source).props.name,
+			registry.find(rules[event.rule].type).label, event.pd, TextMessage.make("timely" if event.timely else "late"), " · CDP" if path.cdp == index else ""]))
 	var destructions := {}
 	var previous := 0
 	var wait: Dictionary = {}
@@ -23,8 +27,8 @@ static func entries(document: SceneDocument, path: Dictionary, rules: Array, eve
 			wait = {}
 		if action.name == "destroy":
 			destructions[[action.time, action.source, action.cell]] = true
-			result.append({"time": action.time, "kind": "destroy", "text": "破坏「%s」 · %s" % [document.node(action.source).props.name, action.cell]})
-		if every_step: result.append({"time": action.time, "kind": "step", "text": "第 %d 步 · %s · %s" % [index + 1, ACTIONS[action.name], action.to]})
+			result.append(_entry(action.time, "destroy", "Destroy \"%s\" - %s", [document.node(action.source).props.name, action.cell]))
+		if every_step: result.append(_entry(action.time, "step", "Step %d - %s - %s", [index + 1, ACTIONS[action.name], action.to]))
 		previous = action.time
 	if not wait.is_empty(): _wait_entry(result, wait)
 	if path.has("trace"):
@@ -33,18 +37,18 @@ static func entries(document: SceneDocument, path: Dictionary, rules: Array, eve
 				var key := [change.time, change.source, change.cell]
 				if destructions.has(key): continue
 				destructions[key] = true
-				result.append({"time": change.time, "kind": "destroy", "text": "破坏「%s」 · %s" % [document.node(change.source).props.name, change.cell]})
+				result.append(_entry(change.time, "destroy", "Destroy \"%s\" - %s", [document.node(change.source).props.name, change.cell]))
 	var deviations := {}
 	for info: Dictionary in path.get("verification", {}).values():
 		if not info.deviation.is_empty(): deviations[info.deviation.time] = true
-	for time: int in deviations: result.append({"time": time, "kind": "deviation", "text": "与预演存在偏差 · 显示实际内核轨迹"})
-	result.append({"time": path.time, "kind": "goal", "text": "到达终点 · %s" % path.cells[-1]})
+	for time: int in deviations: result.append(_entry(time, "deviation", "Deviation from preplay - Showing the actual kernel trace"))
+	result.append(_entry(path.time, "goal", "Goal reached - %s", [path.cells[-1]]))
 	for index in result.size(): result[index].order = index
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.time < b.time or (a.time == b.time and a.order < b.order))
 	return result
 
 static func _wait_entry(entries: Array, wait: Dictionary) -> void:
-	entries.append({"time": wait.time, "kind": "wait", "text": "等待 %s tick · 至 tick %s · %s" % [(wait.end - wait.time) / 60.0, wait.end / 60.0, wait.cell]})
+	entries.append(_entry(wait.time, "wait", "Wait %s tick - Until tick %s - %s", [(wait.end - wait.time) / 60.0, wait.end / 60.0, wait.cell]))
 
 static func sample(document: SceneDocument, intruder: String, path: Dictionary, time: int) -> Dictionary:
 	if path.has("trace"):

@@ -46,24 +46,24 @@ func _render() -> void:
 	for issue in _context.diagnostics.all():
 		if issue.severity == &"error": errors += 1
 		elif issue.severity == &"warning": warnings += 1
-	_summary.text = "%d 错误 · %d 警告" % [errors, warnings]
+	_summary.text = UiText.t("%d errors - %d warnings") % [errors, warnings]
 	_summary.add_theme_color_override("font_color", COLORS.error if errors > 0 else EditorStyle.TEXT_DIM)
 	for entry in _logs: _append_entry(entry, false)
 	if not issues.is_empty():
 		output_label.push_color(EditorStyle.TEXT_DIM)
-		output_label.add_text("── 当前诊断 ──\n")
+		output_label.add_text(UiText.t("-- Current diagnostics --\n"))
 		output_label.pop()
 	for issue in issues: _append_entry(issue, not issue.scene_uid.is_empty() and not issue.node_id.is_empty())
 	if _logs.is_empty() and issues.is_empty():
-		output_label.add_text("没有输出。文本校验、项目保存与文件读取的结果将在这里显示。")
+		output_label.add_text(UiText.t("No output. Text validation, project saves and file operations appear here."))
 
 func _append_entry(entry: Diagnostic, clickable: bool) -> void:
 	if not _severity_visible(entry.severity): return
-	var label := "错误" if entry.severity == &"error" else ("警告" if entry.severity == &"warning" else "信息")
+	var label := UiText.t("Error") if entry.severity == &"error" else (UiText.t("Warning") if entry.severity == &"warning" else UiText.t("Info"))
 	var location := entry.file + (":%d" % entry.line if not entry.file.is_empty() and entry.line > 0 else "")
 	output_label.push_color(COLORS[entry.severity])
 	if clickable: output_label.push_meta(entry)
-	output_label.add_text("[%s%s] %s" % [label, " · " + entry.code if not entry.code.is_empty() else "", entry.message])
+	output_label.add_text("[%s%s] %s" % [label, " · " + entry.code if not entry.code.is_empty() else "", UiText.render(entry.text)])
 	if not location.is_empty(): output_label.add_text("  —  " + location)
 	if clickable: output_label.pop()
 	output_label.pop()

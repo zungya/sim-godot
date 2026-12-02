@@ -138,7 +138,7 @@ func _project_commands() -> void:
 	check(controller.save(), "Deletion is persisted through the project controller")
 	context.edit("Discard", SceneOps.rename.bind("map", "Discarded"))
 	_application.request_project_manager()
-	var discard := _find_button(_application.unsaved_dialog, "放弃修改并继续")
+	var discard := _find_button(_application.unsaved_dialog, "Discard changes and continue")
 	await _click_dialog(_application.unsaved_dialog, discard)
 	check(_application.project_manager.visible and context.documents.is_empty(), "Discard closes and clears all editor sessions")
 	_application.project_manager.open_project(_folder)

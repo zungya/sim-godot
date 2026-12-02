@@ -2,16 +2,21 @@
 [node name="Property" type="VBoxContainer"]
 [node name="Header" type="HBoxContainer" parent="."]
 [node name="Key" type="LineEdit" parent="Header"]
+auto_translate_mode = 1
 size_flags_horizontal = 3
-placeholder_text = "属性名"
+placeholder_text = "Property name"
 [node name="Up" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↑"
-tooltip_text = "上移"
+tooltip_text = "Move up"
 [node name="Down" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↓"
-tooltip_text = "下移"
+tooltip_text = "Move down"
 [node name="Remove" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "×"
-tooltip_text = "删除属性"
+tooltip_text = "Delete property"
 [node name="Value" type="LineEdit" parent="."]
-placeholder_text = "文本值（可以为空）"
+auto_translate_mode = 1
+placeholder_text = "Text value (may be empty)"

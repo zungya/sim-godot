@@ -4,7 +4,7 @@ var _cell := Vector2i.ZERO
 var _index := -1
 
 func hint() -> String:
-	return "分析 · 点击选点，拖动路线点，右键删除路线点 · Esc 取消"
+	return UiText.t("Analyse - Click to set points, drag route points, right-click to remove them - Esc cancels")
 
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_CROSS

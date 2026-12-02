@@ -4,4 +4,5 @@
 script = ExtResource("script")
 [node name="Rows" type="VBoxContainer" parent="."]
 [node name="Add" type="Button" parent="."]
-text = "+ 添加属性"
+auto_translate_mode = 1
+text = "+ Add property"

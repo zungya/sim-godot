@@ -7,6 +7,7 @@ theme = ExtResource("theme")
 script = ExtResource("script")
 
 [node name="EmptyState" type="Label" parent="."]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = "DimLabel"
@@ -27,8 +28,9 @@ layout_mode = 2
 text_overrun_behavior = 3
 
 [node name="Hint" type="Label" parent="Body"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
 theme_type_variation = "DimLabel"
-text = "当前地图由底图与校准网格组成，未设置单元格内容。"
+text = "This map contains a basemap and calibrated grid; no cell content is set."
 autowrap_mode = 3

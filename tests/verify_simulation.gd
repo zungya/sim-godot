@@ -89,7 +89,7 @@ func _collisions() -> void:
 		sim.advance_to(sim.time + 60)
 	var records := sim.events("character")
 	check(not records[0].success and records[0].message.contains("terrain") and not records[1].success, "Hidden wall and closed door still block simulation")
-	check(records[2].success and records[3].success and not records[4].success and records[4].message == "越出网格" and sim.properties("character").position == Vector2i(0, 0) and sim.properties("character").facing == "left", "Ground, item and default camera allow passage; grid failure turns and consumes time")
+	check(records[2].success and records[3].success and not records[4].success and records[4].message == "Outside the grid" and sim.properties("character").position == Vector2i(0, 0) and sim.properties("character").facing == "left", "Ground, item and default camera allow passage; grid failure turns and consumes time")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "collision_layer", 1 << 31)
 		tx.set_value("camera", "collision_layer", 1 << 31))

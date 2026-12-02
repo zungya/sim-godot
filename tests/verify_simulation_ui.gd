@@ -53,7 +53,7 @@ func _run() -> void:
 	var c := f.context
 	c.log_message.connect(func(message: String, _severity: StringName) -> void: _logs.append(message))
 	await f.click(w.menu_bar.run_button)
-	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("无法运行") and _logs.back().contains("未损坏") and w.bottom_dock.get_page(w.bottom_dock.current_index) == w.viewport_workspace.output_panel, "No-map Run reports validation failure in status and Output")
+	check(c.simulation == null and w.status_bar.msg_lbl.text.contains("Cannot run") and _logs.back().contains("undamaged") and w.bottom_dock.get_page(w.bottom_dock.current_index) == w.viewport_workspace.output_panel, "No-map Run reports validation failure in status and Output")
 	var first := f.add_map()
 	var second := f.add_map("second")
 	c.activate(first)
@@ -78,7 +78,7 @@ func _run() -> void:
 	var canonical := NodeCodec.text(first.document.node(a))
 	first.drafts.set_text(a, "{bad", canonical)
 	await f.click(w.menu_bar.run_button)
-	check(c.simulation == null and first.drafts.has(a) and w.status_bar.msg_lbl.text.contains("无法运行") and _logs.back().contains("无法运行"), "Malformed draft rejects Run, retaining source and reporting failure")
+	check(c.simulation == null and first.drafts.has(a) and w.status_bar.msg_lbl.text.contains("Cannot run") and _logs.back().contains("Cannot run"), "Malformed draft rejects Run, retaining source and reporting failure")
 	first.drafts.clear()
 	c.validate_drafts(first)
 	# Start from an unsaved, valid draft and commit pending Inspector input before export.
@@ -106,7 +106,7 @@ func _run() -> void:
 	var initial_actor := first.document.node(a)
 	check(w.inspector_dock.visible and w.inspector_dock.get_page_count() == 3 and w.inspector_dock.current_index == 2 and c.selected_id() == a and c.simulation.current_actor() == a, "Runtime tab appears in front and first priority actor is selected")
 	var panel := w.simulation_panel
-	check(panel.actor_label.text.contains("未保存角色") and panel.actor_label.text.contains("红方") and panel.actor_label.text.contains("Quota 2") and panel.carried_label.text.contains("无") and panel.result_label.text.contains("—") and panel.action_button("right").text.contains("2 tick"), "Runtime tab shows actor, faction, quota, carried items, result and exact action duration")
+	check(panel.actor_label.text.contains("未保存角色") and panel.actor_label.text.contains("Red") and panel.actor_label.text.contains("Quota 2") and panel.carried_label.text.contains("none") and panel.result_label.text.contains("-") and panel.action_button("right").text.contains("2 tick"), "Runtime tab shows actor, faction, quota, carried items, result and exact action duration")
 	for action in ["pick", "destroy", "jump"]:
 		check(panel.action_button(action).visible and panel.action_button(action).disabled and not panel.action_button(action).tooltip_text.is_empty(), "Interaction without a target is disabled with an explanation: " + action)
 	check(w.menu_bar.run_button.disabled and not w.menu_bar.pause_button.disabled and not w.menu_bar.stop_button.disabled and run_menu.is_item_disabled(0) and not run_menu.is_item_disabled(1), "Run menu and top-right buttons share enabled state")
@@ -117,7 +117,7 @@ func _run() -> void:
 	await f.click(panel.action_button("wait"))
 	await _tab(f, 0)
 	await _wait_input(f)
-	check(c.simulation.current_actor() == a and w.inspector_dock.current_index == 2 and c.selected_id() == a and c.simulation.kernel.time == 120 and c.simulation.kernel.properties(a).position == Vector2i(11, 10) and c.simulation.kernel.properties(a).facing == "right" and panel.result_label.text.contains("移动完成"), "Completion moves and turns at tick 2, requests again and brings Runtime back from Inspector")
+	check(c.simulation.current_actor() == a and w.inspector_dock.current_index == 2 and c.selected_id() == a and c.simulation.kernel.time == 120 and c.simulation.kernel.properties(a).position == Vector2i(11, 10) and c.simulation.kernel.properties(a).facing == "right" and panel.result_label.text.contains("Move complete"), "Completion moves and turns at tick 2, requests again and brings Runtime back from Inspector")
 	check(view.scene.marker_at(Vector2i(11, 10), a).facing == "right" and view.scene.marker_at(Vector2i(10, 10), a).is_empty() and view.scene.vision_cells() == c.simulation.kernel.vision_cells(a), "Canvas markers and selected FOV read completed runtime state")
 	if f.native:
 		await frames(3)
@@ -130,7 +130,7 @@ func _run() -> void:
 		check(absf(lit.r - expected.r) < 0.03 and absf(lit.g - expected.g) < 0.03 and absf(shadow.r - Color("718db4").r) < 0.03, "Native vision fill follows runtime facing, clearing the old cone")
 	await f.click(w.menu_bar.pause_button)
 	var time := c.simulation.kernel.time
-	check(c.simulation.paused and not w.menu_bar.run_button.disabled and w.menu_bar.pause_button.disabled and panel.action_button("right").disabled and w.status_bar.msg_lbl.text.contains("已暂停"), "Pause shares action state, freezes inputs and updates status")
+	check(c.simulation.paused and not w.menu_bar.run_button.disabled and w.menu_bar.pause_button.disabled and panel.action_button("right").disabled and w.status_bar.msg_lbl.text.contains("Paused"), "Pause shares action state, freezes inputs and updates status")
 	await f.click(panel.action_button("right"))
 	await frames(15)
 	check(c.simulation.kernel.time == time and not w.simulation_controller.submit_simulation_action("right"), "Paused time and disabled button/programmatic input remain blocked")

@@ -17,7 +17,7 @@ func _ready() -> void:
 		var source := _context.selected_node()
 		var row := LogicPresentation.create(LogicTypes.find(template.category, template.type), _context.active.document, {template.parameter: source.id})
 		var added := PackedStringArray()
-		var errors := _context.edit("新建规则", func(tx: SceneTransaction) -> void:
+		var errors := _context.edit(UiText.t("New rule"), func(tx: SceneTransaction) -> void:
 			added.append(SceneOps.add_rule(tx, source.props.name + "·" + template.label, template.category, row)))
 		if errors.is_empty(): _context.select(added[0]))
 

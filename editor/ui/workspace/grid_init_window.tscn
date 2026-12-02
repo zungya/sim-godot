@@ -99,9 +99,10 @@ corner_radius_bottom_left = 4
 corner_radius_bottom_right = 4
 
 [node name="GridInitWindow" type="Window"]
-title = "Grid 初始化 · 底图校准"
+auto_translate_mode = 1
+title = "Grid Setup - Basemap Calibration"
 size = Vector2i(1280, 840)
-min_size = Vector2i(1100, 740)
+min_size = Vector2i(960, 600)
 visible = false
 transient = true
 exclusive = true
@@ -137,16 +138,17 @@ layout_mode = 2
 theme_override_constants/separation = 4
 
 [node name="Title" type="Label" parent="Margin/Layout/Header"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Grid 初始化"
+text = "Grid Setup"
 
 [node name="ImageTitle" type="Label" parent="Margin/Layout/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 text_overrun_behavior = 3
 theme_type_variation = "DimLabel"
-text = "底图"
+text = "Basemap"
 
 [node name="Body" type="HBoxContainer" parent="Margin/Layout"]
 layout_mode = 2
@@ -174,16 +176,18 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="CanvasTitle" type="Label" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
-text = "底图预览"
+text = "Basemap preview"
 
 [node name="ZoomOutButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(36, 34)
 text = "−"
-tooltip_text = "缩小"
+tooltip_text = "Zoom out"
 
 [node name="ZoomLabel" type="Label" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
 unique_name_in_owner = true
@@ -193,24 +197,27 @@ horizontal_alignment = 1
 text = "100%"
 
 [node name="ZoomInButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(36, 34)
 text = "+"
-tooltip_text = "放大"
+tooltip_text = "Zoom in"
 
 [node name="ActualSizeButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(56, 34)
 text = "100%"
-tooltip_text = "按原图像素比例显示"
+tooltip_text = "Show at original image scale"
 
 [node name="FitButton" type="Button" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout/ToolbarMargin/Toolbar"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(96, 34)
-text = "适配画布"
+text = "Fit to canvas"
 
 [node name="MapView" parent="Margin/Layout/Body/CanvasPanel/CanvasLayout" instance=ExtResource("view")]
 unique_name_in_owner = true
@@ -244,11 +251,13 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "1  测量底图"
+text = "1  Measure basemap"
 
 [node name="MeasureButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 40)
@@ -257,41 +266,44 @@ theme_override_styles/hover = SubResource("action_hover")
 theme_override_styles/pressed = SubResource("action_pressed")
 theme_override_styles/disabled = SubResource("action_disabled")
 toggle_mode = true
-text = "测量 / 重画"
+text = "Measure / Redraw"
 
 [node name="Hint" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Measure"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(268, 36)
 theme_type_variation = "DimLabel"
 autowrap_mode = 3
-text = "在底图上按住左键画一条直线。
-重画会清空已填写的长度。"
+text = "Draw a straight line on the basemap with the left mouse button.\nRedrawing clears the entered length."
 
 [node name="Lengths" type="VBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "2  设置长度"
+text = "2  Set length"
 
 [node name="RealLabel" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
-text = "测量线对应的真实长度"
+text = "Real-world length of the measurement"
 
 [node name="RealRow" type="HBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="RealLength" type="LineEdit" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/RealRow"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(120, 42)
 size_flags_horizontal = 3
 editable = false
-placeholder_text = "完成测量后输入"
+placeholder_text = "Enter after measuring"
 
 [node name="Unit" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths/RealRow"]
 layout_mode = 2
@@ -299,9 +311,10 @@ custom_minimum_size = Vector2(20, 0)
 text = "m"
 
 [node name="CellLabel" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
-text = "单元格长度"
+text = "Cell length"
 
 [node name="CellRow" type="HBoxContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Lengths"]
 layout_mode = 2
@@ -324,11 +337,13 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Title" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "3  预览与对齐"
+text = "3  Preview and align"
 
 [node name="PreviewButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 40)
@@ -336,10 +351,11 @@ theme_override_styles/normal = SubResource("action_normal")
 theme_override_styles/hover = SubResource("action_hover")
 theme_override_styles/pressed = SubResource("action_pressed")
 theme_override_styles/disabled = SubResource("action_disabled")
-text = "预览网格"
+text = "Preview Grid"
 disabled = true
 
 [node name="OffsetButton" type="Button" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 40)
@@ -348,51 +364,55 @@ theme_override_styles/hover = SubResource("action_hover")
 theme_override_styles/pressed = SubResource("action_pressed")
 theme_override_styles/disabled = SubResource("action_disabled")
 toggle_mode = true
-text = "图片偏移"
+text = "Image offset"
 disabled = true
 
 [node name="NavigationHint" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/FormScroll/Form/Alignment"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(268, 36)
 theme_type_variation = "DimLabel"
 autowrap_mode = 3
-text = "预览后可拖动底图对齐网格。
-Ctrl + 左键拖动始终移动摄像头。"
+text = "After previewing, drag the basemap to align the grid.\nCtrl + left drag always pans the camera."
 
 [node name="Status" type="PanelContainer" parent="Margin/Layout/Body/Sidebar/SidebarLayout"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("status_panel")
 
 [node name="Message" type="Label" parent="Margin/Layout/Body/Sidebar/SidebarLayout/Status"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(244, 80)
 theme_type_variation = "DimLabel"
 autowrap_mode = 3
 max_lines_visible = 4
-text = "点击测量按钮，在底图上画一条直线。"
+text = "Click Measure and draw a straight line on the basemap."
 
 [node name="Actions" type="HBoxContainer" parent="Margin/Layout"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="Hint" type="Label" parent="Margin/Layout/Actions"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = "DimLabel"
-text = "确认后进入项目工作区"
+text = "Enter the project workspace after confirming"
 
 [node name="CancelButton" type="Button" parent="Margin/Layout/Actions"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(100, 44)
-text = "取消"
+text = "Cancel"
 
 [node name="CreateButton" type="Button" parent="Margin/Layout/Actions"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(168, 44)
 theme_type_variation = "CreateMapButton"
-text = "确认创建地图"
+text = "Create Map"
 disabled = true

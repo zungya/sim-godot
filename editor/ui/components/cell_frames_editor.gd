@@ -46,7 +46,7 @@ func bind(context: EditorContext, id: String) -> void:
 		var row := $Rows.get_child(index)
 		row.get_node("Select").disabled = locked
 		row.get_node("Controls/Ticks").editable = not locked
-		row.get_node("Select").text = "帧 %d · %d 格" % [index + 1, frames[index].cells.size()]
+		row.get_node("Select").text = UiText.t("Frame %d - %d cells") % [index + 1, frames[index].cells.size()]
 		row.get_node("Select").set_pressed_no_signal(context.active.selected_frame == index)
 		row.get_node("Controls/Ticks").text = str(frames[index].ticks)
 		row.get_node("Controls/TickDown").disabled = locked or frames[index].ticks == 1
@@ -78,7 +78,7 @@ func _submit_ticks(index: int) -> void:
 	if control.text == str(current): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		_context.reject_form(_context.selected_id(), "detection_action[%d].ticks" % index, "PROPERTY_TYPE", "持续 tick 必须为整数")
+		_context.reject_form(_context.selected_id(), "detection_action[%d].ticks" % index, "PROPERTY_TYPE", UiText.t("Duration / tick must be an integer"))
 	else: _context.set_frame_ticks(index, parsed.value)
 	_context.active.history.seal()
 

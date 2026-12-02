@@ -213,7 +213,7 @@ func _submit_cell(axis: int) -> void:
 	if control.text == str(current[axis]): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", "坐标分量必须为整数", "")
+		input_rejected.emit("PROPERTY_TYPE", UiText.t("Coordinate components must be integers"), "")
 	else:
 		var components: Array = [current.x, current.y]
 		components[axis] = parsed.value
@@ -226,10 +226,10 @@ func _submit_integer() -> void:
 	if not integer_edit.editable: return
 	if integer_edit.text == str(_node.props[spec.name]): return
 	var parsed := StrictJson.parse(integer_edit.text)
-	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", "%s必须为整数" % spec.label, "")
+	if not parsed.ok: input_rejected.emit("PROPERTY_TYPE", UiText.t("%s must be an integer") % spec.label, "")
 	else:
 		var value: Variant = spec.decode(parsed.value)
-		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, "%s：%s" % [spec.label, value.message], value.path)
+		if value is PropertySpec.DecodeError: input_rejected.emit(value.code, "%s: %s" % [spec.label, value.message], value.path)
 		else: _emit(value)
 	editing_finished.emit()
 
@@ -240,6 +240,6 @@ func _unique_options() -> void:
 		if item.type == _node.type: owners[item.props[spec.name]] = item.props.name
 	options.clear()
 	for value in range(int(spec.min_value), int(spec.max_value) + 1):
-		options.add_item("%d · %s" % [value, owners.get(value, "空闲")])
+		options.add_item("%d · %s" % [value, owners.get(value, UiText.t("Available"))])
 		options.set_item_metadata(options.item_count - 1, value)
 		if value == _node.props[spec.name]: options.select(options.item_count - 1)

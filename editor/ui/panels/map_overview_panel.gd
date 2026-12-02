@@ -18,5 +18,5 @@ func _refresh() -> void:
 	if $EmptyState.visible: return
 	var document := session.document
 	var size := document.grid_size()
-	$Body/Summary.text = "%d × %d 个单元格 · 每格 %s m" % [size.x, size.y, document.node("grid").props.cell_m]
-	$Body/Image.text = "底图：" + document.node("image").props.path.get_file()
+	$Body/Summary.text = UiText.t("%d x %d cells - %s m per cell") % [size.x, size.y, document.node("grid").props.cell_m]
+	$Body/Image.text = UiText.t("Basemap: ") + document.node("image").props.path.get_file()

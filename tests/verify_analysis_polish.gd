@@ -76,7 +76,7 @@ func _wide() -> void:
 	var result := await _drive(task)
 	check(result.ok and result.scale > 30000000 and not result.search_skipped and result.corridor.level == "medium" and result.corridor.scale <= 30000000 and task.search_count > 0, "Over-limit medium uses a bounded wide corridor and keeps medium intensity")
 	check(result.paths.all(func(path: Dictionary) -> bool: return path.has("trace") and not path.trace.is_empty() and not path.verification.is_empty()), "Wide-corridor results still contain native traces and successful review provenance")
-	check(result.warnings.any(func(text: String) -> bool: return text.contains("中档宽走廊")), "Medium reports its actual wide-corridor choice")
+	check(result.warnings.any(func(text: String) -> bool: return text.contains("Medium wide corridor")), "Medium reports its actual wide-corridor choice")
 
 func _reduction_cancel() -> void:
 	var doc := F.document(100, 100, func(tx: SceneTransaction) -> void:

@@ -70,7 +70,7 @@ func _format() -> void:
 		var tx := SceneTransaction.new(doc, "Reject deletion")
 		tx.remove_node(target)
 		var errors := tx.validate()
-		check(not errors.is_empty() and errors[0].message.contains("规则「") and errors[0].field.begins_with("properties.") and is_same(rule, doc.node(rule.id)), "Every rule reference protects its target and names its source: " + target)
+		check(not errors.is_empty() and errors[0].message.contains("rule \"") and errors[0].field.begins_with("properties.") and is_same(rule, doc.node(rule.id)), "Every rule reference protects its target and names its source: " + target)
 	var unloaded := SceneTransaction.new(doc, "Unload referenced terrain")
 	SceneOps.set_terrain_kind(unloaded, "terrain", "")
 	check(unloaded.validate()[0].field == "properties.actions[1].terrain", "Open and close require loaded terrain")

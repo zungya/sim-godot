@@ -127,4 +127,4 @@ func _runtime() -> void:
 		check(event.keys() == ["time", "kind", "actor", "source", "rule", "name", "fields"] and event.name == sim.properties(event.source).name, "Signal event fields are ordered and name comes from its channel")
 	check(sim.events("character").all(func(record: Dictionary) -> bool: return record.kind in ["action", "enter", "exit"]), "Signals never enter actor observation events")
 	var logs := sim.drain_logs().filter(func(record: Dictionary) -> bool: return record.kind == "signal")
-	check(logs[1].message == "规则「rule」→「无字段😀」" and logs[2].message == "规则「rule」→「得分😀」：team=blue, points=10, note=中文😀" + String.chr(7), "Runtime log uses the exact rule-to-channel format, including empty fields")
+	check(logs[1].message == "Rule \"rule\" -> \"无字段😀\"" and logs[2].message == "Rule \"rule\" -> \"得分😀\": team=blue, points=10, note=中文😀" + String.chr(7), "Runtime log uses the exact rule-to-channel format, including empty fields")

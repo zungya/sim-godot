@@ -4,7 +4,8 @@
 script = ExtResource("script")
 [node name="Rows" type="VBoxContainer" parent="."]
 [node name="Add" type="Button" parent="."]
-text = "+ 新增帧"
+auto_translate_mode = 1
+text = "+ Add frame"
 
 [node name="Repeat" type="Timer" parent="."]
 wait_time = 0.12

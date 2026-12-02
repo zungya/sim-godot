@@ -42,28 +42,28 @@ func refresh() -> void:
 	_rendering = true
 	entries = []
 	tree.clear()
-	summary.text = "时间链"
+	summary.text = UiText.t("Timeline")
 	var path: Dictionary = {} if context.active == null else context.active.analysis.selected_path()
-	var reason := "请选择一条成功的分析路线。"
+	var reason := UiText.t("Please select a successful analysis route.")
 	if context.active != null:
 		var state := context.active.analysis
 		every_step.set_pressed_no_signal(state.show_steps)
-		if state.running: reason = "分析进行中，完成后可设置断点。"
-		elif state.stale: reason = "结果已过期，请重新分析。"
+		if state.running: reason = UiText.t("Analysis in progress. Breakpoints will be available when it finishes.")
+		elif state.stale: reason = UiText.t("Results are stale. Please analyse again.")
 		if not path.is_empty():
 			entries = AnalysisPlayback.entries(context.active.document, path, state.rules, state.show_steps)
 			var labels := PackedStringArray()
-			for label: String in path.labels: labels.append(AnalysisPanel.LABELS[label])
+			for label: String in path.labels: labels.append(UiText.t(AnalysisPanel.LABELS[label]))
 			summary.text = "%s\n%s tick · PD %s · PI %s\nCDP %s · %s" % [" / ".join(labels), path.ticks, path.pd, path.pi,
-				"—" if path.cdp == null else "tick %s" % path.events[path.cdp].tick, "已通过内核复核" if path.has("trace") else "静态路线"]
+				"—" if path.cdp == null else "tick %s" % path.events[path.cdp].tick, UiText.t("Kernel review passed") if path.has("trace") else UiText.t("Static route")]
 			if path.has("trace"):
 				var info: Dictionary = path.verification.values()[0]
-				summary.text += " · %s · 修正 %d 轮" % ["与预演一致" if info.consistent else "与预演存在偏差", info.corrections]
+				summary.text += UiText.t(" - %s - %d repair rounds") % [UiText.t("consistent with preplay") if info.consistent else UiText.t("deviation from preplay"), info.corrections]
 			var root := tree.create_item()
 			for index in entries.size():
 				var entry: Dictionary = entries[index]
 				var item := tree.create_item(root)
-				item.set_text(0, "tick %s · %s" % [entry.time / 60.0, entry.text])
+				item.set_text(0, "tick %s · %s" % [entry.time / 60.0, UiText.render(entry.label)])
 				item.set_metadata(0, index)
 				item.set_autowrap_mode(0, TextServer.AUTOWRAP_ARBITRARY)
 				item.set_custom_minimum_height(42)
@@ -99,7 +99,7 @@ func refresh_cursor() -> void:
 	_rendering = true
 	var state: AnalysisState = null if context.active == null else context.active.analysis
 	var ready := state != null and not state.selected_path().is_empty() and state.cursor_time != null
-	tick.text = "tick %s" % String.num(state.cursor_time / 60.0, 3) if ready else "选择时刻以设置断点"
+	tick.text = "tick %s" % String.num(state.cursor_time / 60.0, 3) if ready else UiText.t("Select a time to set a breakpoint")
 	slider.set_value_no_signal(state.cursor_time / 60.0 if ready else 0)
 	tree.deselect_all()
 	if ready and state.breakpoint_entry >= 0 and state.breakpoint_entry < entries.size():

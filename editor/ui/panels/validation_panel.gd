@@ -40,8 +40,8 @@ func _refresh() -> void:
 	var scoped := _scoped_diagnostics()
 	for issue in scoped:
 		if issue.severity == &"error": errors += 1
-	summary.text = "%d 错误 · %d 警告" % [errors, scoped.size() - errors]
-	$EmptyState.text = "No map open." if _context.active == null and _context.diagnostics.all().is_empty() else "当前筛选下没有诊断。"
+	summary.text = UiText.t("%d errors - %d warnings") % [errors, scoped.size() - errors]
+	$EmptyState.text = UiText.t("No map open.") if _context.active == null and _context.diagnostics.all().is_empty() else UiText.t("No diagnostics match the current filters.")
 	$EmptyState.visible = issues.is_empty()
 	tree.visible = not issues.is_empty()
 	tree.clear()
@@ -51,16 +51,16 @@ func _refresh() -> void:
 		var key := "project" if issue.scene_uid.is_empty() else "node:" + issue.node_id
 		if not groups.has(key):
 			var group := tree.create_item(root)
-			group.set_text(0, "项目" if issue.scene_uid.is_empty() else ("场景" if issue.node_id.is_empty() else issue.node_id))
+			group.set_text(0, UiText.t("Project") if issue.scene_uid.is_empty() else (UiText.t("Scene") if issue.node_id.is_empty() else issue.node_id))
 			for column in 2: group.set_selectable(column, false)
 			groups[key] = group
 		var item := tree.create_item(groups[key])
-		item.set_text(0, "[%s · %s] %s" % ["错误" if issue.severity == &"error" else "警告", issue.code, issue.message])
+		item.set_text(0, "[%s · %s] %s" % [UiText.t("Error") if issue.severity == &"error" else UiText.t("Warning"), issue.code, UiText.render(issue.text)])
 		item.set_text(1, "%s:%d" % [issue.file.get_file(), issue.line] if not issue.file.is_empty() else issue.field)
 		item.set_metadata(0, issue)
 		item.set_metadata(1, issue)
 		for column in 2:
 			item.set_custom_color(column, COLORS[issue.severity])
-			item.set_tooltip_text(column, "%s\n%s:%d\n%s" % [issue.message, issue.file, issue.line, issue.field])
+			item.set_tooltip_text(column, "%s\n%s:%d\n%s" % [UiText.render(issue.text), issue.file, issue.line, issue.field])
 			item.set_selectable(column, not issue.scene_uid.is_empty() and not issue.node_id.is_empty())
 			item.set_text_overrun_behavior(column, TextServer.OVERRUN_TRIM_ELLIPSIS)

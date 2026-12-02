@@ -155,8 +155,8 @@ func _navigation() -> void:
 	var state := c.active.analysis
 	var panel := w.left_dock.timeline_panel
 	var before := _snapshot()
-	check(panel.entries[0].kind == "start" and panel.entries[-1].kind == "goal" and panel.summary.text.contains("PD") and panel.summary.text.contains("CDP") and panel.summary.text.contains("内核复核"), "Time-chain summary and ordered endpoints follow the selected successful route")
-	check(panel.entries.filter(func(entry: Dictionary) -> bool: return entry.kind == "wait").size() == 1 and panel.entries.any(func(entry: Dictionary) -> bool: return entry.text.contains("等待 2")) and panel.entries.any(func(entry: Dictionary) -> bool: return entry.text.contains("CDP")) and panel.entries.any(func(entry: Dictionary) -> bool: return entry.kind == "destroy"), "Key moments include merged consecutive waits, PD/CDP and destruction")
+	check(panel.entries[0].kind == "start" and panel.entries[-1].kind == "goal" and panel.summary.text.contains("PD") and panel.summary.text.contains("CDP") and panel.summary.text.contains("Kernel review"), "Time-chain summary and ordered endpoints follow the selected successful route")
+	check(panel.entries.filter(func(entry: Dictionary) -> bool: return entry.kind == "wait").size() == 1 and panel.entries.any(func(entry: Dictionary) -> bool: return entry.text.contains("Wait 2")) and panel.entries.any(func(entry: Dictionary) -> bool: return entry.text.contains("CDP")) and panel.entries.any(func(entry: Dictionary) -> bool: return entry.kind == "destroy"), "Key moments include merged consecutive waits, PD/CDP and destruction")
 	await _entry(panel, 0)
 	check(state.cursor_time == 0 and w.map_view.scene.analysis_snapshot().position == Vector2i(2, 2), "Clicking a time-chain item sets the canvas breakpoint")
 	await f.click(panel.next)
@@ -240,7 +240,7 @@ func _states() -> void:
 	w.analysis_panel.results.scroll_to_item(item)
 	var area := w.analysis_panel.results.get_item_area_rect(item, 0)
 	await f.pointer(w.analysis_panel.results.global_position + Vector2(20, area.get_center().y))
-	check(state.selected == 1 and state.cursor_time == null and panel.summary.text.contains("最隐蔽") and panel.summary.text.contains("静态"), "Real result-row selection changes the chain and clears the previous route breakpoint")
+	check(state.selected == 1 and state.cursor_time == null and panel.summary.text.contains("Stealthiest") and panel.summary.text.contains("Static"), "Real result-row selection changes the chain and clears the previous route breakpoint")
 	panel.seek(static_path.time)
 	var frame := w.map_view.scene.analysis_snapshot()
 	check(not frame.dynamic and frame.position == settings.goal and frame.characters.is_empty() and frame.cameras.is_empty() and w.map_view.scene.visible_markers().all(func(marker: Dictionary) -> bool: return marker.node_id != ids.guard and marker.node_id != ids.camera), "Static playback contains only intruder and static geometry, with no simulated guard or camera frame")
@@ -252,11 +252,11 @@ func _states() -> void:
 	state.selected = 0
 	state.running = true
 	c.analysis_changed.emit()
-	check(panel.entries.is_empty() and panel.explanation.text.contains("进行中") and not panel.slider.editable, "Running analysis shows an explanation and disables breakpoints")
+	check(panel.entries.is_empty() and panel.explanation.text.contains("in progress") and not panel.slider.editable, "Running analysis shows an explanation and disables breakpoints")
 	state.running = false
 	state.invalidate()
 	c.analysis_changed.emit()
-	check(panel.entries.is_empty() and panel.explanation.text.contains("过期") and state.cursor_time == null, "Expired results show an explanation and clear the breakpoint")
+	check(panel.entries.is_empty() and panel.explanation.text.contains("stale") and state.cursor_time == null, "Expired results show an explanation and clear the breakpoint")
 	state.clear_results()
 	c.analysis_changed.emit()
 	check(panel.entries.is_empty() and panel.explanation.visible, "Empty results have no timeline selection")

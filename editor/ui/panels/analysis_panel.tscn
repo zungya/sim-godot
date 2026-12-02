@@ -5,14 +5,15 @@
 layout_mode = 2
 script = ExtResource("1")
 metadata/dock_enabled = false
-metadata/dock_title = "分析"
+metadata/dock_title = "Analysis"
 
 [node name="Status" type="Label" parent="."]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "请选择终点。"
+text = "Please select a goal."
 
 [node name="RunState" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -26,9 +27,10 @@ size_flags_horizontal = 3
 show_percentage = false
 
 [node name="Cancel" type="Button" parent="RunState"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
-text = "取消"
+text = "Cancel"
 
 [node name="Scroll" type="ScrollContainer" parent="."]
 layout_mode = 2
@@ -42,8 +44,9 @@ size_flags_vertical = 3
 theme_override_constants/separation = 8
 
 [node name="ActorLabel" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "入侵者"
+text = "Intruder"
 
 [node name="Actor" type="OptionButton" parent="Scroll/Content"]
 layout_mode = 2
@@ -55,22 +58,24 @@ layout_mode = 2
 
 
 [node name="StartTool" type="Button" parent="Scroll/Content/Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "选起点"
+text = "Set start"
 
 [node name="GoalTool" type="Button" parent="Scroll/Content/Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "选终点"
+text = "Set goal"
 
 [node name="RouteTool" type="Button" parent="Scroll/Content/Tools"]
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "路线"
+text = "Route"
 
 [node name="Endpoints" type="Label" parent="Scroll/Content"]
 layout_mode = 2
@@ -83,20 +88,23 @@ layout_mode = 2
 columns = 2
 
 [node name="RiskCostLabel" type="Label" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "风险代价"
+text = "Risk cost"
 
 [node name="RiskCost" type="LineEdit" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 text = "10"
-tooltip_text = "每单位风险 −ln(1−PD) 折合的 tick 数。折中同时比较耗时与风险。"
+tooltip_text = "Ticks equivalent to one unit of risk -ln(1-PD). Balanced compares time and risk."
 expand_to_text_length = false
 
 [node name="ResponseLabel" type="Label" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "响应时间 / tick"
+text = "Response / tick"
 
 [node name="Response" type="LineEdit" parent="Scroll/Content/Parameters"]
 layout_mode = 2
@@ -106,19 +114,22 @@ text = "0"
 expand_to_text_length = false
 
 [node name="TimeLimitLabel" type="Label" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "时间上限 / tick"
+text = "Time limit / tick"
 
 [node name="TimeLimit" type="LineEdit" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-placeholder_text = "自动"
+placeholder_text = "Automatic"
 expand_to_text_length = false
 
 [node name="StrengthLabel" type="Label" parent="Scroll/Content/Parameters"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "搜索强度"
+text = "Search strength"
 
 [node name="Strength" type="OptionButton" parent="Scroll/Content/Parameters"]
 layout_mode = 2
@@ -133,32 +144,36 @@ custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
 
 [node name="StrengthHint" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，多候选与加强修正，去重后按实际条数复核；主要改进最快 / 折中，耗时约为中档的 5–9 倍，单图可能更多。"
+text = "Low: corridor temporal search with one review per objective and no repairs. Medium: full map or wide corridor, up to 2 repairs. High: inherits Medium, retains more candidates and strengthens repairs; reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
 
 [node name="TimeHint" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "自动上限：开始动态分析后计算。"
+text = "Automatic limit: calculated when dynamic analysis starts."
 
 [node name="RulesHeading" type="HBoxContainer" parent="Scroll/Content"]
 layout_mode = 2
 
 
 [node name="Title" type="Label" parent="Scroll/Content/RulesHeading"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
-text = "PD 规则（临时）"
+text = "PD rules"
 
 [node name="AddRule" type="Button" parent="Scroll/Content/RulesHeading"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
-text = "＋ 规则"
+text = "+ Rule"
 
 [node name="Rules" type="VBoxContainer" parent="Scroll/Content"]
 layout_mode = 2
@@ -166,14 +181,16 @@ unique_name_in_owner = true
 theme_override_constants/separation = 12
 
 [node name="Run" type="Button" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
-text = "开始分析"
+text = "Start analysis"
 
 [node name="ResultsHeading" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
-text = "分析结果"
+text = "Analysis results"
 
 [node name="Results" type="Tree" parent="Scroll/Content"]
 layout_mode = 2
@@ -186,38 +203,43 @@ hide_root = true
 select_mode = 1
 
 [node name="Events" type="RichTextLabel" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 50)
 fit_content = true
 scroll_active = false
-text = "选中一条路径查看事件明细。"
+text = "Select a route to view event details."
 
 [node name="CustomHeading" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "自定义路线点"
+text = "Custom waypoints"
 
 [node name="RouteActions" type="HBoxContainer" parent="Scroll/Content"]
 layout_mode = 2
 
 
 [node name="LoadRoute" type="Button" parent="Scroll/Content/RouteActions"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "从角色路线载入"
+text = "Load character route"
 
 [node name="ClearRoute" type="Button" parent="Scroll/Content/RouteActions"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
-text = "清空"
+text = "Clear"
 
 [node name="RouteHint" type="Label" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "路线工具：点击添加、拖动移动、右键删除；Esc 取消。拖动只预览，松开后更新指标。"
+text = "Route tool: click to add, drag to move, right-click to delete; Esc cancels. Dragging previews; release updates metrics."
 
 [node name="Points" type="ItemList" parent="Scroll/Content"]
 layout_mode = 2
@@ -225,6 +247,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(1, 85)
 
 [node name="RemovePoint" type="Button" parent="Scroll/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 unique_name_in_owner = true
-text = "删除选中路线点"
+text = "Delete selected waypoint"

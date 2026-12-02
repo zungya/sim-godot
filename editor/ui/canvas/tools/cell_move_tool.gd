@@ -6,8 +6,8 @@ var _cell := Vector2i.ZERO
 
 func hint() -> String:
 	var node := context.selected_node()
-	if not view.document.is_visible(node.id): return "当前对象已隐藏"
-	return "移动 · 点击或拖到目标格 · Esc 取消" if _single_point() else "移动 · 拖动 S 或 E 标记 · Esc 取消"
+	if not view.document.is_visible(node.id): return UiText.t("This object is hidden")
+	return UiText.t("Move - Click or drag to a destination cell - Esc cancels") if _single_point() else UiText.t("Move - Drag the S or E marker - Esc cancels")
 
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_MOVE
@@ -31,7 +31,7 @@ func release(cell: Vector2i, image_point: Vector2) -> void:
 	if CellShapes.contains(view.document.grid_size(), cell) and view.canvas_rect().has_point(view.image_to_canvas(image_point) + MapView.ORIGIN):
 		var node_id := context.selected_id()
 		var property := _property
-		context.edit("移动位置" if _single_point() else "移动端点", func(tx: SceneTransaction) -> void: tx.set_value(node_id, property, cell))
+		context.edit(UiText.t("Move position") if _single_point() else UiText.t("Move endpoint"), func(tx: SceneTransaction) -> void: tx.set_value(node_id, property, cell))
 	cancel()
 
 func preview_markers() -> Array[Dictionary]:

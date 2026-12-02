@@ -40,7 +40,7 @@ func _run() -> void:
 	worker.start_thread = func(_thread: Thread, _action: Callable) -> Error: return ERR_CANT_CREATE
 	worker.start(SceneAnalysis.new().create_task(doc, {"goal": Vector2i(7, 5)}))
 	var failure := worker.poll()
-	check(failure.done and not failure.result.ok and failure.result.diagnostics[0].message.contains("无法启动分析线程"), "Thread start failure publishes a readable terminal result")
+	check(failure.done and not failure.result.ok and failure.result.diagnostics[0].message.contains("Cannot start analysis thread"), "Thread start failure publishes a readable terminal result")
 	worker.complete()
 	check(worker.pending_count() == 0, "Failed thread is not joined or left pending")
 	worker.start_thread = start_thread

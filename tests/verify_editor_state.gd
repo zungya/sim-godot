@@ -518,7 +518,7 @@ func _pending_removal() -> void:
 	context.undo()
 	check(not session.document.has("terrain") and context.selected_id() == "map" and session.history.next_redo() == creation, "Discard permits the same undo and selection fallback")
 	context.redo()
-	context.edit("删除", func(tx: SceneTransaction): tx.remove_node("terrain"))
+	context.edit("Delete", func(tx: SceneTransaction): tx.remove_node("terrain"))
 	var deletion := session.history.next_undo()
 	context.undo()
 	_draft(session, "terrain", value)
@@ -788,7 +788,7 @@ func _object_signals() -> void:
 	var original := context.selected_node()
 	state = session.history.state_id()
 	context.delete_selected()
-	check(seen.notice == "不能删除「signalFormatOut」：规则「rule」仍引用它。" and seen.field == "properties.actions[0].target" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Rule channel deletion retains the named nested diagnostic")
+	check(seen.notice == "Cannot delete \"signalFormatOut\": rule \"rule\" still references it." and seen.field == "properties.actions[0].target" and is_same(original, context.selected_node()) and session.history.state_id() == state, "Rule channel deletion retains the named nested diagnostic")
 	context.free()
 
 

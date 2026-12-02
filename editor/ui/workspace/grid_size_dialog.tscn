@@ -4,8 +4,9 @@
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
 
 [node name="GridSizeDialog" type="ConfirmationDialog"]
+auto_translate_mode = 1
 theme = ExtResource("theme")
-title = "重新自定义 Grid"
+title = "Resize Grid"
 min_size = Vector2i(480, 300)
 dialog_hide_on_ok = false
 script = ExtResource("script")
@@ -24,14 +25,15 @@ theme_override_constants/separation = 12
 [node name="MapName" type="Label" parent="Margin/Form"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "地图"
+text = "Map"
 text_overrun_behavior = 3
 
 [node name="Hint" type="Label" parent="Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(408, 0)
 theme_type_variation = "DimLabel"
-text = "调整网格的列数与行数，保留现有格长、底图比例、测量线及图片偏移。"
+text = "Change grid columns and rows, retaining cell size, basemap scale, measurement and offset."
 autowrap_mode = 3
 
 [node name="Dimensions" type="HBoxContainer" parent="Margin/Form"]
@@ -43,8 +45,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Margin/Form/Dimensions/ColumnField"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "列数 n（X 方向）"
+text = "Columns (X)"
 
 [node name="Columns" type="LineEdit" parent="Margin/Form/Dimensions/ColumnField"]
 unique_name_in_owner = true
@@ -62,8 +65,9 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Label" type="Label" parent="Margin/Form/Dimensions/RowField"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "行数 m（Y 方向）"
+text = "Rows (Y)"
 
 [node name="Rows" type="LineEdit" parent="Margin/Form/Dimensions/RowField"]
 unique_name_in_owner = true

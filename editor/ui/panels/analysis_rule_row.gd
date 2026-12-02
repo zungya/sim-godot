@@ -7,7 +7,7 @@ var document: SceneDocument
 var value: Dictionary
 var _rendering := false
 @onready var node_type: OptionButton = $Header/NodeType
-@onready var kind: OptionButton = $Header/Kind
+@onready var kind: OptionButton = $Kind
 @onready var target: OptionButton = $Target
 @onready var pd: LineEdit = $Probability/PD
 
@@ -33,7 +33,7 @@ func present(doc: SceneDocument, types: AnalysisRules, row: Dictionary, error: S
 	target.clear()
 	for choice: Dictionary in registry.targets(doc, row.node_type): _item(target, choice.label, choice.id)
 	if not _select(target, row.target):
-		_item(target, "已失效：" + row.target, row.target)
+		_item(target, UiText.t("Invalid: ") + row.target, row.target)
 		target.select(target.item_count - 1)
 	for button: OptionButton in [node_type, kind, target]:
 		button.disabled = locked

@@ -19,15 +19,17 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Header"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "地形种类库"
+text = "Terrain presets"
 
 [node name="SelectionLabel" type="Label" parent="Header"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = "DimLabel"
-text = "未选择"
+text = "Not selected"
 text_overrun_behavior = 3
 horizontal_alignment = 2
 
@@ -43,38 +45,43 @@ size_flags_vertical = 0
 theme_override_constants/separation = 12
 
 [node name="GroundPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 button_group = SubResource("presets")
-tooltip_text = "ground_preset · 淡灰色；Layer 1，Mask 全不选，单元格地形不可摧毁；再次点击取消选择"
+tooltip_text = "ground_preset - Light gray; Layer 1, no Mask, indestructible terrain cells; click again to deselect"
 preset_id = "ground_preset"
 preset_color = Color(0.78, 0.796, 0.824, 1)
 
 [node name="FloorPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 button_group = SubResource("presets")
-tooltip_text = "floor_preset · 淡白色；再次点击取消选择"
+tooltip_text = "floor_preset - Off-white; click again to deselect"
 preset_id = "floor_preset"
 preset_color = Color(0.929, 0.941, 0.957, 1)
 
 [node name="WallPreset" parent="Scroll/Presets" instance=ExtResource("card")]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 button_group = SubResource("presets")
-tooltip_text = "wall_preset · 灰色；Layer 2，Mask 全不选，单元格地形可摧毁；再次点击取消选择"
+tooltip_text = "wall_preset - Gray; Layer 2, no Mask, destructible terrain cells; click again to deselect"
 preset_id = "wall_preset"
 preset_color = Color(0.5, 0.5, 0.5, 1)
 
 [node name="EntrancePreset" parent="Scroll/Presets" instance=ExtResource("card")]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 button_group = SubResource("presets")
-tooltip_text = "entrance_preset · 棕色门；Layer 2，Mask 全不选，可摧毁；可由规则打开或关闭"
+tooltip_text = "entrance_preset - Brown door; Layer 2, no Mask, destructible; rules can open or close it"
 preset_id = "entrance_preset"
 preset_color = Color(0.55, 0.38, 0.22, 1)
 
 [node name="CustomPreset" type="Button" parent="Scroll/Presets"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(52, 84)
@@ -82,4 +89,4 @@ disabled = true
 theme_override_colors/icon_disabled_color = Color(0.573, 0.608, 0.678, 1)
 icon = ExtResource("plus")
 icon_max_width = 20
-tooltip_text = "创建自定义地形种类（预留入口）"
+tooltip_text = "Create a custom terrain kind (reserved)"

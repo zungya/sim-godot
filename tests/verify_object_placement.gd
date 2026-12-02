@@ -196,7 +196,7 @@ func _delete(f: UIFixture) -> void:
 	var original := doc.node(id)
 	await f.tree_click(id, MOUSE_BUTTON_RIGHT)
 	var menu := f.workspace.tree_panel.context_menu
-	check(menu.item_count == 1 and menu.get_item_metadata(0) == "delete_node" and menu.get_item_text(0) == "删除（Delete / Backspace）", "Object context menu exposes the shared delete action")
+	check(menu.item_count == 1 and menu.get_item_metadata(0) == "delete_node" and menu.get_item_text(0) == "Delete (Delete / Backspace)", "Object context menu exposes the shared delete action")
 	await f.menu_pick(menu, 0)
 	check(not doc.has(id), "Tree delete removes the selected object")
 	f.context.undo()
@@ -237,8 +237,8 @@ func _delete(f: UIFixture) -> void:
 	state = f.context.active.history.state_id()
 	f.context.delete_selected()
 	check(is_same(original, doc.node(id)) and f.context.active.history.state_id() == state and f.workspace.bottom_dock.current_index == f.workspace.bottom_dock.get_page_index(f.workspace.viewport_workspace.output_panel), "Referenced target refuses deletion and reveals Output")
-	check(f.workspace.viewport_workspace.output_label.get_parsed_text().contains("仍引用") and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(doc.node(trigger).props.name), "Delete failure names the referring object in Output")
-	var reason := "不能删除「%s」：规则「%s」仍引用它。" % [doc.node(id).props.name, doc.node(trigger).props.name]
+	check(f.workspace.viewport_workspace.output_label.get_parsed_text().contains("still references") and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(doc.node(trigger).props.name), "Delete failure names the referring object in Output")
+	var reason := "Cannot delete \"%s\": rule \"%s\" still references it." % [doc.node(id).props.name, doc.node(trigger).props.name]
 	check(f.workspace.status_bar.msg_lbl.text == reason and f.workspace.map_view.navigation_hint.text == reason
 		and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(reason), "Reference refusal uses the same named reason in status, canvas and Output")
 	f.context.select("grid")

@@ -5,7 +5,7 @@ var _index := -1
 var _cell := Vector2i.ZERO
 
 func hint() -> String:
-	return "当前对象已隐藏" if not view.document.is_visible(context.selected_id()) else "路线 · 点击添加，拖动路线点移动 · Esc 取消"
+	return UiText.t("This object is hidden") if not view.document.is_visible(context.selected_id()) else UiText.t("Route - Click to add points, drag route points to move - Esc cancels")
 
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_CROSS
@@ -25,7 +25,7 @@ func release(cell: Vector2i, image_point: Vector2) -> void:
 		_cell = cell
 		var candidate := preview_route()
 		var node_id := context.selected_id()
-		context.edit("添加路线点" if _index < 0 else "移动路线点", func(tx: SceneTransaction) -> void: tx.set_value(node_id, "route", candidate))
+		context.edit(UiText.t("Add route point") if _index < 0 else UiText.t("Move route point"), func(tx: SceneTransaction) -> void: tx.set_value(node_id, "route", candidate))
 	cancel()
 
 func preview_route() -> Array:

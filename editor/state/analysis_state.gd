@@ -48,7 +48,7 @@ var selected := 0:
 		selected = value
 var stale := false
 var ignored_rules: Array = []
-var notice := "请选择入侵者、终点，并设置 PD 规则。"
+var notice := UiText.t("Select an intruder and goal, then set PD rules.")
 
 func invalidate() -> void:
 	cursor_time = null
@@ -57,7 +57,7 @@ func invalidate() -> void:
 	auto_time_limit = 0
 	ignored_rules = []
 	stale = _had_results
-	notice = "地图已修改，结果已过期，请重新分析。" if _had_results else "地图已修改，请开始分析。"
+	notice = UiText.t("Map changed; results are stale. Please analyse again.") if _had_results else UiText.t("Map changed. Please start an analysis.")
 
 func clear_results() -> void:
 	cursor_time = null

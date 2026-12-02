@@ -121,23 +121,25 @@ size = Vector2i(500, 230)
 size = Vector2i(480, 300)
 
 [node name="DeleteMapDialog" type="ConfirmationDialog" parent="." unique_id=1591407895]
-title = "删除地图"
+auto_translate_mode = 1
+title = "Delete Map"
 size = Vector2i(420, 180)
 min_size = Vector2i(420, 180)
 theme = ExtResource("editor_theme")
-ok_button_text = "删除"
-cancel_button_text = "取消"
+ok_button_text = "Delete"
+cancel_button_text = "Cancel"
 
 [node name="ScriptController" type="Node" parent="."]
 script = ExtResource("script_controller")
 
 [node name="ExportDialog" type="FileDialog" parent="."]
-title = "导出场景"
+auto_translate_mode = 1
+title = "Export Scene"
 size = Vector2i(800, 500)
 min_size = Vector2i(600, 400)
 file_mode = 4
 access = 2
-filters = PackedStringArray("*.simscene.json ; 场景文件")
+filters = PackedStringArray("*.simscene.json ; Scene file")
 theme = ExtResource("editor_theme")
 
 [node name="GatewayController" type="Node" parent="."]

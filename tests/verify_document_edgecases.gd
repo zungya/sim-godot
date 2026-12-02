@@ -83,7 +83,7 @@ func _repair_and_validation(f: UIFixture) -> void:
 	var panel := viewport.script_panel
 	var validation := viewport.validation_panel
 	var output := viewport.output_panel
-	check(broken.document == null and f.workspace.map_view.get_node("EmptyState/Content/Title").text == "场景已损坏", "Corrupt files produce a source-only session and a broken-canvas message")
+	check(broken.document == null and f.workspace.map_view.get_node("EmptyState/Content/Title").text == "Damaged scene", "Corrupt files produce a source-only session and a broken-canvas message")
 	var misplaced := PackedStringArray()
 	for fixed in NodeTypes.FIXED_NODES:
 		var row := f.row(fixed.id)
@@ -184,7 +184,7 @@ func _repair_and_validation(f: UIFixture) -> void:
 	f.workspace.project_controller.revert()
 	viewport.show_2d()
 	check(not f.context.active.is_broken() and f.has_issue("ASSET_MISSING", "image") and f.workspace.map_view.texture == null
-		and f.workspace.map_view.has_grid() and f.workspace.map_view.get_node("EmptyState/Content/Title").text == "无底图", "Missing assets retain a valid model and Grid with a located diagnostic and no-basemap state")
+		and f.workspace.map_view.has_grid() and f.workspace.map_view.get_node("EmptyState/Content/Title").text == "No basemap", "Missing assets retain a valid model and Grid with a located diagnostic and no-basemap state")
 	var file := FileAccess.open(asset_path, FileAccess.WRITE)
 	file.store_buffer(asset)
 	file.close()
@@ -194,8 +194,8 @@ func _repair_and_validation(f: UIFixture) -> void:
 	f.write(f.folder.path_join(ProjectStorage.MANIFEST), "{ corrupt manifest")
 	f.workspace.project_controller.revert()
 	check(f.context.documents.is_empty() and validation.visible_diagnostics().size() == output.visible_diagnostics().size()
-		and validation.tree.get_root().get_first_child().get_text(0) == "项目", "A corrupt manifest leaves no documents and visible project diagnostics")
-	check(not f.workspace.project_controller.save() and f.workspace.status_bar.msg_lbl.text.contains("清单"), "A corrupt manifest blocks saving with a specific notice")
+		and validation.tree.get_root().get_first_child().get_text(0) == "Project", "A corrupt manifest leaves no documents and visible project diagnostics")
+	check(not f.workspace.project_controller.save() and f.workspace.status_bar.msg_lbl.text.contains("manifest"), "A corrupt manifest blocks saving with a specific notice")
 	file = FileAccess.open(f.folder.path_join(ProjectStorage.MANIFEST), FileAccess.WRITE)
 	file.store_buffer(manifest)
 	file.close()

@@ -52,7 +52,7 @@ func _refresh() -> void:
 	coords_btn.set_pressed_no_signal(_context.actions.is_checked(&"view.toggle_coords"))
 	if node == null:
 		zoom_btn.text = "—"
-		map_size_lbl.text = "No map"
+		map_size_lbl.text = UiText.t("No map")
 	else:
 		var size := _context.active.document.grid_size()
 		map_size_lbl.text = "%d × %d" % [size.x, size.y]

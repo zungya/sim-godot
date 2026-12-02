@@ -6,7 +6,7 @@
 layout_mode = 2
 script = ExtResource("1")
 metadata/dock_enabled = false
-metadata/dock_title = "运行"
+metadata/dock_title = "Simulation"
 
 [node name="Status" type="Label" parent="."]
 layout_mode = 2

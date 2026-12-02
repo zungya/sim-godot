@@ -58,7 +58,7 @@ func _long_start() -> AnalysisState:
 	return state
 
 func _cancelled(state: AnalysisState, reason: String) -> void:
-	_check(not state.running and state.paths.is_empty() and state.custom.is_empty() and state.notice.contains(reason) and state.notice.contains("取消"), "Cancellation clears results and explains %s: running=%s paths=%d custom=%d notice=%s" % [reason, state.running, state.paths.size(), state.custom.size(), state.notice])
+	_check(not state.running and state.paths.is_empty() and state.custom.is_empty() and state.notice.contains(reason) and state.notice.contains("cancel"), "Cancellation clears results and explains %s: running=%s paths=%d custom=%d notice=%s" % [reason, state.running, state.paths.size(), state.custom.size(), state.notice])
 	await suite.frames(4)
 	_check(state.paths.is_empty(), "Cancelled task cannot publish a late result")
 	var worker := f.workspace.analysis_controller.worker
@@ -143,10 +143,10 @@ func run() -> void:
 	_check(state.options.time_limit == null and state.options.strength == "low" and panel.get_node("%Strength").get_item_metadata(panel.get_node("%Strength").selected) == "low", "Blank restores automatic mode and invalid strength preserves the prior choice")
 	await _run_done()
 	_check(state.auto_time_limit == 10 and panel.get_node("%TimeHint").text.contains("10 tick"), "Automatic numeric horizon is displayed after preparation")
-	_check(seen.any(func(phase: String) -> bool: return phase.contains("预演")) and seen.any(func(phase: String) -> bool: return phase.contains("复核第")), "Live status presents preplay and numbered native reviews")
+	_check(seen.any(func(phase: String) -> bool: return phase.contains("Preplay")) and seen.any(func(phase: String) -> bool: return phase.contains("Reviewing candidate")), "Live status presents preplay and numbered native reviews")
 	await _select_label("fastest") # New low can avoid all events on the selected route.
-	_check(not state.paths.is_empty() and not state.custom.is_empty() and panel.events.text.contains("内核复核") and panel.events.text.contains("修正") and panel.events.text.contains("Increase on vision entry") and panel.events.text.contains("Increase on camera entry"), "Result details include native review and both dynamic event kinds")
-	_check(panel.rules_box.get_child(0).get_node("Invalid").text.contains("同阵营") and panel.rules_box.get_child(1).get_node("Invalid").text.contains("自身"), "Rules display friendly and intruder-self inactive reasons")
+	_check(not state.paths.is_empty() and not state.custom.is_empty() and panel.events.text.contains("kernel review") and panel.events.text.contains(" repair") and panel.events.text.contains("Increase on vision entry") and panel.events.text.contains("Increase on camera entry"), "Result details include native review and both dynamic event kinds")
+	_check(panel.rules_box.get_child(0).get_node("Invalid").text.contains("Same faction") and panel.rules_box.get_child(1).get_node("Invalid").text.contains("intruder itself"), "Rules display friendly and intruder-self inactive reasons")
 	var options := state.options.duplicate(true)
 	options.waypoints = []
 	var reference := SceneAnalysis.new().analyse(c.active.document, options, state.rules, state.cache)
@@ -157,7 +157,7 @@ func run() -> void:
 	for change in [["PD", "0.25"], ["RiskCost", "15"], ["Response", "1"]]:
 		await f.type_text(panel.rules_box.get_child(0).pd if change[0] == "PD" else panel.get_node("%" + change[0]), change[1], true)
 		await _run_done()
-		_check(state.cache.lookup(c.active.document, ids.actor, 10) == timeline and state.outcome.preplay_reused and panel.get_node("%Status").text.contains("复用预演缓存"), "PD, weight and response-only edits reuse per-map preplay: " + change[0])
+		_check(state.cache.lookup(c.active.document, ids.actor, 10) == timeline and state.outcome.preplay_reused and panel.get_node("%Status").text.contains("preplay cache reused"), "PD, weight and response-only edits reuse per-map preplay: " + change[0])
 	_check(_snapshot() == baseline and _disk(f.folder) == disk and c.active.is_dirty(), "Dynamic inputs dirty only their settings while preserving model, history, export and on-disk bytes until save")
 	await _wait_overlay() # Exercise renderer with a deliberately waited, natively verified route.
 	_check(not state.waits().is_empty() and state.waits()[0].ticks > 0 and state.selected_path().cdp != null, "Solved overlay contains a real wait and dynamic CDP")
@@ -193,7 +193,7 @@ func run() -> void:
 	await _failure()
 	state = await _long_start()
 	c.close_project()
-	await _cancelled(state, "关闭")
+	await _cancelled(state, "closed")
 	f.application.queue_free()
 	await suite.frames()
 
@@ -246,9 +246,9 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	var panel := w.analysis_panel
 	var state := await _long_start()
 	for frame in 1000:
-		if state.phase.contains("搜索"): break
+		if state.phase.contains("Searching"): break
 		await suite.frames(1)
-	_check(state.phase.contains("搜索") and panel.run_button.disabled and not panel.get_node("%TimeLimit").editable and panel.get_node("%Strength").disabled and panel.rules_box.get_child(0).pd.editable == false, "Search runs across frames with all analysis inputs locked")
+	_check(state.phase.contains("Searching") and panel.run_button.disabled and not panel.get_node("%TimeLimit").editable and panel.get_node("%Strength").disabled and panel.rules_box.get_child(0).pd.editable == false, "Search runs across frames with all analysis inputs locked")
 	var inputs := [state.options.duplicate(true), state.rules.duplicate(true)]
 	var points: Array = state.options.waypoints.duplicate()
 	w.analysis_controller.set_option("risk_cost", 99.0)
@@ -263,31 +263,31 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	_check(state.running, "Switching to 2D keeps the task running")
 	await f.click(w.menu_bar.analyse_tab)
 	await f.click(panel.get_node("%Cancel"))
-	await _cancelled(state, "设置已保留")
+	await _cancelled(state, "settings retained")
 	_check(state.options == inputs[0] and state.rules == inputs[1] and not panel.run_button.disabled and panel.get_node("%TimeLimit").editable, "Explicit cancel keeps settings and unlocks inputs")
 	# Cancellation from a public progress observer can occur before _advance returns.
 	var cancel_on_progress := func() -> void: w.analysis_controller.cancel()
 	c.analysis_progress_changed.connect(cancel_on_progress, CONNECT_ONE_SHOT)
 	w.analysis_controller.run()
-	await _cancelled(state, "设置已保留")
+	await _cancelled(state, "settings retained")
 	await _long_start()
 	w.viewport_workspace.show_2d()
 	c.edit("Cancel on map edit", func(tx: SceneTransaction) -> void: tx.set_value(ids.guard, "name", "守卫改名"))
 	w.viewport_workspace.show_analyse()
-	await _cancelled(state, "修改")
+	await _cancelled(state, "changed")
 	await _long_start()
 	w.viewport_workspace.show_2d()
 	c.undo()
 	w.viewport_workspace.show_analyse()
-	await _cancelled(state, "修改")
+	await _cancelled(state, "changed")
 	await _long_start()
 	w.viewport_workspace.show_2d()
 	c.redo()
 	w.viewport_workspace.show_analyse()
-	await _cancelled(state, "修改")
+	await _cancelled(state, "changed")
 	await _long_start()
 	c.activate(b)
-	await _cancelled(state, "切换地图")
+	await _cancelled(state, "Map switched")
 	c.activate(a)
 	await suite.frames(4)
 	_check(w.project_controller.save(), "Save before clean external reload")
@@ -299,11 +299,11 @@ func _cancellations(a: DocumentSession, b: DocumentSession) -> void:
 	file.store_string(NodeCodec.write(value))
 	file.close()
 	w.project_controller.check_external_changes()
-	await _cancelled(state, "重新加载")
+	await _cancelled(state, "reloaded")
 	_check(c.active != a and c.active.uid == a.uid and c.active.analysis != state and c.active.analysis.options == before and c.active.document.node(ids.guard).props.name == "外部重载守卫" and c.active.analysis.cache.lookup(c.active.document, ids.actor, 10) == null, "External reload restores saved inputs in a fresh state and cancels the old job")
 	state = await _long_start()
 	c.actions.trigger(&"simulation.run")
-	await _cancelled(state, "开始运行")
+	await _cancelled(state, "Simulation started")
 	_check(c.simulation != null, "Real simulation start path remains available")
 	w.simulation_controller.stop_simulation()
 	await f.click(w.menu_bar.analyse_tab)
@@ -333,5 +333,5 @@ func _failure() -> void:
 	w.viewport_workspace.show_analyse()
 	w.analysis_controller.set_rule(-1, AnalysisFixture.rule("terrain", "kind:wall_preset", "destroy", 0.3))
 	await _run_done()
-	_check(state.paths.is_empty() and not state.outcome.failures.is_empty() and seen.any(func(phase: String) -> bool: return phase.contains("修正第")), "Reactive failure displays numbered correction phases and no successful result")
-	_check(w.analysis_panel.events.text.contains("captured") and w.analysis_panel.events.text.contains("第 ") and w.analysis_panel.events.text.contains("tick") and not w.analysis_panel.events.text.contains("{ "), "Readable failed-candidate details are visible even when every route fails")
+	_check(state.paths.is_empty() and not state.outcome.failures.is_empty() and seen.any(func(phase: String) -> bool: return phase.contains("Repair round")), "Reactive failure displays numbered correction phases and no successful result")
+	_check(w.analysis_panel.events.text.contains("captured") and w.analysis_panel.events.text.contains("Step ") and w.analysis_panel.events.text.contains("tick") and not w.analysis_panel.events.text.contains("{ "), "Readable failed-candidate details are visible even when every route fails")

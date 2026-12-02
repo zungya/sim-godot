@@ -79,24 +79,27 @@ mouse_filter = 2
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="EmptyState/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Empty workspace"
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="EmptyState/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
 text = "No project or map open."
 horizontal_alignment = 1
 
 [node name="CreateMapButton" type="Button" parent="EmptyState/Content"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 4
 custom_minimum_size = Vector2(184, 44)
 theme_type_variation = "CreateMapButton"
 theme_override_font_sizes/font_size = 14
-text = "点击创建新地图"
+text = "Click to create a new map"
 icon = ExtResource("icon_plus")
 icon_max_width = 18
 disabled = true
@@ -120,20 +123,22 @@ mouse_filter = 2
 theme_override_constants/separation = 12
 
 [node name="Hint" type="Label" parent="NavigationBar/Row"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 1
 theme_type_variation = "DimLabel"
 theme_override_font_sizes/font_size = 12
-text = "平移与缩放"
+text = "Pan and zoom"
 text_overrun_behavior = 3
 
 [node name="SelectionCellCount" type="Label" parent="NavigationBar/Row"]
+auto_translate_mode = 1
 visible = false
 custom_minimum_size = Vector2(104, 0)
 layout_mode = 2
 mouse_filter = 2
 theme_type_variation = "DimLabel"
 theme_override_font_sizes/font_size = 12
-text = "已选 0 格"
+text = "0 cells selected"
 horizontal_alignment = 2

@@ -6,23 +6,23 @@ static func row_summary(row: Dictionary, category: String, doc: SceneDocument) -
 	var parameters := PackedStringArray()
 	for parameter in entry.parameters():
 		var value: Variant = row[parameter.name]
-		if parameter.kind == &"node_ref": parameters.append("任意角色" if value.is_empty() else "「%s」" % doc.node(value).props.name)
+		if parameter.kind == &"node_ref": parameters.append(UiText.t("any character") if value.is_empty() else "\"%s\"" % doc.node(value).props.name)
 		elif parameter.kind == &"enum": parameters.append(parameter.option_labels.get(value, value))
 		elif parameter.kind == &"signal_payload":
 			for field in NodeTypes.signal_payload(doc.node(row.target).type):
 				if field.kind == &"key_values":
 					var pairs := PackedStringArray()
 					for pair in value[field.name]: pairs.append(pair.key + "=" + pair.value)
-					parameters.append(field.label + "：" + "，".join(pairs))
-				else: parameters.append(field.label + "：" + value[field.name])
+					parameters.append(field.label + ": " + ", ".join(pairs))
+				else: parameters.append(field.label + ": " + value[field.name])
 		else: parameters.append(str(value))
 	return entry.label + " " + " · ".join(parameters)
 
 static func summary(rows: Array, category: String, doc: SceneDocument) -> String:
 	var parts := PackedStringArray()
 	for row in rows: parts.append(row_summary(row, category, doc))
-	var empty := {"when": "没有触发时机，规则不会执行。", "conditions": "无条件", "actions": "无动作"}
-	return empty[category] if parts.is_empty() else "；".join(parts)
+	var empty := {"when": UiText.t("Without a timing condition, this rule will not run."), "conditions": UiText.t("No conditions"), "actions": UiText.t("No actions")}
+	return empty[category] if parts.is_empty() else "; ".join(parts)
 
 static func create(entry: LogicType, doc: SceneDocument, overrides := {}) -> Dictionary:
 	var result := {"type": entry.id}
@@ -63,5 +63,5 @@ static func references(doc: SceneDocument, target: String) -> Array[Dictionary]:
 				var entry := LogicTypes.find(property.category, row.type)
 				for parameter in entry.parameters():
 					if parameter.kind == &"node_ref" and row[parameter.name] == target:
-						result.append({"id": id, "label": "%s · %s：%s" % [node.props.name, property.label, entry.template_label if not entry.template_label.is_empty() else entry.label], "path": "%s[%d].%s" % [property.name, index, parameter.name]})
+						result.append({"id": id, "label": "%s · %s: %s" % [node.props.name, property.label, entry.template_label if not entry.template_label.is_empty() else entry.label], "path": "%s[%d].%s" % [property.name, index, parameter.name]})
 	return result

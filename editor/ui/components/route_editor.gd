@@ -31,7 +31,7 @@ func bind_value(node: SceneNode, spec: PropertySpec, enabled: bool) -> void:
 			row.get_node("Header/Down").pressed.connect(func() -> void: _move(index, 1))
 	for index in values.size():
 		var row := $Rows.get_child(index)
-		row.get_node("Header/Number").text = "路线点 %d" % (index + 1)
+		row.get_node("Header/Number").text = UiText.t("Route point %d") % (index + 1)
 		row.get_node("Cell/X").text = str(values[index].cell.x)
 		row.get_node("Cell/Y").text = str(values[index].cell.y)
 		row.get_node("Wait/Edit").text = str(values[index].wait)
@@ -51,7 +51,7 @@ func _submit(index: int, field: String) -> void:
 	var path := "[%d].%s" % [index, "wait" if field == "Wait/Edit" else "cell"]
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", "路线坐标和停留 tick 必须为整数。", path)
+		input_rejected.emit("PROPERTY_TYPE", UiText.t("Route coordinates and wait ticks must be integers."), path)
 		return
 	var candidate: Array = _spec.encode(_node.props[_spec.name])
 	if field == "Wait/Edit": candidate[index].wait = parsed.value

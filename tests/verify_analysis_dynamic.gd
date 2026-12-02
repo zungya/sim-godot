@@ -60,8 +60,8 @@ func _readable_failure(run: AnalysisKernelReview, code: String, step: int, time:
 	check(not run.result.ok, "Readable diagnostic is still a failed native review")
 	var failure: Dictionary = run.result.failure
 	check(failure.code == code and failure.step == step and failure.time == time and failure.tick == time / 60.0, "Readable failure preserves code, step and native time")
-	check(failure.reason.contains("第 %d 步" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem: " + failure.reason)
-	var quoted := "\"%s\"" if code == "eliminated" else "「%s」"
+	check(failure.reason.contains("Step %d" % step) and failure.reason.contains("tick %s" % (str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6))) and failure.reason.contains(detail), "Failure describes step, tick and the specific problem: " + failure.reason)
+	var quoted := "\"%s\""
 	check(names.all(func(name: String) -> bool: return failure.reason.contains(quoted % name)), "Failure names the related scene objects")
 	check(["{", "}", "actor_id", "target_missing", "success", "cause", "character_2"].all(func(token: String) -> bool: return not failure.reason.contains(token)), "Failure does not print dictionaries or internal fields")
 
@@ -203,26 +203,26 @@ func _events_failures() -> void:
 	bad[0].name = "attack"
 	run = await _review(doc, settings, rules, bad)
 	check(not run.result.ok and run.result.failure.step == 1 and run.result.failure.code == "unavailable" and run.result.failure.time == 0, "Unavailable action records first step and native time")
-	_readable_failure(run, "unavailable", 1, 0, ["入侵者"], "攻击不可用")
+	_readable_failure(run, "unavailable", 1, 0, ["入侵者"], "attacking unavailable")
 	settings.time_limit = 1
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "time_limit" and run.result.failure.time == 60, "Horizon failure records its native deadline")
-	_readable_failure(run, "time_limit", 2, 60, ["入侵者"], "时间上限")
+	_readable_failure(run, "time_limit", 2, 60, ["入侵者"], "time limit")
 	settings.time_limit = 8
 	bad = actions.duplicate(true)
 	bad[0].time = 120
 	run = await _review(doc, settings, rules, bad)
-	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "预计在 tick 2 完成，实际在 tick 1 完成")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "Expected completion at tick 2; completed at tick 1")
 	bad = actions.duplicate(true)
 	bad[0].to = Vector2i(2, 0)
 	run = await _review(doc, settings, rules, bad)
-	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "预计到达格子")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者"], "Expected cell")
 	bad = actions.duplicate(true)
 	bad[0].source = "camera"
 	run = await _review(doc, settings, rules, bad)
-	_readable_failure(run, "mismatch", 1, 60, ["入侵者", doc.node("camera").props.name], "预计目标")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", doc.node("camera").props.name], "Expected target")
 	run = await _review(doc, settings, rules, actions.slice(0, 1))
-	_readable_failure(run, "goal", 2, 60, ["入侵者"], "未到达终点")
+	_readable_failure(run, "goal", 2, 60, ["入侵者"], "without reaching goal")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		var guard := SimulationFixture.node(tx, &"character")
 		tx.set_value(guard, "position", Vector2i(1, 0))
@@ -231,7 +231,7 @@ func _events_failures() -> void:
 	settings.time_limit = 8
 	run = await _review(doc, settings, rules, actions)
 	check(not run.result.ok and run.result.failure.code == "mismatch" and run.result.failure.step == 1, "Unexpected character blocking rejects the candidate")
-	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "拦路守卫"], "挡住")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "拦路守卫"], "Blocked")
 	_edit(doc, func(tx: SceneTransaction) -> void:
 		tx.set_value("character_2", "collision_layer", 4)
 		tx.set_value("map", "interaction_rule", "capture")
@@ -265,7 +265,7 @@ func _events_failures() -> void:
 	bad = result.path.actions.duplicate(true)
 	bad[0].source = "terrain"
 	run = await _review(doc, settings, rules, bad)
-	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "通道墙", "门前摄像头"], "预计目标为「通道墙」，实际目标为「门前摄像头」")
+	_readable_failure(run, "mismatch", 1, 60, ["入侵者", "通道墙", "门前摄像头"], "Expected target \"通道墙\"; actual target \"门前摄像头\"")
 
 func _reaction_history() -> void:
 	var doc := F.document(4, 2, func(tx: SceneTransaction) -> void:
@@ -511,7 +511,7 @@ func _repair_scale() -> void:
 		tx.set_value("map", "capture_catcher", "blue"))
 	for strength in ["medium", "high"]:
 		var result := await _drive(solver.create_task(doc, {"goal": Vector2i(2, 0), "time_limit": 6, "strength": strength}, D.rules().slice(0, 2)))
-		check(not result.ok and not result.failures.is_empty() and result.diagnostics[0].message.contains("提高"), "All captured candidates produce failure guidance, never metrics")
+		check(not result.ok and not result.failures.is_empty() and result.diagnostics[0].message.contains("Increase"), "All captured candidates produce failure guidance, never metrics")
 		check(result.repair_log.any(func(row: Dictionary) -> bool: return row.method == "observed") and result.repair_log.all(func(row: Dictionary) -> bool: return row.retained == 1), "Corrections replan only one retained history from the native decision checkpoint")
 		check(result.corrections.values().all(func(value: int) -> bool: return value <= (2 if strength == "medium" else AnalysisTask.HIGH_ROUNDS)), "Repair rounds obey their level budget")
 		if strength == "high": check(result.repair_log.any(func(row: Dictionary) -> bool: return row.method == "penalized_original"), "High corrections also use the original forecast with a location penalty")

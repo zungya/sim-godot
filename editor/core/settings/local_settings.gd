@@ -5,17 +5,25 @@ class_name LocalSettings extends RefCounted
 const PATH := "user://settings.cfg"
 static var CATEGORIES := {
 	&"run": {"label": "Run", "settings": _run_settings()},
+	&"interface": {"label": "Interface", "settings": _interface_settings()},
 }
 var path := PATH
 var _values := {}
 
+static func _interface_settings() -> Array[SettingSpec]:
+	var language := SettingSpec.new(&"language", &"option", "en", "Language")
+	language.options = PackedStringArray(["en", "zh_CN"])
+	language.option_labels = PackedStringArray(["English", "简体中文"])
+	language.hint = "Restart for language changes to take effect."
+	return [language]
+
 static func _run_settings() -> Array[SettingSpec]:
 	var port := SettingSpec.new(&"sim_port", &"port", 5577, "Simulation port")
-	port.hint = "运行有 formatInput 角色的地图时，编辑器接入本机监控面板的这个端口（1–65535）；编辑器启动面板时也把它交给面板。"
+	port.hint = "Simulation port used by the editor for formatInput maps (1-65535). The editor also passes this port to panels it starts."
 	port.locked_while_running = true
 	var uv := SettingSpec.new(&"uv_path", &"program", "", "uv path")
 	uv.program = "uv"
-	uv.hint = "启动监控面板所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动面板时生效。"
+	uv.hint = "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
 	return [port, uv]
 
 static func categories() -> Array[StringName]:
@@ -47,18 +55,18 @@ func load_file() -> PackedStringArray:
 	if not FileAccess.file_exists(path): return PackedStringArray()
 	var config := ConfigFile.new()
 	var result := config.load(path)
-	if result != OK: return PackedStringArray(["无法读取本机设置 %s：%s" % [path, error_string(result)]])
+	if result != OK: return PackedStringArray(["Cannot read local settings %s: %s" % [path, error_string(result)]])
 	var messages := PackedStringArray()
 	for section in config.get_sections():
 		for key in config.get_section_keys(section):
 			var setting := spec(StringName(section), StringName(key))
 			if setting == null:
-				messages.append("本机设置 %s 含未登记的项 [%s] %s，已忽略。" % [path, section, key])
+				messages.append("Local settings %s contain unregistered entry [%s] %s; ignored." % [path, section, key])
 				continue
 			var stored: Variant = config.get_value(section, key)
 			var issue := setting.check(stored)
 			if issue.is_empty(): _values[StringName(section)][setting.key] = stored
-			else: messages.append("本机设置「%s」无效（%s），使用默认值 %s。" % [setting.label, issue, "未设置" if str(setting.default).is_empty() else str(setting.default)])
+			else: messages.append("Local setting \"%s\" is invalid (%s); using default %s." % [setting.label, issue, "Not set" if str(setting.default).is_empty() else str(setting.default)])
 	return messages
 
 ## Persists one value that already passed SettingSpec.parse; other entries in the file stay as they were.
@@ -66,10 +74,10 @@ func write(category: StringName, key: StringName, new_value: Variant) -> String:
 	var config := ConfigFile.new()
 	if FileAccess.file_exists(path):
 		var loaded := config.load(path)
-		if loaded != OK: return "无法读取本机设置 %s（%s），修改未保存。" % [path, error_string(loaded)]
+		if loaded != OK: return "Cannot read local settings %s (%s); changes were not saved." % [path, error_string(loaded)]
 	config.set_value(String(category), String(key), new_value)
 	var result := config.save(path)
-	if result != OK: return "无法保存本机设置 %s：%s" % [path, error_string(result)]
+	if result != OK: return "Cannot save local settings %s: %s" % [path, error_string(result)]
 	_values[category][key] = new_value
 	return ""
 

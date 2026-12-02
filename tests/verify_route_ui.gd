@@ -182,7 +182,7 @@ func _run() -> void:
 	c.select(actor)
 	await frames(4)
 	var panel := w.simulation_panel
-	check(panel.behavior_label.visible and panel.behavior_label.text == "行为树：巡逻守卫" and panel.path_label.text == "进行中：Selector › Sequence › Chase" and panel.memory_label.text == "记忆：last_enemy = (14, 7)", "Runtime selection shows tree name, registered running path and current memory: %s / %s / %s" % [panel.behavior_label.text, panel.path_label.text, panel.memory_label.text])
+	check(panel.behavior_label.visible and panel.behavior_label.text == "Behavior tree: 巡逻守卫" and panel.path_label.text == "Running: Selector › Sequence › Chase" and panel.memory_label.text == "Memory: last_enemy = (14, 7)", "Runtime selection shows tree name, registered running path and current memory: %s / %s / %s" % [panel.behavior_label.text, panel.path_label.text, panel.memory_label.text])
 	var snapshot := c.simulation.kernel.behavior_state(actor)
 	snapshot.path.clear()
 	snapshot.memory.clear()

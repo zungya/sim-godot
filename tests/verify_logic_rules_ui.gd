@@ -13,7 +13,7 @@ func _run() -> void:
 	var id := f.context.selected_id()
 	check(id == "rule_1" and f.context.selected_node().props == {"name": "rule", "max_runs": 0, "when": [], "conditions": [], "actions": []}, "Real menu creates rule_1 with all five defaults")
 	var inspector := f.workspace.inspector
-	check(inspector.row_for("when").logic_editor.get_node("Empty").text.contains("规则不会执行") and inspector.row_for("actions").logic_editor.add_button.text == "+ 添加", "Empty rules show a non-error prompt and the registered row editor")
+	check(inspector.row_for("when").logic_editor.get_node("Empty").text.contains("this rule will not run") and inspector.row_for("actions").logic_editor.add_button.text == "+ Add", "Empty rules show a non-error prompt and the registered row editor")
 	await f.type_text(inspector.row_for("max_runs").integer_edit, "2", true)
 	check(f.context.selected_node().props.max_runs == 2, "Maximum executions uses the real integer input")
 	f.context.undo()
@@ -62,7 +62,7 @@ func _run() -> void:
 	await f.click(panel.discard_button)
 	f.context.select(door)
 	f.context.delete_selected()
-	var reason := "不能删除「%s」：规则「%s」仍引用它。" % [f.context.selected_node().props.name, original.props.name]
+	var reason := "Cannot delete \"%s\": rule \"%s\" still references it." % [f.context.selected_node().props.name, original.props.name]
 	check(f.workspace.status_bar.msg_lbl.text == reason and f.workspace.map_view.navigation_hint.text == reason and f.workspace.viewport_workspace.output_label.get_parsed_text().contains(reason), "Rule deletion protection propagates the same named reason to status, canvas and Output")
 	check(f.workspace.project_controller.save(), "New rule and custom payload persist through the project controller")
 	var loaded := ProjectStorage.load_project(f.folder)
@@ -85,7 +85,7 @@ func _run() -> void:
 		var pixel := root.get_texture().get_image().get_pixelv(Vector2i(root.get_final_transform() * f.cell_point(f.workspace.map_view, Vector2i(12, 10))))
 		check(absf(pixel.r - 0.55) < 0.02 and absf(pixel.g - 0.38) < 0.02 and absf(pixel.b - 0.22) < 0.02, "Native canvas restores the closed door's opaque brown fill")
 	var output := f.workspace.viewport_workspace.output_label.get_parsed_text()
-	check(output.contains("执行规则") and output.contains("打开") and output.contains("关闭") and output.contains("目标") and output.contains("队伍") and output.contains("开门通知") and f.workspace.simulation_panel.logic_label.text.contains("关闭"), "Output and runtime tab display Chinese rule, door, terminal and custom signal records")
+	check(output.contains("Executed rule") and output.contains("opened") and output.contains("closed") and output.contains("目标") and output.contains("队伍") and output.contains("开门通知") and f.workspace.simulation_panel.logic_label.text.contains("closed"), "Output and runtime tab display Chinese rule, door, terminal and custom signal records")
 	check(not f.context.simulation.kernel.is_open_terrain(door), "Closing restores the door used by canvas rendering")
 	await f.click(f.workspace.menu_bar.stop_button)
 	await f.finish("Logic rules UI")

@@ -43,5 +43,5 @@ func _run() -> void:
 	await f.click(w.menu_bar.analyse_tab)
 	await f.click(w.analysis_panel.run_button)
 	await f.analysis_done(c.active.analysis)
-	check(not c.active.analysis.running and c.active.analysis.notice.contains("无法启动分析线程") and not w.analysis_panel.run_button.disabled and worker.pending_count() == 0, "Start failure reaches the panel, unlocks inputs and leaves no running job")
+	check(not c.active.analysis.running and c.active.analysis.notice.contains("Cannot start analysis thread") and not w.analysis_panel.run_button.disabled and worker.pending_count() == 0, "Start failure reaches the panel, unlocks inputs and leaves no running job")
 	await f.finish("Analysis thread UI")

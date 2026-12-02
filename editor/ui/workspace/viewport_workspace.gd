@@ -62,11 +62,11 @@ func _update_tabs() -> void:
 		var tooltip := session.display_name()
 		if not session.is_broken():
 			var size := session.document.grid_size()
-			tooltip += "\n%d × %d · 每格 %s m" % [size.x, size.y, session.document.node("grid").props.cell_m]
+			tooltip += UiText.t("\n%d × %d - %s m per cell") % [size.x, size.y, session.document.node("grid").props.cell_m]
 		map_tabs.set_tab_tooltip(index, tooltip)
 		if session == _context.active: map_tabs.set_tab_button_icon(index, INFO_ICON)
 	map_tabs.add_tab("+")
-	map_tabs.set_tab_tooltip(_context.documents.size(), "创建新地图")
+	map_tabs.set_tab_tooltip(_context.documents.size(), UiText.t("New Map"))
 	map_tabs.set_tab_disabled(_context.documents.size(), _context.project_root.is_empty() or not _context.actions.is_enabled(&"map.new"))
 	map_tabs.current_tab = _context.documents.find(_context.active)
 	map_tabs.set_block_signals(false)

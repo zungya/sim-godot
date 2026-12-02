@@ -4,7 +4,8 @@
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
 
 [node name="SettingsWindow" type="Window"]
-title = "设置"
+auto_translate_mode = 1
+title = "Settings"
 size = Vector2i(760, 460)
 min_size = Vector2i(600, 360)
 visible = false
@@ -62,9 +63,25 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 22
 
-[node name="ProgramDialog" type="FileDialog" parent="."]
+[node name="Restart" type="VBoxContainer" parent="Margin/Columns/Page"]
 unique_name_in_owner = true
-title = "选择可执行文件"
+layout_mode = 2
+visible = false
+
+[node name="Hint" type="Label" parent="Margin/Columns/Page/Restart"]
+auto_translate_mode = 1
+custom_minimum_size = Vector2(1, 0)
+autowrap_mode = 3
+text = "Restart for language changes to take effect."
+
+[node name="Now" type="Button" parent="Margin/Columns/Page/Restart"]
+auto_translate_mode = 1
+text = "Restart now"
+
+[node name="ProgramDialog" type="FileDialog" parent="."]
+auto_translate_mode = 1
+unique_name_in_owner = true
+title = "Select Executable"
 size = Vector2i(760, 460)
 min_size = Vector2i(560, 360)
 file_mode = 0

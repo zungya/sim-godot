@@ -100,7 +100,7 @@ func _fields(f: UIFixture, id: String) -> void:
 	check(f.context.selected_node().props.actions[5] == {"name": "pick", "quota": 1} and not _actions(f).add_button.disabled, "Pick inserts before destroy in fixed order")
 	await f.click(_actions(f).add_button)
 	await f.menu_pick(_actions(f).menu, 0)
-	check(f.context.selected_node().props.actions.back() == {"name": "jump"} and _ar(f, 7).get_node("TargetCost").text == "由 jump 决定" and not _ar(f, 7).get_node("Quota").visible and _actions(f).add_button.disabled, "Jump is last, has target-owned cost and exhausts the Add menu")
+	check(f.context.selected_node().props.actions.back() == {"name": "jump"} and _ar(f, 7).get_node("TargetCost").text == "Set by jump" and not _ar(f, 7).get_node("Quota").visible and _actions(f).add_button.disabled, "Jump is last, has target-owned cost and exhausts the Add menu")
 	var original := f.context.selected_node()
 	var state := f.context.active.history.state_id()
 	for invalid in ["0", "101", "1.5", "true", "wrong"]:
@@ -133,7 +133,7 @@ func _priority(f: UIFixture, id: String) -> void:
 	check(f.context.active.document.node(second).props.action_priority == 2, "Second character receives the smallest free priority")
 	await f.type_text(f.workspace.inspector.filter_edit, "action_priority")
 	var row := f.workspace.inspector.row_for("action_priority")
-	check(row.options.item_count == 10 and row.options.get_item_text(0).contains(f.context.selected_node().props.name) and row.options.get_item_text(1).contains(f.context.active.document.node(second).props.name) and row.options.get_item_text(2).contains("空闲"), "Priority options display every owner and free number")
+	check(row.options.item_count == 10 and row.options.get_item_text(0).contains(f.context.selected_node().props.name) and row.options.get_item_text(1).contains(f.context.active.document.node(second).props.name) and row.options.get_item_text(2).contains("Available"), "Priority options display every owner and free number")
 	var before := f.context.selected_node()
 	var other := f.context.active.document.node(second)
 	await _option(f, row.options, 1)

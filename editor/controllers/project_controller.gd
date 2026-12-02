@@ -36,23 +36,23 @@ func open(root: String) -> void:
 		_context.diagnostics.set_channel("load:" + session.uid, scene.warnings)
 		sessions.append(session)
 	_context.open_project(root, sessions, project.current_scene)
-	_context.log_message.emit("项目已打开 · " + root, &"info")
+	_context.log_message.emit(UiText.t("Project opened - ") + root, &"info")
 
 func save() -> bool:
 	_context.commit_pending_requested.emit()
 	if not _manifest_ok:
-		_context.notice.emit("项目清单已损坏，重新读取有效清单后才能保存。")
+		_context.notice.emit(UiText.t("The project manifest is damaged. Reload a valid manifest before saving."))
 		_context.output_requested.emit()
 		return false
 	for session in _context.documents:
 		var errors := _context.apply_drafts(session)
 		if not errors.is_empty():
-			_context.notice.emit(errors[0].message)
+			_context.notice.emit(UiText.render(errors[0].text))
 			_context.output_requested.emit()
 			return false
 	for session in _context.documents:
 		if session.is_broken():
-			_context.notice.emit("场景已损坏，修复后才能保存项目。")
+			_context.notice.emit(UiText.t("A scene is damaged. Repair it before saving the project."))
 			_context.output_requested.emit()
 			return false
 	var scenes: Array[SceneSnapshot] = []
@@ -72,8 +72,8 @@ func save() -> bool:
 	_fingerprint = result.fingerprint
 	_reported_fingerprint = ""
 	_context.mark_saved(result)
-	_context.log_message.emit("项目已保存", &"info")
-	_context.notice.emit("项目已保存")
+	_context.log_message.emit(UiText.t("Project saved"), &"info")
+	_context.notice.emit(UiText.t("Project saved"))
 	return true
 
 func revert() -> void:
@@ -120,8 +120,8 @@ func create_map(draft: SceneDocument, source_path: String) -> bool:
 		return false
 	var asset := ProjectStorage.import_asset(_context.project_root, source_path)
 	if not asset.ok:
-		_context.log_message.emit(asset.diagnostics[0].message, &"error")
-		_context.notice.emit(asset.diagnostics[0].message)
+		_context.log_message.emit(UiText.render(asset.diagnostics[0].text), &"error")
+		_context.notice.emit(UiText.render(asset.diagnostics[0].text))
 		return false
 	var names := PackedStringArray()
 	for session in _context.documents: names.append(session.display_name())
@@ -130,7 +130,7 @@ func create_map(draft: SceneDocument, source_path: String) -> bool:
 	while name in names:
 		name = "%s (%d)" % [draft.display_name(), suffix]
 		suffix += 1
-	var tx := SceneTransaction.new(draft, "创建地图")
+	var tx := SceneTransaction.new(draft, UiText.t("Create map"))
 	tx.set_value("image", "path", asset.relative_path)
 	SceneOps.rename(tx, "map", name)
 	var errors := tx.validate()
@@ -145,7 +145,7 @@ func create_map(draft: SceneDocument, source_path: String) -> bool:
 	session.document = draft
 	session.manifest_name = name
 	_context.add_document(session)
-	_context.log_message.emit("地图已创建 · " + name, &"info")
+	_context.log_message.emit(UiText.t("Map created - ") + name, &"info")
 	return true
 
 func delete_map(session: DocumentSession) -> void:
@@ -156,7 +156,7 @@ func export_scene(session: DocumentSession, path: String) -> bool:
 	if not session.drafts.is_empty():
 		var errors := _context.apply_drafts(session)
 		if not errors.is_empty():
-			_context.notice.emit(errors[0].message)
+			_context.notice.emit(UiText.render(errors[0].text))
 			_context.output_requested.emit()
 			return false
 	var message := SceneExport.save(session.document, path)
@@ -164,17 +164,17 @@ func export_scene(session: DocumentSession, path: String) -> bool:
 		_context.log_message.emit(message, &"error")
 		_context.notice.emit(message)
 		return false
-	_context.log_message.emit("场景已导出 · " + path, &"info")
+	_context.log_message.emit(UiText.t("Scene exported - ") + path, &"info")
 	return true
 
 func _external(uid: String, id: String, relative: String) -> Diagnostic:
-	var issue := Diagnostic.create("EXTERNAL_CHANGE", "项目文件已被外部修改，请重新读取后再保存。", id)
+	var issue := Diagnostic.create("EXTERNAL_CHANGE", UiText.t("Project files changed externally. Reload before saving."), id)
 	issue.scene_uid = uid
 	issue.file = _context.project_root.path_join(relative)
 	return issue
 
 func _failure(errors: Array[Diagnostic]) -> void:
 	_context.diagnostics.set_channel("project", errors)
-	_context.log_message.emit(errors[0].message, &"error")
-	_context.notice.emit(errors[0].message)
+	_context.log_message.emit(UiText.render(errors[0].text), &"error")
+	_context.notice.emit(UiText.render(errors[0].text))
 	_context.output_requested.emit()

@@ -8,8 +8,8 @@ signal size_confirmed(columns: int, rows: int)
 @onready var summary: Label = %Summary
 
 func _ready() -> void:
-	get_ok_button().text = "应用"
-	get_cancel_button().text = "取消"
+	get_ok_button().text = UiText.t("Apply")
+	get_cancel_button().text = UiText.t("Cancel")
 	columns_edit.text_changed.connect(func(_text: String) -> void: _update_form())
 	rows_edit.text_changed.connect(func(_text: String) -> void: _update_form())
 	columns_edit.text_submitted.connect(func(_text: String) -> void: rows_edit.grab_focus())
@@ -40,11 +40,11 @@ func _update_form() -> void:
 	get_ok_button().disabled = not valid
 	summary.add_theme_color_override("font_color", EditorStyle.TEXT_DIM if valid else Color("e6b47c"))
 	if columns == 0 or rows == 0:
-		summary.text = "n、m 必须是 1 至 10,000 之间的整数。"
+		summary.text = UiText.t("Columns and rows must be integers from 1 to 10000.")
 	elif not valid:
-		summary.text = "%d × %d = %d 格，超过 10,000 上限。" % [columns, rows, columns * rows]
+		summary.text = UiText.t("%d x %d = %d cells exceeds the 10000 limit.") % [columns, rows, columns * rows]
 	else:
-		summary.text = "%d × %d = %d 个单元格" % [columns, rows, columns * rows]
+		summary.text = UiText.t("%d x %d = %d cells") % [columns, rows, columns * rows]
 
 func _apply() -> void:
 	if not visible:

@@ -8,7 +8,7 @@ func _ready() -> void:
 	for id in cards:
 		cards[id].preset_color = TerrainPresets.KINDS[id].color
 		cards[id].pressed.connect(func() -> void:
-			_context.edit("修改地形种类", SceneOps.set_terrain_kind.bind(_context.selected_id(), id if cards[id].button_pressed else "")))
+			_context.edit(UiText.t("Change terrain kind"), SceneOps.set_terrain_kind.bind(_context.selected_id(), id if cards[id].button_pressed else "")))
 
 func bind(context: EditorContext) -> void:
 	_context = context
@@ -29,4 +29,4 @@ func _refresh() -> void:
 	for id in cards:
 		cards[id].disabled = not active or not _context.can_edit()
 		cards[id].set_pressed_no_signal(active and node.props.kind == id)
-	%SelectionLabel.text = node.props.kind if active and not node.props.kind.is_empty() else "未选择"
+	%SelectionLabel.text = node.props.kind if active and not node.props.kind.is_empty() else UiText.t("Not selected")

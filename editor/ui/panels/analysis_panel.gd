@@ -10,9 +10,9 @@ signal clear_route_requested
 signal row_requested(index: int)
 
 const RULE_ROW := preload("res://editor/ui/panels/analysis_rule_row.tscn")
-const SHORT_LABELS := {"selected": "折", "fastest": "快", "stealthiest": "隐", "weakest": "脆", "custom": "自"}
+const SHORT_LABELS := {"selected": "Bal", "fastest": "Fast", "stealthiest": "Hide", "weakest": "Weak", "custom": "Cust"}
 const COLUMN_WIDTHS := [40, 42, 42, 28, 44, 44, 32]
-const LABELS := {"selected": "折中", "fastest": "最快", "stealthiest": "最隐蔽", "weakest": "最脆弱", "custom": "自定义"}
+const LABELS := {"selected": "Balanced", "fastest": "Fastest", "stealthiest": "Stealthiest", "weakest": "Weakest", "custom": "Custom"}
 var context: EditorContext
 var registry := AnalysisRules.new()
 var _rendering := false
@@ -28,7 +28,7 @@ func _ready() -> void:
 	results.add_theme_font_size_override("font_size", 12)
 	results.add_theme_font_size_override("title_button_font_size", 12)
 	for index in 7:
-		results.set_column_title(index, ["路径", "tick", "步", "破", "PD", "PI", "CDP"][index])
+		results.set_column_title(index, [UiText.t("Route"), "tick", UiText.t("Steps"), UiText.t("Brk"), "PD", "PI", "CDP"][index])
 		results.set_column_expand(index, false)
 		results.set_column_custom_minimum_width(index, COLUMN_WIDTHS[index])
 	actor.item_selected.connect(func(index: int) -> void: option_requested.emit("intruder", actor.get_item_metadata(index)))
@@ -43,7 +43,7 @@ func _ready() -> void:
 		var row := registry.new_rule(context.active.document, context.active.analysis.rules, "", -1, true)
 		if not row.is_empty(): rule_requested.emit(-1, row))
 	for level in ["low", "medium", "high"]:
-		%Strength.add_item({"low": "低", "medium": "中", "high": "高"}[level])
+		%Strength.add_item({"low": UiText.t("Low"), "medium": UiText.t("Medium"), "high": UiText.t("High")}[level])
 		%Strength.set_item_metadata(%Strength.item_count - 1, level)
 	%Strength.item_selected.connect(func(index: int) -> void: option_requested.emit("strength", %Strength.get_item_metadata(index)))
 	%Cancel.pressed.connect(cancel_requested.emit)
@@ -103,7 +103,7 @@ func refresh() -> void:
 	var doc := context.active.document
 	var parsed := AnalysisRequest.parse(doc, state.options, [], registry)
 	actor.clear()
-	actor.add_item("请选择…")
+	actor.add_item(UiText.t("Select..."))
 	actor.set_item_metadata(0, "")
 	for id in doc.ids():
 		if doc.node(id).type != &"character": continue
@@ -111,7 +111,7 @@ func refresh() -> void:
 		actor.set_item_metadata(actor.item_count - 1, id)
 		if parsed.value.intruder == id: actor.select(actor.item_count - 1)
 	refresh_progress()
-	%Endpoints.text = "起点：%s  终点：%s" % [str(parsed.value.start) if parsed.value.has("start") else "未选", str(state.options.goal) if state.options.has("goal") else "未选"]
+	%Endpoints.text = UiText.t("Start: %s  Goal: %s") % [str(parsed.value.start) if parsed.value.has("start") else UiText.t("Not selected"), str(state.options.goal) if state.options.has("goal") else UiText.t("Not selected")]
 	for entry in [["RiskCost", "risk_cost"], ["Response", "response_time"], ["TimeLimit", "time_limit"]]:
 		var field: LineEdit = get_node("%" + entry[0])
 		if not _shown.has(entry[1]) or field.text == _shown[entry[1]]: _show_number(field, entry[1])
@@ -146,13 +146,13 @@ func refresh() -> void:
 		else: row = rules_box.get_child(index)
 		var error := ""
 		for issue in errors:
-			if issue.field == "rules[%d]" % index or issue.field.begins_with("rules[%d]." % index): error = issue.message
+			if issue.field == "rules[%d]" % index or issue.field.begins_with("rules[%d]." % index): error = UiText.render(issue.text)
 		for ignored: Dictionary in state.ignored_rules:
 			if ignored.rule == index: error += ("\n" if not error.is_empty() else "") + _ignored_text(doc, ignored)
 		row.present(doc, registry, state.rules[index], error, locked)
 	results.modulate = Color(0.60, 0.60, 0.60) if state.stale else Color.WHITE
-	results.set_column_title(0, "已过期" if state.stale else "路径")
-	%ResultsHeading.text = "分析结果 · 已过期" if state.stale else "分析结果"
+	results.set_column_title(0, UiText.t("Stale") if state.stale else UiText.t("Route"))
+	%ResultsHeading.text = UiText.t("Analysis results - Stale") if state.stale else UiText.t("Analysis results")
 	%ResultsHeading.modulate = results.modulate
 	results.clear()
 	var root := results.create_item()
@@ -161,12 +161,12 @@ func refresh() -> void:
 		var path: Dictionary = rows[index]
 		var item := results.create_item(root)
 		item.set_metadata(0, index)
-		item.set_text(0, "".join(path.labels.map(func(label: String) -> String: return SHORT_LABELS[label])))
+		item.set_text(0, "".join(path.labels.map(func(label: String) -> String: return UiText.t(SHORT_LABELS[label]))))
 		item.set_autowrap_mode(0, TextServer.AUTOWRAP_ARBITRARY)
-		var full_labels := " / ".join(path.labels.map(func(label: String) -> String: return LABELS[label]))
+		var full_labels := " / ".join(path.labels.map(func(label: String) -> String: return UiText.t(LABELS[label])))
 		item.set_tooltip_text(0, full_labels)
 		if path.has("error"):
-			item.set_text(1, "失败")
+			item.set_text(1, UiText.t("Failed"))
 			item.set_tooltip_text(0, full_labels + "\n" + path.error)
 		else:
 			var values := [path.ticks, path.steps, path.destructions, path.pd, path.pi, path.cdp + 1 if path.cdp != null else null]
@@ -178,7 +178,7 @@ func refresh() -> void:
 				item.set_text(column + 1, text)
 				item.set_tooltip_text(column + 1, "—" if values[column] == null else str(values[column]))
 		if index == state.selected: item.select(0)
-	events.text = "选中一条路径查看事件明细。"
+	events.text = UiText.t("Select a route to view event details.")
 	if not rows.is_empty() and state.selected < rows.size():
 		var path: Dictionary = rows[state.selected]
 		if path.has("error"): events.text = path.error
@@ -186,18 +186,18 @@ func refresh() -> void:
 			var lines := PackedStringArray()
 			for label: String in path.get("verification", {}):
 				var info: Dictionary = path.verification[label]
-				lines.append("%s：已通过内核复核 · %s · 修正 %d 轮" % [LABELS[label], "与预演一致" if info.consistent else "与预演存在偏差", info.corrections])
-			lines.append("事件明细 · 来源 / 规则 / 时刻 / pd / 剩余 / 及时")
+				lines.append(UiText.t("%s: kernel review passed - %s - %d repair rounds") % [UiText.t(LABELS[label]), UiText.t("consistent with preplay") if info.consistent else UiText.t("deviation from preplay"), info.corrections])
+			lines.append(UiText.t("Event details - Source / Rule / Time / pd / Remaining / Timely"))
 			for index in path.events.size():
 				var event: Dictionary = path.events[index]
 				var node_name: String = doc.node(event.source).props.name if doc.has(event.source) else event.source
-				lines.append("%d. %s · %s%s\nt=%s  pd=%s  剩余=%s  %s" % [index + 1, node_name, registry.find(state.rules[event.rule].type).label, " · CDP" if path.cdp == index else "", event.tick, event.pd, event.remaining_ticks, "及时" if event.timely else "不及时"])
+				lines.append(UiText.t("%d. %s - %s%s\nt=%s  pd=%s  remaining=%s  %s") % [index + 1, node_name, registry.find(state.rules[event.rule].type).label, " · CDP" if path.cdp == index else "", event.tick, event.pd, event.remaining_ticks, UiText.t("timely") if event.timely else UiText.t("late")])
 			events.text = "\n".join(lines)
 	for ignored: Dictionary in state.ignored_rules:
-		events.text += "\n规则 %d · %s" % [ignored.rule + 1, _ignored_text(doc, ignored)]
-	for warning: String in state.outcome.get("warnings", []): events.text += "\n" + warning
+		events.text += UiText.t("\nRule %d - %s") % [ignored.rule + 1, _ignored_text(doc, ignored)]
+	for warning: Dictionary in state.outcome.get("warning_texts", []): events.text += "\n" + UiText.render(warning)
 	for failure: Dictionary in state.outcome.get("failures", []):
-		events.text += "\n未采用候选 · %s：%s" % [LABELS.get(failure.get("mode", ""), "路线"), failure.reason]
+		events.text += UiText.t("\nRejected candidate - %s: %s") % [LABELS.get(failure.get("mode", ""), UiText.t("Route")), UiText.render(failure.text)]
 	%Points.clear()
 	for index in state.options.waypoints.size(): %Points.add_item("%d. %s" % [index + 1, state.options.waypoints[index]])
 	_rendering = false
@@ -218,8 +218,8 @@ func _number_text(value: Variant) -> String:
 	return "" if value == null else str(value)
 
 func _ignored_text(doc: SceneDocument, ignored: Dictionary) -> String:
-	var source: String = doc.node(ignored.source).props.name if doc.has(ignored.source) else "已删除的对象"
-	return "「%s」：%s" % [source, "入侵者自身不生效。" if ignored.reason == "intruder" else "与入侵者同阵营，不生效。"]
+	var source: String = doc.node(ignored.source).props.name if doc.has(ignored.source) else UiText.t("Deleted object")
+	return "\"%s\": %s" % [source, UiText.t("Does not apply to the intruder itself.") if ignored.reason == "intruder" else UiText.t("Same faction as the intruder; inactive.")]
 
 func refresh_progress() -> void:
 	if context.active == null or context.active.is_broken(): return
@@ -228,13 +228,13 @@ func refresh_progress() -> void:
 	%Cancel.disabled = not state.running
 	%Progress.value = state.progress * 100
 	%Status.text = "%s · %d%%" % [state.phase, roundi(state.progress * 100)] if state.running else state.notice
-	%TimeHint.text = "自动上限：%d tick（静态最快耗时的 2 倍）。" % state.auto_time_limit if state.auto_time_limit > 0 else "自动上限：开始动态分析后计算。"
-	if not state.running and not state.outcome.is_empty() and not state.outcome.get("dynamic", false): %TimeHint.text = "无生效动态规则；时间上限与搜索强度不参与静态分析。"
+	%TimeHint.text = UiText.t("Automatic limit: %d tick (twice the static fastest time).") % state.auto_time_limit if state.auto_time_limit > 0 else UiText.t("Automatic limit: calculated when dynamic analysis starts.")
+	if not state.running and not state.outcome.is_empty() and not state.outcome.get("dynamic", false): %TimeHint.text = UiText.t("No active dynamic rules; time limit and strength do not affect static analysis.")
 
 func _refresh_conversion() -> void:
 	var parsed := StrictJson.parse(%RiskCost.text)
 	if not parsed.ok or (not parsed.value is int and not parsed.value is float) or not is_finite(float(parsed.value)) or parsed.value <= 0 or parsed.value > 100000:
-		%RiskHint.text = "风险代价须大于 0 且不超过 100000。"
+		%RiskHint.text = UiText.t("Risk cost must be greater than 0 and at most 100000.")
 		return
 	var examples := PackedStringArray()
 	for pd in [0.4, 0.64, 0.87]:
@@ -249,8 +249,8 @@ func route_summary(paths: Array) -> String:
 	for path: Dictionary in paths:
 		var labels := PackedStringArray()
 		for label: String in path.labels:
-			if label != "custom": labels.append(LABELS[label])
+			if label != "custom": labels.append(UiText.t(LABELS[label]))
 		count += labels.size()
-		if labels.size() > 1: groups.append("、".join(labels) + "相同")
-	var text := "%d 类得到 %d 条路线" % [count, paths.size()]
-	return text + ("：" + "；".join(groups) if not groups.is_empty() else "，各类路线不同") + "。"
+		if labels.size() > 1: groups.append(UiText.t("%s are identical") % ", ".join(labels))
+	var text := UiText.t("%d categories produced %d routes") % [count, paths.size()]
+	return text + (": " + "; ".join(groups) if not groups.is_empty() else UiText.t("; all routes differ")) + "."

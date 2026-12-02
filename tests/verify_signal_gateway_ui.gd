@@ -43,7 +43,7 @@ func _run() -> void:
 	check(c.selected_node().props == {"name": "signalFormatOut", "fields": []}, "New channel starts with its complete registered defaults")
 	await f.type_text(inspector.name_edit, "目标", true)
 	var declarations := inspector.row_for("fields").key_values_editor
-	check(declarations.get_node("Add").text == "+ 添加字段", "Registered channel declarations offer Add field")
+	check(declarations.get_node("Add").text == "+ Add field", "Registered channel declarations offer Add field")
 	for entry in [["team", "red"], ["points", "0"]]:
 		await f.click(declarations.get_node("Add"))
 		var index: int = c.selected_node().props.fields.size() - 1
@@ -73,7 +73,7 @@ func _run() -> void:
 	var custom_item := f.add_node(&"object")
 	await frames()
 	var custom := inspector.row_for("custom_properties").key_values_editor
-	check(custom.get_node("Add").text == "+ 添加属性", "Object custom properties retain Add property wording")
+	check(custom.get_node("Add").text == "+ Add property", "Object custom properties retain Add property wording")
 	var channel_before := c.active.document.node(channel)
 	var rule_before := c.active.document.node(rule)
 	var other_before := c.active.document.node(other_rule)
@@ -81,11 +81,11 @@ func _run() -> void:
 	check(custom.get_node("Rows").get_child_count() == 1, "Real Add property input creates an editable row")
 	await f.type_text(_field(custom, 0, "key"), "tag", true)
 	await f.type_text(_field(custom, 0, "value"), "medkit", true)
-	check(c.active.document.node(custom_item).props.custom_properties == [{"key": "tag", "value": "medkit"}] and is_same(channel_before, c.active.document.node(channel)) and is_same(rule_before, c.active.document.node(rule)) and is_same(other_before, c.active.document.node(other_rule)) and _field(custom, 0, "key").placeholder_text == "属性名" and _field(custom, 0, "value").placeholder_text == "文本值（可以为空）", "Editing custom properties uses the ordinary transaction and preserves channel and rule identities")
+	check(c.active.document.node(custom_item).props.custom_properties == [{"key": "tag", "value": "medkit"}] and is_same(channel_before, c.active.document.node(channel)) and is_same(rule_before, c.active.document.node(rule)) and is_same(other_before, c.active.document.node(other_rule)) and _field(custom, 0, "key").placeholder_text == "Property name" and _field(custom, 0, "value").placeholder_text == "Text value (may be empty)", "Editing custom properties uses the ordinary transaction and preserves channel and rule identities")
 	c.select(channel)
 	await frames()
 	declarations = inspector.row_for("fields").key_values_editor
-	check(_field(declarations, 0, "key").placeholder_text == "字段名" and _field(declarations, 0, "value").placeholder_text == "默认值（可以为空）", "Declaration placeholders follow the registered field source")
+	check(_field(declarations, 0, "key").placeholder_text == "Field name" and _field(declarations, 0, "value").placeholder_text == "Default value (may be empty)", "Declaration placeholders follow the registered field source")
 	var before := _snapshot(c.active.document)
 	await f.type_text(_field(declarations, 1, "key"), "score", true)
 	check(c.active.document.node(rule).props.actions[0].payload.fields == [{"key": "team", "value": "blue"}, {"key": "score", "value": "10"}] and c.active.document.node(other_rule).props.actions[0].payload.fields[1].value == "30" and c.active.document.node(other_rule).props.actions[1].payload.fields[1].value == "20", "Renaming a channel key preserves all three independent action values")
@@ -128,7 +128,7 @@ func _run() -> void:
 	reference = actions.row_at(0).parameter_for("target").reference
 	await f.click(reference.button)
 	var create_index := reference.menu.item_count - 1
-	check(reference.menu.get_item_text(create_index) == "新建 signalFormatOut" and not reference.menu.is_item_disabled(create_index), "Quick creation only offers output channels and stays available")
+	check(reference.menu.get_item_text(create_index) == "New signalFormatOut" and not reference.menu.is_item_disabled(create_index), "Quick creation only offers output channels and stays available")
 	await f.menu_pick(reference.menu, create_index)
 	var quick: String = c.selected_node().props.actions[0].target
 	check(c.active.document.node(quick).type == &"signalFormatOut" and c.selected_node().props.actions[0].payload.fields.is_empty(), "Quick creation applies the new channel's empty declaration")
@@ -175,7 +175,7 @@ func _run() -> void:
 	await f.click(w.simulation_panel.action_button("wait"))
 	var started := Time.get_ticks_msec()
 	while c.simulation.current_actor().is_empty() and Time.get_ticks_msec() - started < 3000: await frames(1)
-	var expected := "规则「得分」→「目标」：note=, score=10"
+	var expected := "Rule \"得分\" -> \"目标\": note=, score=10"
 	check(w.viewport_workspace.output_label.get_parsed_text().contains(expected) and w.simulation_panel.logic_label.text.contains(expected), "Output and runtime tab show the exact declared-channel log format")
 	c.select(rule)
 	w.inspector_dock.set_current_index(0)

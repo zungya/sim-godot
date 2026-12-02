@@ -113,7 +113,7 @@ func _build_rows() -> void:
 
 func _connect_row(row: InspectorPropertyRow) -> void:
 	row.key_values_changed.connect(func(value: Array, origins: PackedInt32Array) -> void:
-		if NodeTypes.signal_declaration(_node.type, row.spec.name) != null: _context.edit("修改通道字段", SceneOps.set_signal_fields.bind(_node.id, row.spec.name, value, origins))
+		if NodeTypes.signal_declaration(_node.type, row.spec.name) != null: _context.edit(UiText.t("Change channel fields"), SceneOps.set_signal_fields.bind(_node.id, row.spec.name, value, origins))
 		else: _edit(row.spec.name, value, false))
 	row.value_changed.connect(func(value: Variant, continuous: bool) -> void: _edit(row.spec.name, value, continuous))
 	row.editing_finished.connect(_seal)
@@ -131,7 +131,7 @@ func _edit(property: String, value: Variant, continuous: bool) -> void:
 	elif property == "kind": build = SceneOps.set_terrain_kind.bind(id, value)
 	elif id == "grid" and property in ["columns", "rows"]:
 		build = SceneOps.resize_grid.bind(value if property == "columns" else _node.props.columns, value if property == "rows" else _node.props.rows)
-	_context.edit_in(_session, "修改 " + property, build, id + ":" + property if continuous else "")
+	_context.edit_in(_session, UiText.t("Change ") + property, build, id + ":" + property if continuous else "")
 
 func _seal() -> void:
 	if _session != null: _session.history.seal()
@@ -166,11 +166,11 @@ func _summary() -> void:
 
 func _status() -> void:
 	if _node == null: return
-	var path: String = _context.project_root.path_join(_session.files[_node.id]) if _session.files.has(_node.id) else "节点文档 · 尚未保存"
+	var path: String = _context.project_root.path_join(_session.files[_node.id]) if _session.files.has(_node.id) else UiText.t("Node document - Unsaved")
 	var errors := 0
 	for issue in _context.diagnostics.for_node(_session.uid, _node.id):
 		if issue.severity == &"error": errors += 1
-	$ResourcePath.text = path + (" · %d 个错误" % errors if errors > 0 else (" (*)" if _session.is_dirty() else ""))
+	$ResourcePath.text = path + (UiText.t(" - %d errors") % errors if errors > 0 else (" (*)" if _session.is_dirty() else ""))
 	$ResourcePath.tooltip_text = $ResourcePath.text
 
 func _filter() -> void:

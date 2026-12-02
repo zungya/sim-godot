@@ -4,8 +4,9 @@
 [ext_resource type="Theme" path="res://editor/ui/editor_theme.tres" id="theme"]
 
 [node name="NewMapDialog" type="AcceptDialog"]
+auto_translate_mode = 1
 theme = ExtResource("theme")
-title = "创建新地图 · 选择底图"
+title = "New Map - Choose Basemap"
 min_size = Vector2i(500, 230)
 dialog_hide_on_ok = false
 script = ExtResource("script")
@@ -22,15 +23,17 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
-text = "从底图建立地图"
+text = "Create a map from a basemap"
 
 [node name="Hint" type="Label" parent="Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(420, 0)
 theme_type_variation = "DimLabel"
-text = "推荐使用 CAD 设计图导出的 PNG，也可选择 JPEG、WebP 或 BMP。\n打开后，在独立画布窗口里测量实际长度并初始化网格。"
+text = "A PNG exported from a CAD drawing is recommended; JPEG, WebP and BMP are also supported.\nMeasure a real-world length and set up the grid in a separate canvas window."
 autowrap_mode = 3
 
 [node name="Error" type="Label" parent="Margin/Form"]
@@ -40,8 +43,9 @@ theme_override_colors/font_color = Color(0.9, 0.7, 0.49, 1)
 autowrap_mode = 3
 
 [node name="ImageDialog" type="FileDialog" parent="."]
-title = "选择底图（推荐 CAD 设计图导出的 PNG）"
+auto_translate_mode = 1
+title = "Choose a basemap (PNG exported from a CAD drawing recommended)"
 file_mode = 0
 access = 2
-filters = PackedStringArray("*.png ; PNG 底图（推荐）", "*.jpg, *.jpeg ; JPEG 底图", "*.webp ; WebP 底图", "*.bmp ; BMP 底图")
+filters = PackedStringArray("*.png ; PNG basemap (recommended)", "*.jpg, *.jpeg ; JPEG basemap", "*.webp ; WebP basemap", "*.bmp ; BMP basemap")
 use_native_dialog = true

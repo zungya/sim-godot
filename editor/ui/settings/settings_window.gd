@@ -1,6 +1,7 @@
 ## The single application settings window: categories and rows come from the LocalSettings registry,
 ## and every change is saved at once through EditorContext, so there is no confirm button.
 class_name SettingsWindow extends Window
+signal restart_requested
 
 const ROW := preload("res://editor/ui/settings/settings_row.tscn")
 @onready var category_list: ItemList = %Categories
@@ -9,8 +10,10 @@ const ROW := preload("res://editor/ui/settings/settings_row.tscn")
 var _rows: Array[SettingsRow] = []
 var _category: StringName
 var _browsing: SettingsRow
+var _context: EditorContext
 
 func _ready() -> void:
+	%Restart/Now.pressed.connect(restart_requested.emit)
 	close_requested.connect(hide)
 	# Closing the window is a focus loss, so text still being typed is committed like any other field.
 	visibility_changed.connect(func() -> void: if not visible: gui_release_focus())
@@ -18,6 +21,7 @@ func _ready() -> void:
 	program_dialog.file_selected.connect(func(path: String) -> void: _browsing.submit(path))
 
 func bind(context: EditorContext) -> void:
+	_context = context
 	for category in LocalSettings.categories():
 		category_list.add_item(LocalSettings.category_label(category))
 		for setting in LocalSettings.specs(category):
@@ -44,6 +48,7 @@ func show_category(category: StringName) -> void:
 	category_list.select(LocalSettings.categories().find(category))
 	page_title.text = LocalSettings.category_label(category)
 	for row in _rows: row.visible = row.category == category
+	%Restart.visible = category == &"interface" and _context.settings.value(&"interface", &"language") != EditorLocale.current
 
 func current_category() -> StringName:
 	return _category
@@ -55,6 +60,7 @@ func row(category: StringName, key: StringName) -> SettingsRow:
 
 func _refresh() -> void:
 	for candidate in _rows: candidate.refresh()
+	%Restart.visible = _category == &"interface" and _context.settings.value(&"interface", &"language") != EditorLocale.current
 
 func _browse(source: SettingsRow) -> void:
 	_browsing = source

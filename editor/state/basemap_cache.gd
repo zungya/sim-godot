@@ -12,22 +12,22 @@ func load(root: String, doc: SceneDocument) -> Diagnostic:
 	var node := doc.node("image")
 	var relative: String = node.props.path
 	var path := ProjectPaths.resolve(root, relative)
-	if path.is_empty(): return _asset_issue(doc, "UNSAFE_PATH", "底图资产路径不安全。", root.path_join(relative))
+	if path.is_empty(): return _asset_issue(doc, "UNSAFE_PATH", UiText.t("Unsafe basemap asset path."), root.path_join(relative))
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null: return _asset_issue(doc, "ASSET_MISSING", "无法读取底图资产。", path)
+	if file == null: return _asset_issue(doc, "ASSET_MISSING", UiText.t("Cannot read basemap asset."), path)
 	var bytes := file.get_buffer(file.get_length())
 	file.close()
 	var hash := HashingContext.new()
 	hash.start(HashingContext.HASH_SHA256)
 	hash.update(bytes)
 	if hash.finish().hex_encode() != relative.get_file().get_basename():
-		return _asset_issue(doc, "ASSET_HASH", "底图内容与文件名中的哈希不符。", path)
+		return _asset_issue(doc, "ASSET_HASH", UiText.t("Basemap content does not match the filename hash."), path)
 	var decoded := BasemapLoader.load_image(path)
 	if not decoded.ok: return _asset_issue(doc, "IMAGE_DECODE", decoded.error, path)
 	var image: Image = decoded.image
 	put(relative, image)
 	if image.get_size() != node.props.size:
-		return _issue(doc, "IMAGE_SIZE", "底图实际尺寸与场景声明的尺寸不符。", path, "properties.size")
+		return _issue(doc, "IMAGE_SIZE", UiText.t("Basemap dimensions do not match the scene declaration."), path, "properties.size")
 	return null
 
 func put(path: String, image: Image) -> void:

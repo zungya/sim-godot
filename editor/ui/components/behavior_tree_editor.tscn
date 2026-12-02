@@ -3,48 +3,60 @@
 [node name="BehaviorTree" type="VBoxContainer"]
 script = ExtResource("script")
 [node name="Template" type="Button" parent="."]
-text = "替换为模板…"
+auto_translate_mode = 1
+text = "Replace with template..."
 [node name="Tree" type="Tree" parent="."]
 custom_minimum_size = Vector2(0, 220)
 size_flags_horizontal = 3
 hide_folding = false
 [node name="Operations" type="HBoxContainer" parent="."]
 [node name="Add" type="Button" parent="Operations"]
+auto_translate_mode = 1
 size_flags_horizontal = 3
-text = "添加子节点"
+text = "Add child"
 [node name="Wrap" type="Button" parent="Operations"]
+auto_translate_mode = 1
 size_flags_horizontal = 3
-text = "套父节点"
+text = "Wrap parent"
 [node name="Remove" type="Button" parent="Operations"]
-text = "删除"
+auto_translate_mode = 1
+text = "Delete"
 [node name="Order" type="HBoxContainer" parent="."]
 [node name="Up" type="Button" parent="Order"]
+auto_translate_mode = 1
 size_flags_horizontal = 3
-text = "上移"
+text = "Move up"
 [node name="Down" type="Button" parent="Order"]
+auto_translate_mode = 1
 size_flags_horizontal = 3
-text = "下移"
+text = "Move down"
 [node name="Type" type="Button" parent="."]
-text = "更换类型"
+auto_translate_mode = 1
+text = "Change type"
 [node name="Parameters" type="VBoxContainer" parent="."]
 [node name="TicksTitle" type="Label" parent="Parameters"]
-text = "持续 tick"
+auto_translate_mode = 1
+text = "Duration / tick"
 [node name="Ticks" type="LineEdit" parent="Parameters"]
-placeholder_text = "持续 tick（1–10000）"
-tooltip_text = "持续 tick（1–10000）"
+auto_translate_mode = 1
+placeholder_text = "Duration / tick (1-10000)"
+tooltip_text = "Duration / tick (1-10000)"
 [node name="DistanceTitle" type="Label" parent="Parameters"]
-text = "最大距离（0 表示不限）"
+auto_translate_mode = 1
+text = "Maximum distance (0 = unlimited)"
 [node name="Distance" type="LineEdit" parent="Parameters"]
-placeholder_text = "最大距离（0 表示不限）"
-tooltip_text = "最大距离（0 表示不限，最多 10000）"
+auto_translate_mode = 1
+placeholder_text = "Maximum distance (0 = unlimited)"
+tooltip_text = "Maximum distance (0 = unlimited, up to 10000)"
 [node name="KeyTitle" type="Label" parent="Parameters"]
-text = "记忆项"
+auto_translate_mode = 1
+text = "Memory key"
 [node name="Key" type="OptionButton" parent="Parameters"]
 [node name="TargetTitle" type="Label" parent="Parameters"]
-text = "目标"
+text = "Target"
 [node name="Target" type="OptionButton" parent="Parameters"]
 [node name="ActionTitle" type="Label" parent="Parameters"]
-text = "动作"
+text = "Action"
 [node name="Action" type="OptionButton" parent="Parameters"]
 [node name="Cell" type="HBoxContainer" parent="Parameters"]
 [node name="XLabel" type="Label" parent="Parameters/Cell"]

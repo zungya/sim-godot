@@ -25,6 +25,11 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://editor/i18n/zh_CN.po")
+locale/fallback="en"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

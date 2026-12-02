@@ -9,17 +9,22 @@ size_flags_horizontal = 3
 [node name="TickUnit" type="Label" parent="Controls"]
 text = "tick"
 [node name="TickDown" type="Button" parent="Controls"]
+auto_translate_mode = 1
 text = "−"
-tooltip_text = "减少 tick（按住连续调整）"
+tooltip_text = "Decrease tick (hold to repeat)"
 [node name="TickUp" type="Button" parent="Controls"]
+auto_translate_mode = 1
 text = "+"
-tooltip_text = "增加 tick（按住连续调整）"
+tooltip_text = "Increase tick (hold to repeat)"
 [node name="Up" type="Button" parent="Controls"]
+auto_translate_mode = 1
 text = "↑"
-tooltip_text = "上移"
+tooltip_text = "Move up"
 [node name="Down" type="Button" parent="Controls"]
+auto_translate_mode = 1
 text = "↓"
-tooltip_text = "下移"
+tooltip_text = "Move down"
 [node name="Delete" type="Button" parent="Controls"]
+auto_translate_mode = 1
 text = "×"
-tooltip_text = "删除帧（至少保留一帧）"
+tooltip_text = "Delete frame (at least one must remain)"

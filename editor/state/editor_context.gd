@@ -153,7 +153,7 @@ func _pending_drafts(session: DocumentSession, removed: PackedStringArray) -> Ar
 	var errors: Array[Diagnostic] = []
 	for id in removed:
 		if not session.drafts.has(id): continue
-		var issue := Diagnostic.create("DRAFT_PENDING", "节点「%s」有未应用草稿，请先应用或放弃再移除。" % id, id)
+		var issue := Diagnostic.create("DRAFT_PENDING", UiText.t("Node \"%s\" has unapplied drafts. Apply or discard them before removal.") % id, id)
 		issue.scene_uid = session.uid
 		issue.file = _source_file(session, id)
 		errors.append(issue)
@@ -312,7 +312,7 @@ func _document_order() -> PackedStringArray:
 
 func _reject(errors: Array[Diagnostic]) -> void:
 	edit_rejected.emit(errors)
-	notice.emit(errors[0].message)
+	notice.emit(UiText.render(errors[0].text))
 
 func _commit(session: DocumentSession, change: SceneEdit, merge_key := "") -> void:
 	session.history.push(change, merge_key)
@@ -346,7 +346,7 @@ func _source_file(session: DocumentSession, id: String) -> String:
 
 func _draft_transaction(session: DocumentSession) -> DraftValidation:
 	var result := DraftValidation.new()
-	result.transaction = SceneTransaction.new(session.document, "应用文本")
+	result.transaction = SceneTransaction.new(session.document, UiText.t("Apply text"))
 	var lines := {}
 	for id in session.drafts.ids():
 		var parsed := NodeCodec.parse_node(session.drafts.text(id), _source_file(session, id))
@@ -358,14 +358,14 @@ func _draft_transaction(session: DocumentSession) -> DraftValidation:
 		if parsed.node == null: continue
 		# The binding id belongs to the session; the transaction checks type and parent.
 		if parsed.node.id != id:
-			var issue := Diagnostic.create("IMMUTABLE_IDENTITY", "节点文本不能修改 id、type 或 parent", id, "id")
+			var issue := Diagnostic.create("IMMUTABLE_IDENTITY", UiText.t("Node text cannot change id, type or parent"), id, "id")
 			result.diagnostics.append(issue)
 		else: result.transaction.replace_node(parsed.node)
 	var transaction_errors := result.transaction.validate()
 	result.diagnostics.append_array(transaction_errors)
 	for id in session.drafts.ids():
 		if session.drafts.base(id) != NodeCodec.text(session.document.node(id)):
-			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", "节点已在草稿建立后修改，请放弃草稿或保留内容另行处理。", id))
+			result.diagnostics.append(Diagnostic.create("SOURCE_CONFLICT", UiText.t("The node changed after the draft was created. Discard the draft or preserve its contents separately."), id))
 	for issue in result.diagnostics:
 		issue.scene_uid = session.uid
 		issue.file = _source_file(session, issue.node_id)
@@ -413,7 +413,7 @@ func place_cell(cell: Vector2i) -> void:
 		placement_changed.emit()
 		return
 	var added := PackedStringArray()
-	var errors := edit("放置 " + String(pending.type), func(tx: SceneTransaction) -> void:
+	var errors := edit(UiText.t("Place ") + String(pending.type), func(tx: SceneTransaction) -> void:
 		added.append(SceneOps.place_node(tx, pending.parent, pending.type, points)))
 	if errors.is_empty(): select(added[0])
 	else:
@@ -421,9 +421,9 @@ func place_cell(cell: Vector2i) -> void:
 		placement_changed.emit()
 
 func delete_selected() -> void:
-	var errors := edit("删除对象", SceneOps.delete_node.bind(selected_id()))
+	var errors := edit(UiText.t("Delete Object"), SceneOps.delete_node.bind(selected_id()))
 	if not errors.is_empty():
-		for issue in errors: log_message.emit(issue.message, &"error")
+		for issue in errors: log_message.emit(UiText.render(issue.text), &"error")
 		output_requested.emit()
 
 func reject_form(id: String, property: String, code: String, message: String) -> void:
@@ -443,29 +443,29 @@ func select_frame(index: int) -> void:
 	frame_selection_changed.emit()
 
 func add_frame() -> void:
-	edit("新增动画帧", SceneOps.add_frame.bind(selected_id(), "detection_action"))
+	edit(UiText.t("Add animation frame"), SceneOps.add_frame.bind(selected_id(), "detection_action"))
 
 func remove_frame(index: int) -> void:
 	var selected := active.selected_frame
-	var errors := edit("删除动画帧", SceneOps.remove_frame.bind(selected_id(), "detection_action", index))
+	var errors := edit(UiText.t("Delete animation frame"), SceneOps.remove_frame.bind(selected_id(), "detection_action", index))
 	if errors.is_empty():
 		select_frame(-1 if selected == index else (selected - 1 if selected > index else selected))
 
 func move_frame(index: int, destination: int) -> void:
 	var selected := active.selected_frame
-	var errors := edit("移动动画帧", SceneOps.move_frame.bind(selected_id(), "detection_action", index, destination))
+	var errors := edit(UiText.t("Move animation frame"), SceneOps.move_frame.bind(selected_id(), "detection_action", index, destination))
 	if errors.is_empty():
 		if selected == index: select_frame(destination)
 		elif selected == destination: select_frame(index)
 
 func set_frame_ticks(index: int, ticks: Variant) -> void:
-	edit("修改动画帧持续 tick", SceneOps.frame_ticks.bind(selected_id(), "detection_action", index, ticks), selected_id() + ":detection_action")
+	edit(UiText.t("Change animation frame duration"), SceneOps.frame_ticks.bind(selected_id(), "detection_action", index, ticks), selected_id() + ":detection_action")
 
 func can_edit() -> bool:
 	return simulation == null and not analysis_active
 
 func locked_error() -> Array[Diagnostic]:
-	var errors: Array[Diagnostic] = [Diagnostic.create("ANALYSIS_READ_ONLY", "Analyse 为只读视图，请切回 2D 或 Script 后编辑地图。") if analysis_active else Diagnostic.create("SIMULATION_RUNNING", "运行期间不能修改场景，请先结束运行。")]
+	var errors: Array[Diagnostic] = [Diagnostic.create("ANALYSIS_READ_ONLY", UiText.t("Analyse is read-only. Switch to 2D or Script to edit the map.")) if analysis_active else Diagnostic.create("SIMULATION_RUNNING", UiText.t("Cannot edit a scene while running. End the simulation first."))]
 	_reject(errors)
 	return errors
 
@@ -486,4 +486,4 @@ func set_setting(category: StringName, key: StringName, value: Variant) -> Strin
 	return ""
 
 func setting_lock(category: StringName, key: StringName) -> String:
-	return "运行期间不能修改，请先结束运行。" if LocalSettings.spec(category, key).locked_while_running and simulation != null else ""
+	return UiText.t("Cannot change this while running. End the simulation first.") if LocalSettings.spec(category, key).locked_while_running and simulation != null else ""

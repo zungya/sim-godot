@@ -100,7 +100,7 @@ func bind(editor_context: EditorContext) -> void:
 		if context.active != null and context.active.analysis.running: cancel_gestures()
 		_redraw_all())
 	context.edit_rejected.connect(func(issues: Array[Diagnostic]) -> void:
-		show_notice(issues[0].message))
+		show_notice(UiText.render(issues[0].text)))
 	_bind_document()
 
 func _bind_document() -> void:
@@ -109,8 +109,8 @@ func _bind_document() -> void:
 	set_document(null if _bound_session == null else _bound_session.document)
 	var broken := _bound_session != null and _bound_session.is_broken()
 	var missing_image := document != null and texture == null
-	$EmptyState/Content/Title.text = "场景已损坏" if broken else ("无底图" if missing_image else "Empty workspace")
-	$EmptyState/Content/Hint.text = "场景已损坏，请在 Script 中修复" if broken else ("底图未加载，请查看 Validation 中的诊断。" if missing_image else ("No map open in this project." if not context.project_root.is_empty() else "No project or map open."))
+	$EmptyState/Content/Title.text = UiText.t("Damaged scene") if broken else (UiText.t("No basemap") if missing_image else UiText.t("Empty workspace"))
+	$EmptyState/Content/Hint.text = UiText.t("The scene is damaged. Repair it in Script") if broken else (UiText.t("Basemap is not loaded. See diagnostics in Validation.") if missing_image else (UiText.t("No map open in this project.") if not context.project_root.is_empty() else UiText.t("No project or map open.")))
 	create_map_button.visible = document == null and not broken
 	if _bound_session != null and not _bound_session.view.is_empty(): restore_view(_bound_session.view)
 
@@ -167,7 +167,7 @@ func cancel_gestures(clear_hover := true) -> void:
 	_redraw_all()
 
 func set_project_name(project_name: String) -> void:
-	$EmptyState/Content/Hint.text = "No map open in this project." if not project_name.is_empty() else "No project or map open."
+	$EmptyState/Content/Hint.text = UiText.t("No map open in this project.") if not project_name.is_empty() else UiText.t("No project or map open.")
 	create_map_button.disabled = project_name.is_empty()
 
 func set_show_coords(value: bool) -> void:
@@ -194,11 +194,11 @@ func _update_cursor(navigation_active := false) -> void:
 
 func refresh_hint() -> void:
 	var modifier := navigation_modifier_name()
-	var navigation := "%s + 左键拖动平移  ·  %s + 滚动缩放" % [modifier, modifier]
+	var navigation := UiText.t("%s + left drag to pan  |  %s + scroll to zoom") % [modifier, modifier]
 	var hint := tool.hint()
 	var target := null if context == null else context.cell_target()
 	if context != null and context.analysis_active:
-		if not tool is AnalysisTool: hint = "Analyse 只读 · 使用分析页的选点 / 路线工具"
+		if not tool is AnalysisTool: hint = UiText.t("Analyse is read-only - Use the analysis point / route tools")
 	elif hint.is_empty() and target != null:
 		hint = CellRenderers.hint(context.selected_node(), document.is_visible(target.node_id))
 	navigation_hint.text = (navigation if hint.is_empty() else hint + "  ·  " + navigation) if _notice.is_empty() else _notice
@@ -207,10 +207,10 @@ func refresh_hint() -> void:
 	else: navigation_hint.add_theme_color_override("font_color", Color("edbe82"))
 	var count := tool.selection_count()
 	selection_count_label.visible = count >= 0
-	selection_count_label.text = "已选 %d 格" % count if count >= 0 else ""
+	selection_count_label.text = UiText.t("%d cells selected") % count if count >= 0 else ""
 
 func show_notice(message: String) -> void:
-	_notice = message
+	_notice = UiText.core(message)
 	_notice_time = 6.0
 	refresh_hint()
 

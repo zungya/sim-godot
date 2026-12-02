@@ -3,7 +3,7 @@ class_name PlacementTool extends CanvasTool
 
 func hint() -> String:
 	var pending := context.placement
-	return "点击单元格放置 %s 的%s · Esc 取消" % [pending.type, pending.properties[pending.points.size()].label]
+	return UiText.t("Click a cell to place %s %s - Esc cancels") % [pending.type, pending.properties[pending.points.size()].label]
 
 func cursor() -> Control.CursorShape:
 	return Control.CURSOR_CROSS

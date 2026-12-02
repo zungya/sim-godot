@@ -55,7 +55,7 @@ func bind_value(node: SceneNode, document: SceneDocument, spec: PropertySpec, en
 		if not target_cost: row.get_node("Quota").text = str(action.quota)
 		row.get_node("Unit").visible = not target_cost
 		row.get_node("TargetCost").visible = target_cost
-		row.get_node("TargetCost").text = "由 jump 决定" if action.name == "jump" else "由目标决定"
+		row.get_node("TargetCost").text = UiText.t("Set by jump") if action.name == "jump" else UiText.t("Set by target")
 		row.get_node("Remove").disabled = not enabled or action.name == "wait"
 	add_button.disabled = not enabled or _available().is_empty()
 
@@ -95,7 +95,7 @@ func _submit(index: int) -> void:
 	if text == str(_node.props[_spec.name][index].quota): return
 	var parsed := StrictJson.parse(text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", "Action Quota 必须为整数", "[%d].quota" % index)
+		input_rejected.emit("PROPERTY_TYPE", UiText.t("Action Quota must be an integer"), "[%d].quota" % index)
 		return
 	var candidate: Array = _node.props[_spec.name].duplicate(true)
 	candidate[index].quota = parsed.value

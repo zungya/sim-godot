@@ -43,12 +43,14 @@ tab_0/title = "+"
 tab_0/disabled = true
 
 [node name="ScenePath" type="Label" parent="SceneHeader/HBox"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 modulate = Color(0.64, 0.68, 0.75, 1)
 text = "No map open"
 
 [node name="FocusButton" type="Button" parent="SceneHeader/HBox"]
+auto_translate_mode = 1
 icon = ExtResource("icon_expand")
 icon_max_width = 16
 unique_name_in_owner = true

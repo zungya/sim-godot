@@ -9,12 +9,14 @@ theme = ExtResource("editor_theme")
 script = ExtResource("1_fs")
 
 [node name="PathEdit" type="LineEdit" parent="."]
+auto_translate_mode = 1
 size_flags_horizontal = 3
 placeholder_text = "No project open"
 editable = false
 alignment = 0
 
 [node name="FilterEdit" type="LineEdit" parent="."]
+auto_translate_mode = 1
 right_icon = ExtResource("icon_search")
 placeholder_text = "Filter Files"
 clear_button_enabled = true
@@ -25,6 +27,7 @@ visible = false
 size_flags_vertical = 3
 
 [node name="EmptyState" type="Label" parent="."]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = "DimLabel"

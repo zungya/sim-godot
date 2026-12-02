@@ -13,7 +13,7 @@ func _init(owner: VerifySuite) -> void:
 	suite = owner
 	native = DisplayServer.get_name() != "headless"
 
-func start(with_map := true, size := Vector2i(320, 240)) -> void:
+func start(with_map := true, size := Vector2i(320, 240), language := "en") -> void:
 	suite.root.mode = Window.MODE_WINDOWED
 	suite.root.size = Vector2i(1440, 900)
 	folder = suite.temp_dir("ui_project")
@@ -29,12 +29,16 @@ func start(with_map := true, size := Vector2i(320, 240)) -> void:
 		assert(activation_result == 0, "Cannot activate the native Godot test application")
 		suite.root.grab_focus()
 	application = load("res://editor/application.tscn").instantiate()
+	application.settings_path = suite.temp_dir("ui_settings").path_join("settings.cfg")
+	if language != "en":
+		var config := ConfigFile.new()
+		config.set_value("interface", "language", language)
+		config.save(application.settings_path)
 	suite.root.add_child(application)
 	await suite.frames()
 	workspace = application.workspace
 	context = workspace.context
 	# UI suites never touch the real settings file, start a real panel or open a browser.
-	context.settings.path = suite.temp_dir("ui_settings").path_join("settings.cfg")
 	context.load_settings()
 	workspace.gateway_controller.spawn = func(_program: String, _arguments: PackedStringArray) -> ChildProcess: return null
 	workspace.gateway_controller.open_url = func(_url: String) -> int: return OK
@@ -78,8 +82,10 @@ func click(control: Control) -> void:
 	var parent := control.get_parent()
 	while parent != null:
 		if parent is ScrollContainer and parent.get_viewport() == control.get_viewport():
-			parent.ensure_control_visible(control)
-			await suite.frames(3)
+			for attempt in 4:
+				parent.ensure_control_visible(control)
+				await suite.frames(3)
+				if parent.get_global_rect().encloses(control.get_global_rect()): break
 		parent = parent.get_parent()
 	await pointer(control.get_global_rect().get_center(), control.get_window())
 

@@ -19,7 +19,7 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 	var item := node(id)
 	var spec := NodeTypes.spec(item.type, name)
 	if spec == null:
-		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "未登记的属性：" + name, id, "properties." + name))
+		_errors.append(Diagnostic.create("UNKNOWN_PROPERTY", "Unregistered property: " + name, id, "properties." + name))
 		return false
 	var error := spec.check_error(value)
 	if error != null:
@@ -30,7 +30,7 @@ func set_value(id: String, name: String, value: Variant) -> bool:
 
 func add_node(parent: String, type: StringName) -> SceneNode:
 	if not NodeTypes.is_item_type(type):
-		_errors.append(Diagnostic.create("NODE_TYPE", "只能新增已登记的对象类型", "", "type"))
+		_errors.append(Diagnostic.create("NODE_TYPE", "Only registered object types can be added", "", "type"))
 		return null
 	var view := preview()
 	var used_ids := {}
@@ -62,7 +62,7 @@ func add_node(parent: String, type: StringName) -> SceneNode:
 		while available <= spec.max_value and used.has(available): available += 1
 		if available > spec.max_value:
 			var reason := SceneRules.creation_error(view, type)
-			_errors.append(Diagnostic.create("NODE_COUNT" if not reason.is_empty() else "UNIQUE_VALUE", reason if not reason.is_empty() else "没有可用的「%s」值。" % spec.label, id, "properties." + spec.name))
+			_errors.append(Diagnostic.create("NODE_COUNT" if not reason.is_empty() else "UNIQUE_VALUE", reason if not reason.is_empty() else "No available value for \"%s\"." % spec.label, id, "properties." + spec.name))
 			return null
 		item.props[spec.name] = available
 	_replaced[id] = item
@@ -75,16 +75,16 @@ func replace_node(item: SceneNode) -> void:
 	elif original.type != item.type: field = "type"
 	elif original.parent != item.parent: field = "parent"
 	if not field.is_empty():
-		_errors.append(Diagnostic.create("IMMUTABLE_IDENTITY", "节点文本不能修改 id、type 或 parent", item.id, field))
+		_errors.append(Diagnostic.create("IMMUTABLE_IDENTITY", "Node text cannot change id, type or parent", item.id, field))
 		return
 	for spec in NodeTypes.props(item.type):
 		if spec.editor == &"readonly" and original.props[spec.name] != item.props[spec.name]:
-			_errors.append(Diagnostic.create("READONLY_PROPERTY", "节点文本不能修改只读属性：" + spec.name, item.id, "properties." + spec.name))
+			_errors.append(Diagnostic.create("READONLY_PROPERTY", "Node text cannot change a read-only property: " + spec.name, item.id, "properties." + spec.name))
 	_replaced[item.id] = item.clone()
 
 func remove_node(id: String) -> void:
 	if NodeTypes.is_reserved_id(id):
-		_errors.append(Diagnostic.create("FIXED_NODE", "固定节点不能删除。", id, "id"))
+		_errors.append(Diagnostic.create("FIXED_NODE", "Fixed nodes cannot be deleted.", id, "id"))
 		return
 	_replaced.erase(id)
 	if _document.has(id) and not id in _removed: _removed.append(id)
@@ -114,7 +114,7 @@ func validate() -> Array[Diagnostic]:
 			var row: Dictionary = source.props[property][field.substr(bracket + 1, field.find("]") - bracket - 1).to_int()]
 			target = row[field.substr(field.find("]") + 2)]
 		if target in _removed:
-			diagnostic.message = "不能删除「%s」：%s「%s」仍引用它。" % [_document.node(target).props.name, "规则" if source.type == &"rule" else "对象", source.props.name]
+			diagnostic.message = "Cannot delete \"%s\": %s \"%s\" still references it." % [_document.node(target).props.name, "rule" if source.type == &"rule" else "object", source.props.name]
 	return result
 
 func commit() -> SceneEdit:

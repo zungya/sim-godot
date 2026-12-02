@@ -122,7 +122,7 @@ func _cancel_measurement(f: UIFixture, view: MapView) -> void:
 	f.key(KEY_ESCAPE, 0, false, window)
 	f.mouse_button(b, false, window)
 	check(not view.tool.active and f.snapshot(view.document) == before and not view.measurement_enabled
-		and not window.real_length.editable and window.message.text.begins_with("请先在底图上测量"), "Esc cancels measurement without returning endpoints or changing the draft")
+		and not window.real_length.editable and window.message.text.begins_with("Measure a straight line on the basemap first"), "Esc cancels measurement without returning endpoints or changing the draft")
 	await f.click(window.measure_button)
 	await f.click(window.measure_button)
 	await f.move(a, window)

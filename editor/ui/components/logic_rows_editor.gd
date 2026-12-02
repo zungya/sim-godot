@@ -60,7 +60,7 @@ func _show_add() -> void:
 		var available := not LogicPresentation.create(entry, _context.active.document).is_empty()
 		var channel := entry.parameters().any(func(p: PropertySpec) -> bool: return p.kind == &"signal_payload")
 		menu.set_item_disabled(menu.item_count - 1, not available and not channel)
-		menu.set_item_tooltip(menu.item_count - 1, "请先创建此类型需要的对象（地形需已加载）。" if not available and not channel else "")
+		menu.set_item_tooltip(menu.item_count - 1, UiText.t("Create the required objects first (terrain must be loaded).") if not available and not channel else "")
 	menu.reset_size()
 	var transform := add_button.get_global_transform_with_canvas() if menu.is_embedded() else add_button.get_screen_transform()
 	menu.position = Vector2i(transform * Vector2(0, add_button.size.y))
@@ -84,7 +84,7 @@ func _append(type: String, overrides := {}) -> void:
 
 func _parameter(path: PackedStringArray, value: Variant, continuous: bool, index: int) -> void:
 	if path == PackedStringArray(["target"]) and _context.active.document.node(_id).props[_spec.name][index].has("payload"):
-		_context.edit("切换信号通道", SceneOps.set_signal_target.bind(_id, _spec.name, index, value))
+		_context.edit(UiText.t("Switch signal channel"), SceneOps.set_signal_target.bind(_id, _spec.name, index, value))
 		return
 	var candidate: Array = _context.active.document.node(_id).props[_spec.name].duplicate(true)
 	var parent: Dictionary = candidate[index]
@@ -101,7 +101,7 @@ func _create_channel(type: StringName, index: int) -> void:
 			var candidate: Array = tx.node(_id).props[_spec.name].duplicate(true)
 			candidate.append(LogicPresentation.create(LogicTypes.find(_spec.category, _pending_type), tx.preview(), {"target": channel.id}))
 			tx.set_value(_id, _spec.name, candidate)
-	var errors := _context.edit("新建通道并引用", build)
+	var errors := _context.edit(UiText.t("Create and reference channel"), build)
 	if errors.is_empty():
 		pending_reference.hide()
 		_pending_type = ""
@@ -118,7 +118,7 @@ func _remove(index: int) -> void:
 	_submit(candidate)
 
 func _submit(candidate: Array, merge_property := "") -> void:
-	_context.edit("修改" + _spec.label, func(tx: SceneTransaction) -> void: tx.set_value(_id, _spec.name, candidate), _id + ":" + merge_property if not merge_property.is_empty() else "")
+	_context.edit(UiText.t("Change") + _spec.label, func(tx: SceneTransaction) -> void: tx.set_value(_id, _spec.name, candidate), _id + ":" + merge_property if not merge_property.is_empty() else "")
 
 func commit() -> void:
 	for row: LogicRowEditor in $Rows.get_children(): row.commit()

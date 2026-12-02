@@ -11,6 +11,10 @@ script = ExtResource("script")
 [node name="Title" type="Label" parent="."]
 layout_mode = 2
 
+[node name="Option" type="OptionButton" parent="."]
+layout_mode = 2
+auto_translate_mode = 2
+
 [node name="Hint" type="Label" parent="."]
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
@@ -28,13 +32,15 @@ visible = false
 layout_mode = 2
 
 [node name="Path" type="LineEdit" parent="Program"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "未设置"
+placeholder_text = "Not set"
 
 [node name="Browse" type="Button" parent="Program"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "选择…"
+text = "Choose..."
 icon = ExtResource("folder")
 
 [node name="Message" type="Label" parent="."]

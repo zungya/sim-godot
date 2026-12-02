@@ -15,9 +15,9 @@ func custom_route(document: SceneDocument, options: Dictionary, rules: Variant =
 static func standing(graph: AnalysisGraph, settings: Dictionary) -> Array[Diagnostic]:
 	var errors: Array[Diagnostic] = []
 	for field in ["start", "goal"]:
-		if graph.blocked.has(graph.index(settings[field])): errors.append(AnalysisRules.issue(field, "格子被障碍占据，不能站立"))
+		if graph.blocked.has(graph.index(settings[field])): errors.append(AnalysisRules.issue(field, "The cell is blocked and cannot be occupied"))
 	for index in settings.waypoints.size():
-		if graph.blocked.has(graph.index(settings.waypoints[index])): errors.append(AnalysisRules.issue("waypoints[%d]" % index, "路线点被障碍占据"))
+		if graph.blocked.has(graph.index(settings.waypoints[index])): errors.append(AnalysisRules.issue("waypoints[%d]" % index, "A waypoint is blocked"))
 	return errors
 
 func create_task(document: SceneDocument, options: Dictionary, rules: Variant = [], cache: AnalysisTimelineCache = null, custom_only := false) -> AnalysisTask:

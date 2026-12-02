@@ -12,15 +12,17 @@ script = ExtResource("script")
 layout_mode = 2
 
 [node name="Path" type="Label" parent="Header"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
-text = "选择场景节点，打开对应的文本文件"
+text = "Select a scene node to open its text file"
 text_overrun_behavior = 3
 theme_type_variation = "DimLabel"
 
 [node name="Status" type="Label" parent="Header"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "无节点"
+text = "No node"
 theme_type_variation = "DimLabel"
 
 [node name="Editor" type="CodeEdit" parent="."]
@@ -38,24 +40,28 @@ theme_override_font_sizes/font_size = 13
 layout_mode = 2
 
 [node name="Apply" type="Button" parent="Actions"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "校验 / 应用"
-tooltip_text = "校验结构并更新节点属性 · Ctrl/Cmd + Enter"
+text = "Validate / Apply"
+tooltip_text = "Validate structure and update node properties - Ctrl/Cmd + Enter"
 disabled = true
 
 [node name="Discard" type="Button" parent="Actions"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "放弃文本修改"
-tooltip_text = "恢复为当前 Inspector 对应的有效文本"
+text = "Discard text changes"
+tooltip_text = "Restore the valid text matching the current Inspector"
 disabled = true
 
 [node name="Reload" type="Button" parent="Actions"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "重新读取文件"
-tooltip_text = "重新读取整个项目并校验；未保存修改将需要确认"
+text = "Reload files"
+tooltip_text = "Reload and validate the entire project; unsaved changes require confirmation"
 disabled = true
 
 [node name="Save" type="Button" parent="Actions"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "保存项目"
+text = "Save Project"
 disabled = true

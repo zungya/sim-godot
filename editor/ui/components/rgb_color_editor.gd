@@ -37,7 +37,7 @@ func set_color(next: Color) -> void:
 		sliders[channel].set_value_no_signal(value)
 		if not is_equal_approx(inputs[channel].value, value):
 			inputs[channel].set_value_no_signal(value)
-	tooltip_text = "RGB %d, %d, %d · 点击修改颜色" % [roundi(color.r * 255), roundi(color.g * 255), roundi(color.b * 255)]
+	tooltip_text = UiText.t("RGB %d, %d, %d - Click to change color") % [roundi(color.r * 255), roundi(color.g * 255), roundi(color.b * 255)]
 
 func _edit_channel(channel: int, value: float) -> void:
 	var next := color

@@ -1,0 +1,3221 @@
+msgid ""
+msgstr ""
+"Language: zh_CN\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "\n%d x %d - %s m per cell"
+msgstr "\n%d × %d · 每格 %s m"
+
+msgid "\n%d × %d - %s m per cell"
+msgstr "\n%d × %d - 每格 %s m"
+
+msgid "\nRejected candidate - %s: %s"
+msgstr "\n未采用候选 · %s：%s"
+
+msgid "\nRule %d - %s"
+msgstr "\n规则 %d · %s"
+
+msgid "\nScene is damaged; repair it in Script"
+msgstr "\n场景已损坏，请在 Script 中修复"
+
+msgid " %d inactive rules; see rule and result details."
+msgstr " %d 处规则未生效，详见规则与结果说明。"
+
+msgid " - %d errors"
+msgstr " · %d 个错误"
+
+msgid " - %s - %d repair rounds"
+msgstr " · %s · 修正 %d 轮"
+
+msgid " - Completed: "
+msgstr " · 已过："
+
+msgid " - Repair round %d"
+msgstr " · 修正第 %d 轮"
+
+msgid " - Terrain group"
+msgstr " · 地形实体群"
+
+msgid " at cell (%d,%d)"
+msgstr "的格子 (%d,%d)"
+
+msgid " exceeded the time limit (tick %s)"
+msgstr "时超出时间上限（tick %s）"
+
+msgid " failed: "
+msgstr " 失败："
+
+msgid " narrowed"
+msgstr "已收窄"
+
+msgid " unavailable: "
+msgstr "不可用："
+
+msgid "\"%s --version\" did not finish within %d seconds; it is not %s."
+msgstr "「%s --version」%d 秒内没有结束，不是 %s。"
+
+msgid "\"%s\" %s area \"%s\""
+msgstr "「%s」%s区域「%s」"
+
+msgid "\"%s\" %s the detection area of \"%s\""
+msgstr "「%s」%s「%s」的检测范围"
+
+msgid "\"%s\" finished its route without reaching goal cell %s; actual cell %s"
+msgstr "「%s」结束路线后未到达终点格子 %s，实际位于 %s"
+
+msgid "%d categories produced %d routes"
+msgstr "%d 类得到 %d 条路线"
+
+msgid "%d cells are outside the current grid."
+msgstr "%d 个格子超出当前网格范围。"
+
+msgid "%d cells selected"
+msgstr "已选 %d 格"
+
+msgid "%d errors"
+msgstr "%d 个错误"
+
+msgid "%d errors - %d warnings"
+msgstr "%d 错误 · %d 警告"
+
+msgid "%d x %d = %d cells"
+msgstr "%d × %d = %d 个单元格"
+
+msgid "%d x %d = %d cells - Use Image Offset to drag the basemap into alignment with the fixed grid."
+msgstr "%d × %d = %d 个单元格 · 可点击「图片偏移」拖动底图，与固定网格对齐。"
+
+msgid "%d x %d = %d cells exceeds the 10000 limit."
+msgstr "%d × %d = %d 格，超过 10,000 上限。"
+
+msgid "%d x %d cells - %s m per cell"
+msgstr "%d × %d 个单元格 · 每格 %s m"
+
+msgid "%d. %s - %s%s\nt=%s  pd=%s  remaining=%s  %s"
+msgstr "%d. %s · %s%s\nt=%s  pd=%s  剩余=%s  %s"
+
+msgid "%s\n%d x %d cells - %s m per cell\nBasemap: %s"
+msgstr "%s\n%d × %d 个单元格 · 每格 %s m\n底图：%s"
+
+msgid "%s\n%s - Quota %d actions / tick"
+msgstr "%s\n%s · Quota %d 次 / tick"
+
+msgid "%s (%s) waits in place in the command-line runner."
+msgstr "「%s」的 %s 在命令行运行器中原地等待。"
+
+msgid "%s (exit code %d)"
+msgstr "%s（退出码 %d）"
+
+msgid "%s + left drag to pan  |  %s + scroll to zoom"
+msgstr "%s + 左键拖动平移  ·  %s + 滚动缩放"
+
+msgid "%s + left drag: pan camera"
+msgstr "%s + 左键拖动：平移摄像头"
+
+msgid "%s + scroll: zoom"
+msgstr "%s + 滚轮：缩放"
+
+msgid "%s are identical"
+msgstr "%s 相同"
+
+msgid "%s captured %s; the target is eliminated"
+msgstr "「%s」抓捕「%s」，后者已出局"
+
+msgid "%s corridor%s: radius %d, %d routes, %d cells, %d temporal states; candidates require kernel review."
+msgstr "%s走廊%s：半径 %d、%d 条路线，%d 格、时间维规模 %d；候选均须通过内核复核。"
+
+msgid "%s dropped %s"
+msgstr "「%s」掉落「%s」"
+
+msgid "%s exceeded the time limit (tick %s)"
+msgstr "%s 超过时间上限 (tick %s)"
+
+msgid "%s may contain only name; its duration is determined by the target"
+msgstr "%s 只能包含 name，耗时由目标决定"
+
+msgid "%s must be an integer"
+msgstr "%s必须为整数"
+
+msgid "%s must be unique among objects of the same type."
+msgstr "同类型对象的「%s」不能重复。"
+
+msgid "%s unavailable: %s"
+msgstr "%s 不可用：%s"
+
+msgid "%s was captured by %s and is eliminated"
+msgstr "「%s」被「%s」抓捕，已出局"
+
+msgid "%s was defeated by %s and is eliminated"
+msgstr "「%s」被「%s」击倒，已出局"
+
+msgid "%s: kernel review passed - %s - %d repair rounds"
+msgstr "%s：已通过内核复核 · %s · 修正 %d 轮"
+
+msgid "(no terrain loaded)"
+msgstr "（未加载地形）"
+
+msgid "(parent hidden)"
+msgstr "（父层已隐藏）"
+
+msgid "*.bmp ; BMP basemap"
+msgstr "*.bmp ; BMP 底图"
+
+msgid "*.jpg, *.jpeg ; JPEG basemap"
+msgstr "*.jpg, *.jpeg ; JPEG 底图"
+
+msgid "*.png ; PNG basemap (recommended)"
+msgstr "*.png ; PNG 底图（推荐）"
+
+msgid "*.simscene.json ; Scene file"
+msgstr "*.simscene.json ; 场景文件"
+
+msgid "*.webp ; WebP basemap"
+msgstr "*.webp ; WebP 底图"
+
+msgid "+ Add"
+msgstr "+ 添加"
+
+msgid "+ Add action"
+msgstr "+ 添加动作"
+
+msgid "+ Add field"
+msgstr "+ 添加字段"
+
+msgid "+ Add frame"
+msgstr "+ 新增帧"
+
+msgid "+ Add property"
+msgstr "+ 添加属性"
+
+msgid "+ Rule"
+msgstr "＋ 规则"
+
+msgid "-- Current diagnostics --\n"
+msgstr "── 当前诊断 ──\n"
+
+msgid "--config must not be empty."
+msgstr "--config 不能为空。"
+
+msgid "--record must not be empty."
+msgstr "--record 不能为空。"
+
+msgid "0 cells selected"
+msgstr "已选 0 格"
+
+msgid "0 errors - 0 warnings"
+msgstr "0 错误 · 0 警告"
+
+msgid "1  Measure basemap"
+msgstr "1  测量底图"
+
+msgid "2  Set length"
+msgstr "2  设置长度"
+
+msgid "3  Preview and align"
+msgstr "3  预览与对齐"
+
+msgid ": {text}"
+msgstr "：{text}"
+
+msgid "; all routes differ"
+msgstr "，各类路线不同"
+
+msgid "<clear>"
+msgstr "<清除>"
+
+msgid "<empty>"
+msgstr "<空>"
+
+msgid "A PNG exported from a CAD drawing is recommended; JPEG, WebP and BMP are also supported.\nMeasure a real-world length and set up the grid in a separate canvas window."
+msgstr "推荐使用 CAD 设计图导出的 PNG，也可选择 JPEG、WebP 或 BMP。\n打开后，在独立画布窗口里测量实际长度并初始化网格。"
+
+msgid "A Unicode high surrogate must be followed by a low surrogate"
+msgstr "Unicode 高代理项后必须有低代理项"
+
+msgid "A Unicode low surrogate requires a preceding high surrogate"
+msgstr "Unicode 低代理项缺少对应的高代理项"
+
+msgid "A behavior tree can contain at most 200 nodes"
+msgstr "行为树最多 200 个节点"
+
+msgid "A behavior tree can contain at most 200 nodes and 16 levels"
+msgstr "行为树最多 200 节点、16 层"
+
+msgid "A behaviorTree-controlled character must reference a behaviorTree"
+msgstr "行为树角色必须引用行为树"
+
+msgid "A client is already connected."
+msgstr "已有客户端连接。"
+
+msgid "A decorator can have at most one child"
+msgstr "装饰节点最多一个子节点"
+
+msgid "A scene can contain at most %d %s objects."
+msgstr "每个场景最多只能有 %d 个 %s。"
+
+msgid "A scene is damaged. Repair it before saving the project."
+msgstr "场景已损坏，修复后才能保存项目。"
+
+msgid "A simulation is already attached to the panel."
+msgstr "已有仿真连接到面板。"
+
+msgid "A simulation is already attached; the new simulation received busy and was closed"
+msgstr "面板已有仿真接入，新的仿真进程收到 busy 后被关闭"
+
+msgid "A target can have only one rule of each type"
+msgstr "同一目标的同一种规则只能有一条"
+
+msgid "A waypoint is blocked"
+msgstr "路线点被障碍占据"
+
+msgid "AVIF / HEIF basemap (system decoder)"
+msgstr "AVIF / HEIF 底图（系统兼容读取）"
+
+msgid "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
+msgstr "启动监控面板所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动面板时生效。"
+
+msgid "Absolute value must not exceed 1e15"
+msgstr "数值绝对值不能超过 1e15"
+
+msgid "Action Quota must be an integer"
+msgstr "Action Quota 必须为整数"
+
+msgid "Action Quota must be from 1 to 100"
+msgstr "动作 Quota 必须在 1～100 范围内"
+
+msgid "Action is currently unavailable."
+msgstr "动作当前不可用。"
+
+msgid "Action is missing name"
+msgstr "动作缺少 name"
+
+msgid "Action is missing quota"
+msgstr "动作缺少 quota"
+
+msgid "Action is not listed in the character's Action list."
+msgstr "动作不在该角色的 Action 栏中。"
+
+msgid "Action may contain only name and quota"
+msgstr "动作只能包含 name 和 quota"
+
+msgid "Action must include wait"
+msgstr "Action 必须包含 wait"
+
+msgid "Action row must be an object"
+msgstr "动作行必须为对象"
+
+msgid "Action {choice} is currently unavailable for {actor}."
+msgstr "「{actor}」的动作 {choice} 当前不可用。"
+
+msgid "Action {choice} is not listed in the Action list for {actor}."
+msgstr "「{actor}」的动作 {choice} 不在 Action 栏中。"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Add animation frame"
+msgstr "新增动画帧"
+
+msgid "Add child"
+msgstr "添加子节点"
+
+msgid "Add line"
+msgstr "直线添加"
+
+msgid "Add line - Add a one-cell-wide line from start to end; release to confirm, Esc cancels"
+msgstr "直线添加 · 从起点到终点添加一格宽的直线；松开确认，Esc 取消"
+
+msgid "Add rectangle"
+msgstr "矩形添加"
+
+msgid "Add rectangle - Left drag, release to confirm; Esc cancels"
+msgstr "矩形添加 · 左键框选，松开确认；Esc 取消"
+
+msgid "Add route point"
+msgstr "添加路线点"
+
+msgid "After previewing, drag the basemap to align it with the grid.\n%s + left drag always pans the camera."
+msgstr "预览后可拖动底图对齐网格。\n%s + 左键拖动始终移动摄像头。"
+
+msgid "After previewing, drag the basemap to align the grid.\nCtrl + left drag always pans the camera."
+msgstr "预览后可拖动底图对齐网格。\nCtrl + 左键拖动始终移动摄像头。"
+
+msgid "All Files (*)"
+msgstr "所有文件 (*)"
+
+msgid "All rule combinations for this node type are already in use."
+msgstr "该节点类型的规则组合已全部占用。"
+
+msgid "Already started; use reset to start a new episode."
+msgstr "已经开始，请使用 reset 开始新回合。"
+
+msgid "An asset with the same name has different contents; the original file was preserved."
+msgstr "同名资产内容不一致，已保留原文件。"
+
+msgid "An external program is already connected; the new connection received busy and was closed"
+msgstr "已有外部程序连接，新连接收到 busy 后被关闭"
+
+msgid "Analyse - Click to set points, drag route points, right-click to remove them - Esc cancels"
+msgstr "分析 · 点击选点，拖动路线点，右键删除路线点 · Esc 取消"
+
+msgid "Analyse is read-only - Use the analysis point / route tools"
+msgstr "Analyse 只读 · 使用分析页的选点 / 路线工具"
+
+msgid "Analyse is read-only. Switch to 2D or Script to edit the map."
+msgstr "Analyse 为只读视图，请切回 2D 或 Script 后编辑地图。"
+
+msgid "Analysis"
+msgstr "分析"
+
+msgid "Analysis cancelled."
+msgstr "分析已取消。"
+
+msgid "Analysis cancelled; settings retained."
+msgstr "分析已取消，设置已保留。"
+
+msgid "Analysis complete."
+msgstr "分析完成。"
+
+msgid "Analysis in progress. Breakpoints will be available when it finishes."
+msgstr "分析进行中，完成后可设置断点。"
+
+msgid "Analysis in progress; partial results are hidden."
+msgstr "正在分析，完成前不显示部分结果。"
+
+msgid "Analysis point"
+msgstr "分析选点"
+
+msgid "Analysis results"
+msgstr "分析结果"
+
+msgid "Analysis results - Stale"
+msgstr "分析结果 · 已过期"
+
+msgid "Analysis settings must be an object."
+msgstr "分析设置必须是对象。"
+
+msgid "Analysis settings reverted to defaults: "
+msgstr "分析设置已回退默认值："
+
+msgid "Analysis workspace"
+msgstr "分析工作区"
+
+msgid "Animation frames must be an array"
+msgstr "动画帧必须为数组"
+
+msgid "Animation must contain 1 to 100 frames"
+msgstr "动画必须包含 1～100 帧"
+
+msgid "Append raw JSONL records continuously"
+msgstr "持续追加 JSONL 原始记录"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Apply Node Text"
+msgstr "应用节点文本"
+
+msgid "Apply text"
+msgstr "应用文本"
+
+msgid "Array must contain {low} to {high} items"
+msgstr "数组须包含 {low}–{high} 项"
+
+msgid "Asset path must be project-relative and named by its content hash"
+msgstr "资产路径必须为项目内按内容哈希命名的相对路径"
+
+msgid "Assets must not be written to unsafe paths."
+msgstr "资产不能写入不安全路径。"
+
+msgid "Attach a simulation to the panel's simulation port"
+msgstr "作为仿真进程接入面板的仿真端口"
+
+msgid "Attached to panel"
+msgstr "已接入面板"
+
+msgid "Attached to panel - Waiting for start"
+msgstr "已接入面板 · 等待开始"
+
+msgid "Attaching to panel..."
+msgstr "正在接入面板…"
+
+msgid "Attack \"%s\", health %d -> %d"
+msgstr "攻击「%s」，health %d → %d"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Automatic limit: %d tick (twice the static fastest time)."
+msgstr "自动上限：%d tick（静态最快耗时的 2 倍）。"
+
+msgid "Automatic limit: calculated when dynamic analysis starts."
+msgstr "自动上限：开始动态分析后计算。"
+
+msgid "Available"
+msgstr "空闲"
+
+msgid "Bal"
+msgstr "折"
+
+msgid "Balanced"
+msgstr "折中"
+
+msgid "Basemap asset is missing or its path is unsafe."
+msgstr "底图资产不存在或路径不安全。"
+
+msgid "Basemap content does not match the filename hash."
+msgstr "底图内容与文件名中的哈希不符。"
+
+msgid "Basemap dimensions do not match the scene declaration."
+msgstr "底图实际尺寸与场景声明的尺寸不符。"
+
+msgid "Basemap is not loaded. See diagnostics in Validation."
+msgstr "底图未加载，请查看 Validation 中的诊断。"
+
+msgid "Basemap preview"
+msgstr "底图预览"
+
+msgid "Basemap: "
+msgstr "底图："
+
+msgid "Behavior tree depth must not exceed 16 levels"
+msgstr "行为树深度最多 16 层"
+
+msgid "Behavior tree node contains an unknown field: "
+msgstr "行为树节点含未知字段："
+
+msgid "Behavior tree node is missing "
+msgstr "行为树节点缺少 "
+
+msgid "Behavior tree node is missing type"
+msgstr "行为树节点缺少 type"
+
+msgid "Behavior tree node must be an object"
+msgstr "行为树节点必须为对象"
+
+msgid "Behavior tree parameters must be integers."
+msgstr "行为树参数必须为整数。"
+
+msgid "Behavior tree target cell is outside the current grid."
+msgstr "行为树目标格超出当前网格范围。"
+
+msgid "Behavior tree: "
+msgstr "行为树："
+
+msgid "Bit %d"
+msgstr "位 %d"
+
+msgid "Blocked by \"%s\""
+msgstr "被「%s」挡住"
+
+msgid "Breaks"
+msgstr "破"
+
+msgid "Brk"
+msgstr "破"
+
+msgid "Browse"
+msgstr "浏览"
+
+msgid "Browse…"
+msgstr "浏览…"
+
+msgid "Calibrate basemap"
+msgstr "校准底图"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Cannot change this while running. End the simulation first."
+msgstr "运行期间不能修改，请先结束运行。"
+
+msgid "Cannot commit project manifest: %s."
+msgstr "无法提交项目清单：%s。"
+
+msgid "Cannot connect to panel 127.0.0.1:%d (%s)."
+msgstr "无法连接面板 127.0.0.1:%d（%s）。"
+
+msgid "Cannot connect to panel 127.0.0.1:%d."
+msgstr "无法连接面板 127.0.0.1:%d。"
+
+msgid "Cannot connect to panel 127.0.0.1:%d; the simulation port is not listening."
+msgstr "无法连接面板 127.0.0.1:%d，仿真端口没有监听。"
+
+msgid "Cannot connect to panel 127.0.0.1:{port} (simulation port): {issue}"
+msgstr "无法连接面板 127.0.0.1:{port}（仿真端口）：{issue}"
+
+msgid "Cannot create directory: %s."
+msgstr "无法创建目录：%s。"
+
+msgid "Cannot create the preview map."
+msgstr "无法创建预览地图。"
+
+msgid "Cannot decode the basemap; export it as PNG or choose a JPEG / WebP / BMP image."
+msgstr "无法解码底图，请重新导出 PNG，或选择 JPEG / WebP / BMP 图片。"
+
+msgid "Cannot delete \"%s\": %s \"%s\" still references it."
+msgstr "不能删除「%s」：%s「%s」仍引用它。"
+
+msgid "Cannot edit a scene while running. End the simulation first."
+msgstr "运行期间不能修改场景，请先结束运行。"
+
+msgid "Cannot export a broken scene: "
+msgstr "场景已损坏，无法导出："
+
+msgid "Cannot listen on 127.0.0.1:{panel_port} ({PORT_LABELS[\"panel\"]}): {issue}"
+msgstr "无法监听 127.0.0.1:{panel_port}（{PORT_LABELS[\"panel\"]}）：{issue}"
+
+msgid "Cannot listen on 127.0.0.1:{port} ({PORT_LABELS[kind]}): {issue}"
+msgstr "无法监听 127.0.0.1:{port}（{PORT_LABELS[kind]}）：{issue}"
+
+msgid "Cannot open browser (%s). Visit %s manually."
+msgstr "无法打开浏览器（%s），请手动访问 %s"
+
+msgid "Cannot open project directory: "
+msgstr "无法打开项目目录："
+
+msgid "Cannot open recording file {self.record}: {issue}"
+msgstr "无法打开记录文件 {self.record}：{issue}"
+
+msgid "Cannot open the basemap file; check that it exists and is readable."
+msgstr "无法打开底图文件，请检查文件是否存在以及读取权限。"
+
+msgid "Cannot open the preview project directory."
+msgstr "无法打开预览项目目录。"
+
+msgid "Cannot read basemap asset."
+msgstr "无法读取底图资产。"
+
+msgid "Cannot read existing settings; repair or remove the settings file first: {issue}"
+msgstr "无法读取原设置，请先修复或删除设置文件：{issue}"
+
+msgid "Cannot read file: %s (%s)."
+msgstr "无法读取文件：%s（%s）。"
+
+msgid "Cannot read local settings %s (%s); changes were not saved."
+msgstr "无法读取本机设置 %s（%s），修改未保存。"
+
+msgid "Cannot read local settings %s: %s"
+msgstr "无法读取本机设置 %s：%s"
+
+msgid "Cannot read settings; using the default port: {issue}"
+msgstr "无法读取设置，使用默认端口：{issue}"
+
+msgid "Cannot run a broken scene: "
+msgstr "地图已损坏，无法运行："
+
+msgid "Cannot run: "
+msgstr "无法运行："
+
+msgid "Cannot save local settings %s: %s"
+msgstr "无法保存本机设置 %s：%s"
+
+msgid "Cannot start analysis thread: "
+msgstr "无法启动分析线程："
+
+msgid "Cannot start monitoring panel: %s. Select the uv executable in Settings > Run."
+msgstr "无法启动监控面板：%s。请在设置的「运行」分类中选择 uv 可执行文件。"
+
+msgid "Cannot start monitoring panel: cannot create the uv process."
+msgstr "无法启动监控面板：无法创建 uv 进程。"
+
+msgid "Cannot start monitoring panel: pysim directory not found: "
+msgstr "无法启动监控面板：找不到 pysim 目录 "
+
+msgid "Cannot write export file: %s (%s)"
+msgstr "无法写入导出文件：%s（%s）"
+
+msgid "Cannot write file: %s (%s)."
+msgstr "无法写入文件：%s（%s）。"
+
+msgid "Canvas shortcuts"
+msgstr "画布操作"
+
+msgid "Carried objects: "
+msgstr "携带物品："
+
+msgid "Carried objects: none"
+msgstr "携带物品：无"
+
+msgid "Cell component is outside the allowed range"
+msgstr "格子分量超出允许范围"
+
+msgid "Cell components must be integers"
+msgstr "格子分量必须为整数"
+
+msgid "Cell coordinates must be an array of two integers."
+msgstr "格坐标必须是含两个整数的数组。"
+
+msgid "Cell coordinates must be nonnegative"
+msgstr "格子坐标必须非负"
+
+msgid "Cell coordinates must be nonnegative and their values must be true"
+msgstr "格子坐标必须非负，且对应值必须为 true"
+
+msgid "Cell coordinates must contain two components"
+msgstr "格子坐标必须包含两个分量"
+
+msgid "Cell count"
+msgstr "单元格数量"
+
+msgid "Cell is outside the current grid"
+msgstr "格子超出当前网格范围"
+
+msgid "Cell length"
+msgstr "单元格长度"
+
+msgid "Cell must contain two integers"
+msgstr "格子必须为两个整数"
+
+msgid "Cell must use integer coordinates"
+msgstr "格子必须为整数坐标"
+
+msgid "Cells must be an array"
+msgstr "格子集合必须为数组"
+
+msgid "Cells must be sorted by y, then x"
+msgstr "格子必须按 y、x 排序"
+
+msgid "Cells must map integer coordinates to boolean values"
+msgstr "格子集合必须以整数坐标为键、布尔值为值"
+
+msgid "Cells must not contain more than 10000 coordinates"
+msgstr "格子集合不能超过 10000 个坐标"
+
+msgid "Change"
+msgstr "修改"
+
+msgid "Change "
+msgstr "修改 "
+
+msgid "Change animation frame duration"
+msgstr "修改动画帧持续 tick"
+
+msgid "Change channel fields"
+msgstr "修改通道字段"
+
+msgid "Change grid columns and rows, retaining cell size, basemap scale, measurement and offset."
+msgstr "调整网格的列数与行数，保留现有格长、底图比例、测量线及图片偏移。"
+
+msgid "Change grid visibility"
+msgstr "修改网格显隐"
+
+msgid "Change terrain kind"
+msgstr "修改地形种类"
+
+msgid "Change type"
+msgstr "更换类型"
+
+msgid "Change visibility"
+msgstr "修改显隐"
+
+msgid "Channel %s: %s"
+msgstr "通道「%s」：%s"
+
+msgid "Channel {channel['name']} has missing, extra or misordered fields"
+msgstr "通道「{channel['name']}」的字段缺少、多出或顺序不一致"
+
+msgid "Character has been eliminated: "
+msgstr "角色已出局："
+
+msgid "Choose Basemap..."
+msgstr "选择底图…"
+
+msgid "Choose Project Directory"
+msgstr "选择项目目录"
+
+msgid "Choose a basemap (PNG exported from a CAD drawing recommended)"
+msgstr "选择底图（推荐 CAD 设计图导出的 PNG）"
+
+msgid "Choose a name and a parent folder.\nA new folder will be created for your project."
+msgstr "输入名称并选择父文件夹。\n将在其中创建新的项目文件夹。"
+
+msgid "Choose a parent folder"
+msgstr "选择父文件夹"
+
+msgid "Choose a parent folder and enter a project name."
+msgstr "选择父文件夹并输入项目名称。"
+
+msgid "Choose folder"
+msgstr "选择文件夹"
+
+msgid "Choose where to create the project"
+msgstr "选择项目创建位置"
+
+msgid "Choose..."
+msgstr "选择…"
+
+msgid "Clear"
+msgstr "清空"
+
+msgid "Clear activity logs; current node diagnostics are retained"
+msgstr "清空活动日志，当前节点诊断仍保留"
+
+msgid "Clear log"
+msgstr "清空日志"
+
+msgid "Clear route"
+msgstr "清空路线"
+
+msgid "Clear the current file filter"
+msgstr "清除文件筛选"
+
+msgid "Click Measure and draw a straight line on the basemap with the left mouse button."
+msgstr "点击「测量」，在底图上按住左键画一条直线。"
+
+msgid "Click Measure and draw a straight line on the basemap."
+msgstr "点击测量按钮，在底图上画一条直线。"
+
+msgid "Click a cell to place %s %s - Esc cancels"
+msgstr "点击单元格放置 %s 的%s · Esc 取消"
+
+msgid "Click to create a new map"
+msgstr "点击创建新地图"
+
+msgid "Close Project"
+msgstr "关闭项目"
+
+msgid "Close this project and return to the project manager"
+msgstr "关闭项目并返回项目管理页"
+
+msgid "Color - RGB"
+msgstr "颜色 · RGB"
+
+msgid "Columns (X)"
+msgstr "列数 n（X 方向）"
+
+msgid "Columns and rows must be integers from 1 to 10000."
+msgstr "n、m 必须是 1 至 10,000 之间的整数。"
+
+msgid "Complete"
+msgstr "完成"
+
+msgid "Confirm"
+msgstr "确认"
+
+msgid "Control must be start, end, reset or close."
+msgstr "控制必须是 start、end、reset 或 close。"
+
+msgid "Control request may contain only type and, for start, world_state."
+msgstr "控制请求只能包含 type，以及开始时的 world_state。"
+
+msgid "Coordinate components must be from 0 to 2147483647"
+msgstr "坐标分量必须在 0～2147483647 范围内"
+
+msgid "Coordinate components must be integers"
+msgstr "坐标分量必须为整数"
+
+msgid "Could not open project"
+msgstr "无法打开项目"
+
+msgid "Create"
+msgstr "创建"
+
+msgid "Create & open"
+msgstr "创建并打开"
+
+msgid "Create Folder"
+msgstr "创建文件夹"
+
+msgid "Create Map"
+msgstr "确认创建地图"
+
+msgid "Create Project"
+msgstr "创建项目"
+
+msgid "Create a custom terrain kind (reserved)"
+msgstr "创建自定义地形种类（预留入口）"
+
+msgid "Create a map from a basemap"
+msgstr "从底图建立地图"
+
+msgid "Create a new project"
+msgstr "创建项目"
+
+msgid "Create a project folder or open an existing one to start editing."
+msgstr "创建项目文件夹或打开已有项目以开始编辑。"
+
+msgid "Create and reference channel"
+msgstr "新建通道并引用"
+
+msgid "Create map"
+msgstr "创建地图"
+
+msgid "Create new project"
+msgstr "创建新项目"
+
+msgid "Create node"
+msgstr "创建节点"
+
+msgid "Create project"
+msgstr "创建项目"
+
+msgid "Create the required objects first (terrain must be loaded)."
+msgstr "请先创建此类型需要的对象（地形需已加载）。"
+
+msgid "Cust"
+msgstr "自"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Custom - "
+msgstr "自定义 · "
+
+msgid "Custom - Preparing"
+msgstr "自定义 · 准备"
+
+msgid "Custom properties must not exceed 100 rows"
+msgstr "自定义属性不能超过 100 行"
+
+msgid "Custom property row must be an object"
+msgstr "自定义属性行必须为对象"
+
+msgid "Custom property value must be text"
+msgstr "自定义属性值必须为文本"
+
+msgid "Custom route is blocked; other search results retained."
+msgstr "自定义路线不可通行，其他搜索结果保留。"
+
+msgid "Custom route segment %d has no static candidate"
+msgstr "自定义路线第 %d 段无法提出静态候选"
+
+msgid "Custom route segment %d is blocked"
+msgstr "自定义路线第 %d 段无法通行"
+
+msgid "Custom route updated."
+msgstr "自定义路线已更新。"
+
+msgid "Custom waypoints"
+msgstr "自定义路线点"
+
+msgid "Damaged scene"
+msgstr "场景已损坏"
+
+msgid "Decrease tick (hold to repeat)"
+msgstr "减少 tick（按住连续调整）"
+
+msgid "Default value (may be empty)"
+msgstr "默认值（可以为空）"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "Delete (%s)"
+msgstr "删除（%s）"
+
+msgid "Delete Map"
+msgstr "删除地图"
+
+msgid "Delete Map…"
+msgstr "删除地图…"
+
+msgid "Delete Object"
+msgstr "删除对象"
+
+msgid "Delete Selected"
+msgstr "删除选中项"
+
+msgid "Delete action"
+msgstr "删除动作"
+
+msgid "Delete animation frame"
+msgstr "删除动画帧"
+
+msgid "Delete frame (at least one must remain)"
+msgstr "删除帧（至少保留一帧）"
+
+msgid "Delete map \"%s\"?\nBasemap files will be retained."
+msgstr "删除地图「%s」？\n底图文件将保留。"
+
+msgid "Delete property"
+msgstr "删除属性"
+
+msgid "Delete route point"
+msgstr "删除路线点"
+
+msgid "Delete selected waypoint"
+msgstr "删除选中路线点"
+
+msgid "Delete this PD rule"
+msgstr "删除这条 PD 规则"
+
+msgid "Delete this row"
+msgstr "删除此行"
+
+msgid "Deleted object"
+msgstr "已删除的对象"
+
+msgid "Destroy \"%s\" - %s"
+msgstr "破坏「%s」 · %s"
+
+msgid "Destroyed \"%s\"%s"
+msgstr "摧毁「%s」%s"
+
+msgid "Deviation from preplay - Showing the actual kernel trace"
+msgstr "与预演存在偏差 · 显示实际内核轨迹"
+
+msgid "Directories"
+msgstr "目录"
+
+msgid "Discard Node Draft"
+msgstr "放弃节点草稿"
+
+msgid "Discard all unsaved changes and reload this project from disk?\nNew unsaved scenes will also be removed."
+msgstr "放弃全部未保存修改，并重新读取磁盘上的项目？\n新建但未保存的场景也会移除。"
+
+msgid "Discard and reload"
+msgstr "放弃修改并重新读取"
+
+msgid "Discard changes and continue"
+msgstr "放弃修改并继续"
+
+msgid "Discard text changes"
+msgstr "放弃文本修改"
+
+msgid "Disconnect the external program before changing its port."
+msgstr "外部程序已连接，断开后才能修改端口。"
+
+msgid "Distraction Free"
+msgstr "专注模式"
+
+msgid "Distraction-free mode (Tab)"
+msgstr "专注模式 (Tab)"
+
+msgid "Does not apply to the intruder itself."
+msgstr "入侵者自身不生效。"
+
+msgid "Draw a straight line on the basemap with the left mouse button.\nRedrawing clears the entered length."
+msgstr "在底图上按住左键画一条直线。\n重画会清空已填写的长度。"
+
+msgid "Duplicate action: "
+msgstr "动作不能重复："
+
+msgid "Duplicate cell coordinates"
+msgstr "格子坐标重复"
+
+msgid "Duplicate object key: "
+msgstr "对象键重复："
+
+msgid "Duplicate object name"
+msgstr "对象名称重复"
+
+msgid "Duplicate object name: "
+msgstr "对象名称重复："
+
+msgid "Duplicate property key: "
+msgstr "属性名不能重复："
+
+msgid "Duration / tick"
+msgstr "持续 tick"
+
+msgid "Duration / tick (1-10000)"
+msgstr "持续 tick（1–10000）"
+
+msgid "Duration / tick must be an integer"
+msgstr "持续 tick 必须为整数"
+
+msgid "Duration in tick must be an integer"
+msgstr "持续 tick 必须为整数"
+
+msgid "Duration in tick must be from 1 to 2147483647"
+msgstr "持续 tick 必须在 1～2147483647 范围内"
+
+msgid "Dynamic analysis complete - %d tick - %s strength - %s."
+msgstr "动态分析完成 · %d tick · %s强度 · %s。"
+
+msgid "Each frame must be an object"
+msgstr "每帧必须为对象"
+
+msgid "Each frame must contain exactly ticks and cells"
+msgstr "每帧必须恰好包含 ticks 和 cells"
+
+msgid "Edit area cells"
+msgstr "编辑区域选区"
+
+msgid "Edit cells"
+msgstr "编辑选区"
+
+msgid "Edit detection cells"
+msgstr "编辑检测选区"
+
+msgid "Edit detection frame cells"
+msgstr "编辑检测帧选区"
+
+msgid "Edit the selected node's JSON document"
+msgstr "编辑所选节点对应的 JSON 文档"
+
+msgid "Empty workspace"
+msgstr "空工作区"
+
+msgid "Enabled"
+msgstr "启用"
+
+msgid "End"
+msgstr "结束"
+
+msgid "End the attached simulation before starting pysim."
+msgstr "面板已有仿真接入，结束后才能启动 pysim。"
+
+msgid "Endpoint not found."
+msgstr "找不到接口。"
+
+msgid "Enter a project name."
+msgstr "输入项目名称。"
+
+msgid "Enter after measuring"
+msgstr "完成测量后输入"
+
+msgid "Enter the absolute path to the %s executable."
+msgstr "请填写 %s 可执行文件的绝对路径。"
+
+msgid "Enter the project workspace after confirming"
+msgstr "确认后进入项目工作区"
+
+msgid "Erase"
+msgstr "擦除"
+
+msgid "Erase - Left drag to remove selected cells"
+msgstr "擦除 · 左键拖动移除当前选区的单元格"
+
+msgid "Erase rectangle"
+msgstr "矩形擦除"
+
+msgid "Erase rectangle - Left drag, release to confirm; Esc cancels"
+msgstr "矩形擦除 · 左键框选，松开确认；Esc 取消"
+
+msgid "Error"
+msgstr "错误"
+
+msgid "Estimated %s cells exceed the 10,000-cell limit. Increase the cell length or adjust the real length; no grid preview was generated."
+msgstr "预计 %s 个单元格，超过 10,000 上限。请增大单元格长度或调整真实长度；不生成网格预览。"
+
+msgid "Even radius 0 with one route exceeds 30 million temporal states; falling back to Low wait insertion. Shorten the time limit."
+msgstr "走廊已收窄至半径 0、1 条路线，时间维规模仍超过 3000 万；退回低档的插入等待候选。请缩短时间上限。"
+
+msgid "Event details - Source / Rule / Time / pd / Remaining / Timely"
+msgstr "事件明细 · 来源 / 规则 / 时刻 / pd / 剩余 / 及时"
+
+msgid "Executed rule \"%s\" (%s)"
+msgstr "执行规则「%s」（%s）"
+
+msgid "Existing node files must not use unsafe paths."
+msgstr "已有节点文件不能经过不安全路径。"
+
+msgid "Expected %d x %d = %d cells - %s m per cell - Click Preview Grid."
+msgstr "预计 %d × %d = %d 个单元格 · 每格 %s m · 点击「预览网格」查看。"
+
+msgid "Expected a JSON value"
+msgstr "此处应为 JSON 值"
+
+msgid "Expected a colon after the object key"
+msgstr "对象键后缺少冒号"
+
+msgid "Expected a comma or closing brace"
+msgstr "此处应为逗号或右花括号"
+
+msgid "Expected a comma or closing bracket"
+msgstr "此处应为逗号或右方括号"
+
+msgid "Expected a digit after the decimal point"
+msgstr "小数点后必须有数字"
+
+msgid "Expected a digit in the exponent"
+msgstr "指数部分必须有数字"
+
+msgid "Expected cell %s; actual cell %s"
+msgstr "预计到达格子 %s，实际位于 %s"
+
+msgid "Expected completion at tick %s; completed at tick %s"
+msgstr "预计在 tick %s 完成，实际在 tick %s 完成"
+
+msgid "Expected field %s, got %s (field name or order differs)."
+msgstr "此处应为字段「%s」，实际为「%s」（字段名或顺序不一致）。"
+
+msgid "Expected property type: "
+msgstr "属性类型应为："
+
+msgid "Expected target %s; actual target %s"
+msgstr "预计目标为%s，实际目标为%s"
+
+msgid "Export JSON…"
+msgstr "导出 JSON…"
+
+msgid "Export Scene"
+msgstr "导出场景"
+
+msgid "Export Scene…"
+msgstr "导出场景…"
+
+msgid "Export failed: %s (%s)"
+msgstr "导出失败：%s（%s）"
+
+msgid "External program connected"
+msgstr "外部程序已连接"
+
+msgid "External program connection IO failed"
+msgstr "外部程序连接 IO 失败"
+
+msgid "External program disconnected"
+msgstr "外部程序断开"
+
+msgid "External program port"
+msgstr "外部程序端口"
+
+msgid "External program port changed from {previous} to {port}."
+msgstr "外部程序端口已由 {previous} 改为 {port}。"
+
+msgid "External program port {port} saved."
+msgstr "外部程序端口 {port} 已保存。"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Fast"
+msgstr "快"
+
+msgid "Fastest"
+msgstr "最快"
+
+msgid "Field must be a string: "
+msgstr "字段必须为字符串："
+
+msgid "Field name"
+msgstr "字段名"
+
+msgid "Field value (may be empty)"
+msgstr "字段值（可以为空）"
+
+msgid "File is not executable: "
+msgstr "文件不可执行："
+
+msgid "File not found: "
+msgstr "文件不存在："
+
+msgid "File write failed: %s (%s)."
+msgstr "文件写入失败：%s（%s）。"
+
+msgid "File:"
+msgstr "文件："
+
+msgid "Files"
+msgstr "文件"
+
+msgid "Filter"
+msgstr "筛选"
+
+msgid "Filter Files"
+msgstr "筛选文件"
+
+msgid "Filter Nodes"
+msgstr "筛选节点"
+
+msgid "Filter Properties"
+msgstr "筛选属性"
+
+msgid "Fit Map to Viewport"
+msgstr "适配画布"
+
+msgid "Fit map to viewport (Home)"
+msgstr "适配画布 (Home)"
+
+msgid "Fit to canvas"
+msgstr "适配画布"
+
+msgid "Fixed nodes cannot be deleted."
+msgstr "固定节点不能删除。"
+
+msgid "Fixed-node types must not be used for objects"
+msgstr "固定节点类型不能用于对象节点"
+
+msgid "Frame %d - %d cells"
+msgstr "帧 %d · %d 格"
+
+msgid "Fullscreen"
+msgstr "全屏"
+
+msgid "Go to"
+msgstr "转到"
+
+msgid "Goal must differ from start"
+msgstr "终点不能与起点相同"
+
+msgid "Goal reached - %s"
+msgstr "到达终点 · %s"
+
+msgid "Grid Setup"
+msgstr "Grid 初始化"
+
+msgid "Grid Setup - Basemap Calibration"
+msgstr "Grid 初始化 · 底图校准"
+
+msgid "Grid size"
+msgstr "网格尺寸"
+
+msgid "Hide"
+msgstr "隐藏"
+
+msgid "Hide 17-32"
+msgstr "收起 17–32"
+
+msgid "High"
+msgstr "高"
+
+msgid "High corridor retention reduced to %d by the 80 million state limit."
+msgstr "高档走廊保留条数已按 8000 万规模上限降为 %d。"
+
+msgid "High retention reduced to %d by the 80 million state limit."
+msgstr "高档保留条数已按 8000 万规模上限降为 %d。"
+
+msgid "High wide"
+msgstr "高档宽"
+
+msgid "Ignoring unregistered setting {json.dumps(key, ensure_ascii=True)}."
+msgstr "忽略未登记设置 {json.dumps(key, ensure_ascii=True)}。"
+
+msgid "Image offset"
+msgstr "图片偏移 Offset"
+
+msgid "Image size"
+msgstr "底图尺寸"
+
+msgid "Incomplete Unicode escape"
+msgstr "Unicode 转义不完整"
+
+msgid "Incomplete file read: %s."
+msgstr "文件读取不完整：%s。"
+
+msgid "Incorrect component type"
+msgstr "分量类型不正确"
+
+msgid "Incorrect parent for a fixed node"
+msgstr "固定节点的父节点不正确"
+
+msgid "Incorrect type for a fixed node"
+msgstr "固定节点的类型不正确"
+
+msgid "Increase tick (hold to repeat)"
+msgstr "增加 tick（按住连续调整）"
+
+msgid "Info"
+msgstr "信息"
+
+msgid "Input size must be from 1 byte to 64 MiB."
+msgstr "输入必须为 1 字节至 64 MiB。"
+
+msgid "Inspector updates only after text passes validation; saving writes all node documents."
+msgstr "文本通过校验后才会更新 Inspector；保存项目将写入全部节点文档。"
+
+msgid "Integer is outside the signed 64-bit range"
+msgstr "整数超出 64 位有符号整数范围"
+
+msgid "Integer must be from {low} to {high}"
+msgstr "整数必须在 {low}–{high} 范围内"
+
+msgid "Intruder"
+msgstr "入侵者"
+
+msgid "Invalid JSON constant: {value}"
+msgstr "无效 JSON 常量：{value}"
+
+msgid "Invalid JSON number"
+msgstr "JSON 数值格式无效"
+
+msgid "Invalid Unicode escape"
+msgstr "Unicode 转义无效"
+
+msgid "Invalid Unicode low surrogate"
+msgstr "Unicode 低代理项无效"
+
+msgid "Invalid Unicode surrogate"
+msgstr "Unicode 代理项无效"
+
+msgid "Invalid basemap dimensions."
+msgstr "底图尺寸无效。"
+
+msgid "Invalid event port"
+msgstr "事件端口无效"
+
+msgid "Invalid kernel message number"
+msgstr "内核消息编号无效"
+
+msgid "Invalid line origin, forwarding status or completion status"
+msgstr "行的来源、转发状态或完成状态无效"
+
+msgid "Invalid manual transfer record"
+msgstr "手动转发记录无效"
+
+msgid "Invalid node id"
+msgstr "节点 id 格式无效"
+
+msgid "Invalid or duplicate property key"
+msgstr "属性名格式无效或重复"
+
+msgid "Invalid port or settings event diagnostic"
+msgstr "端口或设置事件的诊断无效"
+
+msgid "Invalid port or settings event message"
+msgstr "端口或设置事件的说明无效"
+
+msgid "Invalid preflight annotation"
+msgstr "预检标注无效"
+
+msgid "Invalid recording field types"
+msgstr "记录字段类型错误"
+
+msgid "Invalid string escape"
+msgstr "字符串转义无效"
+
+msgid "Invalid: "
+msgstr "已失效："
+
+msgid "JSON nesting must not exceed 64 levels"
+msgstr "JSON 嵌套不能超过 64 层"
+
+msgid "JSON numbers must be finite"
+msgstr "JSON 数值必须为有限数"
+
+msgid "Jump destination blocked by \"%s\""
+msgstr "跳跃终点被「%s」挡住"
+
+msgid "Jump via \"%s\" complete"
+msgstr "通过「%s」跳跃完成"
+
+msgid "Kernel review passed"
+msgstr "已通过内核复核"
+
+msgid "Last action: %s - %s (tick %s)"
+msgstr "上一个动作：%s · %s（tick %s）"
+
+msgid "Last action: -"
+msgstr "上一个动作：—"
+
+msgid "Line {line_number}: {issue}"
+msgstr "第 {line_number} 行：{issue}"
+
+msgid "Load character route"
+msgstr "从角色路线载入"
+
+msgid "Local monitoring panel: the shared connection point for simulations and external programs."
+msgstr "本地监控面板：仿真进程与外部程序唯一的交汇点。"
+
+msgid "Local projects   ·   No project open"
+msgstr "本机项目   ·   未打开项目"
+
+msgid "Local setting \"%s\" is invalid (%s); using default %s."
+msgstr "本机设置「%s」无效（%s），使用默认值 %s。"
+
+msgid "Local settings %s contain unregistered entry [%s] %s; ignored."
+msgstr "本机设置 %s 含未登记的项 [%s] %s，已忽略。"
+
+msgid "Local settings (Command/Ctrl+,)"
+msgstr "本机设置（Command/Ctrl+,）"
+
+msgid "Low"
+msgstr "低档"
+
+msgid "Low: corridor temporal search with one review per objective and no repairs. Medium: full map or wide corridor, up to 2 repairs. High: inherits Medium, retains more candidates and strengthens repairs; reviews unique candidates. Mainly improves Fastest / Balanced; typically takes 5-9 times as long as Medium, sometimes more."
+msgstr "低：走廊内时间搜索、逐类复核，不修正；中：全图搜索，超限使用宽走廊，最多修正 2 轮；高：继承中档全图 / 宽走廊，多候选与加强修正，去重后按实际条数复核；主要改进最快 / 折中，耗时约为中档的 5–9 倍，单图可能更多。"
+
+msgid "Manifest must be a JSON object."
+msgstr "清单必须为 JSON 对象。"
+
+msgid "Manual submission is unavailable in external mode."
+msgstr "外部程序模式下不能人工提交。"
+
+msgid "Map changed. Please start an analysis."
+msgstr "地图已修改，请开始分析。"
+
+msgid "Map changed; analysis cancelled and results are stale."
+msgstr "地图已修改，分析已取消；结果已过期。"
+
+msgid "Map changed; analysis cancelled."
+msgstr "地图已修改，分析已取消。"
+
+msgid "Map changed; analysis cancelled. Please start an analysis."
+msgstr "地图已修改，分析已取消，请开始分析。"
+
+msgid "Map changed; results are stale. Please analyse again."
+msgstr "地图已修改，结果已过期，请重新分析。"
+
+msgid "Map created - "
+msgstr "地图已创建 · "
+
+msgid "Map editing workspace"
+msgstr "地图编辑工作区"
+
+msgid "Map name"
+msgstr "地图名称"
+
+msgid "Map reloaded; analysis cancelled and results are stale."
+msgstr "地图已重新加载，分析已取消；结果已过期。"
+
+msgid "Map reloaded; analysis cancelled."
+msgstr "地图已重新加载，分析已取消。"
+
+msgid "Map reloaded; analysis cancelled. Please start an analysis."
+msgstr "地图已重新加载，分析已取消，请开始分析。"
+
+msgid "Map simulation is not connected"
+msgstr "地图仿真未连接"
+
+msgid "Map switched; analysis cancelled."
+msgstr "已切换地图，分析已取消。"
+
+msgid "Maximize"
+msgstr "最大化"
+
+msgid "Maximized"
+msgstr "最大化"
+
+msgid "Maximum distance (0 = unlimited)"
+msgstr "最大距离（0 表示不限）"
+
+msgid "Maximum distance (0 = unlimited, up to 10000)"
+msgstr "最大距离（0 表示不限，最多 10000）"
+
+msgid "Measure"
+msgstr "测量"
+
+msgid "Measure / Redraw"
+msgstr "测量 / 重画"
+
+msgid "Measure a line on the basemap first."
+msgstr "请先在底图上测量一条直线。"
+
+msgid "Measure a straight line on the basemap first (at least one image pixel)."
+msgstr "请先在底图上测量一条直线（至少 1 个图片像素）。"
+
+msgid "Measurement %.1f px - Enter its real-world length (m)."
+msgstr "测量线 %.1f px · 请输入这条线对应的真实长度（m）。"
+
+msgid "Measurement endpoints must be distinct"
+msgstr "测量线的两个端点不能重合"
+
+msgid "Measurement endpoints must lie within the basemap"
+msgstr "测量线端点必须位于底图范围内"
+
+msgid "Medium"
+msgstr "中"
+
+msgid "Medium wide"
+msgstr "中档宽"
+
+msgid "Memory key"
+msgstr "记忆项"
+
+msgid "Memory key must be last_enemy"
+msgstr "记忆项必须为 last_enemy"
+
+msgid "Memory: "
+msgstr "记忆："
+
+msgid "Message fields are missing, invalid, duplicated or unknown."
+msgstr "消息字段缺失、类型错误、重复或包含未知字段。"
+
+msgid "Message must be a JSON object with a string type."
+msgstr "消息必须是包含字符串 type 的 JSON 对象。"
+
+msgid "Message must use valid UTF-8."
+msgstr "消息必须使用有效 UTF-8。"
+
+msgid "Missing analysis setting field: "
+msgstr "缺少分析设置字段："
+
+msgid "Missing closing double quote in string"
+msgstr "字符串缺少结束双引号"
+
+msgid "Missing field %s."
+msgstr "缺少字段「%s」。"
+
+msgid "Missing field referenced by requires"
+msgstr "缺少 requires 所指字段"
+
+msgid "Missing field: "
+msgstr "缺少字段："
+
+msgid "Missing fixed node: "
+msgstr "缺少固定节点："
+
+msgid "Missing manifest field: "
+msgstr "缺少清单字段："
+
+msgid "Missing property key"
+msgstr "缺少属性名 key"
+
+msgid "Missing property: "
+msgstr "缺少属性："
+
+msgid "Missing required field"
+msgstr "缺少必需字段"
+
+msgid "Missing rule field"
+msgstr "缺少规则字段"
+
+msgid "Missing rule type"
+msgstr "缺少规则类型"
+
+msgid "Missing text value"
+msgstr "缺少文本值 value"
+
+msgid "Mode must be manual or external."
+msgstr "模式必须是 manual 或 external。"
+
+msgid "Modified"
+msgstr "已修改"
+
+msgid "Monitoring Panel"
+msgstr "监控面板"
+
+msgid "Monitoring panel did not start; cannot attach to %s:%d."
+msgstr "监控面板没有启动，无法接入 %s:%d。"
+
+msgid "Monitoring panel exited unexpectedly: "
+msgstr "监控面板意外退出："
+
+msgid "Monitoring panel failed to start: "
+msgstr "监控面板启动失败："
+
+msgid "Monitoring panel failed to start: unrecognized ready message: "
+msgstr "监控面板启动失败：无法识别面板的就绪信息："
+
+msgid "Monitoring panel is stopping; cannot attach."
+msgstr "监控面板正在停止，无法接入。"
+
+msgid "Monitoring panel started: panel %s, simulation endpoint %s:%d; see the panel for the external program port."
+msgstr "监控面板已启动：面板 %s，仿真进程接入 %s:%d；外部程序端口请在面板中查看。"
+
+msgid "Monitoring panel stopped."
+msgstr "监控面板已停止。"
+
+msgid "Move"
+msgstr "移动"
+
+msgid "Move - Click or drag to a destination cell - Esc cancels"
+msgstr "移动 · 点击或拖到目标格 · Esc 取消"
+
+msgid "Move - Drag the S or E marker - Esc cancels"
+msgstr "移动 · 拖动 S 或 E 标记 · Esc 取消"
+
+msgid "Move - Set positions or drag endpoints; release to confirm, Esc cancels"
+msgstr "移动 · 设置对象位置或拖动端点，松开确认；Esc 取消"
+
+msgid "Move animation frame"
+msgstr "移动动画帧"
+
+msgid "Move complete"
+msgstr "移动完成"
+
+msgid "Move down"
+msgstr "下移"
+
+msgid "Move endpoint"
+msgstr "移动端点"
+
+msgid "Move position"
+msgstr "移动位置"
+
+msgid "Move route point"
+msgstr "移动路线点"
+
+msgid "Move up"
+msgstr "上移"
+
+msgid "Must be a boolean"
+msgstr "必须为布尔值"
+
+msgid "Must be an array"
+msgstr "必须为数组"
+
+msgid "Must be an integer from %d to %d."
+msgstr "必须是 %d–%d 的整数。"
+
+msgid "Must be an integer token"
+msgstr "必须为整数记号"
+
+msgid "Must be an integer token, not a boolean or float"
+msgstr "必须为整数记号，不能使用布尔值或浮点"
+
+msgid "Must be an object"
+msgstr "必须为对象"
+
+msgid "Must be numeric"
+msgstr "必须为数值"
+
+msgid "Must be text"
+msgstr "必须为文本"
+
+msgid "Name must be nonblank single-line text of at most 256 code points"
+msgstr "名称必须为非空白的单行文本，且不能超过 256 个字符"
+
+msgid "New "
+msgstr "新建 "
+
+msgid "New Map"
+msgstr "创建新地图"
+
+msgid "New Map - Choose Basemap"
+msgstr "创建新地图 · 选择底图"
+
+msgid "New Map…"
+msgstr "创建新地图…"
+
+msgid "New rule"
+msgstr "新建规则"
+
+msgid "Next"
+msgstr "下一个"
+
+msgid "No actions"
+msgstr "无动作"
+
+msgid "No active dynamic rules; time limit and strength do not affect static analysis."
+msgstr "无生效动态规则；时间上限与搜索强度不参与静态分析。"
+
+msgid "No available value for \"%s\"."
+msgstr "没有可用的「%s」值。"
+
+msgid "No basemap"
+msgstr "无底图"
+
+msgid "No conditions"
+msgstr "无条件"
+
+msgid "No destroyable object ahead"
+msgstr "面前没有可摧毁的对象"
+
+msgid "No diagnostics match the current filters."
+msgstr "当前筛选下没有诊断。"
+
+msgid "No enemy character in sight"
+msgstr "视野内没有敌方角色"
+
+msgid "No files."
+msgstr "没有文件。"
+
+msgid "No input required"
+msgstr "当前无需输入"
+
+msgid "No items found."
+msgstr "没有匹配项。"
+
+msgid "No jump start at this cell"
+msgstr "当前位置没有 jump 起点"
+
+msgid "No kernel-reviewed route found within the limit. Increase the time limit or search strength."
+msgstr "上限内未找到经内核复核的路线，请提高时间上限或搜索强度。"
+
+msgid "No map"
+msgstr "没有地图"
+
+msgid "No map open"
+msgstr "未打开地图"
+
+msgid "No map open in this project."
+msgstr "此项目未打开地图。"
+
+msgid "No map open."
+msgstr "未打开地图。"
+
+msgid "No maps."
+msgstr "没有地图。"
+
+msgid "No node"
+msgstr "无节点"
+
+msgid "No node selected."
+msgstr "未选择节点。"
+
+msgid "No output. Text validation, project saves and file operations appear here."
+msgstr "没有输出。文本校验、项目保存与文件读取的结果将在这里显示。"
+
+msgid "No pickable object at this cell"
+msgstr "脚下没有可拾取的物品"
+
+msgid "No project open"
+msgstr "未打开项目"
+
+msgid "No project open."
+msgstr "未打开项目。"
+
+msgid "No project or map open"
+msgstr "未打开项目或地图"
+
+msgid "No project or map open."
+msgstr "未打开项目或地图。"
+
+msgid "No project selected."
+msgstr "未选择项目。"
+
+msgid "No recent projects"
+msgstr "没有最近项目"
+
+msgid "No route points"
+msgstr "暂无路线点"
+
+msgid "No selection"
+msgstr "未选择"
+
+msgid "No terrain loaded - Select a preset below to edit kind properties"
+msgstr "未加载地形 · 选择下方预设以编辑种类属性"
+
+msgid "Node \"%s\" has unapplied drafts. Apply or discard them before removal."
+msgstr "节点「%s」有未应用草稿，请先应用或放弃再移除。"
+
+msgid "Node count exceeds the limit for this type"
+msgstr "同类型节点超过数量上限"
+
+msgid "Node document - Not saved to disk"
+msgstr "节点文档 · 尚未保存到磁盘"
+
+msgid "Node document - Unsaved"
+msgstr "节点文档 · 尚未保存"
+
+msgid "Node files must not be written to unsafe paths."
+msgstr "节点文件不能写入不安全路径。"
+
+msgid "Node files must not use unsafe paths."
+msgstr "节点文件不能经过不安全路径。"
+
+msgid "Node format must be sim-node"
+msgstr "节点格式必须为 sim-node"
+
+msgid "Node id in the text must match the manifest key"
+msgstr "文本中的节点 id 必须与清单键一致"
+
+msgid "Node ids must be unique, ignoring case"
+msgstr "节点 id 必须唯一，且不区分大小写"
+
+msgid "Node key must be a valid stable id."
+msgstr "节点键必须为合法的稳定 id。"
+
+msgid "Node path must be a string."
+msgstr "节点路径必须为字符串。"
+
+msgid "Node path must match scenes/<uid>/<revision>/<id>.simnode.json."
+msgstr "节点路径必须匹配 scenes/<uid>/<revision>/<id>.simnode.json。"
+
+msgid "Node text cannot change a read-only property: "
+msgstr "节点文本不能修改只读属性："
+
+msgid "Node text cannot change id, type or parent"
+msgstr "节点文本不能修改 id、type 或 parent"
+
+msgid "Node text must be a JSON object"
+msgstr "节点文本必须为 JSON 对象"
+
+msgid "Not %s: \"%s --version\" %s."
+msgstr "不是 %s：「%s --version」%s。"
+
+msgid "Not selected"
+msgstr "未选择"
+
+msgid "Not set"
+msgstr "未设置"
+
+msgid "Nothing to inspect."
+msgstr "没有可检查的内容。"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "Object keys must use double quotes"
+msgstr "对象键必须使用双引号"
+
+msgid "Object parent does not match its registered type"
+msgstr "对象的父节点不符合类型要求"
+
+msgid "Objects %s and %s overlap at [%d,%d] on Layer %d."
+msgstr "对象「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。"
+
+msgid "Objects must not use reserved fixed-node ids"
+msgstr "对象不能使用固定节点的保留 id"
+
+msgid "Occupying objects have overlapping collision_layer bits"
+msgstr "对象占位的 collision_layer 位交集非零"
+
+msgid "Offline replay does not support manual transfer."
+msgstr "离线回放不能手动转发。"
+
+msgid "Only registered object types can be added"
+msgstr "只能新增已登记的对象类型"
+
+msgid "Only retained complete kernel messages from the current simulation can be transferred."
+msgstr "只能转发当前仿真接入中仍保留的完整内核消息。"
+
+msgid "Only sim-node version %d is supported"
+msgstr "仅支持 sim-node 格式版本 %d"
+
+msgid "Only sim-project version %d is supported."
+msgstr "仅支持 sim-project 格式版本 %d。"
+
+msgid "Only sim-scene 8 is supported; pysim needs an update"
+msgstr "仅支持 sim-scene 8；pysim 需要更新"
+
+msgid "Only sim-scene is supported; pysim needs an update"
+msgstr "仅支持 sim-scene；pysim 需要更新"
+
+msgid "Only {RECORD_FORMAT} version {RECORD_VERSION} recordings are supported"
+msgstr "只支持 {RECORD_FORMAT} 版本 {RECORD_VERSION} 的记录"
+
+msgid "Open"
+msgstr "打开"
+
+msgid "Open Node Text"
+msgstr "打开节点文本"
+
+msgid "Open Project"
+msgstr "打开项目"
+
+msgid "Open a project"
+msgstr "打开项目"
+
+msgid "Open an existing project"
+msgstr "打开已有项目"
+
+msgid "Open existing project"
+msgstr "打开已有项目"
+
+msgid "Open project"
+msgstr "打开项目"
+
+msgid "Open project folder"
+msgstr "打开项目文件夹"
+
+msgid "Open this node's JSON document"
+msgstr "打开此节点对应的 JSON 文档"
+
+msgid "Open…"
+msgstr "打开…"
+
+msgid "Output file must be an absolute path; Godot --path changes the working directory, so relative paths do not refer to the caller's directory."
+msgstr "输出文件必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。"
+
+msgid "Outside the grid"
+msgstr "越出网格"
+
+msgid "Override the external program port for this run only"
+msgstr "只覆盖本次运行的外部程序端口"
+
+msgid "PD must be a finite number from 0 to 1"
+msgstr "PD 必须为 0–1 的有限数值"
+
+msgid "PD must be a finite number from 0 to 1."
+msgstr "PD 必须是 0–1 的有限数值。"
+
+msgid "PD must be a number from 0 to 1"
+msgstr "PD 必须为 0–1 的数值"
+
+msgid "PD rule must be an object."
+msgstr "PD 规则必须是对象。"
+
+msgid "PD rules"
+msgstr "PD 规则（临时）"
+
+msgid "PD rules must be an array"
+msgstr "PD 规则必须为数组"
+
+msgid "PD rules must be an array."
+msgstr "PD 规则必须是数组。"
+
+msgid "PD rules updated. Please start an analysis."
+msgstr "PD 规则已更新，请开始分析。"
+
+msgid "Page not found."
+msgstr "找不到页面。"
+
+msgid "Paint - Left drag to add cells"
+msgstr "涂选 · 左键拖动添加单元格"
+
+msgid "Paint cells"
+msgstr "涂选"
+
+msgid "Paint terrain"
+msgstr "绘制地形"
+
+msgid "Pan and zoom"
+msgstr "平移与缩放"
+
+msgid "Panel %s - See the panel for the external program port"
+msgstr "面板 %s · 外部程序端口请在面板中查看"
+
+msgid "Panel 127.0.0.1:{port} closed the connection before attachment."
+msgstr "面板 127.0.0.1:{port} 在接入前关闭了连接。"
+
+msgid "Panel 127.0.0.1:{port} disconnected before attachment: {issue}"
+msgstr "面板 127.0.0.1:{port} 在接入前断开：{issue}"
+
+msgid "Panel options"
+msgstr "面板选项"
+
+msgid "Panel ready"
+msgstr "面板已就绪"
+
+msgid "Panel settings file (default: %(default)s)"
+msgstr "面板设置文件（默认 %(default)s）"
+
+msgid "Panel simulation port (default: 5577)"
+msgstr "面板仿真端口，默认 5577"
+
+msgid "Panel stopped"
+msgstr "面板停止"
+
+msgid "Panel web port"
+msgstr "面板端口"
+
+msgid "Panel web port (default: 8765)"
+msgstr "面板网页端口，默认 8765"
+
+msgid "Parameter is outside the allowed range"
+msgstr "参数超出允许范围"
+
+msgid "Parameter must be an integer"
+msgstr "参数必须为整数"
+
+msgid "Parent does not match the registered type"
+msgstr "父节点不符合类型登记"
+
+msgid "Parent folder"
+msgstr "父文件夹"
+
+msgid "Path must be text"
+msgstr "路径必须是文本"
+
+msgid "Path:"
+msgstr "路径："
+
+msgid "Pause"
+msgstr "暂停"
+
+msgid "Pause simulation"
+msgstr "暂停仿真"
+
+msgid "Paused"
+msgstr "已暂停"
+
+msgid "Picked up \"%s\""
+msgstr "拾取「%s」"
+
+msgid "Place"
+msgstr "放置"
+
+msgid "Place "
+msgstr "放置 "
+
+msgid "Please open an undamaged map first."
+msgstr "请先打开未损坏的地图。"
+
+msgid "Please select a cell within the grid"
+msgstr "请选择网格内的格子"
+
+msgid "Please select a goal."
+msgstr "请选择终点。"
+
+msgid "Please select a successful analysis route."
+msgstr "请选择一条成功的分析路线。"
+
+msgid "Please select a valid intruder"
+msgstr "请选择一个有效入侵者"
+
+msgid "Please select an intruder first."
+msgstr "请先选择入侵者。"
+
+msgid "Port must be an integer from 1 to 65535"
+msgstr "端口必须是 1–65535 的整数"
+
+msgid "Port must be an integer from 1 to 65535."
+msgstr "端口必须是 1–65535 的整数。"
+
+msgid "Port {port} is active but was not saved: {issue}"
+msgstr "端口 {port} 已生效，未保存：{issue}"
+
+msgid "Port {port} saved."
+msgstr "端口 {port} 已保存。"
+
+msgid "Preparing"
+msgstr "准备"
+
+msgid "Preplay"
+msgstr "预演"
+
+msgid "Preplay - Preparing"
+msgstr "预演 · 准备"
+
+msgid "Present"
+msgstr "状态：在场"
+
+msgid "Preview Grid"
+msgstr "预览网格"
+
+msgid "Preview measurement endpoints must be inside the basemap."
+msgstr "测试测量线的端点必须位于底图内。"
+
+msgid "Preview startup failed"
+msgstr "预览启动失败"
+
+msgid "Previous"
+msgstr "上一个"
+
+msgid "Project Directory"
+msgstr "项目目录"
+
+msgid "Project Manager"
+msgstr "项目管理"
+
+msgid "Project Name"
+msgstr "项目名称"
+
+msgid "Project closed; analysis cancelled."
+msgstr "项目已关闭，分析已取消。"
+
+msgid "Project directory"
+msgstr "项目目录"
+
+msgid "Project directory must be an absolute path."
+msgstr "项目目录必须是绝对路径。"
+
+msgid "Project directory must be an absolute path; Godot --path changes the working directory, so relative paths do not refer to the caller's directory."
+msgstr "项目目录必须是绝对路径；Godot --path 会切换工作目录，相对路径不会指向调用者的目录。"
+
+msgid "Project files changed externally while saving; reload before saving."
+msgstr "保存期间项目文件被外部修改，请重新读取后再保存。"
+
+msgid "Project files changed externally. Reload before saving."
+msgstr "项目文件已被外部修改，请重新读取后再保存。"
+
+msgid "Project files changed externally; reload before saving."
+msgstr "项目文件已被外部修改，请重新读取后再保存。"
+
+msgid "Project folder"
+msgstr "项目文件夹"
+
+msgid "Project manager"
+msgstr "项目管理"
+
+msgid "Project manifest must not use an unsafe path."
+msgstr "项目清单不能经过不安全路径。"
+
+msgid "Project name"
+msgstr "项目名称"
+
+msgid "Project open · No map open"
+msgstr "项目已打开 · 未打开地图"
+
+msgid "Project opened - "
+msgstr "项目已打开 · "
+
+msgid "Project reloaded; analysis cancelled."
+msgstr "项目已重新加载，分析已取消。"
+
+msgid "Project saved"
+msgstr "项目已保存"
+
+msgid "Project switched; analysis cancelled."
+msgstr "项目已切换，分析已取消。"
+
+msgid "Property %s was missing on load; its default value has been added."
+msgstr "读取时缺少属性「%s」，已补默认值。"
+
+msgid "Property key must be single-line text of 1 to 64 code points without surrounding whitespace"
+msgstr "属性名须为 1～64 个码位的单行文本，首尾不能有空白"
+
+msgid "Property key must be text"
+msgstr "属性名必须为文本"
+
+msgid "Property name"
+msgstr "属性名"
+
+msgid "Property row may contain only key and value"
+msgstr "属性行只能包含 key 和 value"
+
+msgid "Property value must be numeric"
+msgstr "属性值必须为数值"
+
+msgid "Property value must be single-line text of at most 256 code points"
+msgstr "属性值须为最多 256 码位的单行文本"
+
+msgid "Property value must be single-line text of at most 256 code points and may be empty"
+msgstr "属性值必须为不超过 256 个码位的单行文本，可以为空"
+
+msgid "Property value must contain %d components"
+msgstr "属性值必须包含 %d 个分量"
+
+msgid "Property values must be unique among nodes of the same type"
+msgstr "同类型属性值不能重复"
+
+msgid "Quit"
+msgstr "退出"
+
+msgid "RGB %d, %d, %d - Click to change color"
+msgstr "RGB %d, %d, %d · 点击修改颜色"
+
+msgid "RGB color alpha must be 1; opacity is stored separately"
+msgstr "RGB 颜色的 Alpha 必须为 1，不透明度由独立属性保存"
+
+msgid "Ready"
+msgstr "就绪"
+
+msgid "Real length and cell length must both be numbers greater than 0."
+msgstr "真实长度和单元格长度都必须是大于 0 的数值。"
+
+msgid "Real-world length of the measurement"
+msgstr "测量线对应的真实长度"
+
+msgid "Recent Projects"
+msgstr "最近项目"
+
+msgid "Recording file is empty"
+msgstr "记录文件为空"
+
+msgid "Recording thread did not finish writing"
+msgstr "记录线程未完成写入"
+
+msgid "Recording thread did not stop"
+msgstr "记录线程未停止"
+
+msgid "Rectangle border"
+msgstr "矩形边缘"
+
+msgid "Rectangle border - Add a one-cell-wide border; release to confirm, Esc cancels"
+msgstr "矩形边缘 · 只添加一格宽的四条边；松开确认，Esc 取消"
+
+msgid "Redo"
+msgstr "重做"
+
+msgid "Reference must point to an existing node of an allowed type: "
+msgstr "引用必须指向已存在的目标节点，允许的类型为："
+
+msgid "Reference must point to an existing object whose type matches targets"
+msgstr "引用必须精确指向已存在且类型符合 targets 的对象"
+
+msgid "Referenced terrain must be loaded"
+msgstr "引用的地形必须已加载"
+
+msgid "Referenced terrain must be loaded."
+msgstr "引用的地形必须已加载。"
+
+msgid "Rejected: <%d, %d> on Layer %d is occupied by \"%s\""
+msgstr "已拒绝：<%d, %d> 的 Layer %d 已被「%s」占用"
+
+msgid "Release to finish measuring; measuring again clears the previous length and grid preview."
+msgstr "松开鼠标完成测量；重新测量会清空之前的长度与网格预览。"
+
+msgid "Reload"
+msgstr "重新读取"
+
+msgid "Reload Project"
+msgstr "重新读取项目"
+
+msgid "Reload and validate the entire project; unsaved changes require confirmation"
+msgstr "重新读取整个项目并校验；未保存修改将需要确认"
+
+msgid "Reload files"
+msgstr "重新读取文件"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Repair round %d"
+msgstr "修正第 %d 轮"
+
+msgid "Replace with template..."
+msgstr "替换为模板…"
+
+msgid "Request may contain only actions."
+msgstr "请求只能包含 actions。"
+
+msgid "Request may contain only mode."
+msgstr "请求只能包含 mode。"
+
+msgid "Request may contain only port."
+msgstr "请求只能包含 port。"
+
+msgid "Request must be a JSON object."
+msgstr "请求必须是 JSON 对象。"
+
+msgid "Request must originate from the local panel."
+msgstr "请求必须来自本地面板。"
+
+msgid "Request must use JSON."
+msgstr "请求必须为 JSON。"
+
+msgid "Resize Grid"
+msgstr "重新自定义 Grid"
+
+msgid "Resize Grid..."
+msgstr "重新自定义 Grid…"
+
+msgid "Resize Grid…"
+msgstr "调整 Grid…"
+
+msgid "Resize grid"
+msgstr "修改网格行列"
+
+msgid "Resource import"
+msgstr "资源导入"
+
+msgid "Response / tick"
+msgstr "响应时间 / tick"
+
+msgid "Response time must be an integer from 0 to 1000000 tick"
+msgstr "响应时间必须为 0–1000000 的整数 tick"
+
+msgid "Restart for language changes to take effect."
+msgstr "重启后语言更改生效。"
+
+msgid "Restart now"
+msgstr "立即重启"
+
+msgid "Restore the valid text matching the current Inspector"
+msgstr "恢复为当前 Inspector 对应的有效文本"
+
+msgid "Results are stale. Please analyse again."
+msgstr "结果已过期，请重新分析。"
+
+msgid "Revert Project to Saved"
+msgstr "重新读取项目"
+
+msgid "Reviewing candidate %s"
+msgstr "复核第 %s 条"
+
+msgid "Reviewing custom route."
+msgstr "正在复核自定义路线。"
+
+msgid "Risk cost"
+msgstr "风险代价"
+
+msgid "Risk cost must be greater than 0 and at most 100000."
+msgstr "风险代价须大于 0 且不超过 100000。"
+
+msgid "Route - Click to add points, drag existing points to move; Esc cancels"
+msgstr "路线 · 点击添加路线点，拖动已有点移动；Esc 取消"
+
+msgid "Route - Click to add points, drag route points to move - Esc cancels"
+msgstr "路线 · 点击添加，拖动路线点移动 · Esc 取消"
+
+msgid "Route cleared."
+msgstr "路线已清空。"
+
+msgid "Route coordinates and wait ticks must be integers."
+msgstr "路线坐标和停留 tick 必须为整数。"
+
+msgid "Route must be an array"
+msgstr "路线必须为数组"
+
+msgid "Route must not exceed 100 points"
+msgstr "路线最多 100 个点"
+
+msgid "Route point %d"
+msgstr "路线点 %d"
+
+msgid "Route point contains an unknown field"
+msgstr "路线点含未知字段"
+
+msgid "Route point is missing "
+msgstr "路线点缺少 "
+
+msgid "Route point is outside the current grid."
+msgstr "路线点超出当前网格范围。"
+
+msgid "Route point must be an object"
+msgstr "路线点必须为对象"
+
+msgid "Route tool: click to add, drag to move, right-click to delete; Esc cancels. Dragging previews; release updates metrics."
+msgstr "路线工具：点击添加、拖动移动、右键删除；Esc 取消。拖动只预览，松开后更新指标。"
+
+msgid "Route updated; results are stale. Please analyse again."
+msgstr "路线已更新，结果已过期，请重新分析。"
+
+msgid "Rows (Y)"
+msgstr "行数 m（Y 方向）"
+
+msgid "Rule \"%s\" -> \"%s\""
+msgstr "规则「%s」→「%s」"
+
+msgid "Rule \"%s\" closed \"%s\""
+msgstr "规则「%s」关闭「%s」"
+
+msgid "Rule \"%s\" failed to close \"%s\": blocked by \"%s\""
+msgstr "规则「%s」关闭「%s」失败：被「%s」挡住"
+
+msgid "Rule \"%s\" opened \"%s\""
+msgstr "规则「%s」打开「%s」"
+
+msgid "Rule identifiers must be strings."
+msgstr "规则标识必须是字符串。"
+
+msgid "Rule list must be an array"
+msgstr "规则列表必须为数组"
+
+msgid "Rule list must not exceed 100 rows"
+msgstr "规则列表最多 100 行"
+
+msgid "Rule must be an object"
+msgstr "规则必须为对象"
+
+msgid "Rule parameter reference must not be empty"
+msgstr "规则参数引用不能为空"
+
+msgid "Rule records:\n"
+msgstr "规则记录：\n"
+
+msgid "Rule row contains an unknown field: "
+msgstr "规则行含未知字段："
+
+msgid "Rule row is missing "
+msgstr "规则行缺少 "
+
+msgid "Rule row is missing type"
+msgstr "规则行缺少 type"
+
+msgid "Rule row must be an object"
+msgstr "规则行必须为对象"
+
+msgid "Rule target is missing or has the wrong node type"
+msgstr "规则目标不存在或节点类型不符"
+
+msgid "Rule type must be text"
+msgstr "规则类型必须为文本"
+
+msgid "Run / Resume"
+msgstr "运行 / 继续"
+
+msgid "Run Settings..."
+msgstr "运行设置…"
+
+msgid "Run an episode using random available actions"
+msgstr "使用随机可用动作运行一个回合"
+
+msgid "Running"
+msgstr "运行中"
+
+msgid "Running: "
+msgstr "进行中："
+
+msgid "Same faction as the intruder; inactive."
+msgstr "与入侵者同阵营，不生效。"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Save As…"
+msgstr "另存为…"
+
+msgid "Save Project"
+msgstr "保存项目"
+
+msgid "Save all scenes and node files"
+msgstr "保存所有场景与节点文件"
+
+msgid "Save all scenes and node files - Command/Ctrl+S"
+msgstr "保存所有场景和节点文件 · Command/Ctrl+S"
+
+msgid "Save and continue"
+msgstr "保存并继续"
+
+msgid "Save project"
+msgstr "保存项目"
+
+msgid "Save project *"
+msgstr "保存项目 *"
+
+msgid "Saved"
+msgstr "已保存"
+
+msgid "Saved."
+msgstr "已保存。"
+
+msgid "Saved. Restart for changes to take effect."
+msgstr "已保存，重启后生效。"
+
+msgid "Saved: "
+msgstr "已保存："
+
+msgid "Scale is outside the computable range; adjust the lengths."
+msgstr "比例超出可计算范围，请调整长度。"
+
+msgid "Scene entry must be an object."
+msgstr "场景条目必须为对象。"
+
+msgid "Scene exported - "
+msgstr "场景已导出 · "
+
+msgid "Scene exported · "
+msgstr "场景已导出 · "
+
+msgid "Scene name is ambiguous; use its uid: "
+msgstr "地图名称不唯一，请使用 uid："
+
+msgid "Scene not found: "
+msgstr "找不到地图："
+
+msgid "Scene uid must be a lowercase UUID v4"
+msgstr "场景 uid 必须为小写 UUID v4"
+
+msgid "Scene uids must be unique."
+msgstr "场景 uid 不能重复。"
+
+msgid "Scenes and node documents are saved inside the project folder."
+msgstr "场景和节点文档保存在项目文件夹中。"
+
+msgid "Search"
+msgstr "搜索"
+
+msgid "Search strength"
+msgstr "搜索强度"
+
+msgid "Search strength must be low, medium or high"
+msgstr "搜索强度必须为 low、medium 或 high"
+
+msgid "Searching"
+msgstr "搜索"
+
+msgid "See the panel for the external program port"
+msgstr "外部程序端口请在面板中查看"
+
+msgid "Select"
+msgstr "选择"
+
+msgid "Select Current Folder"
+msgstr "选择当前文件夹"
+
+msgid "Select Executable"
+msgstr "选择可执行文件"
+
+msgid "Select a behaviorTree for the behaviorTree-controlled character first."
+msgstr "请先为行为树角色选择行为树。"
+
+msgid "Select a file in FileSystem to view its resource type and path."
+msgstr "在 FileSystem 中选择文件以查看类型和路径。"
+
+msgid "Select a folder"
+msgstr "选择文件夹"
+
+msgid "Select a project folder on your computer.\nIt opens in an empty map workspace."
+msgstr "选择电脑上的项目文件夹。\n打开后进入空地图工作区。"
+
+msgid "Select a route to view event details."
+msgstr "选中一条路径查看事件明细。"
+
+msgid "Select a scene node to open its text file"
+msgstr "选择场景节点，打开对应的文本文件"
+
+msgid "Select a target for %s."
+msgstr "请选择「%s」的目标。"
+
+msgid "Select a terrain kind or node; other types support all or node targets"
+msgstr "地形须选择分类或节点；其他类型可选择全部或节点"
+
+msgid "Select a time to set a breakpoint"
+msgstr "选择时刻以设置断点"
+
+msgid "Select an animation frame to edit detection cells"
+msgstr "选择动画帧后编辑检测选区"
+
+msgid "Select an exported scene file."
+msgstr "请选择导出文件。"
+
+msgid "Select an intruder and goal, then set PD rules."
+msgstr "请选择入侵者、终点，并设置 PD 规则。"
+
+msgid "Select the referenced node in Scene and Inspector"
+msgstr "在场景树与 Inspector 中选中引用的节点"
+
+msgid "Select tool - View the canvas"
+msgstr "选择工具 · 查看画布"
+
+msgid "Select..."
+msgstr "请选择…"
+
+msgid "Send start first."
+msgstr "请先发送 start。"
+
+msgid "Sent hello to the external program"
+msgstr "已向外部程序发送 hello"
+
+msgid "Set by jump"
+msgstr "由 jump 决定"
+
+msgid "Set by target"
+msgstr "由目标决定"
+
+msgid "Set goal"
+msgstr "选终点"
+
+msgid "Set start"
+msgstr "选起点"
+
+msgid "Settings"
+msgstr "设置"
+
+msgid "Settings must be a JSON object; using the default port."
+msgstr "设置顶层必须是 JSON 对象，使用默认端口。"
+
+msgid "Settings updated. Please start an analysis."
+msgstr "设置已更新，请开始分析。"
+
+msgid "Settings..."
+msgstr "设置…"
+
+msgid "Shared action - Edit cost and damage in the map's fps settings"
+msgstr "共享动作 · 在地图的 fps 设置中修改耗时和伤害"
+
+msgid "Shortcuts"
+msgstr "快捷键"
+
+msgid "Show"
+msgstr "显示"
+
+msgid "Show Coords"
+msgstr "显示坐标"
+
+msgid "Show Grid"
+msgstr "显示 Grid"
+
+msgid "Show Hidden Files"
+msgstr "显示隐藏文件"
+
+msgid "Show at original image scale"
+msgstr "按原图像素比例显示"
+
+msgid "Show coords (C)"
+msgstr "显示坐标 (C)"
+
+msgid "Show every step"
+msgstr "显示每一步"
+
+msgid "Show grid (G)"
+msgstr "显示 Grid (G)"
+
+msgid "Signal payload contains an unregistered field: "
+msgstr "信号内容含未登记字段："
+
+msgid "Signal payload is missing field: "
+msgstr "信号内容缺少字段："
+
+msgid "Signal payload must be an object"
+msgstr "信号 payload 必须为对象"
+
+msgid "Simulation"
+msgstr "运行"
+
+msgid "Simulation attached"
+msgstr "仿真进程已接入"
+
+msgid "Simulation attachment port (default: 5577)"
+msgstr "仿真进程接入的端口，默认 5577"
+
+msgid "Simulation closed the link"
+msgstr "仿真进程关闭了链路"
+
+msgid "Simulation disconnected"
+msgstr "仿真进程断开"
+
+msgid "Simulation ended: "
+msgstr "运行已结束："
+
+msgid "Simulation link IO failed"
+msgstr "仿真链路 IO 失败"
+
+msgid "Simulation port changed to %d; the editor's panel is still waiting at %s:%d. Stop the panel before using the new port."
+msgstr "仿真端口已改为 %d；编辑器启动的监控面板仍在 %s:%d 等待接入，停止监控面板后才能按新端口运行。"
+
+msgid "Simulation port used by the editor for formatInput maps (1-65535). The editor also passes this port to panels it starts."
+msgstr "运行有 formatInput 角色的地图时，编辑器接入本机监控面板的这个端口（1–65535）；编辑器启动面板时也把它交给面板。"
+
+msgid "Simulation started; analysis cancelled."
+msgstr "已开始运行，分析已取消。"
+
+msgid "Stale"
+msgstr "已过期"
+
+msgid "Start - %s"
+msgstr "起点 · %s"
+
+msgid "Start a new project"
+msgstr "创建新项目"
+
+msgid "Start analysis"
+msgstr "开始分析"
+
+msgid "Start cannot reach goal"
+msgstr "起点无法到达终点"
+
+msgid "Start: %s  Goal: %s"
+msgstr "起点：%s  终点：%s"
+
+msgid "Started pysim simulation: {name}"
+msgstr "已启动 pysim 仿真进程：{name}"
+
+msgid "Starting monitoring panel: %s %s"
+msgstr "正在启动监控面板：%s %s"
+
+msgid "Startup mode: manual input (default) or external program"
+msgstr "启动时的模式：manual（人工输入，默认）或 external（外部程序）"
+
+msgid "Static route"
+msgstr "静态路线"
+
+msgid "Static topology produced no candidate route. Check passability"
+msgstr "静态拓扑无法提出候选路线，请检查通行条件"
+
+msgid "Stealthiest"
+msgstr "最隐蔽"
+
+msgid "Step %d (tick %s): %s"
+msgstr "第 %d 步（tick %s）：%s"
+
+msgid "Step %d - %s - %s"
+msgstr "第 %d 步 · %s · %s"
+
+msgid "Steps"
+msgstr "步"
+
+msgid "Stop Monitoring Panel"
+msgstr "停止监控面板"
+
+msgid "Stop simulation"
+msgstr "停止仿真"
+
+msgid "Strictly validate a sim-scene export"
+msgstr "严格校验 sim-scene 导出"
+
+msgid "Strings must not contain unescaped control characters"
+msgstr "字符串中不能包含未转义的控制字符"
+
+msgid "Switch signal channel"
+msgstr "切换信号通道"
+
+msgid "Synchronized"
+msgstr "已同步"
+
+msgid "Target \"%s\" has been eliminated"
+msgstr "目标「%s」已出局"
+
+msgid "Target \"%s\" no longer exists"
+msgstr "目标「%s」已不存在"
+
+msgid "Target must be all, kind:terrain_kind or node:stable_id"
+msgstr "目标必须为 all、kind:地形种类或 node:稳定 ID"
+
+msgid "Target must be cell, home or last_enemy"
+msgstr "目标必须为 cell、home 或 last_enemy"
+
+msgid "Terrain kind must be wall_preset, entrance_preset, ground_preset or floor_preset"
+msgstr "地形分类目标必须是墙、门、地面或地板"
+
+msgid "Terrain presets"
+msgstr "地形种类库"
+
+msgid "Text"
+msgstr "文本"
+
+msgid "Text contains an invalid Unicode surrogate"
+msgstr "文本含无效 Unicode 代理项"
+
+msgid "Text value (may be empty)"
+msgstr "文本值（可以为空）"
+
+msgid "The action is not registered in the character's Action list"
+msgstr "该动作未在角色动作栏中登记"
+
+msgid "The basemap file is empty; choose another image."
+msgstr "底图文件为空，请重新选择图片。"
+
+msgid "The cell is blocked and cannot be occupied"
+msgstr "格子被障碍占据，不能站立"
+
+msgid "The editor is paused; resume and resend actions."
+msgstr "编辑器已暂停，请继续后重发动作。"
+
+msgid "The editor's monitoring panel is still waiting on simulation port %d. Stop it before using the new simulation port %d."
+msgstr "编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。"
+
+msgid "The episode has ended; only reset or close is accepted."
+msgstr "回合已结束，只接受 reset 或 close。"
+
+msgid "The external program connection is closed."
+msgstr "外部程序连接已关闭。"
+
+msgid "The grid must not contain more than 10000 cells"
+msgstr "网格总单元格数不能超过 10000"
+
+msgid "The node changed after the draft was created. Discard the draft or preserve its contents separately."
+msgstr "节点已在草稿建立后修改，请放弃草稿或保留内容另行处理。"
+
+msgid "The panel closed the connection before attachment."
+msgstr "面板在接入前关闭了连接。"
+
+msgid "The panel connection was closed."
+msgstr "面板连接已关闭。"
+
+msgid "The panel is stopping."
+msgstr "面板正在停止。"
+
+msgid "The panel provided no reason"
+msgstr "面板没有输出原因"
+
+msgid "The panel returned an unrecognized attachment result."
+msgstr "面板返回了无法识别的接入结果。"
+
+msgid "The panel returned an unrecognized attachment result: "
+msgstr "面板返回了无法识别的接入结果："
+
+msgid "The project manifest is damaged. Reload a valid manifest before saving."
+msgstr "项目清单已损坏，重新读取有效清单后才能保存。"
+
+msgid "The pysim simulation started by the panel is still running."
+msgstr "面板启动的 pysim 仿真进程仍在运行。"
+
+msgid "The scene has no formatInput character; a session cannot be created."
+msgstr "地图没有 formatInput 角色，无法建立会话。"
+
+msgid "The scene has no formatInput character; the command-line runner cannot start."
+msgstr "地图没有 formatInput 角色，无法启动命令行运行器。"
+
+msgid "The scene is damaged. Repair it in Script"
+msgstr "场景已损坏，请在 Script 中修复"
+
+msgid "The temporary manifest path is unsafe."
+msgstr "临时清单路径不安全。"
+
+msgid "There is no pending request."
+msgstr "当前没有待回复的 request。"
+
+msgid "This cell is blocked; an analysis point cannot be placed here."
+msgstr "格子被障碍占据，不能放置分析点。"
+
+msgid "This is a directory, not a %s executable: %s"
+msgstr "这是文件夹，不是 %s 可执行文件：%s"
+
+msgid "This map contains a basemap and calibrated grid; no cell content is set."
+msgstr "当前地图由底图与校准网格组成，未设置单元格内容。"
+
+msgid "This map has unapplied Script drafts. Apply or discard them before analysis."
+msgstr "当前地图有未应用的 Script 草稿，请先应用或放弃草稿再分析。"
+
+msgid "This node type does not support the rule"
+msgstr "节点类型不允许使用该规则"
+
+msgid "This object is hidden"
+msgstr "当前对象已隐藏"
+
+msgid "This project has unsaved scene, text or analysis settings changes.\nSave and continue, discard changes, or cancel."
+msgstr "项目有未保存的场景、文本或分析设置修改。\n保存后继续、放弃修改，或取消当前操作。"
+
+msgid "This terrain is hidden"
+msgstr "当前地形群已隐藏"
+
+msgid "This type cannot retain the current children. Move or delete the children first."
+msgstr "此类型无法保留当前子节点，请先移动或删除子节点。"
+
+msgid "Ticks equivalent to one unit of risk -ln(1-PD). Balanced compares time and risk."
+msgstr "每单位风险 −ln(1−PD) 折合的 tick 数。折中同时比较耗时与风险。"
+
+msgid "Time limit / tick"
+msgstr "时间上限 / tick"
+
+msgid "Time limit must be blank or an integer from 1 to 100000 tick"
+msgstr "时间上限必须为空或 1–100000 的整数 tick"
+
+msgid "Timeline"
+msgstr "时间链"
+
+msgid "Transfer request must contain valid session, seq, confirmed and view fields."
+msgstr "转发请求必须包含有效的 session、seq、confirmed 和 view。"
+
+msgid "Type: "
+msgstr "类型："
+
+msgid "Undo"
+msgstr "撤销"
+
+msgid "Unexpected content after the JSON value"
+msgstr "JSON 值后存在多余内容"
+
+msgid "Unexpected field %s."
+msgstr "多出字段「%s」。"
+
+msgid "Unknown PD rule type"
+msgstr "未知 PD 规则种类"
+
+msgid "Unknown action"
+msgstr "未知动作"
+
+msgid "Unknown analysis option"
+msgstr "未知分析参数"
+
+msgid "Unknown analysis setting field: "
+msgstr "未知分析设置字段："
+
+msgid "Unknown behavior tree node type"
+msgstr "未知行为树节点类型"
+
+msgid "Unknown behavior tree node type; pysim needs an update"
+msgstr "未知行为树节点类型，pysim 需要更新"
+
+msgid "Unknown character: "
+msgstr "未知角色："
+
+msgid "Unknown field: "
+msgstr "未知字段："
+
+msgid "Unknown field; pysim needs an update"
+msgstr "未知字段，pysim 需要更新"
+
+msgid "Unknown language option"
+msgstr "未知的 Language 选项"
+
+msgid "Unknown language option."
+msgstr "未知的 Language 选项。"
+
+msgid "Unknown manifest field: "
+msgstr "未知清单字段："
+
+msgid "Unknown message type: "
+msgstr "未知消息类型："
+
+msgid "Unknown node type: "
+msgstr "未知节点类型："
+
+msgid "Unknown object type; pysim needs an update"
+msgstr "未知对象类型，pysim 需要更新"
+
+msgid "Unknown option"
+msgstr "未知选项"
+
+msgid "Unknown option: "
+msgstr "未知选项："
+
+msgid "Unknown or duplicate action name"
+msgstr "动作名未知或重复"
+
+msgid "Unknown or unimplemented rule type; pysim needs an update"
+msgstr "未知或尚未实现的规则类型，pysim 需要更新"
+
+msgid "Unknown property kind; pysim needs an update"
+msgstr "未知属性 kind，pysim 需要更新"
+
+msgid "Unknown property: "
+msgstr "未知属性："
+
+msgid "Unknown recording kind: "
+msgstr "未知的记录类型："
+
+msgid "Unknown rule field"
+msgstr "未知规则字段"
+
+msgid "Unknown rule type: "
+msgstr "未知的规则类型："
+
+msgid "Unknown rule type; pysim needs an update"
+msgstr "未知规则类型，pysim 需要更新"
+
+msgid "Unregistered property: "
+msgstr "未登记的属性："
+
+msgid "Unsafe basemap asset path."
+msgstr "底图资产路径不安全。"
+
+msgid "Unsaved (*)"
+msgstr "未保存 (*)"
+
+msgid "Unsaved changes"
+msgstr "未保存的修改"
+
+msgid "Unsupported basemap content format."
+msgstr "不支持此底图的内容格式。"
+
+msgid "Untitled"
+msgstr "Untitled"
+
+msgid "Usage: export_scene.gd -- <project-directory> [<uid-or-name> <output-file>]"
+msgstr "用法：export_scene.gd -- <项目目录> [<uid 或名称> <输出文件>]"
+
+msgid "Usage: run_sim.gd -- <absolute-project-directory> <scene-uid-or-unique-name> [--connect 5577]"
+msgstr "用法：run_sim.gd -- <绝对项目目录> <地图 uid 或唯一名称> [--connect 5577]"
+
+msgid "Use the canvas Route tool to add or drag route points."
+msgstr "使用画布「路线」工具添加或拖动路线点。"
+
+msgid "Use the tools above to edit selected cells"
+msgstr "选择上方工具编辑选区"
+
+msgid "Use the tools above to edit terrain cells"
+msgstr "选择上方工具编辑地形群"
+
+msgid "Validate / Apply"
+msgstr "校验 / 应用"
+
+msgid "Validate structure and update node properties - Ctrl/Cmd + Enter"
+msgstr "校验结构并更新节点属性 · Ctrl/Cmd + Enter"
+
+msgid "Value is outside the allowed range"
+msgstr "数值超出允许范围"
+
+msgid "Value must be finite with an absolute value of at most 1e15"
+msgstr "数值必须为有限数，且绝对值不能超过 1e15"
+
+msgid "Wait %s t"
+msgstr "等待 %s t"
+
+msgid "Wait %s tick - Until tick %s - %s"
+msgstr "等待 %s tick · 至 tick %s · %s"
+
+msgid "Wait complete"
+msgstr "等待完成"
+
+msgid "Wait duration in tick must be an integer"
+msgstr "停留 tick 必须为整数"
+
+msgid "Wait duration in tick must be from 0 to 10000"
+msgstr "停留 tick 必须在 0～10000 范围内"
+
+msgid "Waiting for \"%s\" input"
+msgstr "等待「%s」输入"
+
+msgid "Waiting for replies: "
+msgstr "等待回复："
+
+msgid "Warning"
+msgstr "警告"
+
+msgid "Waypoints must be an array"
+msgstr "路线点必须为数组"
+
+msgid "Waypoints must be within the grid"
+msgstr "路线点必须在网格内"
+
+msgid "Waypoints saved. Please select a goal."
+msgstr "路线点已保存，请先选择终点。"
+
+msgid "Weak"
+msgstr "脆"
+
+msgid "Weakest"
+msgstr "最脆弱"
+
+msgid "While %s, %s"
+msgstr "%s时，%s"
+
+msgid "Window mode"
+msgstr "窗口模式"
+
+msgid "Window size"
+msgstr "窗口尺寸"
+
+msgid "Windowed"
+msgstr "窗口模式"
+
+msgid "Without a timing condition, this rule will not run."
+msgstr "没有触发时机，规则不会执行。"
+
+msgid "Wrap parent"
+msgstr "套父节点"
+
+msgid "YOUR WORKSPACE STARTS HERE"
+msgstr "从这里开始工作"
+
+msgid "Zoom In"
+msgstr "放大"
+
+msgid "Zoom Out"
+msgstr "缩小"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Zoom out"
+msgstr "缩小"
+
+msgid "actions must be an object."
+msgstr "actions 必须是对象。"
+
+msgid "actions must cover exactly all characters in the current request."
+msgstr "actions 必须恰好覆盖当前 request 的全部角色。"
+
+msgid "any character"
+msgstr "任意角色"
+
+msgid "attacking"
+msgstr "执行 attack"
+
+msgid "children must be an array"
+msgstr "children 必须为数组"
+
+msgid "consistent with preplay"
+msgstr "与预演一致"
+
+msgid "current_scene must be a string."
+msgstr "current_scene 必须为字符串。"
+
+msgid "current_scene must refer to a manifest scene, or be empty for an empty project."
+msgstr "current_scene 必须指向清单中的场景，空项目必须为空字符串。"
+
+msgid "destroying"
+msgstr "执行 destroy"
+
+msgid "deviation from preplay"
+msgstr "与预演存在偏差"
+
+msgid "distance <= %d"
+msgstr "距离 ≤ %d"
+
+msgid "entered"
+msgstr "进入"
+
+msgid "entrance_preset - Brown door; Layer 2, no Mask, destructible; rules can open or close it"
+msgstr "entrance_preset · 棕色门；Layer 2，Mask 全不选，可摧毁；可由规则打开或关闭"
+
+msgid "exited"
+msgstr "离开"
+
+msgid "exited with code %d"
+msgstr "以退出码 %d 结束"
+
+msgid "external_port must be an integer from 1 to 65535; using the default port."
+msgstr "external_port 必须是 1–65535 的整数，使用默认端口。"
+
+msgid "finishing the route"
+msgstr "结束路线"
+
+msgid "floor_preset - Off-white; click again to deselect"
+msgstr "floor_preset · 淡白色；再次点击取消选择"
+
+msgid "ground_preset - Light gray; Layer 1, no Mask, indestructible terrain cells; click again to deselect"
+msgstr "ground_preset · 淡灰色；Layer 1，Mask 全不选，单元格地形不可摧毁；再次点击取消选择"
+
+msgid "identical"
+msgstr "相同"
+
+msgid "intruder must be a string."
+msgstr "入侵者必须是字符串。"
+
+msgid "jumping"
+msgstr "执行 jump"
+
+msgid "late"
+msgstr "不及时"
+
+msgid "moving down"
+msgstr "执行 down"
+
+msgid "moving left"
+msgstr "执行 left"
+
+msgid "moving right"
+msgstr "执行 right"
+
+msgid "moving up"
+msgstr "执行 up"
+
+msgid "no output"
+msgstr "没有输出"
+
+msgid "no target"
+msgstr "无目标"
+
+msgid "nodes must be an array"
+msgstr "nodes 必须为数组"
+
+msgid "nodes must be an object of node paths."
+msgstr "nodes 必须为节点路径对象。"
+
+msgid "none"
+msgstr "无"
+
+msgid "output \"%s\""
+msgstr "输出「%s」"
+
+msgid "performing an unregistered action"
+msgstr "执行未登记的动作"
+
+msgid "picking up"
+msgstr "执行 pick"
+
+msgid "preplay cache reused"
+msgstr "已复用预演缓存"
+
+msgid "preplay generated"
+msgstr "预演已生成"
+
+msgid "properties must be a JSON object"
+msgstr "properties 必须为 JSON 对象"
+
+msgid "properties must be an object"
+msgstr "properties 必须为对象"
+
+msgid "pysim simulation exited (exit code {code})"
+msgstr "pysim 仿真进程已退出（退出码 {code}）"
+
+msgid "revision must be a nonempty valid revision directory name."
+msgstr "revision 必须为非空的合法版本目录名。"
+
+msgid "risk_cost must be greater than 0 and at most 100000"
+msgstr "风险代价必须大于 0 且不超过 100000"
+
+msgid "risk_cost must be greater than 0 and at most 100000."
+msgstr "风险代价必须大于 0 且不超过 100000。"
+
+msgid "scenes must be an array."
+msgstr "scenes 必须为数组。"
+
+msgid "sim-front — Grid Map Editor"
+msgstr "sim-front — Grid 地图编辑器"
+
+msgid "sim-front — Project Manager"
+msgstr "sim-front — 项目管理"
+
+msgid "strength must be low, medium or high."
+msgstr "搜索强度必须是 low、medium 或 high。"
+
+msgid "timely"
+msgstr "及时"
+
+msgid "too many"
+msgstr "过多"
+
+msgid "uid must be a lowercase UUID v4."
+msgstr "uid 必须为小写 UUID v4。"
+
+msgid "unlimited distance"
+msgstr "不限距离"
+
+msgid "uv path is not set"
+msgstr "未设置 uv 路径"
+
+msgid "waiting"
+msgstr "执行 wait"
+
+msgid "wall_preset - Gray; Layer 2, no Mask, destructible terrain cells; click again to deselect"
+msgstr "wall_preset · 灰色；Layer 2，Mask 全不选，单元格地形可摧毁；再次点击取消选择"
+
+msgid "waypoints must be an array."
+msgstr "路线点必须是数组。"
+
+msgid "world_state must be a boolean."
+msgstr "world_state 必须是布尔值。"
+
+msgid "{kernel.properties(actor)['name']} was defeated by {kernel.properties(by)['name']} and is eliminated"
+msgstr "「{kernel.properties(actor)['name']}」被「{kernel.properties(by)['name']}」击倒，已出局"
+
+msgid "{moving['name']} captured {p['name']}; the target is eliminated"
+msgstr "「{moving['name']}」抓捕「{p['name']}」，后者已出局"
+
+msgid "{moving['name']} was captured by {p['name']} and is eliminated"
+msgstr "「{moving['name']}」被「{p['name']}」抓捕，已出局"
+
+msgid "{self.names.get(id, id)} cannot select action: {action}"
+msgstr "「{self.names.get(id, id)}」不能选择动作：{action}"
+
+msgid "{self.properties(actor)['name']} dropped {self.properties(item)['name']}"
+msgstr "「{self.properties(actor)['name']}」掉落「{self.properties(item)['name']}」"
+
+msgid "← Projects"
+msgstr "← 项目列表"
+
+msgid "● Modified"
+msgstr "● 已修改"
+
+msgid "● Ready"
+msgstr "● 就绪"

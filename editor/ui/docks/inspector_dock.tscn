@@ -25,6 +25,7 @@ layout_mode = 2
 text = "Node"
 
 [node name="Signals" type="Label" parent="Body/NodePage"]
+auto_translate_mode = 1
 layout_mode = 2
 modulate = Color(0.57, 0.79, 0.63, 1)
 text = "No node selected."

@@ -112,7 +112,7 @@ func _fallback() -> void:
 		results[level] = task.result
 		check(task.result.ok and task.result.corridor.wait_fallback and task.result.search_skipped and task.search_count == 0,
 			"N14 exhausted narrow corridor falls back to native-reviewed wait-insertion candidates: " + level)
-		check(task.result.warnings.any(func(text: String) -> bool: return text.contains("插入等待")) and task.result.paths.all(func(path: Dictionary) -> bool: return not path.trace.is_empty()), "Fallback explains the reduction and retains actual native traces: " + level)
+		check(task.result.warnings.any(func(text: String) -> bool: return text.contains("wait insertion")) and task.result.paths.all(func(path: Dictionary) -> bool: return not path.trace.is_empty()), "Fallback explains the reduction and retains actual native traces: " + level)
 	check(F.labelled(results.medium, "fastest").actions == F.labelled(results.high, "fastest").actions, "High fallback includes the same verified medium action chain")
 	check(results.high.warnings == results.medium.warnings, "High fallback reports exactly the medium warnings, without a corridor width reduction")
 

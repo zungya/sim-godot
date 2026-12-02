@@ -26,7 +26,7 @@ func bind_value(document: SceneDocument, spec: PropertySpec, value: String, enab
 	_spec = spec
 	_value = value
 	_creation = creation
-	button.text = "<空>" if value.is_empty() else document.node(value).props.name
+	button.text = UiText.t("<empty>") if value.is_empty() else document.node(value).props.name
 	button.disabled = not enabled
 	go_button.disabled = value.is_empty()
 	if not enabled: menu.hide()
@@ -41,7 +41,7 @@ static func targets(document: SceneDocument, spec: PropertySpec) -> PackedString
 func show_menu() -> void:
 	menu.clear()
 	if not _spec.required:
-		menu.add_radio_check_item("<清除>")
+		menu.add_radio_check_item(UiText.t("<clear>"))
 		menu.set_item_metadata(0, {"id": ""})
 		menu.set_item_checked(0, _value.is_empty())
 	for id in targets(_document, _spec):
@@ -52,7 +52,7 @@ func show_menu() -> void:
 		for type in NodeTypes.signal_types():
 			if type not in _spec.targets: continue
 			var reason := SceneRules.creation_error(_document, StringName(type))
-			menu.add_item("新建 " + NodeTypes.item_label(StringName(type)))
+			menu.add_item(UiText.t("New ") + NodeTypes.item_label(StringName(type)))
 			menu.set_item_metadata(menu.item_count - 1, {"create": StringName(type)})
 			menu.set_item_disabled(menu.item_count - 1, not reason.is_empty())
 			menu.set_item_tooltip(menu.item_count - 1, reason)

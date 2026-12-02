@@ -17,8 +17,9 @@ theme_type_variation = "DimLabel"
 [node name="String" type="LineEdit" parent="."]
 visible = false
 [node name="Bool" type="CheckBox" parent="."]
+auto_translate_mode = 1
 visible = false
-text = "启用"
+text = "Enabled"
 [node name="Number" type="SpinBox" parent="."]
 visible = false
 size_flags_horizontal = 3

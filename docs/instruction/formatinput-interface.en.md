@@ -8,7 +8,7 @@ This document is for authors of external programs. Characters whose Controller i
 - **Formal definition:** fields and their order are defined by [仿真外部协议 v5](../sim_protocol.md) (Chinese); automated tests check byte for byte that the implementation matches it. Where this page disagrees with it, that document wins.
 - **Two identical kernels:** the Godot kernel and the Python kernel (pysim) emit exactly the same bytes, so an external program never needs to know which one it is talking to.
 - **Examples:** Complete messages and structural fragments contain validatable JSON with no omitted fields. Comments in `jsonc` blocks are explanatory; wire messages are compact single-line JSON.
-- **Text:** protocol `message` strings and registered field/type labels use fixed English. Other editor UI text remains Chinese in this stage; user-supplied names and values are preserved.
+- **Text:** protocol `message` strings and registered field/type labels use fixed English. The editor offers English (default) and 简体中文; explanatory UI text follows the saved language after a restart, while registered labels remain English; user-supplied names and values are preserved.
 
 ## 1. Connection and framing
 

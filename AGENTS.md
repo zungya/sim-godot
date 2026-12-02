@@ -92,3 +92,9 @@ BottomDock 独立于中心模式，Output、Validation、Map overview 常驻，T
 测试使用 VerifySuite、UIFixture 的公共 API 与真实输入，失败或脚本报错立即退出对应套件。循环汇总失败项后断言，不为等价数据重复检查。临时项目由夹具创建并清理，不向仓库 fixture 写测试数据；自动测试不输出截图。生成缓存、探针、人工截图和日志放 `.godot/`。
 
 移动资源保留 `.gd.uid` 并更新 res:// 引用，删除脚本一并删除 uid；新增 / 删除测试同步 tools/verify.sh。修改后确认资源导入、必要验证和 git diff --check 通过。
+
+## 界面 i18n
+
+界面源文一律英文，中文只写 editor/i18n/zh_CN.po；分类按 docs/i18n.md，登记标签、专业名、动作 / 节点 id、文件与协议固定英文，用户名称与数据不翻译。静态 .tscn 说明控件显式开启自动翻译，动态说明先 UiText.t 翻译模板再填参，不翻译节点路径 / 字典 key 或拼好的整句。应用根禁用自动翻译以保护用户数据。
+
+语言启动时由 Interface / Language 确定，缺失为 en；更改重启后生效。UiText 只在主线程使用。分析与 core 不调用 tr / TranslationServer；线程说明用 TextMessage 的 id + args 交给主线程 UiText.render。Diagnostic.message 和机器输出始终英文，text 只供界面，协议 / 导出 / 保存不得使用翻译。新增文案补 PO 条目与 i18n / i18n_ui 覆盖；测试使用临时设置文件，重启以替身验证。

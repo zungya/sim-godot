@@ -25,20 +25,20 @@ func _run() -> void:
 	var area := f.add_node(&"area")
 	var camera := f.add_node(&"camera")
 	var state := c.active.analysis
-	check(not state.stale and state.notice.contains("请开始分析") and not state.notice.contains("过期"), "Editing a map with no prior result asks to start analysis")
+	check(not state.stale and state.notice.contains("Please start an analysis") and not state.notice.contains("stale"), "Editing a map with no prior result asks to start analysis")
 	for id in [actor, terrain, area, camera, "map"]:
 		c.select(id)
 		await f.click(w.menu_bar.analyse_tab)
-		check(w.map_view.navigation_hint.text.contains("Analyse 只读") and not w.map_view.navigation_hint.text.contains("编辑"), "Analyse gives read-only guidance for " + id)
+		check(w.map_view.navigation_hint.text.contains("Analyse is read-only") and not w.map_view.navigation_hint.text.contains("edit"), "Analyse gives read-only guidance for " + id)
 		await f.click(w.menu_bar.edit_tab)
 	c.select(terrain)
-	check(w.map_view.navigation_hint.text.contains("编辑"), "Returning to 2D restores the selected terrain editing hint")
+	check(w.map_view.navigation_hint.text.contains("edit"), "Returning to 2D restores the selected terrain editing hint")
 	await f.click(w.menu_bar.analyse_tab)
 	var panel := w.analysis_panel
 	var strength_hint: String = panel.get_node("%StrengthHint").text
-	check(strength_hint.contains("最快") and strength_hint.contains("折中") and strength_hint.contains("耗时") and not strength_hint.contains("3–5"), "N16 intensity explains the high objectives and time cost without promising a fixed distinct count")
+	check(strength_hint.contains("Fastest") and strength_hint.contains("Balanced") and strength_hint.contains("times as long") and not strength_hint.contains("3–5"), "N16 intensity explains the high objectives and time cost without promising a fixed distinct count")
 	await f.click(panel.get_node("%GoalTool"))
-	check(w.map_view.navigation_hint.text.contains("分析 ·") and not w.map_view.navigation_hint.text.contains("Analyse 只读"), "Active analysis tool presents its own instructions")
+	check(w.map_view.navigation_hint.text.contains("Analyse -") and not w.map_view.navigation_hint.text.contains("Analyse is read-only"), "Active analysis tool presents its own instructions")
 	await f.pointer(f.cell_point(w.map_view, Vector2i(4, 1)))
 	await f.click(panel.run_button)
 	await f.analysis_done(state)
@@ -52,14 +52,14 @@ func _run() -> void:
 	await f.click(w.menu_bar.analyse_tab)
 	panel.get_node("Scroll").ensure_control_visible(panel.results)
 	await frames(4)
-	check(state.stale and panel.results.get_column_title(0) == "已过期" and panel.get_node("%ResultsHeading").text.contains("已过期") and panel.results.modulate.r < 0.8, "Stale result table and heading are visibly grey and explicitly labelled")
+	check(state.stale and panel.results.get_column_title(0) == "Stale" and panel.get_node("%ResultsHeading").text.contains("Stale") and panel.results.modulate.r < 0.8, "Stale result table and heading are visibly grey and explicitly labelled")
 	check(before == panel.results.get_root().get_children().map(func(item: TreeItem) -> String: return item.get_text(1)), "Stale numerical cells remain readable and unchanged")
 	w.analysis_controller.set_breakpoint(60)
 	check(state.selected_path().is_empty() and state.cursor_time == null, "Stale rows cannot supply a breakpoint path")
 	if f.native: check(_brightness(panel.results) < brightness * 0.8, "Native pixels confirm whole-table grey modulation")
 	await f.click(panel.run_button)
 	await f.analysis_done(state)
-	check(not state.stale and panel.results.modulate == Color.WHITE and panel.results.get_column_title(0) == "路径" and not panel.get_node("%ResultsHeading").text.contains("已过期"), "Reanalysis restores normal colors and heading")
+	check(not state.stale and panel.results.modulate == Color.WHITE and panel.results.get_column_title(0) == "Route" and not panel.get_node("%ResultsHeading").text.contains("Stale"), "Reanalysis restores normal colors and heading")
 	await _cancel_hint(f, false)
 	await _cancel_hint(f, true)
 	await f.finish("Analysis polish UI")
@@ -93,10 +93,10 @@ func _cancel_hint(f: UIFixture, had_results: bool) -> void:
 	await f.type_text(w.inspector.name_edit, "Edited during analysis %s" % had_results, true)
 	await f.click(w.menu_bar.analyse_tab)
 	var notice: String = panel.get_node("%Status").text
-	check(not state.running and state.paths.is_empty() and notice.contains("取消") and state.stale == had_results,
+	check(not state.running and state.paths.is_empty() and notice.contains("cancel") and state.stale == had_results,
 		"Editing through the Inspector cancels without changing invalidation semantics: %s" % had_results)
-	check((notice.contains("结果已过期") and panel.results.modulate.r < 0.8) if had_results else
-		(not notice.contains("过期") and notice.contains("请开始分析") and panel.results.modulate == Color.WHITE),
+	check((notice.contains("results are stale") and panel.results.modulate.r < 0.8) if had_results else
+		(not notice.contains("stale") and notice.contains("Please start an analysis") and panel.results.modulate == Color.WHITE),
 		"R1.2 keeps stale text/grey for previous results" if had_results else "R1.1 first analysis asks to start, with no stale text or grey")
 	await frames(4)
 	check(not state.running and state.paths.is_empty(), "Cancelled job cannot publish a late result: %s" % had_results)

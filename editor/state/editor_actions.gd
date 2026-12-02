@@ -35,7 +35,7 @@ func has(id: StringName) -> bool:
 	return _actions.has(id)
 
 func title(id: StringName) -> String:
-	return _actions[id].title
+	return UiText.t(_actions[id].title)
 
 func shortcut_for(id: StringName) -> Shortcut:
 	return _actions[id].shortcut

@@ -46,7 +46,7 @@ func is_active() -> bool:
 
 ## The run page shows where the panel is; the external program port is managed and shown by the panel itself.
 func notice() -> String:
-	return "面板 %s · 外部程序端口请在面板中查看" % panel_url if state == State.READY else ""
+	return UiText.t("Panel %s - See the panel for the external program port") % panel_url if state == State.READY else ""
 
 func arguments() -> PackedStringArray:
 	var result := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(_context.simulation_port)])
@@ -55,14 +55,14 @@ func arguments() -> PackedStringArray:
 	if not config_path.is_empty(): result.append_array(["--config", config_path])
 	return result
 
-## 运行: a formatInput scene first tries the panel's simulation port; _process starts the panel when refused.
+## Run: a formatInput scene first tries the panel's simulation port; _process starts the panel when refused.
 ## The editor's panel on an older simulation port refuses only runs that would attach to the panel.
 func run_simulation() -> void:
 	if _context.simulation == null:
 		_run_started_panel = false
 		_run_retried = false
 	var stale := is_active() and _sim_port != _context.simulation_port
-	_start_simulation.call("编辑器启动的监控面板仍在仿真端口 %d 等待接入，请先停止监控面板，再按新的仿真端口 %d 运行。" % [_sim_port, _context.simulation_port] if stale else "")
+	_start_simulation.call(UiText.t("The editor's monitoring panel is still waiting on simulation port %d. Stop it before using the new simulation port %d.") % [_sim_port, _context.simulation_port] if stale else "")
 
 ## Starts the middleware when idle and opens its page once ready; when already ready, only opens the page.
 func open_panel() -> void:
@@ -71,25 +71,25 @@ func open_panel() -> void:
 		_open_browser()
 		return
 	var uv: String = _context.settings.value(&"run", &"uv_path")
-	var issue: String = "未设置 uv 路径" if uv.is_empty() else LocalSettings.spec(&"run", &"uv_path").check_program(uv).message
+	var issue: String = UiText.t("uv path is not set") if uv.is_empty() else LocalSettings.spec(&"run", &"uv_path").check_program(uv).message
 	if not issue.is_empty():
-		_fail("无法启动监控面板：%s。请在设置的「运行」分类中选择 uv 可执行文件。" % issue.trim_suffix("。"))
+		_fail(UiText.t("Cannot start monitoring panel: %s. Select the uv executable in Settings > Run.") % issue.trim_suffix("."))
 		settings_requested.emit(&"run")
 		return
 	var pysim := ProjectSettings.globalize_path("res://pysim")
 	if not DirAccess.dir_exists_absolute(pysim):
-		_fail("无法启动监控面板：找不到 pysim 目录 " + pysim)
+		_fail(UiText.t("Cannot start monitoring panel: pysim directory not found: ") + pysim)
 		return
 	var command := arguments()
 	_child = spawn.call(uv, command)
 	if _child == null:
-		_fail("无法启动监控面板：无法创建 uv 进程。")
+		_fail(UiText.t("Cannot start monitoring panel: cannot create the uv process."))
 		return
 	_output.clear()
 	_errors.clear()
 	_sim_port = _context.simulation_port
 	state = State.STARTING
-	_context.log_message.emit("正在启动监控面板：%s %s" % [uv, " ".join(command)], &"info")
+	_context.log_message.emit(UiText.t("Starting monitoring panel: %s %s") % [uv, " ".join(command)], &"info")
 	state_changed.emit()
 
 func stop() -> void:
@@ -120,15 +120,15 @@ func _drive_run() -> void:
 			if not _run_started_panel:
 				_run_started_panel = true
 				open_panel()
-			if state == State.IDLE: _refuse_simulation.call("监控面板没有启动，无法接入 %s:%d。" % [HOST, _context.simulation_port])
+			if state == State.IDLE: _refuse_simulation.call(UiText.t("Monitoring panel did not start; cannot attach to %s:%d.") % [HOST, _context.simulation_port])
 		State.READY:
 			if _run_retried:
-				_refuse_simulation.call(session.link.reason)
+				_refuse_simulation.call(UiText.render(SimulationSession.link_failure(session.link.state, session.attached, session.link.port)))
 				return
 			_run_retried = true
 			session.link.connect_to_panel()
 		State.STOPPING:
-			_refuse_simulation.call("监控面板正在停止，无法接入。")
+			_refuse_simulation.call(UiText.t("Monitoring panel is stopping; cannot attach."))
 
 func _poll_child() -> void:
 	# Pipes are drained every frame so the panel never blocks on a full buffer.
@@ -146,14 +146,14 @@ func _accept_ready() -> void:
 	var line := _output.slice(0, _output.find(10)).get_string_from_utf8()
 	var parsed := StrictJson.parse(line)
 	if not parsed.ok or not _is_ready(parsed.value):
-		_fail("监控面板启动失败：无法识别面板的就绪信息：" + line)
+		_fail(UiText.t("Monitoring panel failed to start: unrecognized ready message: ") + line)
 		_child.terminate()
 		state = State.STOPPING
 		state_changed.emit()
 		return
 	panel_url = parsed.value.panel
 	state = State.READY
-	_context.log_message.emit("监控面板已启动：面板 %s，仿真进程接入 %s:%d；外部程序端口请在面板中查看。" % [panel_url, HOST, _sim_port], &"info")
+	_context.log_message.emit(UiText.t("Monitoring panel started: panel %s, simulation endpoint %s:%d; see the panel for the external program port.") % [panel_url, HOST, _sim_port], &"info")
 	state_changed.emit()
 	_open_browser()
 
@@ -166,19 +166,19 @@ func _is_ready(value: Variant) -> bool:
 func _exited() -> void:
 	var previous := state
 	var errors := _errors.get_string_from_utf8().strip_edges()
-	var reason := "%s（退出码 %d）" % [errors if not errors.is_empty() else "面板没有输出原因", _child.exit_code()]
+	var reason := UiText.t("%s (exit code %d)") % [errors if not errors.is_empty() else UiText.t("The panel provided no reason"), _child.exit_code()]
 	_child = null
 	state = State.IDLE
 	panel_url = ""
 	match previous:
-		State.STOPPING: _context.log_message.emit("监控面板已停止。", &"info")
-		State.STARTING: _fail("监控面板启动失败：" + reason)
-		State.READY: _fail("监控面板意外退出：" + reason)
+		State.STOPPING: _context.log_message.emit(UiText.t("Monitoring panel stopped."), &"info")
+		State.STARTING: _fail(UiText.t("Monitoring panel failed to start: ") + reason)
+		State.READY: _fail(UiText.t("Monitoring panel exited unexpectedly: ") + reason)
 	state_changed.emit()
 
 func _open_browser() -> void:
 	var result: int = open_url.call(panel_url)
-	if result != OK: _fail("无法打开浏览器（%s），请手动访问 %s" % [error_string(result), panel_url])
+	if result != OK: _fail(UiText.t("Cannot open browser (%s). Visit %s manually.") % [error_string(result), panel_url])
 
 func _fail(message: String) -> void:
 	_context.notice.emit(message)
@@ -187,4 +187,4 @@ func _fail(message: String) -> void:
 
 func _setting_changed(category: StringName, key: StringName) -> void:
 	if is_active() and category == &"run" and key == &"sim_port":
-		_context.log_message.emit("仿真端口已改为 %d；编辑器启动的监控面板仍在 %s:%d 等待接入，停止监控面板后才能按新端口运行。" % [_context.simulation_port, HOST, _sim_port], &"warning")
+		_context.log_message.emit(UiText.t("Simulation port changed to %d; the editor's panel is still waiting at %s:%d. Stop the panel before using the new port.") % [_context.simulation_port, HOST, _sim_port], &"warning")

@@ -301,7 +301,7 @@ behavior 是 map 下位于 signal 之后的固定 LogicLayer，behaviorTree 属�
 - BehaviorTemplates 提供四个模板。BehaviorTreeData 只负责树结构的边界校验、规范化、嵌套格坐标遍历和冻结，不持有运行状态。
 - PropertySpec 登记 behavior_tree / route；SceneRules 检查树和路线的网格边界，以及角色的必选引用。
 - Inspector 的 BehaviorTreeEditor / RouteEditor 直接绑定冻结节点，只在提交表单时复制候选，经 PropertySpec 与事务校验；每次操作提交完整的 root / route，形成一个撤销步骤。
-- BehaviorTreePresentation 共享中文名称与参数摘要；默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
+- BehaviorTreePresentation 共享固定英文名称与参数摘要；默认参数只用于界面创建，不影响文本边界。Script 同样走事务。
 
 ### 观测等级
 
@@ -320,7 +320,7 @@ SimulationObservation 按角色的 observation_level 投影观测：
 
 - 它只接收角色自己的静态属性、树、网格、获准使用的初始地形和 SimulationObservation 的观测，不持有 Simulation、SceneDocument 或 UI。
 - 每个角色的事件游标由内核单独持有，reset 时随内核重建。共用一棵树的角色不共用状态。
-- BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照；SimulationPanel 只负责中文呈现，不访问内核私有状态，也不改变协议。
+- BehaviorRuntime.snapshot 经 Simulation.behavior_state 返回独立的节点类型路径与记忆快照；SimulationPanel 只负责界面本地化呈现，不访问内核私有状态，也不改变协议。
 
 [BehaviorNavigation](../editor/core/sim/behavior_navigation.gd) 负责寻路：
 
@@ -355,7 +355,7 @@ SimulationObservation 按角色的 observation_level 投影观测：
 [SimulationObservation](../editor/core/sim/simulation_observation.gd) 是只读投影，生成角色视野内的观测、完整世界状态和带稳定代码的世界事件。
 
 - 用初始 terrain 格子与打开标记计算变化，不从 UI 或日志文字推断状态。
-- 角色观测不含 signal，只保留角色自己的 action / enter / exit。中文 message 供编辑器使用，协议不解析中文。
+- 角色观测不含 signal，只保留角色自己的 action / enter / exit。对外 message 固定英文；编辑器在显示边界按模板本地化，协议只解析 code / 字段。
 - 只有 global 等级才计算全图投影与地形变化。当前视野内的地形由较小的视野 / 地形集合求交，再按 y、x、文档顺序输出。
 - 行为树和 formatInput 共用这套计算，权限和字段顺序相同。内核在请求阶段先为同一时刻的行为树生成观测并决策，全部完成后才通过 submit 安排意图。
 
@@ -404,7 +404,7 @@ SimulationController 由 Workspace 注入 context，负责 start / pause / stop 
 
 ## 交互规则模块
 
-InteractionRules 登记可信的 NoneRule / CaptureRule / FpsRule 模块，每个模块提供 id、中文名称、地图的 PropertySpec 和规则动作名。
+InteractionRules 登记可信的 NoneRule / CaptureRule / FpsRule 模块，每个模块提供 id、固定英文名称、地图的 PropertySpec 和规则动作名。
 
 - NodeTypes 读取登记的 Map 属性；PropertySpec.rule 用于在 Inspector 隐藏其他规则的分组，以及生成 schema。SceneExport 在 grid 之后输出 rule，只含所选规则的设置。
 - 新增规则只需添加模块并登记，不加载用户脚本，不修改已有规则或内核主流程。
@@ -601,3 +601,11 @@ schema.json 是 dump_schema.gd 输出的副本，由测试保证一致；浮点�
 | HTTP 线程 | 服务静态页面、事件流、记录与控制接口，只把请求提交给事件循环；页面只显示 Python 计算的结果并提交操作 |
 
 格式和生命周期见[面板中间件](python_sim.md#面板中间件)。
+
+## 界面语言边界
+
+EditorApplication 在进入树时由本机 LocalSettings 初始化 EditorLocale（缺失项为 en，不跟随 OS）。Interface / Language 是 option kind 的登记设置，选项写入本机配置；重启动作复用 Application 的未保存流程。进程中 locale 不变。
+
+UiText 位于 state，是主线程专用展示入口；TextMessage 位于 core，只保存英文 id 与参数，不访问 TranslationServer。Diagnostic 保留固定英文 message 和结构化 text；分析 warning、复核失败及时间链带展示消息，工作线程与按步驱动生成同样的数据。共享英文诊断只在 Output / Validation / 状态栏等显示边界匹配翻译模板，不修改原始诊断和文件。SimulationSession 按链路状态生成本地化原因，内核和对外消息仍与语言无关。
+
+Application 禁用继承的自动翻译，静态文本控件显式开启，动态文本用 UiText.t / render。用户名称、路径、动作 id、节点路径与模型值不能翻译；登记名称在两个 locale 中一致。唯一翻译资源为 editor/i18n/zh_CN.po。参见 [文字规范](i18n.md)。

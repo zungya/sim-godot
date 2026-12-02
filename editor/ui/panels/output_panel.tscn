@@ -13,30 +13,35 @@ theme_override_constants/separation = 4
 layout_mode = 2
 
 [node name="Summary" type="Label" parent="Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
-text = "0 错误 · 0 警告"
+text = "0 errors - 0 warnings"
 theme_type_variation = "DimLabel"
 
 [node name="Info" type="CheckBox" parent="Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 button_pressed = true
-text = "信息"
+text = "Info"
 
 [node name="Warning" type="CheckBox" parent="Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 button_pressed = true
-text = "警告"
+text = "Warning"
 
 [node name="Error" type="CheckBox" parent="Tools"]
+auto_translate_mode = 1
 layout_mode = 2
 button_pressed = true
-text = "错误"
+text = "Error"
 
 [node name="Clear" type="Button" parent="Tools"]
+auto_translate_mode = 1
 layout_mode = 2
-text = "清空日志"
-tooltip_text = "清空活动日志，当前节点诊断仍保留"
+text = "Clear log"
+tooltip_text = "Clear activity logs; current node diagnostics are retained"
 
 [node name="OutputPage" type="RichTextLabel" parent="."]
 unique_name_in_owner = true

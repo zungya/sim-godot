@@ -10,6 +10,7 @@ var paused := false
 var finished := false
 ## Set when the link fails or ends the run, so the editor can say why.
 var failure := ""
+var failure_text: Dictionary = {}
 ## Whether the panel accepted this run; a failure before that refuses the run instead of ending it.
 var attached := false
 var _kernel: Simulation
@@ -38,13 +39,19 @@ func focus_actor() -> String:
 
 func link_status() -> String:
 	if link == null: return ""
-	if not link.accepted(): return "正在接入面板…"
-	if not protocol.started: return "已接入面板 · 等待开始"
+	if not link.accepted(): return UiText.t("Attaching to panel...")
+	if not protocol.started: return UiText.t("Attached to panel - Waiting for start")
 	if not protocol.pending.is_empty():
 		var names: Array = []
-		for id in protocol.pending: names.append("「%s」" % kernel.properties(id).name)
-		return "等待回复：" + "、".join(names)
-	return "已接入面板"
+		for id in protocol.pending: names.append("\"%s\"" % kernel.properties(id).name)
+		return UiText.t("Waiting for replies: ") + ", ".join(names)
+	return UiText.t("Attached to panel")
+
+static func link_failure(state: SimulationLink.State, was_attached: bool, port: int) -> Dictionary:
+	match state:
+		SimulationLink.State.REFUSED: return TextMessage.make("Cannot connect to panel 127.0.0.1:%d.", [port])
+		SimulationLink.State.BUSY: return TextMessage.make("A simulation is already attached to the panel.")
+		_: return TextMessage.make("The panel connection was closed." if was_attached else "The panel closed the connection before attachment.")
 
 func advance(delta: float) -> void:
 	if link != null:
@@ -54,6 +61,7 @@ func advance(delta: float) -> void:
 		attached = attached or link.accepted()
 		if link.state in [SimulationLink.State.BUSY, SimulationLink.State.CLOSED]:
 			failure = link.reason
+			failure_text = link_failure(link.state, attached, link.port)
 			finished = true
 			return
 		if kernel != previous_kernel:
@@ -88,5 +96,5 @@ func stop() -> SimulationLink:
 	return null if link.ended() else link
 
 func status() -> String:
-	var state := "已暂停" if paused else ("运行中" if current_actor().is_empty() else "等待「%s」输入" % kernel.properties(current_actor()).name)
+	var state := UiText.t("Paused") if paused else (UiText.t("Running") if current_actor().is_empty() else UiText.t("Waiting for \"%s\" input") % kernel.properties(current_actor()).name)
 	return "tick %s · %s" % [Simulation.format_time(kernel.time), state]

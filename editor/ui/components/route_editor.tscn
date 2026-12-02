@@ -3,11 +3,14 @@
 [node name="Route" type="VBoxContainer"]
 script = ExtResource("script")
 [node name="Hint" type="Label" parent="."]
+auto_translate_mode = 1
 custom_minimum_size = Vector2(1, 0)
 autowrap_mode = 3
-text = "使用画布「路线」工具添加或拖动路线点。"
+text = "Use the canvas Route tool to add or drag route points."
 [node name="Empty" type="Label" parent="."]
-text = "暂无路线点"
+auto_translate_mode = 1
+text = "No route points"
 [node name="Rows" type="VBoxContainer" parent="."]
 [node name="Clear" type="Button" parent="."]
-text = "清空路线"
+auto_translate_mode = 1
+text = "Clear route"

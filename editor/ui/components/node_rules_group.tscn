@@ -3,11 +3,12 @@
 [node name="Rules" type="VBoxContainer"]
 script = ExtResource("script")
 [node name="Title" type="Label" parent="."]
-text = "规则"
+text = "rule"
 theme_type_variation = "DimLabel"
 [node name="References" type="VBoxContainer" parent="."]
 [node name="Create" type="Button" parent="."]
-text = "新建规则"
+auto_translate_mode = 1
+text = "New rule"
 [node name="Menu" type="PopupMenu" parent="Create"]
 [node name="ReferenceTemplate" type="Button" parent="."]
 visible = false

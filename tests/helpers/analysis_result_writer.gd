@@ -20,7 +20,7 @@ static func write(file: FileAccess, value: Variant) -> void:
 			write(file, value[index])
 		file.store_string("]")
 	elif value is Diagnostic:
-		write(file, {"severity": str(value.severity), "code": value.code, "message": value.message,
+		write(file, {"severity": str(value.severity), "code": value.code, "message": value.message, "text": value.text,
 			"scene_uid": value.scene_uid, "node_id": value.node_id, "file": value.file, "line": value.line, "field": value.field})
 	else: file.store_string(StrictJson.stringify(value))
 

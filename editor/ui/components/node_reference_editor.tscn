@@ -9,5 +9,6 @@ alignment = 0
 text_overrun_behavior = 3
 [node name="Menu" type="PopupMenu" parent="Choose"]
 [node name="Go" type="Button" parent="."]
-text = "转到"
-tooltip_text = "在场景树与 Inspector 中选中引用的节点"
+auto_translate_mode = 1
+text = "Go to"
+tooltip_text = "Select the referenced node in Scene and Inspector"

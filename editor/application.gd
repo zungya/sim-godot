@@ -11,15 +11,28 @@ extends Control
 @onready var settings_window: SettingsWindow = $SettingsWindow
 var current_project := {}
 var _pending_action := ""
+var settings_path := LocalSettings.PATH
+var restart_application: Callable = func() -> void:
+	OS.set_restart_on_exit(true)
+	get_tree().quit()
+
+func _enter_tree() -> void:
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var settings := LocalSettings.new()
+	settings.path = settings_path
+	settings.load_file()
+	EditorLocale.initialize(settings)
+	get_node("%EditorWorkspace/EditorContext").settings.path = settings_path
 
 func _ready() -> void:
 	var actions := workspace.actions
 	actions.add(&"project.close", request_project_manager, null, &"global",
-		func() -> bool: return not workspace.context.project_root.is_empty(), Callable(), false, "Close Project")
-	actions.add(&"app.quit", request_quit, EditorActions.key_shortcut(KEY_Q, true), &"global", Callable(), Callable(), true, "Quit")
-	actions.add(&"app.settings", func() -> void: settings_window.open(), EditorActions.key_shortcut(KEY_COMMA, true), &"global", Callable(), Callable(), true, "设置…")
+		func() -> bool: return not workspace.context.project_root.is_empty(), Callable(), false, UiText.t("Close Project"))
+	actions.add(&"app.quit", request_quit, EditorActions.key_shortcut(KEY_Q, true), &"global", Callable(), Callable(), true, UiText.t("Quit"))
+	actions.add(&"app.settings", func() -> void: settings_window.open(), EditorActions.key_shortcut(KEY_COMMA, true), &"global", Callable(), Callable(), true, UiText.t("Settings..."))
 	actions.refresh()
 	settings_window.bind(workspace.context)
+	settings_window.restart_requested.connect(func() -> void: _request_transition("restart"))
 	workspace.settings_requested.connect(settings_window.open)
 	project_manager.quit_requested.connect(func() -> void: actions.trigger(&"app.quit"))
 	project_manager.settings_requested.connect(func() -> void: actions.trigger(&"app.settings"))
@@ -29,9 +42,9 @@ func _ready() -> void:
 	workspace.discard_project_requested.connect(request_revert)
 	workspace.context.documents_changed.connect(func() -> void:
 		var dirty := workspace.context.is_project_dirty()
-		%SaveButton.text = "Save project *" if dirty else "Save project"
-		%SaveButton.tooltip_text = "保存所有场景和节点文件 · Command/Ctrl+S")
-	unsaved_dialog.add_button("放弃修改并继续", false, "discard")
+		%SaveButton.text = UiText.t("Save project *") if dirty else UiText.t("Save project")
+		%SaveButton.tooltip_text = UiText.t("Save all scenes and node files - Command/Ctrl+S"))
+	unsaved_dialog.add_button(UiText.t("Discard changes and continue"), false, "discard")
 	unsaved_dialog.confirmed.connect(func() -> void:
 		if workspace.project_controller.save(): _continue_pending())
 	unsaved_dialog.custom_action.connect(func(action: StringName) -> void:
@@ -68,7 +81,7 @@ func _request_transition(action: String) -> void:
 	workspace.context.commit_pending_requested.emit()
 	if not current_project.is_empty() and workspace.context.is_project_dirty():
 		_pending_action = action
-		unsaved_dialog.dialog_text = "项目有未保存的场景、文本或分析设置修改。\n保存后继续、放弃修改，或取消当前操作。"
+		unsaved_dialog.dialog_text = UiText.t("This project has unsaved scene, text or analysis settings changes.\nSave and continue, discard changes, or cancel.")
 		unsaved_dialog.popup_centered()
 	else:
 		_pending_action = action
@@ -79,6 +92,8 @@ func _continue_pending() -> void:
 	_pending_action = ""
 	if action == "quit":
 		get_tree().quit()
+	elif action == "restart":
+		restart_application.call()
 	elif action == "close":
 		show_project_manager()
 
@@ -86,7 +101,7 @@ func request_revert() -> void:
 	if current_project.is_empty(): return
 	workspace.context.commit_pending_requested.emit()
 	if workspace.context.is_project_dirty():
-		revert_dialog.dialog_text = "放弃全部未保存修改，并重新读取磁盘上的项目？\n新建但未保存的场景也会移除。"
+		revert_dialog.dialog_text = UiText.t("Discard all unsaved changes and reload this project from disk?\nNew unsaved scenes will also be removed.")
 		revert_dialog.popup_centered()
 	else:
 		workspace.project_controller.revert()
@@ -100,5 +115,5 @@ func show_project_manager() -> void:
 	project_area.process_mode = Node.PROCESS_MODE_DISABLED
 	project_manager.process_mode = Node.PROCESS_MODE_INHERIT
 	project_manager.show()
-	get_window().title = "sim-front — Project Manager"
+	get_window().title = UiText.t("sim-front — Project Manager")
 	project_manager.get_node("%CreateButton").grab_focus()

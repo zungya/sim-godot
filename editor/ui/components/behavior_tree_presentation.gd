@@ -26,7 +26,7 @@ static func summary(node: Dictionary) -> String:
 	for field in BehaviorTreeData.PARAMETERS[node.type]:
 		match field:
 			"ticks": values.append("%d tick" % node.ticks)
-			"max_distance": values.append("不限距离" if node.max_distance == 0 else "距离 ≤ %d" % node.max_distance)
+			"max_distance": values.append(UiText.t("unlimited distance") if node.max_distance == 0 else UiText.t("distance <= %d") % node.max_distance)
 			"target": values.append("(%d, %d)" % [node.cell.x, node.cell.y] if node.target == "cell" else TARGET_NAMES[BehaviorTreeData.TARGETS.find(node.target)])
 			_: values.append(node[field])
 	return NAMES[node.type] + (" · " + " · ".join(values) if not values.is_empty() else "")

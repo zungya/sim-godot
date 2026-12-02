@@ -102,7 +102,7 @@ func _run() -> void:
 		var node := c.selected_node()
 		var history := c.active.history.state_id()
 		await _type(f, editor.type_button, type)
-		check(is_same(node, c.selected_node()) and history == c.active.history.state_id() and editor.type_button.text == "类型：Selector" and issues[0].code == "PROPERTY_RANGE", "An incompatible type change is rejected without dropping children: " + type)
+		check(is_same(node, c.selected_node()) and history == c.active.history.state_id() and editor.type_button.text == "Type: Selector" and issues[0].code == "PROPERTY_RANGE", "An incompatible type change is rejected without dropping children: " + type)
 	await _select(f, editor, [1])
 	before = c.selected_node().props.root
 	await f.click(editor.get_node("Operations/Remove"))

@@ -9,15 +9,16 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 fit_to_longest_item = false
-[node name="Kind" type="OptionButton" parent="Header"]
-layout_mode = 2
-clip_text = true
-size_flags_horizontal = 3
-fit_to_longest_item = false
 [node name="Remove" type="Button" parent="Header"]
+auto_translate_mode = 1
 layout_mode = 2
 text = "×"
-tooltip_text = "删除这条 PD 规则"
+tooltip_text = "Delete this PD rule"
+[node name="Kind" type="OptionButton" parent="."]
+layout_mode = 2
+clip_text = false
+size_flags_horizontal = 3
+fit_to_longest_item = false
 [node name="Target" type="OptionButton" parent="."]
 layout_mode = 2
 fit_to_longest_item = false

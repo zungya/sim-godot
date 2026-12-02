@@ -19,7 +19,7 @@ func _ready() -> void:
 	if not enabled:
 		return
 	var win := get_window()
-	win.title = "sim-front — Grid Map Editor"
+	win.title = UiText.t("sim-front — Grid Map Editor")
 	win.min_size = MIN_WINDOW_SIZE
 	win.unresizable = false
 	win.content_scale_size = DESIGN_SIZE

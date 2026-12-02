@@ -15,7 +15,7 @@ func _ready() -> void:
 			var button := Button.new()
 			button.name = "Bit%d" % (bit + 1)
 			button.text = str(bit + 1)
-			button.tooltip_text = "位 %d" % (bit + 1)
+			button.tooltip_text = UiText.t("Bit %d") % (bit + 1)
 			button.toggle_mode = true
 			button.focus_mode = Control.FOCUS_NONE
 			button.custom_minimum_size = Vector2(24, 25)
@@ -35,7 +35,7 @@ func _ready() -> void:
 	$Expand.toggled.connect(func(on: bool) -> void:
 		$More.visible = on
 		$Expand.icon = EIcons.tex("chevron_down" if on else "chevron_right", 12)
-		$Expand.text = "17–32" if not on else "收起 17–32")
+		$Expand.text = "17–32" if not on else UiText.t("Hide 17-32"))
 	set_value(value)
 
 func _style(color: Color) -> StyleBoxFlat:

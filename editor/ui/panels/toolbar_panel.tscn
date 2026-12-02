@@ -25,6 +25,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="GridBtn" type="Button" parent="HBox"]
+auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(28, 26)
 layout_mode = 2
@@ -35,6 +36,7 @@ button_pressed = true
 icon = ExtResource("7_nid1o")
 
 [node name="CoordsBtn" type="Button" parent="HBox"]
+auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(28, 26)
 layout_mode = 2
@@ -44,6 +46,7 @@ toggle_mode = true
 icon = ExtResource("8_ltf1y")
 
 [node name="ZoomOut" type="Button" parent="HBox"]
+auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(24, 26)
 layout_mode = 2
@@ -52,6 +55,7 @@ focus_mode = 0
 icon = ExtResource("9_lirjr")
 
 [node name="ZoomBtn" type="Button" parent="HBox"]
+auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(54, 0)
 layout_mode = 2
@@ -63,6 +67,7 @@ theme_override_font_sizes/font_size = 12
 text = "—"
 
 [node name="ZoomIn" type="Button" parent="HBox"]
+auto_translate_mode = 1
 disabled = true
 custom_minimum_size = Vector2(24, 26)
 layout_mode = 2
@@ -71,6 +76,7 @@ focus_mode = 0
 icon = ExtResource("10_k2ax4")
 
 [node name="MapSizeLbl" type="Label" parent="HBox"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.588, 0.592, 0.616, 1)
 theme_override_font_sizes/font_size = 11

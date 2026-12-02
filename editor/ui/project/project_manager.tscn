@@ -107,13 +107,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="SettingsButton" type="Button" parent="Layout/Header/Row"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "本机设置（Command/Ctrl+,）"
+tooltip_text = "Local settings (Command/Ctrl+,)"
 theme_type_variation = "DimButton"
-text = "设置"
+text = "Settings"
 
 [node name="QuitButton" type="Button" parent="Layout/Header/Row"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = "DimButton"
@@ -129,17 +131,20 @@ custom_minimum_size = Vector2(780, 0)
 theme_override_constants/separation = 18
 
 [node name="Eyebrow" type="Label" parent="Layout/Content/Main"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.71, 0.95, 1)
 theme_override_font_sizes/font_size = 12
 text = "YOUR WORKSPACE STARTS HERE"
 
 [node name="Title" type="Label" parent="Layout/Content/Main"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Project manager"
 
 [node name="Subtitle" type="Label" parent="Layout/Content/Main"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
 theme_override_font_sizes/font_size = 15
@@ -164,11 +169,13 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Start a new project"
 
 [node name="Description" type="Label" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
 size_flags_vertical = 3
@@ -177,6 +184,7 @@ text = "Choose a name and a parent folder.\nA new folder will be created for you
 autowrap_mode = 3
 
 [node name="CreateButton" type="Button" parent="Layout/Content/Main/Actions/CreateCard/Body"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 44)
@@ -195,11 +203,13 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="Title" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Open a project"
 
 [node name="Description" type="Label" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+auto_translate_mode = 1
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
 size_flags_vertical = 3
@@ -208,6 +218,7 @@ text = "Select a project folder on your computer.\nIt opens in an empty map work
 autowrap_mode = 3
 
 [node name="OpenButton" type="Button" parent="Layout/Content/Main/Actions/OpenCard/Body"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 44)
@@ -216,6 +227,7 @@ icon = ExtResource("folder")
 text = "Open project folder"
 
 [node name="Hint" type="Label" parent="Layout/Content/Main"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
 text = "Scenes and node documents are saved inside the project folder."
@@ -228,11 +240,13 @@ theme_override_constants/margin_top = 18
 theme_override_constants/margin_bottom = 18
 
 [node name="Text" type="Label" parent="Layout/Footer"]
+auto_translate_mode = 1
 layout_mode = 2
 theme_type_variation = "DimLabel"
 text = "Local projects   ·   No project open"
 
 [node name="CreateDialog" type="ConfirmationDialog" parent="."]
+auto_translate_mode = 1
 unique_name_in_owner = true
 title = "Create project"
 min_size = Vector2i(580, 360)
@@ -250,6 +264,7 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="NameLabel" type="Label" parent="CreateDialog/Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 text = "Project name"
 
@@ -260,6 +275,7 @@ placeholder_text = "My project"
 max_length = 100
 
 [node name="ParentLabel" type="Label" parent="CreateDialog/Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 text = "Parent folder"
 
@@ -267,6 +283,7 @@ text = "Parent folder"
 layout_mode = 2
 
 [node name="ParentPath" type="LineEdit" parent="CreateDialog/Margin/Form/ParentRow"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -274,16 +291,19 @@ editable = false
 placeholder_text = "Choose where to create the project"
 
 [node name="BrowseButton" type="Button" parent="CreateDialog/Margin/Form/ParentRow"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 text = "Browse…"
 icon = ExtResource("folder")
 
 [node name="TargetLabel" type="Label" parent="CreateDialog/Margin/Form"]
+auto_translate_mode = 1
 layout_mode = 2
 text = "Project folder"
 
 [node name="TargetPath" type="Label" parent="CreateDialog/Margin/Form"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(1, 0)
@@ -292,6 +312,7 @@ text = "Choose a parent folder and enter a project name."
 text_overrun_behavior = 3
 
 [node name="CreateError" type="Label" parent="CreateDialog/Margin/Form"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(500, 0)
@@ -300,18 +321,21 @@ text = "Enter a project name."
 autowrap_mode = 3
 
 [node name="ParentFolderDialog" type="FileDialog" parent="CreateDialog"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 title = "Choose a parent folder"
 file_mode = 2
 access = 2
 
 [node name="OpenFolderDialog" type="FileDialog" parent="."]
+auto_translate_mode = 1
 unique_name_in_owner = true
 title = "Open project folder"
 file_mode = 2
 access = 2
 
 [node name="ErrorDialog" type="AcceptDialog" parent="."]
+auto_translate_mode = 1
 unique_name_in_owner = true
 title = "Could not open project"
 min_size = Vector2i(460, 160)

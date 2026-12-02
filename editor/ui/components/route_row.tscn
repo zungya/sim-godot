@@ -4,14 +4,17 @@
 [node name="Number" type="Label" parent="Header"]
 size_flags_horizontal = 3
 [node name="Up" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↑"
-tooltip_text = "上移"
+tooltip_text = "Move up"
 [node name="Down" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↓"
-tooltip_text = "下移"
+tooltip_text = "Move down"
 [node name="Remove" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "×"
-tooltip_text = "删除路线点"
+tooltip_text = "Delete route point"
 [node name="Cell" type="HBoxContainer" parent="."]
 [node name="XLabel" type="Label" parent="Cell"]
 text = "x"
@@ -23,7 +26,7 @@ text = "y"
 size_flags_horizontal = 3
 [node name="Wait" type="HBoxContainer" parent="."]
 [node name="Label" type="Label" parent="Wait"]
-text = "停留"
+text = "Wait"
 [node name="Edit" type="LineEdit" parent="Wait"]
 size_flags_horizontal = 3
 [node name="Unit" type="Label" parent="Wait"]

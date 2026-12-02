@@ -51,13 +51,13 @@ func bind_source(read: Callable, spec: PropertySpec, enabled: bool, fixed_keys :
 			var control := _control(row, field)
 			control.text = values[index][field]
 			control.editable = enabled and (not fixed_keys or field == "value")
-			control.placeholder_text = ("字段名" if fixed_keys or declaration else "属性名") if field == "key" else ("字段值（可以为空）" if fixed_keys else ("默认值（可以为空）" if declaration else "文本值（可以为空）"))
+			control.placeholder_text = (UiText.t("Field name") if fixed_keys or declaration else UiText.t("Property name")) if field == "key" else (UiText.t("Field value (may be empty)") if fixed_keys else (UiText.t("Default value (may be empty)") if declaration else UiText.t("Text value (may be empty)")))
 		for button in ["Up", "Down", "Remove"]: row.get_node("Header/" + button).visible = not fixed_keys
 		row.get_node("Header/Up").disabled = not enabled or index == 0
 		row.get_node("Header/Down").disabled = not enabled or index == values.size() - 1
 		row.get_node("Header/Remove").disabled = not enabled
 	$Add.visible = not fixed_keys
-	$Add.text = "+ 添加字段" if declaration else "+ 添加属性"
+	$Add.text = UiText.t("+ Add field") if declaration else UiText.t("+ Add property")
 	$Add.disabled = not enabled or values.size() == 100
 
 func commit() -> void:

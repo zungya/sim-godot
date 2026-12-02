@@ -18,5 +18,6 @@ script = ExtResource("preview")
 layout_mode = 1
 
 [node name="StartupError" type="AcceptDialog" parent="."]
-title = "工作区测试初始化失败"
+title = "Preview startup failed"
+auto_translate_mode = 1
 min_size = Vector2i(460, 180)

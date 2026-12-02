@@ -49,14 +49,14 @@ func set_document(path: String, text: String, dirty: bool = false, diagnostics: 
 		editor.set_caret_column(column)
 	editor.editable = not _read_only
 	_updating = false
-	path_label.text = path if not path.is_empty() else "节点文档 · 尚未保存到磁盘"
+	path_label.text = path if not path.is_empty() else UiText.t("Node document - Not saved to disk")
 	path_label.tooltip_text = path_label.text
 	var errors := 0
 	for diagnostic in diagnostics:
 		if diagnostic.severity == "error": errors += 1
-	status_label.text = "%d 个错误" % errors if errors > 0 else ("未保存 (*)" if dirty else "已同步")
+	status_label.text = UiText.t("%d errors") % errors if errors > 0 else (UiText.t("Unsaved (*)") if dirty else UiText.t("Synchronized"))
 	status_label.add_theme_color_override("font_color", Color("f08b8b") if errors > 0 else (Color("e6b47c") if dirty else EditorStyle.GREEN))
-	status_label.tooltip_text = "文本通过校验后才会更新 Inspector；保存项目将写入全部节点文档。"
+	status_label.tooltip_text = UiText.t("Inspector updates only after text passes validation; saving writes all node documents.")
 	apply_button.disabled = false
 	discard_button.disabled = not dirty and diagnostics.is_empty()
 	reload_button.disabled = path.is_empty()
@@ -70,9 +70,9 @@ func clear_context() -> void:
 	editor.text = ""
 	editor.editable = false
 	_updating = false
-	path_label.text = "选择场景节点，打开对应的文本文件"
+	path_label.text = UiText.t("Select a scene node to open its text file")
 	path_label.tooltip_text = ""
-	status_label.text = "无节点"
+	status_label.text = UiText.t("No node")
 	status_label.add_theme_color_override("font_color", EditorStyle.TEXT_DIM)
 	for button in [apply_button, discard_button, reload_button, save_button]: button.disabled = true
 	_diagnostic_lines.clear()

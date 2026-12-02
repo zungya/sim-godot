@@ -26,7 +26,7 @@ func run(scene: Dictionary, document: SceneDocument, settings: Dictionary, rules
 		if deviation.is_empty() and forecast.differs(frame): deviation = {"time": kernel.time, "tick": kernel.time / 60.0}
 		if not kernel.exists(actor):
 			var action_name: String = plan[index - 1].name if pending else (plan[index].name if index < plan.size() else "")
-			failure = _failure(index + (0 if pending else 1), kernel.time, "eliminated", "%s时，%s" % [_acting(actor_name, action_name), kernel.elimination(actor).message])
+			failure = _failure(index + (0 if pending else 1), kernel.time, "eliminated", TextMessage.make("While %s, %s", [_acting(actor_name, action_name), TextMessage.source(kernel.elimination(actor).message)]))
 			break
 		if pending and actor in kernel.waiting:
 			var expected: Dictionary = plan[index - 1]
@@ -34,12 +34,12 @@ func run(scene: Dictionary, document: SceneDocument, settings: Dictionary, rules
 			var turn: bool = expected.get("turn", false)
 			var intended_turn: bool = turn and not action.success and action.get("reason", "") == "blocked" and document.has(action.by) and document.node(action.by).type in [&"terrain", &"camera"] and kernel.properties(actor).facing == expected.name
 			if (not action.success and not intended_turn) or kernel.time != expected.time or kernel.properties(actor).position != expected.to or (expected.has("source") and action.get("target", "") != expected.source):
-				var details: Array[String] = []
-				if not action.success and not intended_turn: details.append(action.message)
-				if kernel.time != expected.time: details.append("预计在 tick %s 完成，实际在 tick %s 完成" % [_tick(expected.time), _tick(kernel.time)])
-				if kernel.properties(actor).position != expected.to: details.append("预计到达格子 %s，实际位于 %s" % [expected.to, kernel.properties(actor).position])
-				if expected.has("source") and action.get("target", "") != expected.source: details.append("预计目标为%s，实际目标为%s" % [_target(document, expected.source), _target(document, action.get("target", ""))])
-				failure = _failure(index, kernel.time, "mismatch", _acting(actor_name, expected.name) + "：" + "；".join(details))
+				var details: Array = []
+				if not action.success and not intended_turn: details.append(TextMessage.source(action.message))
+				if kernel.time != expected.time: details.append(TextMessage.make("Expected completion at tick %s; completed at tick %s", [_tick(expected.time), _tick(kernel.time)]))
+				if kernel.properties(actor).position != expected.to: details.append(TextMessage.make("Expected cell %s; actual cell %s", [expected.to, kernel.properties(actor).position]))
+				if expected.has("source") and action.get("target", "") != expected.source: details.append(TextMessage.make("Expected target %s; actual target %s", [_target(document, expected.source), _target(document, action.get("target", ""))]))
+				failure = _failure(index, kernel.time, "mismatch", TextMessage.make("%s: %s", [_acting(actor_name, expected.name), TextMessage.join(details, "; ")]))
 				break
 			if turn: events.actions[-1].turn = true
 			pending = false
@@ -47,18 +47,18 @@ func run(scene: Dictionary, document: SceneDocument, settings: Dictionary, rules
 			decisions.append({"index": index, "time": kernel.time, "position": kernel.properties(actor).position,
 				"facing": kernel.properties(actor).facing, "removed": events.graph_removed()})
 			if index == plan.size():
-				if kernel.properties(actor).position != settings.goal: failure = _failure(index + 1, kernel.time, "goal", "「%s」结束路线后未到达终点格子 %s，实际位于 %s" % [actor_name, settings.goal, kernel.properties(actor).position])
+				if kernel.properties(actor).position != settings.goal: failure = _failure(index + 1, kernel.time, "goal", TextMessage.make("\"%s\" finished its route without reaching goal cell %s; actual cell %s", [actor_name, settings.goal, kernel.properties(actor).position]))
 				break
 			if not kernel.submit(actor, plan[index].name):
-				var reason := "该动作未在角色动作栏中登记"
+				var reason := "The action is not registered in the character's Action list"
 				for choice: Dictionary in kernel.available_actions(actor):
 					if choice.name == plan[index].name: reason = choice.reason
-				failure = _failure(index + 1, kernel.time, "unavailable", _acting(actor_name, plan[index].name) + "不可用：" + reason)
+				failure = _failure(index + 1, kernel.time, "unavailable", TextMessage.make("%s unavailable: %s", [_acting(actor_name, plan[index].name), TextMessage.source(reason)]))
 				break
 			index += 1
 			pending = true
 		if kernel.time >= settings.time_limit * 60:
-			failure = _failure(index, kernel.time, "time_limit", _acting(actor_name, plan[index - 1].name) + "时超出时间上限（tick %s）" % _tick(settings.time_limit * 60))
+			failure = _failure(index, kernel.time, "time_limit", TextMessage.make("%s exceeded the time limit (tick %s)", [_acting(actor_name, plan[index - 1].name), _tick(settings.time_limit * 60)]))
 			break
 		if not await task.checkpoint(): return
 		mark = Time.get_ticks_usec()
@@ -78,16 +78,17 @@ func restart() -> Dictionary:
 		if decision.time < time or (deviation.is_empty() and result.failure.code == "unavailable" and decision.time == time): chosen = decision
 	return chosen
 
-static func _failure(step: int, time: int, code: String, reason: String) -> Dictionary:
-	return {"step": maxi(1, step), "time": time, "tick": time / 60.0, "code": code, "reason": "第 %d 步（tick %s）：%s" % [maxi(1, step), _tick(time), reason]}
+static func _failure(step: int, time: int, code: String, reason: Dictionary) -> Dictionary:
+	var text := TextMessage.make("Step %d (tick %s): %s", [maxi(1, step), _tick(time), reason])
+	return {"step": maxi(1, step), "time": time, "tick": time / 60.0, "code": code, "reason": TextMessage.english(text), "text": text}
 
 static func _tick(time: int) -> String:
 	return str(time / 60) if time % 60 == 0 else String.num(time / 60.0, 6)
 
-static func _target(document: SceneDocument, id: String) -> String:
-	return "无目标" if id.is_empty() else "「%s」" % document.node(id).props.name
+static func _target(document: SceneDocument, id: String) -> Dictionary:
+	return TextMessage.make("no target") if id.is_empty() else TextMessage.make("\"%s\"", [document.node(id).props.name])
 
-static func _acting(actor_name: String, action: String) -> String:
-	var labels := {"up": "向上移动", "down": "向下移动", "left": "向左移动", "right": "向右移动", "wait": "等待",
-		"destroy": "摧毁", "pick": "拾取", "jump": "跳跃", "attack": "攻击", "": "结束路线"}
-	return "「%s」%s" % [actor_name, labels.get(action, "执行未登记的动作")]
+static func _acting(actor_name: String, action: String) -> Dictionary:
+	var labels := {"up": "moving up", "down": "moving down", "left": "moving left", "right": "moving right", "wait": "waiting",
+		"destroy": "destroying", "pick": "picking up", "jump": "jumping", "attack": "attacking", "": "finishing the route"}
+	return TextMessage.make("\"%s\" %s", [actor_name, TextMessage.make(labels.get(action, "performing an unregistered action"))])

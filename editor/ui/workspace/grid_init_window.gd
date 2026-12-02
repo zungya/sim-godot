@@ -21,7 +21,7 @@ var _calculation := {}
 var _measured_px := 0.0
 
 func _ready() -> void:
-	%NavigationHint.text = "预览后可拖动底图对齐网格。\n%s + 左键拖动始终移动摄像头。" % MapView.navigation_modifier_name()
+	%NavigationHint.text = UiText.t("After previewing, drag the basemap to align it with the grid.\n%s + left drag always pans the camera.") % MapView.navigation_modifier_name()
 	close_requested.connect(cancel)
 	%CancelButton.pressed.connect(cancel)
 	%FitButton.pressed.connect(map_view.reset_view)
@@ -61,7 +61,7 @@ func begin(path: String, texture: Texture2D) -> void:
 	offset_button.disabled = true
 	create_button.disabled = true
 	%ImageTitle.text = "%s  ·  %d × %d px" % [path.get_file(), texture.get_width(), texture.get_height()]
-	message.text = "点击「测量」，在底图上按住左键画一条直线。"
+	message.text = UiText.t("Click Measure and draw a straight line on the basemap with the left mouse button.")
 	message.add_theme_color_override("font_color", EditorStyle.TEXT_DIM)
 	# Size follows the desktop, never the image dimensions or the form's contents.
 	var desktop := DisplayServer.screen_get_usable_rect(get_parent().get_window().current_screen)
@@ -101,7 +101,7 @@ func _on_measurement_started() -> void:
 	real_length.text = ""
 	cell_length.text = "1"
 	preview_button.disabled = true
-	message.text = "松开鼠标完成测量；重新测量会清空之前的长度与网格预览。"
+	message.text = UiText.t("Release to finish measuring; measuring again clears the previous length and grid preview.")
 
 func _on_measurement_finished(start: Vector2, end: Vector2) -> void:
 	map_view.set_tool(CanvasTools.create(&"select"))
@@ -132,11 +132,11 @@ func _recalculate() -> void:
 	preview_button.disabled = not _calculation.ok
 	message.add_theme_color_override("font_color", EditorStyle.TEXT_DIM if _calculation.ok else Color("e6b47c"))
 	if _calculation.ok:
-		message.text = "预计 %d × %d = %d 个单元格 · 每格 %s m · 点击「预览网格」查看。" % [_calculation.w, _calculation.h, _calculation.count, cell_length.text.strip_edges()]
+		message.text = UiText.t("Expected %d x %d = %d cells - %s m per cell - Click Preview Grid.") % [_calculation.w, _calculation.h, _calculation.count, cell_length.text.strip_edges()]
 	elif _measured_px <= 0:
-		message.text = "请先在底图上测量一条直线（至少 1 个图片像素）。"
+		message.text = UiText.t("Measure a straight line on the basemap first (at least one image pixel).")
 	elif _positive_number(real_length.text) <= 0:
-		message.text = "测量线 %.1f px · 请输入这条线对应的真实长度（m）。" % _measured_px
+		message.text = UiText.t("Measurement %.1f px - Enter its real-world length (m).") % _measured_px
 	else:
 		message.text = _calculation.error
 
@@ -150,7 +150,7 @@ func preview_grid() -> void:
 	map_view.reset_view()
 	offset_button.disabled = false
 	create_button.disabled = false
-	message.text = "%d × %d = %d 个单元格 · 可点击「图片偏移」拖动底图，与固定网格对齐。" % [_calculation.w, _calculation.h, _calculation.count]
+	message.text = UiText.t("%d x %d = %d cells - Use Image Offset to drag the basemap into alignment with the fixed grid.") % [_calculation.w, _calculation.h, _calculation.count]
 
 func finish() -> void:
 	var result := _draft
@@ -159,11 +159,11 @@ func finish() -> void:
 	map_created.emit(result, source)
 
 func _edit_draft(build: Callable) -> void:
-	var tx := SceneTransaction.new(_draft, "校准底图")
+	var tx := SceneTransaction.new(_draft, UiText.t("Calibrate basemap"))
 	build.call(tx)
 	var errors := tx.validate()
 	if not errors.is_empty():
-		message.text = errors[0].message
+		message.text = UiText.render(errors[0].text)
 		return
 	var change := tx.commit()
 	if change != null: change.apply(_draft)

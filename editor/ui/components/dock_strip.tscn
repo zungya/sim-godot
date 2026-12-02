@@ -22,11 +22,12 @@ clip_tabs = true
 deselect_enabled = true
 
 [node name="MenuBtn" type="MenuButton" parent="HBox"]
+auto_translate_mode = 1
 custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
 size_flags_vertical = 4
 flat = true
 icon = ExtResource("2")
 icon_max_width = 14
-tooltip_text = "面板选项"
+tooltip_text = "Panel options"
 

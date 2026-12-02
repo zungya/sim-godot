@@ -19,11 +19,13 @@ size_flags_horizontal = 3
 text_overrun_behavior = 3
 
 [node name="Script" type="Button" parent="ObjectRow"]
-text = "文本"
-tooltip_text = "打开此节点对应的 JSON 文档"
+auto_translate_mode = 1
+text = "Text"
+tooltip_text = "Open this node's JSON document"
 disabled = true
 
 [node name="FilterEdit" type="LineEdit" parent="."]
+auto_translate_mode = 1
 editable = false
 right_icon = ExtResource("search")
 placeholder_text = "Filter Properties"
@@ -39,8 +41,9 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
 [node name="NoKind" type="Label" parent="Scroll/Form"]
+auto_translate_mode = 1
 visible = false
-text = "未加载地形 · 选择下方预设以编辑种类属性"
+text = "No terrain loaded - Select a preset below to edit kind properties"
 custom_minimum_size = Vector2(160, 0)
 autowrap_mode = 3
 theme_type_variation = "DimLabel"
@@ -55,10 +58,11 @@ unique_name_in_owner = true
 theme_override_constants/separation = 12
 
 [node name="Name" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "地图名称 Name"
+metadata/title = "Map name"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Name"]
-text = "地图名称"
+auto_translate_mode = 1
+text = "Map name"
 theme_type_variation = "DimLabel"
 
 [node name="MapName" type="Label" parent="Scroll/Form/Summary/Name"]
@@ -66,50 +70,55 @@ unique_name_in_owner = true
 text_overrun_behavior = 3
 
 [node name="Size" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "网格尺寸 Size"
+metadata/title = "Grid size"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Size"]
-text = "网格尺寸"
+auto_translate_mode = 1
+text = "Grid size"
 theme_type_variation = "DimLabel"
 
 [node name="MapSize" type="Label" parent="Scroll/Form/Summary/Size"]
 unique_name_in_owner = true
 
 [node name="Cell" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "单元格长度 Cell"
+metadata/title = "Cell length"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Cell"]
-text = "单元格长度"
+auto_translate_mode = 1
+text = "Cell length"
 theme_type_variation = "DimLabel"
 
 [node name="CellSize" type="Label" parent="Scroll/Form/Summary/Cell"]
 unique_name_in_owner = true
 
 [node name="Count" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "单元格数量 Count"
+metadata/title = "Cell count"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Count"]
-text = "单元格数量"
+auto_translate_mode = 1
+text = "Cell count"
 theme_type_variation = "DimLabel"
 
 [node name="CellCount" type="Label" parent="Scroll/Form/Summary/Count"]
 unique_name_in_owner = true
 
 [node name="Image" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "底图尺寸 Image"
+metadata/title = "Image size"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Image"]
-text = "底图尺寸"
+auto_translate_mode = 1
+text = "Image size"
 theme_type_variation = "DimLabel"
 
 [node name="ImageSize" type="Label" parent="Scroll/Form/Summary/Image"]
 unique_name_in_owner = true
 
 [node name="Offset" type="VBoxContainer" parent="Scroll/Form/Summary"]
-metadata/title = "图片偏移 Offset"
+metadata/title = "Image offset"
 
 [node name="Title" type="Label" parent="Scroll/Form/Summary/Offset"]
-text = "图片偏移"
+auto_translate_mode = 1
+text = "Image offset"
 theme_type_variation = "DimLabel"
 
 [node name="ImageOffset" type="Label" parent="Scroll/Form/Summary/Offset"]
@@ -123,6 +132,7 @@ text_overrun_behavior = 3
 theme_type_variation = "DimLabel"
 
 [node name="EmptyState" type="Label" parent="."]
+auto_translate_mode = 1
 size_flags_vertical = 3
 theme_type_variation = "DimLabel"
 text = "Nothing to inspect."

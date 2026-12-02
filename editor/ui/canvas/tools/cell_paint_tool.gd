@@ -94,5 +94,5 @@ func _reject_conflict() -> bool:
 	if conflict.is_empty(): return false
 	cancel()
 	var cell: Vector2i = conflict.cell
-	view.show_notice("已拒绝：<%d, %d> 的 Layer %d 已被「%s」占用" % [cell.x, cell.y, conflict.layer, conflict.other_name])
+	view.show_notice(UiText.t("Rejected: <%d, %d> on Layer %d is occupied by \"%s\"") % [cell.x, cell.y, conflict.layer, conflict.other_name])
 	return true

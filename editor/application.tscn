@@ -47,6 +47,7 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="BackButton" type="Button" parent="ProjectArea/ProjectHeader/Row"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Close this project and return to the project manager"
@@ -70,9 +71,10 @@ theme_type_variation = "DimLabel"
 text_overrun_behavior = 3
 
 [node name="SaveButton" type="Button" parent="ProjectArea/ProjectHeader/Row"]
+auto_translate_mode = 1
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "保存所有场景与节点文件"
+tooltip_text = "Save all scenes and node files"
 text = "Save project"
 
 [node name="EditorWorkspace" parent="ProjectArea" instance=ExtResource("workspace")]
@@ -85,17 +87,19 @@ window_controller_path = NodePath("../../WindowController")
 enabled = false
 
 [node name="UnsavedDialog" type="ConfirmationDialog" parent="."]
-title = "未保存的修改"
+auto_translate_mode = 1
+title = "Unsaved changes"
 size = Vector2i(530, 180)
 min_size = Vector2i(480, 180)
-ok_button_text = "保存并继续"
-cancel_button_text = "取消"
+ok_button_text = "Save and continue"
+cancel_button_text = "Cancel"
 
 [node name="RevertDialog" type="ConfirmationDialog" parent="."]
-title = "重新读取项目"
+auto_translate_mode = 1
+title = "Reload Project"
 size = Vector2i(480, 180)
 min_size = Vector2i(440, 180)
-ok_button_text = "放弃修改并重新读取"
-cancel_button_text = "取消"
+ok_button_text = "Discard and reload"
+cancel_button_text = "Cancel"
 
 [node name="SettingsWindow" parent="." instance=ExtResource("settings")]

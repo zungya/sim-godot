@@ -10,14 +10,17 @@ button_pressed = true
 clip_text = true
 alignment = 0
 [node name="Up" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↑"
-tooltip_text = "上移"
+tooltip_text = "Move up"
 [node name="Down" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "↓"
-tooltip_text = "下移"
+tooltip_text = "Move down"
 [node name="Remove" type="Button" parent="Header"]
+auto_translate_mode = 1
 text = "×"
-tooltip_text = "删除此行"
+tooltip_text = "Delete this row"
 [node name="Summary" type="Label" parent="."]
 visible = false
 custom_minimum_size = Vector2(1, 0)

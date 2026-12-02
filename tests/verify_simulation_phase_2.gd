@@ -154,7 +154,7 @@ func _pick() -> void:
 			tx.set_value(item, "position", Vector2i.ONE))))
 	check(race.submit("character_2", "pick") and race.submit("character", "pick"), "Simultaneous picks see the same first item despite reversed submissions")
 	race.advance_to(60)
-	check(race.carried("character") == ["object"] and race.carried("character_2").is_empty() and race.exists("object_2") and not race.last_action("character_2").success and race.last_action("character_2").time == 60 and race.last_action("character_2").message.contains("已不存在"), "Losing pick consumes full duration and does not retarget another remaining item")
+	check(race.carried("character") == ["object"] and race.carried("character_2").is_empty() and race.exists("object_2") and not race.last_action("character_2").success and race.last_action("character_2").time == 60 and race.last_action("character_2").message.contains("no longer exists"), "Losing pick consumes full duration and does not retarget another remaining item")
 
 func _destroy() -> void:
 	var doc := _doc([Vector2i(1, 2)], func(tx: SceneTransaction) -> void:
@@ -231,7 +231,7 @@ func _jump() -> void:
 		tx.set_value(jump, "start", Vector2i.ONE)
 		tx.set_value(jump, "end", Vector2i(5, 5)), [], [2, 1])))
 	_act(blocked, {"character": "jump", "character_2": "right"})
-	check(not blocked.last_action("character").success and blocked.properties("character").position == Vector2i.ONE and blocked.last_action("character").message.contains("终点"), "Jump fails if another actor occupies previously empty E before completion")
+	check(not blocked.last_action("character").success and blocked.properties("character").position == Vector2i.ONE and blocked.last_action("character").message.contains("destination"), "Jump fails if another actor occupies previously empty E before completion")
 	var same := Simulation.new(SceneExport.encode(_doc([Vector2i.ONE], func(tx: SceneTransaction) -> void:
 		var jump := _node(tx, &"jump")
 		tx.set_value(jump, "start", Vector2i.ONE)

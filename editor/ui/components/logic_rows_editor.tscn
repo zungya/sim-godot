@@ -9,7 +9,8 @@ autowrap_mode = 3
 [node name="Rows" type="VBoxContainer" parent="."]
 theme_override_constants/separation = 12
 [node name="Add" type="Button" parent="."]
-text = "+ 添加"
+auto_translate_mode = 1
+text = "+ Add"
 [node name="Menu" type="PopupMenu" parent="Add"]
 [node name="PendingChannel" parent="." instance=ExtResource("reference")]
 visible = false

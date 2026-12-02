@@ -40,14 +40,14 @@ func actions(kernel, actor: String) -> Array[Dictionary]:
 			distance = candidate
 			target = node.id
 	return [{"name": "attack", "cost": _settings.attack_quota, "enabled": not target.is_empty(),
-		"reason": "视野内没有敌方角色" if target.is_empty() else "", "reason_code": "no_target" if target.is_empty() else "", "target": {} if target.is_empty() else {"id": target}}]
+		"reason": "No enemy character in sight" if target.is_empty() else "", "reason_code": "no_target" if target.is_empty() else "", "target": {} if target.is_empty() else {"id": target}}]
 
 func complete_action(kernel, actor: String, _action: String, target: Dictionary) -> Dictionary:
-	if not kernel.exists(target.id): return {"success": false, "reason": "target_missing", "message": "目标「%s」已出局" % kernel.properties(target.id).name}
+	if not kernel.exists(target.id): return {"success": false, "reason": "target_missing", "message": "Target \"%s\" has been eliminated" % kernel.properties(target.id).name}
 	var previous: int = _health[target.id]
 	_health[target.id] = maxi(0, previous - _settings.attack_damage)
 	if previous > 0 and _health[target.id] == 0: _by[target.id] = actor
-	return {"success": true, "message": "攻击「%s」，health %d → %d" % [kernel.properties(target.id).name, previous, _health[target.id]]}
+	return {"success": true, "message": "Attack \"%s\", health %d -> %d" % [kernel.properties(target.id).name, previous, _health[target.id]]}
 
 func after_time(kernel) -> void:
 	for actor in kernel.actors:

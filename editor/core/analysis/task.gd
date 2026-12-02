@@ -54,6 +54,7 @@ var _failures: Array = []
 var _repair_log: Array = []
 var _corrections := {"selected": 0, "fastest": 0, "stealthiest": 0, "weakest": 0}
 var _warnings: Array[String] = []
+var _warning_texts: Array = []
 var _reused := false
 var _scale := 0
 var _retained := 1
@@ -232,13 +233,13 @@ func _prepare() -> Dictionary:
 	if cancelled: return {}
 	var source := _graph.base[_graph.index(settings.start) * 4 + _graph.facing]
 	if back.to_go[source] == AnalysisSearch.UNREACHED:
-		_finish({"ok": false, "diagnostics": [AnalysisRules.issue("goal", "静态拓扑无法提出候选路线，请检查通行条件")]})
+		_finish({"ok": false, "diagnostics": [AnalysisRules.issue("goal", "Static topology produced no candidate route. Check passability")]})
 		return {}
 	if settings.time_limit == null: settings.time_limit = ceili(2.0 * back.to_go[source] / 60.0)
 	_scale = _graph.cell_of.size() * (settings.time_limit * _graph.actor.quota + 1)
 	_max_limit = mini(100000, maxi(0, (30000000 / _graph.cell_of.size() - 1) / _graph.actor.quota))
 	_retained = maxi(1, mini(HIGH_WIDTH, 80000000 / _scale))
-	if _retained < HIGH_WIDTH and settings.strength == "high" and _scale <= 30000000: _warnings.append("高档保留条数已按 8000 万规模上限降为 %d。" % _retained)
+	if _retained < HIGH_WIDTH and settings.strength == "high" and _scale <= 30000000: _warning("High retention reduced to %d by the 80 million state limit.", [_retained])
 	_phase("prepare:review_copy", "prepare", 0.0, 0.08)
 	if not await checkpoint(true): return {}
 	var copy := AnalysisSceneCopy.review(document, settings.intruder, settings.start)
@@ -290,11 +291,11 @@ func _search_domain(back: Dictionary) -> void:
 		_wait_fallback = _domain.is_empty()
 		if settings.strength == "high" and not _wait_fallback:
 			_retained = maxi(1, mini(HIGH_WIDTH, 80000000 / _corridor.scale))
-			if _retained < HIGH_WIDTH: _warnings.append("高档走廊保留条数已按 8000 万规模上限降为 %d。" % _retained)
+			if _retained < HIGH_WIDTH: _warning("High corridor retention reduced to %d by the 80 million state limit.", [_retained])
 		if _wait_fallback:
-			_warnings.append("走廊已收窄至半径 0、1 条路线，时间维规模仍超过 3000 万；退回低档的插入等待候选。请缩短时间上限。")
+			_warning("Even radius 0 with one route exceeds 30 million temporal states; falling back to Low wait insertion. Shorten the time limit.")
 		elif settings.strength != "low" or _corridor.attempts.size() > 1:
-			_warnings.append("%s走廊%s：半径 %d、%d 条路线，%d 格、时间维规模 %d；候选均须通过内核复核。" % [{"low": "低档", "medium": "中档宽", "high": "高档宽"}[settings.strength], "已收窄" if _corridor.attempts.size() > 1 else "", _corridor.radius, _corridor.route_count, _domain.size(), _corridor.scale])
+			_warning("%s corridor%s: radius %d, %d routes, %d cells, %d temporal states; candidates require kernel review.", [TextMessage.make({"low": "Low", "medium": "Medium wide", "high": "High wide"}[settings.strength]), TextMessage.make(" narrowed" if _corridor.attempts.size() > 1 else ""), _corridor.radius, _corridor.route_count, _domain.size(), _corridor.scale])
 
 func _build_costs() -> void:
 	_costs = AnalysisDynamicCosts.new()
@@ -314,7 +315,7 @@ func _custom_result() -> void:
 	if checked.result.ok:
 		value.path = checked.result.path
 		value.verification = {"consistent": checked.result.consistent, "deviation": checked.deviation, "corrections": 0}
-	else: value.diagnostics = [AnalysisRules.issue("actions[%d]" % (checked.result.failure.step - 1), checked.result.failure.reason)]
+	else: value.diagnostics = [AnalysisRules.issue("actions[%d]" % (checked.result.failure.step - 1), checked.result.failure.text)]
 	_finish(value)
 
 func _candidates(back: Dictionary) -> void:
@@ -348,7 +349,7 @@ func _append_custom() -> void:
 		var custom := await _custom_plan()
 		if cancelled: return
 		if custom.ok: await _review("custom", custom.plan, _timeline, 0.99, 0.995)
-		else: _failures.append({"mode": "custom", "step": custom.step, "time": custom.time, "tick": custom.time / 60.0, "code": "segment", "reason": custom.diagnostics[0].message})
+		else: _failures.append({"mode": "custom", "step": custom.step, "time": custom.time, "tick": custom.time / 60.0, "code": "segment", "reason": custom.diagnostics[0].message, "text": custom.diagnostics[0].text})
 
 func _complete_routes() -> void:
 	var value := _metadata()
@@ -371,13 +372,13 @@ func _complete_routes() -> void:
 			path.labels = [mode]
 			value.paths.append(path)
 	value.ok = not value.paths.is_empty()
-	if not value.ok: value.diagnostics = [AnalysisRules.issue("time_limit", "上限内未找到经内核复核的路线，请提高时间上限或搜索强度。")]
+	if not value.ok: value.diagnostics = [AnalysisRules.issue("time_limit", "No kernel-reviewed route found within the limit. Increase the time limit or search strength.")]
 	_finish(value)
 
 func _metadata() -> Dictionary:
 	var value := {"ok": true, "diagnostics": [], "dynamic": true, "strength": settings.strength, "time_limit": settings.time_limit,
 		"preplay_reused": _reused, "scale": _scale, "retained": _retained if settings.strength == "high" else 1, "max_time_limit": _max_limit,
-		"search_skipped": _wait_fallback if _corridor != null else _scale > 30000000, "warnings": _warnings, "failures": _failures,
+		"search_skipped": _wait_fallback if _corridor != null else _scale > 30000000, "warnings": _warnings, "warning_texts": _warning_texts, "failures": _failures,
 		"corrections": _corrections, "repair_log": _repair_log, "ignored_rules": _graph.ignored_rules + _sources.ignored}
 	if _corridor != null:
 		value["corridor"] = _corridor.metadata()
@@ -565,7 +566,7 @@ func _custom_plan() -> Dictionary:
 		var back: Dictionary = await AnalysisCooperativeSearch.reverse(graph, graph.index(points[index]), source, checkpoint)
 		if cancelled: return {}
 		if back.to_go[source] == AnalysisSearch.UNREACHED:
-			return {"ok": false, "step": plan.size() + 1, "time": time, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, "自定义路线第 %d 段无法提出静态候选" % (index + 1))]}
+			return {"ok": false, "step": plan.size() + 1, "time": time, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, TextMessage.make("Custom route segment %d has no static candidate", [index + 1]))]}
 		var segment := await AnalysisPlan.from_steps(graph, graph.index(current), AnalysisSearch.follow(graph, back.next, source), checkpoint, time, facing)
 		if cancelled: return {}
 		for action: Dictionary in segment:
@@ -596,7 +597,7 @@ func _static() -> void:
 	var back := await AnalysisCooperativeSearch.reverse(_graph, goal, -1, checkpoint)
 	if cancelled: return
 	if back.to_go[source] == AnalysisSearch.UNREACHED:
-		_finish({"ok": false, "diagnostics": [AnalysisRules.issue("goal", "起点无法到达终点")]})
+		_finish({"ok": false, "diagnostics": [AnalysisRules.issue("goal", "Start cannot reach goal")]})
 		return
 	var paths: Array = []
 	var weights := AnalysisObjective.coefficients(settings.risk_cost)
@@ -641,7 +642,7 @@ func _static_custom() -> Dictionary:
 		var back := await AnalysisCooperativeSearch.reverse(graph, goal, source, checkpoint)
 		if cancelled: return {}
 		if back.to_go[source] == AnalysisSearch.UNREACHED:
-			return {"ok": false, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, "自定义路线第 %d 段无法通行" % (index + 1))]}
+			return {"ok": false, "diagnostics": [AnalysisRules.issue("segments[%d]" % index, TextMessage.make("Custom route segment %d is blocked", [index + 1]))]}
 		var steps := AnalysisSearch.follow(graph, back.next, source)
 		state = AnalysisPath.execute(graph, start, steps, state)
 		combined.time = state.time
@@ -676,3 +677,8 @@ func release_workspace() -> void:
 	_domain = {}
 	_failures = []
 	_repair_log = []
+
+func _warning(id: String, args: Array = []) -> void:
+	var text := TextMessage.make(id, args)
+	_warning_texts.append(text)
+	_warnings.append(TextMessage.english(text))

@@ -157,18 +157,18 @@ func available_actions(id: String) -> Array[Dictionary]:
 			"pick":
 				target = _pick_target(id)
 				if target.is_empty():
-					reason = "脚下没有可拾取的物品"
+					reason = "No pickable object at this cell"
 					reason_code = "no_target"
 			"destroy":
 				target = _destroy_target(id)
 				if target.is_empty():
-					reason = "面前没有可摧毁的对象"
+					reason = "No destroyable object ahead"
 					reason_code = "no_target"
 				else: cost = properties(target.id).destroy_quota_cost
 			"jump":
 				target = _jump_target(id)
 				if target.is_empty():
-					reason = "当前位置没有 jump 起点"
+					reason = "No jump start at this cell"
 					reason_code = "not_on_jump"
 				else: cost = properties(target.id).quota_cost
 		result.append({"name": action.name, "cost": cost, "enabled": reason.is_empty(), "reason": reason, "reason_code": reason_code, "target": target})
@@ -257,7 +257,7 @@ func _complete(id: String) -> void:
 	var action: String = _turns[id].action
 	var props := properties(id)
 	var success := true
-	var message := "等待完成"
+	var message := "Wait complete"
 	var timing := ""
 	var details := {}
 	var target: Dictionary = _turns[id].target
@@ -268,40 +268,40 @@ func _complete(id: String) -> void:
 		if not CellShapes.contains(size, destination):
 			success = false
 			details.reason = "out_of_grid"
-			message = "越出网格"
+			message = "Outside the grid"
 		else:
 			var blocker := occupant(id, destination)
 			if not blocker.is_empty():
 				success = false
 				details = {"reason": "blocked", "by": blocker}
-				message = "被「%s」挡住" % properties(blocker).name
+				message = "Blocked by \"%s\"" % properties(blocker).name
 			else:
 				props.position = destination
-				message = "移动完成"
+				message = "Move complete"
 	elif action == "jump":
 		destination = target.end
 		var blocker := occupant(id, target.end)
 		if not blocker.is_empty():
 			success = false
 			details = {"reason": "destination_blocked", "by": blocker}
-			message = "跳跃终点被「%s」挡住" % properties(blocker).name
+			message = "Jump destination blocked by \"%s\"" % properties(blocker).name
 		else:
 			props.position = target.end
-			message = "通过「%s」跳跃完成" % properties(target.id).name
+			message = "Jump via \"%s\" complete" % properties(target.id).name
 	elif action in ["pick", "destroy"]:
 		var present := exists(target.id)
 		if action == "destroy" and nodes[target.id].type == "terrain": present = properties(target.id).cells.has(target.cell)
 		if not present:
 			success = false
 			details.reason = "target_missing"
-			message = "目标「%s」已不存在" % properties(target.id).name
+			message = "Target \"%s\" no longer exists" % properties(target.id).name
 		else:
 			var object := properties(target.id)
 			if action == "pick":
 				_removed[target.id] = true
 				_turns[id].carried.append(target.id)
 				timing = "picked_up"
-				message = "拾取「%s」" % object.name
+				message = "Picked up \"%s\"" % object.name
 			else:
 				if nodes[target.id].type == "terrain":
 					object.cells.erase(target.cell)
@@ -310,7 +310,7 @@ func _complete(id: String) -> void:
 					_removed[target.id] = true
 					_detected.erase(target.id)
 				timing = "destroyed"
-				message = "摧毁「%s」%s" % [object.name, "的格子 (%d,%d)" % [target.cell.x, target.cell.y] if nodes[target.id].type == "terrain" else ""]
+				message = "Destroyed \"%s\"%s" % [object.name, " at cell (%d,%d)" % [target.cell.x, target.cell.y] if nodes[target.id].type == "terrain" else ""]
 	elif action != "wait":
 		var result := rule.complete_action(self, id, action, target)
 		success = result.success
@@ -330,7 +330,7 @@ func _complete(id: String) -> void:
 	if action not in PropertySpec.ACTION_NAMES:
 		_pending_logs.append(record.duplicate())
 	if action in ["pick", "destroy", "jump"]:
-		_log(action, "「%s」%s%s" % [props.name, "" if success else action + " 失败：", message], id, target.id)
+		_log(action, "\"%s\"%s%s" % [props.name, "" if success else action + " failed: ", message], id, target.id)
 	if not timing.is_empty(): _dispatch_logic(timing, target.id, id)
 	rule.after_action(self, id, action, destination)
 
@@ -360,10 +360,10 @@ func _update_detection() -> void:
 			else: _detected[node.id].erase(actor)
 			var kind := "area_enter" if inside else "area_exit"
 			if node.type == "area":
-				record_rule_event(kind, actor, {"actor": actor, "source": node.id}, "「%s」%s区域「%s」" % [properties(actor).name, "进入" if inside else "离开", node.properties.name])
+				record_rule_event(kind, actor, {"actor": actor, "source": node.id}, "\"%s\" %s area \"%s\"" % [properties(actor).name, "entered" if inside else "exited", node.properties.name])
 			else:
 				kind = "enemy_enter" if inside else "enemy_exit"
-				_log("enter" if inside else "exit", "「%s」%s「%s」的检测范围" % [properties(actor).name, "进入" if inside else "离开", node.properties.name], actor, node.id)
+				_log("enter" if inside else "exit", "\"%s\" %s the detection area of \"%s\"" % [properties(actor).name, "entered" if inside else "exited", node.properties.name], actor, node.id)
 			_dispatch_logic(kind, node.id, actor)
 
 func _dispatch_logic(type: String, source := "", actor := "") -> void:
@@ -385,7 +385,7 @@ func _dispatch_logic(type: String, source := "", actor := "") -> void:
 				break
 		if not accepted: continue
 		_logic_runs[node.id] += 1
-		record_rule_event("rule", actor, {"actor": actor, "source": node.id, "cause": type}, "执行规则「%s」（%s）" % [props.name, LogicTypes.find("when", type).label])
+		record_rule_event("rule", actor, {"actor": actor, "source": node.id, "cause": type}, "Executed rule \"%s\" (%s)" % [props.name, LogicTypes.find("when", type).label])
 		for action: Dictionary in props.actions: LogicTypes.find("actions", action.type).execute(self, action, actor, node.id)
 
 func open_terrain(id: String, actor: String, rule_id: String) -> void:
@@ -394,7 +394,7 @@ func open_terrain(id: String, actor: String, rule_id: String) -> void:
 	props.independent_occupy = false
 	_terrain_changed()
 	_opened[id] = true
-	record_rule_event("open", actor, {"actor": actor, "source": id, "rule": rule_id}, "规则「%s」打开「%s」" % [properties(rule_id).name, props.name])
+	record_rule_event("open", actor, {"actor": actor, "source": id, "rule": rule_id}, "Rule \"%s\" opened \"%s\"" % [properties(rule_id).name, props.name])
 
 func close_terrain(id: String, actor: String, rule_id: String) -> void:
 	if not _opened.has(id): return
@@ -402,18 +402,18 @@ func close_terrain(id: String, actor: String, rule_id: String) -> void:
 	for node: Dictionary in nodes.values():
 		if node.type not in ["character", "camera"] or not exists(node.id) or not props.cells.has(node.properties.position): continue
 		if CellOccupancy.shared_bits(props.collision_layer, CellOccupancy.occupancy_bits(node.properties.independent_occupy, node.properties.collision_layer)) == 0: continue
-		record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": false, "by": node.id}, "规则「%s」关闭「%s」失败：被「%s」挡住" % [properties(rule_id).name, props.name, node.properties.name])
+		record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": false, "by": node.id}, "Rule \"%s\" failed to close \"%s\": blocked by \"%s\"" % [properties(rule_id).name, props.name, node.properties.name])
 		return
 	props.independent_occupy = true
 	_terrain_changed()
 	_opened.erase(id)
-	record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": true}, "规则「%s」关闭「%s」" % [properties(rule_id).name, props.name])
+	record_rule_event("close", actor, {"actor": actor, "source": id, "rule": rule_id, "success": true}, "Rule \"%s\" closed \"%s\"" % [properties(rule_id).name, props.name])
 
 func send_signal(target: String, payload: Dictionary, actor: String, rule_id: String) -> void:
 	var pairs := PackedStringArray()
 	for field in payload.fields: pairs.append(field.key + "=" + field.value)
-	var message := "规则「%s」→「%s」" % [properties(rule_id).name, properties(target).name]
-	if not pairs.is_empty(): message += "：" + ", ".join(pairs)
+	var message := "Rule \"%s\" -> \"%s\"" % [properties(rule_id).name, properties(target).name]
+	if not pairs.is_empty(): message += ": " + ", ".join(pairs)
 	record_rule_event("signal", actor, {"actor": actor, "source": target, "rule": rule_id, "name": properties(target).name, "fields": payload.fields}, message)
 
 func _log(kind: String, message: String, actor := "", source := "", fields: Dictionary = {}) -> void:

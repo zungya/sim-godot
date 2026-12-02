@@ -422,7 +422,7 @@ func _draw_analysis() -> void:
 			var at := analysis_center(event.cell)
 			draw_arc(at, 8, 0, TAU, 24, Color("ffbf69"), 2, true)
 			if event.kind in ["vision_enter", "camera_enter"]:
-				draw_string(get_theme_default_font(), at + Vector2(-12, -10), "视野" if event.kind == "vision_enter" else "检测", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffbf69"))
+				draw_string(get_theme_default_font(), at + Vector2(-12, -10), UiText.t("vision") if event.kind == "vision_enter" else UiText.t("detection"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("ffbf69"))
 			if path.cdp == index:
 				draw_arc(at, 13, 0, TAU, 24, Color("e88cff"), 3, true)
 				draw_string(get_theme_default_font(), at + Vector2(14, -10), "CDP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("e88cff"))
@@ -431,7 +431,7 @@ func _draw_analysis() -> void:
 		draw_arc(at, 11, 0, TAU, 24, Color("4a91ff"), 2, true)
 		draw_line(at + Vector2(-3, -5), at + Vector2(-3, 5), Color("4a91ff"), 2)
 		draw_line(at + Vector2(3, -5), at + Vector2(3, 5), Color("4a91ff"), 2)
-		draw_string(get_theme_default_font(), at + Vector2(10, 22), "等待 %s t" % String.num(wait.ticks, 3), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("4a91ff"))
+		draw_string(get_theme_default_font(), at + Vector2(10, 22), UiText.t("Wait %s t") % String.num(wait.ticks, 3), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("4a91ff"))
 	for key in geometry.endpoints:
 		var at := analysis_center(geometry.endpoints[key])
 		draw_circle(at, 7, Color("72ef91") if key == "start" else Color("ff7eae"))

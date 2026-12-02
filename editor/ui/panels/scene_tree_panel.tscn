@@ -9,6 +9,7 @@ theme = ExtResource("editor_theme")
 script = ExtResource("1_tree")
 
 [node name="FilterEdit" type="LineEdit" parent="."]
+auto_translate_mode = 1
 right_icon = ExtResource("icon_search")
 size_flags_horizontal = 3
 placeholder_text = "Filter Nodes"
@@ -21,6 +22,7 @@ size_flags_vertical = 3
 allow_rmb_select = true
 
 [node name="EmptyState" type="Label" parent="."]
+auto_translate_mode = 1
 layout_mode = 2
 size_flags_vertical = 3
 theme_type_variation = "DimLabel"

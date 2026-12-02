@@ -124,7 +124,7 @@ func _refresh_parameters() -> void:
 	add_button.disabled = not _enabled or selected.type not in BehaviorTreeData.BRANCHES or (selected.type not in ["selector", "sequence"] and not selected.children.is_empty())
 	wrap_button.disabled = not _enabled
 	type_button.disabled = not _enabled
-	type_button.text = "类型：" + BehaviorTreePresentation.NAMES[selected.type]
+	type_button.text = UiText.t("Type: ") + BehaviorTreePresentation.NAMES[selected.type]
 	template_button.disabled = not _enabled
 	$Operations/Remove.disabled = not _enabled or _selection.is_empty()
 	var index: int = -1 if _selection.is_empty() else _selection.back()
@@ -147,7 +147,7 @@ func _operate(button: Button, type: String) -> void:
 	else:
 		if selected.type in BehaviorTreeData.BRANCHES and not selected.children.is_empty():
 			if type not in BehaviorTreeData.BRANCHES or (type not in ["selector", "sequence"] and selected.children.size() > 1):
-				input_rejected.emit("PROPERTY_RANGE", "此类型无法保留当前子节点，请先移动或删除子节点。", _path())
+				input_rejected.emit("PROPERTY_RANGE", UiText.t("This type cannot retain the current children. Move or delete the children first."), _path())
 				return
 			replacement.children = selected.children
 		candidate = _replace(candidate, replacement)
@@ -188,7 +188,7 @@ func _submit(field: String) -> void:
 	if control.text == str(current): return
 	var parsed := StrictJson.parse(control.text)
 	if not parsed.ok:
-		input_rejected.emit("PROPERTY_TYPE", "行为树参数必须为整数。", _path() + "." + parameter)
+		input_rejected.emit("PROPERTY_TYPE", UiText.t("Behavior tree parameters must be integers."), _path() + "." + parameter)
 		return
 	var json := BehaviorTreeData.ordered(_node.props[_spec.name], true)
 	var edited := _at(json, _selection)

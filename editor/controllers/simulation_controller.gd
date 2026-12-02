@@ -15,7 +15,7 @@ func start_simulation(panel_refusal := "") -> void:
 		return
 	_context.commit_pending_requested.emit()
 	if _context.active == null or _context.active.is_broken():
-		_simulation_failure("请先打开未损坏的地图。")
+		_simulation_failure(UiText.t("Please open an undamaged map first."))
 		return
 	var errors := _context.apply_drafts(_context.active)
 	if not errors.is_empty():
@@ -38,7 +38,7 @@ func start_simulation(panel_refusal := "") -> void:
 	_request_simulation_input()
 
 func _simulation_failure(message: String) -> void:
-	message = "无法运行：" + message
+	message = UiText.t("Cannot run: ") + UiText.core(message)
 	_context.notice.emit(message)
 	_context.log_message.emit(message, &"error")
 	_context.output_requested.emit()
@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	_context.simulation.advance(delta)
 	_flush_simulation_logs()
 	if _context.simulation.finished:
-		var failure := _context.simulation.failure
+		var failure := UiText.render(_context.simulation.failure_text) if not _context.simulation.failure_text.is_empty() else ""
 		var attached := _context.simulation.attached
 		stop_simulation()
 		if failure.is_empty(): return
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 			_simulation_failure(failure)
 			return
 		# The panel link is the only way out; once it ends the run cannot continue.
-		var message := "运行已结束：" + failure
+		var message := UiText.t("Simulation ended: ") + UiText.core(failure)
 		_context.notice.emit(message)
 		_context.log_message.emit(message, &"warning")
 		_context.output_requested.emit()
@@ -101,4 +101,4 @@ func _request_simulation_input() -> void:
 
 func _flush_simulation_logs() -> void:
 	for entry in _context.simulation.kernel.drain_logs():
-		_context.log_message.emit("[tick %s] %s" % [Simulation.format_time(entry.time), entry.message], &"info")
+		_context.log_message.emit("[tick %s] %s" % [Simulation.format_time(entry.time), UiText.core(entry.message)], &"info")

@@ -164,7 +164,7 @@ func _run() -> void:
 	check(not f.workspace.toolbar.tool_buttons.terrain_brush.visible and not view.selection_count_label.visible, "Terrain tools and count stay absent outside terrain")
 	var id := f.add_node(&"terrain")
 	await frames()
-	check(view.selection_count_label.text == "已选 0 格" and not f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "An unloaded group enables selection tools with an empty count")
+	check(view.selection_count_label.text == "0 cells selected" and not f.workspace.toolbar.tool_buttons.terrain_brush.disabled, "An unloaded group enables selection tools with an empty count")
 	await f.click(f.workspace.toolbar.tool_buttons.terrain_brush)
 	var events := {"edit": 0}
 	f.context.document_edited.connect(func(_session: DocumentSession, _edit: SceneEdit, _reverted: bool) -> void: events.edit += 1)
@@ -231,7 +231,7 @@ func _run() -> void:
 	f.add_map("Second")
 	f.add_node(&"terrain", "ground_preset")
 	f.context.activate(first)
-	check(f.context.selected_id() == other and view.selection_count_label.text == "已选 1 格", "Map switching restores the selected group's count and data")
+	check(f.context.selected_id() == other and view.selection_count_label.text == "1 cells selected", "Map switching restores the selected group's count and data")
 	f.context.select("grid")
 	check(not f.workspace.toolbar.tool_buttons.terrain_rect.visible and view.tool.id == &"select" and not view.selection_count_label.visible, "Leaving terrain hides tools and resets incompatible interactions")
 	await _empty_preview(f)

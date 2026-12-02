@@ -50,43 +50,43 @@ func _refresh() -> void:
 	connection_label.text = session.link_status()
 	connection_label.visible = not connection_label.text.is_empty()
 	gateway_label.visible = session.link != null
-	gateway_label.text = _gateway_notice if not _gateway_notice.is_empty() else "外部程序端口请在面板中查看"
+	gateway_label.text = _gateway_notice if not _gateway_notice.is_empty() else UiText.t("See the panel for the external program port")
 	status_label.text = session.status()
 	status_label.tooltip_text = status_label.text
 	var messages := PackedStringArray()
 	for record: Dictionary in session.kernel.world_events:
 		if record.kind in ["rule", "open", "close", "signal", "area_enter", "area_exit"]:
-			messages.append("tick %s · %s" % [Simulation.format_time(record.time), record.message])
-	logic_label.text = "规则记录：\n" + "\n".join(messages.slice(maxi(0, messages.size() - 12)))
+			messages.append("tick %s · %s" % [Simulation.format_time(record.time), UiText.core(record.message)])
+	logic_label.text = UiText.t("Rule records:\n") + "\n".join(messages.slice(maxi(0, messages.size() - 12)))
 	_refresh_behavior()
 	var selected := _context.selected_node()
 	_actor = selected.id if selected != null and selected.type == &"character" else session.focus_actor()
-	actor_label.text = "当前无需输入" if _actor.is_empty() else ""
+	actor_label.text = UiText.t("No input required") if _actor.is_empty() else ""
 	health_label.hide()
 	presence_label.visible = not _actor.is_empty()
-	result_label.text = "上一个动作：—"
-	carried_label.text = "携带物品：无"
+	result_label.text = UiText.t("Last action: -")
+	carried_label.text = UiText.t("Carried objects: none")
 	for button: Button in $Scroll/Content/Actions.get_children(): button.hide()
 	if _actor.is_empty(): return
 	var kernel := session.kernel
 	var props := kernel.properties(_actor)
-	actor_label.text = "%s\n%s · Quota %d 次 / tick" % [props.name, "红方" if props.faction == "red" else "蓝方", props.quota]
+	actor_label.text = UiText.t("%s\n%s - Quota %d actions / tick") % [props.name, UiText.t("Red") if props.faction == "red" else UiText.t("Blue"), props.quota]
 	var fields := kernel.rule.character_fields(_actor, &"self")
 	health_label.visible = fields.has("health")
-	if health_label.visible: health_label.text = "health：%d" % fields.health
+	if health_label.visible: health_label.text = "health: %d" % fields.health
 	var eliminated := kernel.elimination(_actor)
-	presence_label.text = "状态：在场" if eliminated.is_empty() else "%s（tick %s）" % [eliminated.message, Simulation.format_time(eliminated.time)]
+	presence_label.text = UiText.t("Present") if eliminated.is_empty() else "%s(tick %s)" % [UiText.core(eliminated.message), Simulation.format_time(eliminated.time)]
 	var last := kernel.last_action(_actor)
 	if not last.is_empty():
-		result_label.text = "上一个动作：%s · %s（tick %s）" % [last.action, last.message, Simulation.format_time(last.time)]
+		result_label.text = UiText.t("Last action: %s - %s (tick %s)") % [last.action, UiText.core(last.message), Simulation.format_time(last.time)]
 	var carried := kernel.carried(_actor)
-	if not carried.is_empty(): carried_label.text = "携带物品：" + ", ".join(carried.map(func(id: String) -> String: return kernel.properties(id).name))
+	if not carried.is_empty(): carried_label.text = UiText.t("Carried objects: ") + ", ".join(carried.map(func(id: String) -> String: return kernel.properties(id).name))
 	for action in kernel.available_actions(_actor):
 		var button := action_button(action.name)
 		button.show()
-		button.text = "%s · %d quota（%s tick）" % [action.name, action.cost, Simulation.format_time(action.cost * (Simulation.UNITS_PER_TICK / props.quota))] if action.cost > 0 else action.name
+		button.text = "%s · %d quota(%s tick)" % [action.name, action.cost, Simulation.format_time(action.cost * (Simulation.UNITS_PER_TICK / props.quota))] if action.cost > 0 else action.name
 		button.disabled = session.paused or session.current_actor() != _actor or not action.enabled
-		button.tooltip_text = action.reason
+		button.tooltip_text = UiText.core(action.reason)
 
 func _refresh_behavior() -> void:
 	var node := _context.selected_node()
@@ -95,10 +95,10 @@ func _refresh_behavior() -> void:
 	if not show_behavior: return
 	var kernel := _context.simulation.kernel
 	var state := kernel.behavior_state(node.id)
-	behavior_label.text = "行为树：" + kernel.properties(node.props.behavior).name
-	path_label.text = "进行中：" + (" › ".join(state.path.map(func(type: String) -> String: return BehaviorTreePresentation.NAMES[type])) if not state.path.is_empty() else "无")
+	behavior_label.text = UiText.t("Behavior tree: ") + kernel.properties(node.props.behavior).name
+	path_label.text = UiText.t("Running: ") + (" › ".join(state.path.map(func(type: String) -> String: return BehaviorTreePresentation.NAMES[type])) if not state.path.is_empty() else UiText.t("none"))
 	var memories := PackedStringArray()
 	for key: String in state.memory:
 		var cell: Vector2i = state.memory[key]
 		memories.append("%s = (%d, %d)" % [key, cell.x, cell.y])
-	memory_label.text = "记忆：" + ("；".join(memories) if not memories.is_empty() else "无")
+	memory_label.text = UiText.t("Memory: ") + ("; ".join(memories) if not memories.is_empty() else UiText.t("none"))

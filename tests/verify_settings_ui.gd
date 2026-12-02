@@ -58,7 +58,7 @@ func _registry(f: UIFixture) -> void:
 		for spec in LocalSettings.specs(category):
 			var row := window.row(category, spec.key)
 			rows_match = rows_match and row != null and row.get_node("Title").text == spec.label and row.get_node("Hint").text == spec.hint
-	check(titles == labels and titles == PackedStringArray(["Run"]) and rows_match, "Categories and rows are generated from the LocalSettings registry")
+	check(titles == labels and titles == PackedStringArray(["Run", "Interface"]) and rows_match, "Categories and rows are generated from the LocalSettings registry")
 	var demo := SettingSpec.new(&"demo_port", &"port", 6000, "演示端口")
 	demo.hint = "只用于验证登记"
 	var demo_specs: Array[SettingSpec] = [demo]
@@ -71,7 +71,7 @@ func _registry(f: UIFixture) -> void:
 	probe.open(&"demo")
 	await frames()
 	var demo_row := probe.row(&"demo", &"demo_port")
-	check(probe.category_list.item_count == 2 and probe.category_list.get_item_text(1) == "演示" and probe.current_category() == &"demo"
+	check(probe.category_list.item_count == 3 and probe.category_list.get_item_text(2) == "演示" and probe.current_category() == &"demo"
 		and probe.page_title.text == "演示" and demo_row.visible and demo_row.port_edit.visible and demo_row.port_edit.text == "6000"
 		and not probe.row(&"run", &"uv_path").visible, "A newly registered category gets its own list entry and rows without window changes")
 	var list := probe.category_list
@@ -90,7 +90,7 @@ func _entries(f: UIFixture) -> void:
 		and not ResourceLoader.exists("res://editor/ui/workspace/simulation_port_dialog.tscn"), "The application has one settings window and no external port dialog")
 	var menu := w.menu_bar.project_menu
 	var index := menu.get_item_index(4)
-	check(menu.get_item_text(index) == "设置…" and not menu.is_item_disabled(index) and menu.get_item_shortcut(index) == w.actions.shortcut_for(&"app.settings")
+	check(menu.get_item_text(index) == "Settings..." and not menu.is_item_disabled(index) and menu.get_item_shortcut(index) == w.actions.shortcut_for(&"app.settings")
 		and w.actions.shortcut_for(&"app.settings").events[0].keycode == KEY_COMMA, "Project menu lists 设置… with the shared Mod+, shortcut")
 	menu.position = Vector2i(60, 40)
 	menu.popup()
@@ -104,7 +104,7 @@ func _entries(f: UIFixture) -> void:
 	window.hide()
 	var run_menu := w.menu_bar.run_menu
 	index = run_menu.get_item_index(4)
-	check(run_menu.get_item_text(index) == "运行设置…" and not run_menu.is_item_disabled(index), "Run menu lists 运行设置…")
+	check(run_menu.get_item_text(index) == "Run Settings..." and not run_menu.is_item_disabled(index), "Run menu lists 运行设置…")
 	run_menu.position = Vector2i(300, 40)
 	run_menu.popup()
 	await f.menu_pick(run_menu, index)
@@ -116,12 +116,12 @@ func _port(f: UIFixture) -> int:
 	for value in ["0", "65536", "1.5", "abc", "", "5577x"]:
 		await f.type_text(row.port_edit, value, true)
 		check(row.port_edit.text == "5577" and c.simulation_port == 5577 and not FileAccess.file_exists(c.settings.path)
-			and row.message_label.visible and row.message_label.text.contains("1–65535") and row.message_label.has_theme_color_override("font_color"),
+			and row.message_label.visible and row.message_label.text.contains("1 to 65535") and row.message_label.has_theme_color_override("font_color"),
 			"Port form rejects without clamping, restores the stored value and explains why: " + value)
 	var port := _free_port()
 	await f.type_text(row.port_edit, str(port), true)
 	check(c.simulation_port == port and c.settings.value(&"run", &"sim_port") == port and _stored(c.settings.path, "sim_port") == port
-		and row.message_label.text == "已保存。" and not row.message_label.has_theme_color_override("font_color"), "A valid port is saved at once and used by the next run")
+		and row.message_label.text == "Saved." and not row.message_label.has_theme_color_override("font_color"), "A valid port is saved at once and used by the next run")
 	var second := _free_port()
 	await f.type_text(row.port_edit, str(second))
 	await f.click(f.application.settings_window.row(&"run", &"uv_path").path_edit)
@@ -143,14 +143,14 @@ func _uv_path(f: UIFixture, uv: String) -> void:
 	var row := window.row(&"run", &"uv_path")
 	var folder := temp_dir("settings_programs")
 	var cases := {
-		"uv": "绝对路径",
-		"/nonexistent/sim-front/uv": "文件不存在",
-		folder: "文件夹",
-		_program(folder, "plain", "echo 'uv 0.0.0'", PLAIN_MODE): "不可执行",
-		_program(folder, "other", "echo hello", EXECUTABLE_MODE): "输出「hello」",
-		_program(folder, "failing", "exit 3", EXECUTABLE_MODE): "退出码 3",
-		_program(folder, "silent", "exit 0", EXECUTABLE_MODE): "没有输出",
-		_program(folder, "slow", "exec sleep 30", EXECUTABLE_MODE): "秒内没有结束",
+		"uv": "absolute path",
+		"/nonexistent/sim-front/uv": "File not found",
+		folder: "directory",
+		_program(folder, "plain", "echo 'uv 0.0.0'", PLAIN_MODE): "not executable",
+		_program(folder, "other", "echo hello", EXECUTABLE_MODE): "output \"hello\"",
+		_program(folder, "failing", "exit 3", EXECUTABLE_MODE): "exited with code 3",
+		_program(folder, "silent", "exit 0", EXECUTABLE_MODE): "no output",
+		_program(folder, "slow", "exec sleep 30", EXECUTABLE_MODE): "seconds",
 	}
 	var mismatched := PackedStringArray()
 	for value: String in cases:
@@ -160,20 +160,20 @@ func _uv_path(f: UIFixture, uv: String) -> void:
 			mismatched.append(value + " → " + row.message_label.text)
 	check(mismatched.is_empty(), "uv path rejects relative, missing, folder, non-executable, non-uv, failing, silent and hanging programs with the reason: " + str(mismatched))
 	await f.type_text(row.path_edit, uv, true)
-	check(c.settings.value(&"run", &"uv_path") == uv and _stored(c.settings.path, "uv_path") == uv and row.message_label.text.begins_with("已保存：uv "),
+	check(c.settings.value(&"run", &"uv_path") == uv and _stored(c.settings.path, "uv_path") == uv and row.message_label.text.begins_with("Saved: uv "),
 		"Typing the real uv path runs --version and saves it at once")
 	await f.type_text(row.path_edit, "", true)
-	check(c.settings.value(&"run", &"uv_path") == "" and _stored(c.settings.path, "uv_path") == "" and row.message_label.text == "已保存。", "Clearing the uv path saves it as unset")
+	check(c.settings.value(&"run", &"uv_path") == "" and _stored(c.settings.path, "uv_path") == "" and row.message_label.text == "Saved.", "Clearing the uv path saves it as unset")
 	await f.click(row.browse_button)
 	var dialog := window.program_dialog
 	check(dialog.visible and dialog.file_mode == FileDialog.FILE_MODE_OPEN_FILE and dialog.access == FileDialog.ACCESS_FILESYSTEM, "选择… opens a filesystem file picker")
 	dialog.current_dir = folder
 	await f.type_text(dialog.get_line_edit(), "other", true)
-	check(not dialog.visible and c.settings.value(&"run", &"uv_path") == "" and row.message_label.text.contains("不是 uv"), "A picked file passes the same check as typed text")
+	check(not dialog.visible and c.settings.value(&"run", &"uv_path") == "" and row.message_label.text.contains("Not uv"), "A picked file passes the same check as typed text")
 	await f.click(row.browse_button)
 	dialog.current_dir = uv.get_base_dir()
 	await f.type_text(dialog.get_line_edit(), uv.get_file(), true)
-	check(not dialog.visible and c.settings.value(&"run", &"uv_path") == uv and row.path_edit.text == uv and row.message_label.text.begins_with("已保存：uv "),
+	check(not dialog.visible and c.settings.value(&"run", &"uv_path") == uv and row.path_edit.text == uv and row.message_label.text.begins_with("Saved: uv "),
 		"Picking uv in the file dialog saves it at once")
 
 func _storage(f: UIFixture, port: int, uv: String) -> void:
@@ -213,7 +213,7 @@ func _lock(f: UIFixture, port: int) -> void:
 	var port_row := window.row(&"run", &"sim_port")
 	var uv_row := window.row(&"run", &"uv_path")
 	var lock := c.setting_lock(&"run", &"sim_port")
-	check(window.visible and not port_row.port_edit.editable and port_row.message_label.text == lock and lock.contains("运行期间")
+	check(window.visible and not port_row.port_edit.editable and port_row.message_label.text == lock and lock.contains("running")
 		and uv_row.path_edit.editable and not uv_row.browse_button.disabled, "While running the port row is read-only with the reason; the uv path stays editable")
 	check(c.set_setting(&"run", &"sim_port", _free_port()) == lock and c.simulation_port == port and _stored(c.settings.path, "sim_port") == port,
 		"The context refuses a running port change even without the form")

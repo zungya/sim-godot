@@ -293,7 +293,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 - root / route 分别由 BehaviorTreeEditor / RouteEditor 编辑：控件只绑定冻结的模型和选择路径，提交时构造候选，交给 InspectorPanel 的 EditorContext.edit_in；Script 编辑照常可用。
 - BehaviorRuntime / BehaviorNavigation 属于 core，只接收角色观测、自身的静态输入和获准使用的初始地形。内核在请求阶段先评估同一时刻的全部行为树，再统一提交意图。每个角色的状态和事件游标独立，reset 时重建；不要在宿主里重复实现行为树。
 - SimulationPanel 经 Simulation.behavior_state 读取复制出的类型路径与记忆，再用 BehaviorTreePresentation 呈现中文，不读取其他模块的私有成员。
-- 新增菜单和表单的布局放在相邻的 .tscn；菜单的类型分组与中文名称在 UI 层的 BehaviorTreePresentation，核心的 PARAMETERS 仍是节点字段的唯一登记。
+- 新增菜单和表单的布局放在相邻的 .tscn；菜单的类型分组与英文名称在 UI 层的 BehaviorTreePresentation，核心的 PARAMETERS 仍是节点字段的唯一登记。
 - 路线工具在 CanvasTools 注册，复用共享的动作分派，拖动只在 release 时提交一次；MapScene.route_entries 同时服务绘制与命中，不向模型写入预览。
 
 局部验证 `./tools/verify.sh --native behavior_tree_ui route_ui behavior_format_ui behavior_runtime`，完成后运行全套 native 验证。
@@ -459,7 +459,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 ## 本机设置与监控面板启动
 
-**设置登记：** [LocalSettings](../editor/core/settings/local_settings.gd) 的 CATEGORIES 是本机设置的唯一登记：每个分类有中文标签和有序的 [SettingSpec](../editor/core/settings/setting_spec.gd)，设置项声明 key、kind、默认值、标签、说明和 locked_while_running。
+**设置登记：** [LocalSettings](../editor/core/settings/local_settings.gd) 的 CATEGORIES 是本机设置的唯一登记：每个分类有固定英文标签和有序的 [SettingSpec](../editor/core/settings/setting_spec.gd)，设置项声明 key、kind、默认值、标签、说明和 locked_while_running。
 
 - 新增分类或设置项只改登记；需要新 kind 时扩展 SettingSpec 的 parse / check 与 [settings_row.tscn](../editor/ui/settings/settings_row.tscn) 的控件映射。
 - 现有 kind：port（1–65535 的整数，StrictJson 解析）和 program（绝对路径，`--version` 的输出须以登记的程序名开头，超时 5 秒）。
@@ -594,3 +594,11 @@ godot --path . -s res://tools/measure_analysis_editor.gd -- large medium /absolu
 - 高档的参考预算：自动时限下 40×30 不超过 10 分钟、100×100 不超过 60 分钟，内存不超过 1.5 GB，普通步骤不超过 12 ms。
 
 **编辑器内的帧耗时：** `tools/measure_analysis_editor.gd` 记录任务的墙钟时间，以及分析期间逐帧处理时间的最大值、中位数和 P95。一帧从 process_frame 开始，到最高 process_priority 的采样节点排入的 deferred 标记结束，覆盖控制器、面板、画布和已排队的延后回调，不包含 RenderingServer 同步、图形驱动等待或帧率限制的睡眠。Godot 的 Performance.TIME_PROCESS 是每秒发布一次、含渲染耗时的峰值，不能逐帧采样后当作帧分布。命令行基准仍用 measure_analysis_dynamic.gd。
+
+## 界面文字
+
+文字分类和完整术语见 [i18n](i18n.md)。界面默认 en；Settings → Interface → Language 选择 English / 简体中文，保存后重启生效。Application._enter_tree 先读隔离可注入的 settings_path，再初始化 EditorLocale；子控件创建后不再切换语言。restart_application 是正常未保存决定之后的可替换重启入口，测试不真正重启进程。
+
+静态说明使用 `.tscn` 自动翻译，代码说明使用主线程 UiText.t 模板；中文只写 zh_CN.po。自动翻译只对静态说明开启，用户数据、稳定 id 和登记表不翻译。AnalysisTask / KernelReview / Playback 只传 TextMessage 的 id 与参数，主线程格式化；Diagnostic.message 仍是英文，text 是本地化展示数据。`i18n_ui` 以真实输入验证保存语言和 Save / Discard / Cancel，双语检查 1440×900 / 960×600 的设置、新地图、校准、Inspector、分析、运行和项目管理界面；重启使用替身。校准窗口的最小尺寸为 960×600，保留原内容缩放与默认大小策略。
+
+验证：`./tools/verify.sh --native i18n_contract i18n i18n_ui`；完整交付仍运行 `./tools/verify.sh --native`。不要让测试写入真实 settings.cfg 或面板设置。

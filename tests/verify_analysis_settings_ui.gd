@@ -99,7 +99,7 @@ func _run() -> void:
 	for action in [&"project.close", &"app.quit"]:
 		c.actions.trigger(action)
 		await frames()
-		check(f.application.unsaved_dialog.visible and f.application.unsaved_dialog.dialog_text.contains("分析设置") and c.active == a, "%s prompts for unsaved analysis inputs" % action)
+		check(f.application.unsaved_dialog.visible and f.application.unsaved_dialog.dialog_text.contains("analysis settings") and c.active == a, "%s prompts for unsaved analysis inputs" % action)
 		await f.dialog_click(f.application.unsaved_dialog, f.application.unsaved_dialog.get_cancel_button())
 	c.actions.trigger(&"project.revert")
 	await frames()
@@ -166,10 +166,10 @@ func _recovery(nodes: Dictionary) -> void:
 	await frames()
 	check(not c.is_project_dirty() and c.diagnostics.all().is_empty() and c.active.analysis.options.goal == Vector2i(900, -1), "Out-of-grid coordinates and deleted targets load without structural diagnostics or dirtying")
 	var row: AnalysisRuleRow = w.analysis_panel.rules_box.get_child(0)
-	check(row.target.get_item_text(row.target.selected).contains("已失效") and row.get_node("Invalid").text.contains("不存在"), "Restored stale rule remains visible with its invalid stable reference")
+	check(row.target.get_item_text(row.target.selected).contains("Invalid") and row.get_node("Invalid").text.contains("missing"), "Restored stale rule remains visible with its invalid stable reference")
 	w.analysis_controller.run()
 	await f.analysis_done(c.active.analysis)
-	check(not c.active.analysis.running and c.active.analysis.paths.is_empty() and c.active.analysis.notice.contains("规则目标不存在"), "Analysis reports semantic input failure through the existing request validation")
+	check(not c.active.analysis.running and c.active.analysis.paths.is_empty() and c.active.analysis.notice.contains("Rule target is missing"), "Analysis reports semantic input failure through the existing request validation")
 	value.scenes[0].analysis.risk_cost = 0
 	_write(value)
 	w.project_controller.revert()
