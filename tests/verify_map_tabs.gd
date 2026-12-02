@@ -66,6 +66,11 @@ func _run() -> void:
 			identities.append(tabs.tab_control(index))
 			equal = equal and is_equal_approx(tabs.get_tab_rect(index).size.x, tabs.tab_width)
 		check(equal and tabs.tab_width == MapTabs.MIN_WIDTH, "Ten maps shrink uniformly to the lower bound before scrolling " + str(window_size))
+		var forced_ellipsis := true
+		for index in 10:
+			var title := tabs.tab_control(index).title
+			forced_ellipsis = forced_ellipsis and title.clip_text and title.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
+		check(forced_ellipsis, "R5 narrow map names force an ellipsis even when fewer than six characters fit")
 		check(tabs.get_global_rect().encloses(tabs.add_button.get_global_rect()), "Overflow keeps + inside the header")
 		var active := f.context.active
 		var scroll_position := tabs.scroll.scroll_horizontal

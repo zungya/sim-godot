@@ -3219,6 +3219,9 @@ msgstr "隐"
 msgid "Import basemap..."
 msgstr "导入底图..."
 
+msgid "Import a basemap"
+msgstr "导入底图"
+
 msgid "Use a black basemap"
 msgstr "使用纯黑底图"
 

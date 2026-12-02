@@ -23,6 +23,11 @@ func _layout(locale: String) -> void:
 		check(w.new_map_dialog.size.y <= 400, "New map opens compactly on its first display in " + locale)
 		_inside(w.new_map_dialog.import_button, locale + " Import choice " + str(size))
 		_inside(w.new_map_dialog.create_button, locale + " Black choice " + str(size))
+		for button: Button in [w.new_map_dialog.import_button, w.new_map_dialog.create_button]:
+			var normal := button.get_theme_stylebox("normal")
+			check(normal is StyleBoxFlat and normal.bg_color.a > 0 and normal.border_width_left > 0, "R7 map actions have a visible background and border in " + locale + " " + str(size))
+			var heading: Label = button.get_parent().get_child(0)
+			check(heading.theme_type_variation == &"SectionLabel", "R7 both choices have a separate section heading")
 		w.new_map_dialog.hide()
 		w.grid_init_window.begin(f.image_path, ImageTexture.create_from_image(Image.load_from_file(f.image_path)))
 		w.grid_init_window.size = size

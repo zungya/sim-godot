@@ -24,7 +24,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 clip_text = true
-text_overrun_behavior = 3
+text_overrun_behavior = 5
 [node name="Status" type="Control" parent="Content"]
 layout_mode = 2
 custom_minimum_size = Vector2(22, 22)

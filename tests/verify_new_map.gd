@@ -15,6 +15,12 @@ func _run() -> void:
 	var dialog := w.new_map_dialog
 	var before := _temporary_sources()
 	await f.click(w.viewport_workspace.map_tabs.add_button)
+	# Keep the chooser inside Godot so the real Import button can be exercised without an OS dialog.
+	dialog.image_dialog.use_native_dialog = false
+	await f.dialog_click(dialog, dialog.import_button)
+	check(dialog.image_dialog.visible, "R7 the styled Import action still opens the image chooser")
+	await f.dialog_click(dialog.image_dialog, dialog.image_dialog.get_cancel_button())
+	check(dialog.visible and f.context.documents.is_empty(), "Cancelling image selection returns to the two map choices without creating a map")
 	for pair in [["0", "2", "1"], ["2.5", "2", "1"], ["2", "false", "1"], ["101", "100", "1"], ["2", "2", "0"], ["2", "2", "NaN"], ["2", "2", "1e300"]]:
 		await f.type_text(dialog.columns, pair[0])
 		await f.type_text(dialog.rows, pair[1])
