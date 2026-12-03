@@ -205,6 +205,31 @@ def test_web_static_source_catalog_and_language_selector():
     assert set(ids) <= CATALOG.keys()
 
 
+def test_script_owned_text_is_not_rewritten_by_static_translation():
+    from html.parser import HTMLParser
+    static = ROOT / 'pysim/src/pysim/gateway/static'
+    js = (static / 'panel.js').read_text()
+    writes_text = r'\.(?:textContent\s*=|replaceChildren\s*\()'
+    owned = set(re.findall(r"\$\('([^']+)'\)" + writes_text, js))
+    # Containers rebuilt through local aliases also own the text of their children.
+    for alias, id in re.findall(r"\b(\w+)\s*=\s*\$\('([^']+)'\)(?=\s*[,;])", js):
+        if re.search(r'\b' + re.escape(alias) + writes_text, js): owned.add(id)
+    assert 'detail-hint' in owned
+    conflicts, parents = [], []
+    class Ownership(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            ancestry = parents + [attrs.get('id', '')]
+            if 'data-i18n' in attrs and owned.intersection(ancestry):
+                conflicts.append((ancestry, attrs['data-i18n']))
+            if tag not in {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}:
+                parents.append(attrs.get('id', ''))
+        def handle_endtag(self, tag):
+            parents.pop()
+    Ownership().feed((static / 'index.html').read_text())
+    assert not conflicts, f'Script-owned text must not use data-i18n: {conflicts}'
+
+
 def test_uploaded_scene_diagnostic_is_localized_only_in_presentation(hosts):
     host = hosts(language='zh_CN')
     code, body = host.http('/api/pysim?name=Start.json', b'{bad', 'application/octet-stream')

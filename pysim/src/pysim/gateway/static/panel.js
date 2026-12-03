@@ -86,7 +86,8 @@ function render() {
   $('transport').textContent = t(transport);
   $('record-mode').textContent = offline ? t('Offline replay · %s', savedReplay.name) : t('Live recording');
   const state = data(), previous = $('session').value;
-  if (!selected) showDetails(null);
+  renderDetailHint();
+  if (!selected) $('detail').textContent = '';
   $('session').replaceChildren(new Option(t('All sessions'), ''));
   state.sessions.forEach(context => $('session').add(new Option(`${context.scene || context.id} · ${t(context.status)}`, context.id)));
   if (state.sessions.some(context => context.id === previous)) $('session').value = previous;
@@ -105,9 +106,13 @@ function requestMark(row) {
   const transfer = live.status.transfer;
   return row.kernel_line === transfer.request_line ? transfer.current_label : transfer.previous_label;
 }
+function renderDetailHint() {
+  const row = selected;
+  $('detail-hint').textContent = row ? `${row.session || t('Panel')} · ${row.timestamp}` : t('Select a message to inspect its complete JSON and original record.');
+}
 function showDetails(row) {
   selected = row;
-  $('detail-hint').textContent = row ? `${row.session || t('Panel')} · ${row.timestamp}` : t('Select a message to inspect its complete JSON and original record.');
+  renderDetailHint();
   $('detail').textContent = row ? (row.view.type === 'unparseable' ? row.view.json : JsonView.format(row.view.json)) || JSON.stringify(row, null, 2) : '';
   renderTransfer();
 }
