@@ -20,6 +20,7 @@ import zlib
 from .. import SceneError, Session, parse_scene
 from ..protocol import decode_client_line
 from . import settings
+from .i18n import text, joined, explain
 from .hub import EXTERNAL_BUSY, FORWARDED, LINK_ACCEPTED, LINK_BUSY, MANUAL, SENT, UNFORWARDED, Hub, HubError
 from .recording import Journal, StreamUpdates, error_summary, json_line, parse_external, parse_message, replay
 
@@ -65,14 +66,17 @@ def split_lines(pending, chunk):
 
 
 class Gateway:
-    def __init__(self, mode=MANUAL, record=None, memory_limit=2000, *, config=None):
+    def __init__(self, mode=MANUAL, record=None, memory_limit=2000, *, config=None, language=None):
+        if language is not None and language not in settings.LANGUAGES: raise ValueError('Language must be en or zh_CN.')
+        self.language = language
+        self._language_message = ''
         self.hub = Hub(mode)
         self.record, self.memory_limit = record, memory_limit
         self.journal = None
         self.config = Path(config).expanduser() if config is not None else None
         self._config_messages = []
         self._port_message = ''
-        self._port_lock = asyncio.Lock()
+        self._settings_lock = asyncio.Lock()
         self._sim_server = self._external_server = None
         self._external_listener = None
         self._kernel_line = 0
@@ -87,6 +91,7 @@ class Gateway:
         self._session = ''
         self._pysim = None
         self._pysim_file = self._pysim_message = ''
+        self._pysim_text = ''
         self._temp = None
         self.sim_port = self.port = self.panel_port = 0
 
@@ -98,12 +103,13 @@ class Gateway:
             raise OSError(f'Cannot open recording file {self.record}: {issue}') from issue
         try:
             configured, warnings = await asyncio.to_thread(settings.load, self.config)
+            self.language = self.language if self.language is not None else configured['language']
             self._config_messages = warnings
             for message in warnings:
                 self._port_event('config_warning', 'CONFIG_WARNING', str(self.config), message)
             self._sim_server = await self._listen(self._sim_client, sim_port, 'sim')
             self.sim_port = self._sim_server.sockets[0].getsockname()[1]
-            self._external_server, self._external_listener = await self._listen_external(configured if port is None else port)
+            self._external_server, self._external_listener = await self._listen_external(configured['external_port'] if port is None else port)
             self.port = self._external_server.sockets[0].getsockname()[1]
             try:
                 self._http = ThreadingHTTPServer(('127.0.0.1', panel_port), _Handler)
@@ -153,10 +159,11 @@ class Gateway:
 
     def status(self):
         with self._lock:
-            pysim = {'file': self._pysim_file, 'running': self._pysim is not None and self._pysim.returncode is None, 'message': self._pysim_message}
+            pysim = {'file': self._pysim_file, 'running': self._pysim is not None and self._pysim.returncode is None, 'message': self._pysim_message, 'text': self._pysim_text}
             port_settings = {'message': self._port_message, 'warnings': self._config_messages,
+                             'text': explain(self._port_message), 'warning_texts': [explain(item) for item in self._config_messages],
                              'reason': 'Disconnect the external program before changing its port.' if self.hub.external is not None else ''}
-            return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim, 'port_settings': port_settings}
+            return {**self.hub.status(), 'sim_port': self.sim_port, 'port': self.port, 'panel': self.panel_url(), 'pysim': pysim, 'port_settings': port_settings, 'language': self.language, 'language_message': self._language_message}
 
     def _next_id(self):
         self._number += 1
@@ -342,7 +349,7 @@ class Gateway:
     async def set_external_port(self, port):
         if not settings.valid_port(port):
             raise GatewayError('PORT_INVALID', 'port', 'Port must be an integer from 1 to 65535.')
-        async with self._port_lock:
+        async with self._settings_lock:
             self._check_port_change()
             if port == self.port:
                 return self.status()
@@ -380,6 +387,22 @@ class Gateway:
                     self.journal.event(self._session, 'port_saved', port=port, message=f'External program port {port} saved.')
             return self.status()
 
+    async def set_language(self, language):
+        if language not in settings.LANGUAGES:
+            raise GatewayError('LANGUAGE_INVALID', 'language', 'Language must be en or zh_CN.')
+        # Share the port transaction lock so updates cannot overwrite another setting.
+        async with self._settings_lock:
+            if self.config is not None:
+                try:
+                    warnings = await asyncio.to_thread(settings.save_language, self.config, language)
+                except (OSError, ValueError, RecursionError) as issue:
+                    raise GatewayError('LANGUAGE_SAVE', 'language', f'Cannot save language: {issue}', 409) from issue
+                with self._lock: self._config_messages = warnings
+            with self._lock:
+                self.language = language
+                self._language_message = 'Language saved.' if self.config is not None else 'Language changed for this run.'
+        return self.status()
+
     def _check_port_change(self):
         if self.hub.external is not None:
             raise GatewayError('PORT_CONNECTED', 'port', 'Disconnect the external program before changing its port.', 409)
@@ -396,14 +419,18 @@ class Gateway:
             Session(parse_scene(content))
         except SceneError as issue:
             self.journal.event(self._session, 'pysim_rejected', code=issue.code, path=issue.path or '$', file=name, message=issue.message)
-            with self._lock: self._pysim_file, self._pysim_message = name, error_summary(issue.code, issue.message, file=name, path=issue.path or '$')
+            with self._lock:
+                self._pysim_file, self._pysim_message = name, error_summary(issue.code, issue.message, file=name, path=issue.path or '$')
+                self._pysim_text = joined([issue.code, name, issue.path or '$', explain(issue.message)])
             raise
         if self._temp is None: self._temp = Path(tempfile.mkdtemp(prefix='sim-panel-'))
         copy = self._temp / f'scene-{self._next_id()}.simscene.json'
         copy.write_bytes(content)
         process = await asyncio.create_subprocess_exec(sys.executable, '-m', 'pysim', 'connect', str(copy), '--port', str(self.sim_port),
                                                        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-        with self._lock: self._pysim, self._pysim_file, self._pysim_message = process, name, '正在接入面板…'
+        with self._lock:
+            self._pysim, self._pysim_file, self._pysim_message = process, name, 'Connecting to the panel…'
+            self._pysim_text = text('Connecting to the panel…')
         self.journal.event(self._session, 'pysim_started', file=name, message=f'Started pysim simulation: {name}')
         self._spawn(self._watch_pysim(process, name))
         return self.status()
@@ -411,18 +438,22 @@ class Gateway:
     async def _watch_pysim(self, process, name):
         ready = await process.stdout.readline()
         if ready:
-            with self._lock: self._pysim_message = '已接入面板'
+            with self._lock:
+                self._pysim_message = 'Attached to the panel'
+                self._pysim_text = text('Attached to the panel')
         errors = await process.stderr.read()
         code = await process.wait()
-        text = errors.decode('utf-8', errors='replace').strip()
-        message = f'pysim simulation exited (exit code {code})' + (f': {text}' if text else '')
+        stderr = errors.decode('utf-8', errors='replace').strip()
+        message = f'pysim simulation exited (exit code {code})' + (f': {stderr}' if stderr else '')
         with self._lock:
-            if self._pysim is process: self._pysim_message = message
+            if self._pysim is process:
+                self._pysim_message = message
+                self._pysim_text = text('pysim simulation exited (exit code %s): %s', code, stderr) if stderr else text('pysim simulation exited (exit code %s)', code)
         self.journal.event(self._session, 'pysim_exited', code=code, file=name, message=message)
 
     async def close(self):
         self._stopping.set()
-        async with self._port_lock:
+        async with self._settings_lock:
             servers = [server for server in (self._sim_server, self._external_server) if server is not None]
             for server in servers: server.close()
         if self._pysim is not None and self._pysim.returncode is None:
@@ -472,7 +503,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         gateway = self.server.gateway
         url = urlsplit(self.path)
-        static = {'/': ('index.html', 'text/html; charset=utf-8'), '/panel.js': ('panel.js', 'text/javascript; charset=utf-8'), '/json_view.js': ('json_view.js', 'text/javascript; charset=utf-8'), '/panel.css': ('panel.css', 'text/css; charset=utf-8')}
+        static = {'/': ('index.html', 'text/html; charset=utf-8'), '/panel.js': ('panel.js', 'text/javascript; charset=utf-8'), '/json_view.js': ('json_view.js', 'text/javascript; charset=utf-8'), '/i18n.js': ('i18n.js', 'text/javascript; charset=utf-8'), '/zh_CN.json': ('zh_CN.json', 'application/json; charset=utf-8'), '/panel.css': ('panel.css', 'text/css; charset=utf-8')}
         try:
             if url.path in static:
                 name, kind = static[url.path]
@@ -488,7 +519,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             self.close_connection = True
         except ValueError as issue:
-            self._reply(400, json_line({'message': str(issue)}))
+            self._reply(400, json_line({'message': str(issue), 'text': explain(str(issue))}))
 
     def _events(self, gateway, url):
         query = parse_qs(url.query)
@@ -580,6 +611,10 @@ class _Handler(BaseHTTPRequestHandler):
                 value = self._json(raw)
                 if set(value) != {'port'}: raise GatewayError('INPUT_INVALID', 'body', 'Request may contain only port.')
                 self._reply(200, json_line(self._call(gateway.set_external_port(value['port']))))
+            elif url.path == '/api/language':
+                value = self._json(raw)
+                if set(value) != {'language'}: raise GatewayError('INPUT_INVALID', 'body', 'Request may contain only language.')
+                self._reply(200, json_line(self._call(gateway.set_language(value['language']))))
             elif url.path == '/api/pysim':
                 name = parse_qs(url.query).get('name', [''])[0].strip()
                 if not name: raise GatewayError('INPUT_INVALID', 'name', 'Select an exported scene file.')
@@ -591,6 +626,6 @@ class _Handler(BaseHTTPRequestHandler):
         except (GatewayError, HubError, SceneError) as issue:
             path = issue.path or ('$' if isinstance(issue, SceneError) else '')
             status = issue.status if isinstance(issue, GatewayError) else 409 if isinstance(issue, HubError) and issue.code in HubError.STATE_CODES else 400
-            self._reply(status, json_line({'code': issue.code, 'path': path, 'message': issue.message}))
+            self._reply(status, json_line({'code': issue.code, 'path': path, 'message': issue.message, 'text': explain(issue.message)}))
         except (ValueError, UnicodeError, TimeoutError, RecursionError) as issue:
-            self._reply(400, json_line({'code': 'INPUT_INVALID', 'path': 'body', 'message': str(issue)}))
+            self._reply(400, json_line({'code': 'INPUT_INVALID', 'path': 'body', 'message': str(issue), 'text': explain(str(issue))}))

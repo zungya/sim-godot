@@ -80,6 +80,7 @@ func _language_and_restart() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(app.settings_path)
 	check(cfg.get_value("interface", "language") == "zh_CN" and EditorLocale.current == "en" and TranslationServer.get_locale().begins_with("en"), "Real language selection saves immediately but does not change the running locale")
+	check(f.workspace.gateway_controller.arguments().slice(-2) == PackedStringArray(["--language", "en"]), "Pending language preference does not change the language passed to a new panel")
 	var restarted := [0]
 	app.restart_application = func() -> void: restarted[0] += 1
 	await f.click(settings.get_node("%Restart/Now"))
@@ -106,6 +107,7 @@ func _run() -> void:
 	for locale in ["en", "zh_CN"]:
 		f = UIFixture.new(self)
 		await f.start(true, Vector2i(320, 240), locale)
+		check(f.workspace.gateway_controller.arguments().slice(-2) == PackedStringArray(["--language", locale]), "Panel launcher inherits the active editor language")
 		check(EditorLocale.current == locale, "Application initializes the saved language " + locale)
 		var app := f.application
 		var w := f.workspace

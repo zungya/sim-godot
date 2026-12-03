@@ -475,7 +475,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 
 **监控面板进程：** [GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING。
 
-- 只传 `--sim-port <仿真端口>`；测试另用 listen_port / panel_port 指向空闲端口，config_path 指向临时设置文件。
+- 传 `--sim-port <仿真端口> --language <当前编辑器语言>`；测试另用 listen_port / panel_port 指向空闲端口，config_path 指向临时设置文件。
 - 启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类。
 - 就绪行在文本边界用 StrictJson 校验：type=ready、与所传一致的整数 sim_port、整数 port，以及以 `http://127.0.0.1:` 开头的 panel；不符则停止进程。
 - run_simulation 编排「运行」：会话的链路被拒绝时，面板空闲就启动，正在启动就等待，就绪后重试一次接入；面板启动失败、uv 未设置或重试仍被拒绝时，经 refuse_simulation 拒绝运行。会话已经结束（取消、切换地图、关闭项目）时不再重试。
@@ -608,3 +608,9 @@ godot --path . -s res://tools/measure_analysis_editor.gd -- large medium /absolu
 字号只在 editor_theme.tres 的类型变体中定义（11 / 12 / 13 / 15 / 18，展示标题 32），不在 .tscn 或动态控件里另写字号。`i18n` 扫描场景字号覆盖并校验含 msgctxt 的翻译占位符；新增同词不同义的界面文字用 `UiText.t(id, context)`，不要修改登记标签。
 
 `map_tabs` 用真实输入覆盖十张长短名字地图、大小窗口、等宽与滚动、固定状态位、保留实例和独立 +。`new_map` 覆盖纯黑表单拒绝、像素上限、校准、内容哈希、临时源清理、保存重开、网格变更和保存字节稳定；表单输入先走登记的数值校验，不增加格式兼容分支。`i18n_ui` 双语检查大小布局、强度 ? 弹出及 Esc / 框外关闭、路线短标签和合并句。所有项目和设置使用隔离临时目录。
+
+### 监控网页语言验证
+
+网页中文位于 gateway/static/zh_CN.json；Python 用 gateway.i18n.text / joined 保存英文模板与参数，JS 用 I18n.render 显示，禁止翻译用户名、协议 JSON 或原始记录。面板设置新增字段在 settings.DEFAULTS / LANGUAGES 登记；保存与 external_port 共用锁和原子替换。CLI 保持英文。
+
+`test_gateway_i18n.py` 覆盖默认 / 保存 / 参数优先级、字段拒绝、保存失败、端口保留、CLI、用户数据、原始字节、Python / Node 渲染一致及页面目录；gateway 与真实对拍继续运行。编辑器 i18n_ui / gateway_launcher_ui 核对有效语言启动参数，未重启的语言偏好不提前传出。测试使用临时设置和空闲端口，不启动真实浏览器；人工页面自查可用无头浏览器，截图留在 .godot/。

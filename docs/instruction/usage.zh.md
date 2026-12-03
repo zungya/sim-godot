@@ -10,7 +10,7 @@
 
 首次进入固定使用 English，不跟随系统语言。Project →「设置…」或 Mod+, 打开「设置」，选择 Interface → Language；选项为 English / 简体中文。选择后立即写入本机设置，重启生效；「立即重启」走正常保存 / 放弃 / 取消流程，取消则继续使用当前语言。
 
-中文界面仍使用英文的登记标签、模式、动作和单位。固定英文的面板名为 Inspector、Node、Scene、Import、FileSystem、Output、Validation、Map overview、Terrain；用户名称、信号值以及协议 / 文件内容保持原样。设置分类为 Run / Interface，Run 中字段为 Simulation port / uv path。分析目标中文为折中 / 最快 / 最隐蔽 / 最脆弱，英文为 Balanced / Fastest / Stealthiest / Weakest；PD 规则名称仍为英文。监控网页是独立界面，当前显示不随编辑器语言切换。播放按钮以图标显示，本文用其「运行 / 继续」tooltip 称呼它；三个页签 Timeline / Analysis / Simulation 在中文界面分别显示为「时间链」「分析」「运行」。
+中文界面仍使用英文的登记标签、模式、动作和单位。固定英文的面板名为 Inspector、Node、Scene、Import、FileSystem、Output、Validation、Map overview、Terrain；用户名称、信号值以及协议 / 文件内容保持原样。设置分类为 Run / Interface，Run 中字段为 Simulation port / uv path。分析目标中文为折中 / 最快 / 最隐蔽 / 最脆弱，英文为 Balanced / Fastest / Stealthiest / Weakest；PD 规则名称仍为英文。编辑器新启动的监控网页跟随当前界面语言；网页右上角「语言」可独立切换并保存，见第 6 节。播放按钮以图标显示，本文用其「运行 / 继续」tooltip 称呼它；三个页签 Timeline / Analysis / Simulation 在中文界面分别显示为「时间链」「分析」「运行」。
 
 ## 1. 组成与数据流
 
@@ -429,7 +429,7 @@ Analyse 用来找入侵者从起点到终点的路线，并比较不同目标下
 
    ```sh
    uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] \
-       [--mode manual|external] [--record 文件] [--config 文件]
+       [--mode manual|external] [--language en|zh_CN] [--record 文件] [--config 文件]
    ```
 
 | 参数 | 含义 |
@@ -439,6 +439,7 @@ Analyse 用来找入侵者从起点到终点的路线，并比较不同目标下
 | `--panel` | 网页端口，默认 8765 |
 | `--mode` | 启动时的模式：`manual` 人工输入（默认），`external` 外部程序 |
 | `--record` | 把全部收发持续追加写入一个 JSONL 文件 |
+| `--language` | 本次界面语言 en / zh_CN；覆盖面板保存的选择。没有参数和保存值时默认 English |
 | `--config` | 面板设置文件，默认 `~/.config/sim-front/gateway.json` |
 
 启动成功后终端打印一行就绪信息，用浏览器打开 `http://127.0.0.1:8765/` 即可。面板一次只接一个仿真进程和一个外部程序。
@@ -450,6 +451,8 @@ Analyse 用来找入侵者从起点到终点的路线，并比较不同目标下
 - 面板运行期间改了仿真端口，它仍在原端口等待接入；这时有 formatInput 角色的地图「运行 / 继续」会被拒绝，停止监控面板后再运行即可改用新端口。
 
 ### 6.2 页面
+
+右上角「语言」可选 English / 简体中文，立即生效并保存到面板自己的 gateway.json。首次命令行启动默认 English；已有保存值时沿用，`--language` 覆盖本次运行。编辑器新启动面板时传入当前界面语言，重新打开已有面板不会改它。保存失败时保留原语言并显示原因。协议 JSON、记录、用户名称和动作 id 保留原样；切换语言不丢失人工选择、未应用端口和离线记录。
 
 - **状态卡片：** 仿真接入（场景名、仿真端口）、会话（回合、tick、world_state、等待回复的角色）、外部程序（是否连接、端口设置）和模式开关。
 - **会话控制：** 「开始」（可选「附带世界状态（world_state）」）、「结束」、「重置」、「关闭」，按会话状态自动启用。

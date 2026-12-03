@@ -52,7 +52,7 @@ godot --headless --no-header --path /absolute/sim-front -s res://tools/export_sc
 `pysim.gateway` 是外部程序与仿真进程唯一的交汇点：两者都只与面板通信，彼此不直接连接；面板也不区分仿真进程是 Godot 还是 pysim。它只依赖 Python 标准库，页面资源随 Python 包发布。
 
 ```sh
-uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--record /absolute/session.jsonl] [--config /absolute/gateway.json]
+uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] [--mode manual|external] [--language en|zh_CN] [--record /absolute/session.jsonl] [--config /absolute/gateway.json]
 # 仿真进程任选其一接入：编辑器点「运行」、Godot 命令行运行器或 pysim
 godot --headless --no-header --path /absolute/sim-front -s res://tools/run_sim.gd -- /absolute/project <scene-uid-or-name> --connect 5577
 uv run --project pysim python -m pysim connect /absolute/scene.simscene.json --port 5577
@@ -70,9 +70,9 @@ python3 tools/sim_client_example.py --port 5578 --steps 10
 - 只能在外部程序断开时修改；生效后用于下一次连接，重启面板时沿用已保存的值。
 - 面板先绑定新端口，再关闭旧的监听并保存。绑定失败时显示系统原因，继续使用原端口。保存失败时新端口本次照样生效，卡片显示「未保存」及原因。应用当前的端口不写文件。
 
-**设置文件：** `--config` 指定，默认 `~/.config/sim-front/gateway.json`，内容示例为 `{"external_port":5578}`。
+**设置文件：** `--config` 指定，默认 `~/.config/sim-front/gateway.json`，内容示例为 `{"external_port":5578,"language":"en"}`。
 
-- 文件不存在或没写端口时使用 5578；顶层不是对象或端口无效时也用 5578。未登记的键会报告并忽略，合法的端口照常使用。问题同时显示在 stderr 和面板上。
+- 文件不存在或没写端口时使用 5578；顶层不是对象或端口无效时也用 5578。language 只接受 en / zh_CN，缺失或无效时使用 en；无效值另报告原因。未登记的键会报告并忽略，合法的端口照常使用。问题同时显示在 stderr 和面板上。
 - 应用新端口时只更新 `external_port`，保留其他键；顶层不是对象时写入一个新对象。无法解析的文件保持原样：先修复或删除它，再应用新端口保存。保存时自动创建目录，并原子替换文件。
 - `--listen` 在启动时覆盖设置；之后在面板上应用新端口，仍会保存。
 - 保存的端口被占用时，结束占用它的进程，或用 `--listen` 指定一个空闲端口启动，再从面板改回。由编辑器启动失败时，可以在 Output 里查看端口和用途。
@@ -112,17 +112,24 @@ python3 tools/sim_client_example.py --port 5578 --steps 10
 - 已有仿真接入，或上次启动的进程还在运行时，拒绝启动。
 - 进程退出时显示退出码和 stderr；面板退出时结束它并删除临时副本。
 
-**由编辑器启动：** 编辑器的「监控面板」按钮和「运行」时的自动启动都只传 `--sim-port <仿真端口>`，网页端口用默认值，外部程序端口读面板的设置。
+**由编辑器启动：** 编辑器的「监控面板」按钮和「运行」时的自动启动传 `--sim-port <仿真端口> --language <当前编辑器语言>`，网页端口用默认值，外部程序端口读面板的设置。
 
-- 编辑器运行 `<uv 路径> run --project <编辑器仓库>/pysim python -m pysim.gateway --sim-port <仿真端口>`，读到就绪行后用系统浏览器打开其中的 `panel` 地址。已启动时再点只重新打开浏览器；每个编辑器最多一个由它启动的面板。
+- 编辑器运行 `<uv 路径> run --project <编辑器仓库>/pysim python -m pysim.gateway --sim-port <仿真端口> --language <en|zh_CN>`，读到就绪行后用系统浏览器打开其中的 `panel` 地址。已启动时再点只重新打开浏览器；每个编辑器最多一个由它启动的面板。
 - Run →「停止监控面板」、关闭项目和退出编辑器都向 uv 发送 SIGTERM，uv 转给 Python 进程，后者以 0 退出并释放全部端口。不直接 SIGKILL uv：那样会留下仍在监听的 Python 子进程。编辑器崩溃时无法停止面板，需要手动结束残留进程。
+
+**网页语言：** 初次命令行启动默认 English，不读取系统或浏览器语言。已有 gateway.json.language 时沿用保存的选择；`--language en|zh_CN` 覆盖本次运行，不在启动时改写设置。编辑器新启动的面板传入当前已生效的界面语言，尚待重启的编辑器语言设置不影响它。
+
+- 网页右上角 Language /「语言」可立即切换 English / 简体中文，选择独立保存到面板设置；不会修改编辑器设置。已有面板只被重新打开时，继续沿用该面板的语言。
+- 端口与语言保存共用锁和原子替换，互相保留；未知键仍报告并保留。语言保存失败时保留原文件和原语言，页面显示原因。
+- Python 生成的展示消息使用英文 id + 参数，浏览器读取 static/zh_CN.json。用户名称、信号字段 / 值、动作 id、错误 code、JSON 详情和原始记录不翻译；语言切换保留人工选择、未应用端口和离线文件。
+- `/api/language` 接受 `{"language":"en"}` 或 `{"language":"zh_CN"}`，沿用本机 Origin 和 JSON 边界；这属于网页接口，不是仿真协议。切换语言不向记录追加事件，也不改变协议 v5 或记录 v2。
 
 **网页接口：** 面板也可以用 `http://localhost:面板端口/` 打开。POST 只接受本面板端口的 localhost 和 127.0.0.1 Origin，其他 Origin 一律拒绝；不带 Origin 的本地请求照常处理。
 
 | 方法 | 接口 |
 | --- | --- |
 | GET | `/api/state`、`/api/events`、`/api/record` |
-| POST | `/api/mode`、`/api/control`、`/api/actions`、`/api/transfer`、`/api/port`、`/api/pysim`、`/api/replay` |
+| POST | `/api/mode`、`/api/control`、`/api/actions`、`/api/transfer`、`/api/port`、`/api/language`、`/api/pysim`、`/api/replay` |
 
 **页面内容：**
 

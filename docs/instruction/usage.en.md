@@ -6,11 +6,11 @@ This guide is for people who use the editor and for authors of external programs
 
 Run all commands from the repository root. Current format versions: node files 9, project manifest 10, scene export 8, external protocol 5.
 
-This guide quotes the English editor interface. Registered names stay English in both editor languages; explanatory text follows the selected language. The monitoring web page currently uses Chinese controls, quoted below with English explanations. User-supplied names and example data keep their original spelling.
+This guide quotes the English editor interface. Registered names stay English in both editor languages; explanatory text follows the selected language. The monitoring web page has its own English / 简体中文 selector and follows the same data boundary. User-supplied names and example data keep their original spelling.
 
 ## Interface language
 
-The editor starts in English even on a Chinese OS. Open Project → Settings... (Mod+,), or Settings on the project manager page, then Interface → Language. Choose English or 简体中文. The setting saves immediately; Restart now applies it through the normal Save / Discard / Cancel decision. Cancel leaves the editor running with its previous language. Labels supplied by registries, modes, the panel names listed in the [fixed English vocabulary](../i18n.md#固定术语的完整名单), actions, units and protocol data stay English in both languages. Names and signal values you enter are never translated. The monitoring web page is separate and retains its current presentation.
+The editor starts in English even on a Chinese OS. Open Project → Settings... (Mod+,), or Settings on the project manager page, then Interface → Language. Choose English or 简体中文. The setting saves immediately; Restart now applies it through the normal Save / Discard / Cancel decision. Cancel leaves the editor running with its previous language. Labels supplied by registries, modes, the panel names listed in the [fixed English vocabulary](../i18n.md#固定术语的完整名单), actions, units and protocol data stay English in both languages. Names and signal values you enter are never translated. The monitoring web page has an independent Language selector, described in section 6.
 
 This guide uses English editor labels. For example, Start analysis, Set start, Set goal, Clear, Low / Medium / High, Balanced / Fastest / Stealthiest / Weakest are localized explanatory controls; Inspector property labels and PD rule names stay English. The play icon is referred to by its Run / Resume tooltip. The dock titles Simulation, Analysis and Timeline are localized in the Chinese interface, as is the Timeline panel heading. Settings categories are Run and Interface; the Run fields are Simulation port and uv path.
 
@@ -37,7 +37,7 @@ This guide uses English editor labels. For example, Start analysis, Set start, S
 | Port | Default | Who connects | Where to change it |
 | --- | --- | --- | --- |
 | Simulation port | 5577 | Simulation processes dial the panel | Editor settings “Run → Simulation port”; panel `--sim-port` |
-| External program port | 5578 | External programs connect to the panel | The 「外部程序」 (External program) card on the panel page, saved when changed; `--listen` for one run only |
+| External program port | 5578 | External programs connect to the panel | The “External program” card on the panel page, saved when changed; `--listen` for one run only |
 | Web port | 8765 | Browser | Panel `--panel` |
 
 **Three ways to control a character**, chosen under Controller in the character's Inspector:
@@ -414,7 +414,7 @@ Press “Run / Resume” at the top right of the window or use the Run menu. The
 - If no panel is running, the editor starts one with the uv from its settings, attaches once it is ready and opens the browser once; if a panel is already running (whoever started it), the editor attaches directly.
 - If uv is not set, the panel fails to start, or the panel already has a simulation attached, the run is refused and the status bar and Output explain why.
 - The “Simulation” tab shows in turn “Attaching to panel...” (attaching to panel…), “Attached to panel - Waiting for start” (attached to panel · waiting for start) and `Waiting for replies: "role name"`, with the panel's address; the external program port is shown on the panel.
-- The kernel sends its first request only after 「开始」 (Start) is pressed on the panel. Each decision point's request is sent once, and the panel decides how it is answered: in manual input mode by choosing actions in the web form, in external program mode by forwarding it to the external program (default port `5578`). formatInput characters needing a decision at the same instant share one request; if there are also directInput characters, time continues only after their actions are submitted in the editor too.
+- The kernel sends its first request only after “Start” is pressed on the panel. Each decision point's request is sent once, and the panel decides how it is answered: in manual input mode by choosing actions in the web form, in external program mode by forwarding it to the external program (default port `5578`). formatInput characters needing a decision at the same instant share one request; if there are also directInput characters, time continues only after their actions are submitted in the editor too.
 - reset restarts from the initial scene; end or close ends the run and disconnects, and the editor stays usable. Pressing “End” in the editor, switching map or closing the project sends `ended` first. If the link to the panel drops, the editor ends the run and says why; it does not pause, reconnect or resend. Manual pause disables both local and external input; once “Run / Resume” continues, external actions can be sent again.
 
 ## 6. Monitoring panel
@@ -431,7 +431,7 @@ Any one of three ways:
 
    ```sh
    uv run --project pysim python -m pysim.gateway [--sim-port 5577] [--listen 5578] [--panel 8765] \
-       [--mode manual|external] [--record FILE] [--config FILE]
+       [--mode manual|external] [--language en|zh_CN] [--record FILE] [--config FILE]
    ```
 
 | Option | Meaning |
@@ -441,6 +441,7 @@ Any one of three ways:
 | `--panel` | Web port, default 8765 |
 | `--mode` | Mode at start: `manual` (manual input, the default) or `external` (external program) |
 | `--record` | Append all traffic to a JSONL file as it happens |
+| `--language` | Interface language for this run: en / zh_CN. Overrides the saved choice; defaults to English when neither is set |
 | `--config` | Panel settings file, default `~/.config/sim-front/gateway.json` |
 
 On success the terminal prints one ready line; open `http://127.0.0.1:8765/` in a browser. The panel serves one simulation process and one external program at a time.
@@ -453,19 +454,21 @@ On success the terminal prints one ready line; open `http://127.0.0.1:8765/` in 
 
 ### 6.2 The page
 
+Use Language at the top right to switch between English and 简体中文 immediately. The choice is saved in the panel's gateway.json, separately from editor settings. A new command-line panel defaults to English unless a choice is saved; `--language` overrides it for the current run. A panel newly launched by the editor follows its active language. Reopening an existing panel leaves that panel's choice in place. A save failure keeps the previous language and shows the reason. Switching preserves manual action choices, an unapplied port and offline records; names, actions, protocol JSON and recording bytes stay unchanged.
+
 - **Status cards:** simulation (scene name, simulation port), session (episode, tick, world_state, characters awaiting a reply), external program (connected or not, port setting), and the mode switch.
-- **Session controls:** 「开始」 (Start, with the 「附带世界状态（world_state）」 "include world state" option), 「结束」 (End), 「重置」 (Reset), 「关闭」 (Close), enabled according to the session state.
-- **Manual input:** when a request is pending, lists each character's available actions and the reason for any that are unavailable; choose and press 「提交动作」 (Submit actions).
+- **Session controls:** “Start” (with the “Include world state (world_state)” option), “End”, “Reset”, “Close”, enabled according to the session state.
+- **Manual input:** when a request is pending, lists each character's available actions and the reason for any that are unavailable; choose and press “Submit actions”.
 - **Start a pysim simulation process:** choose an exported file; the panel validates it, starts pysim and attaches it, no Godot needed.
-- **Data views:** message timeline (origin, forwarding status, type and summary; click a row for the full JSON), character observations and actions, world events, signals (one table per channel). The forwarding status is one of 已转发 (forwarded), 未转发 (not forwarded) and 已吸收 (absorbed).
-- **Records:** 「保存当前记录」 (Save current record) downloads a JSONL file (record format version 2); 「打开记录」 (Open record) browses an earlier record offline, and 「返回实时」 (Back to live) returns to the current session.
+- **Data views:** message timeline (origin, forwarding status, type and summary; click a row for the full JSON), character observations and actions, world events, signals (one table per channel). The forwarding status is one of Forwarded, Not forwarded and Absorbed.
+- **Records:** “Save current recording” downloads a JSONL file (record format version 2); “Open recording” browses an earlier record offline, and “Return to live” returns to the current session.
 
 ### 6.3 Two modes
 
-| | 人工输入 (manual input, default) | 外部程序 (external program) |
+| | Manual input (default) | External program |
 | --- | --- | --- |
 | Requests from the kernel | Recorded only; a manual form is generated | Forwarded to the external program |
-| Messages from the external program | Recorded only, marked 「未转发」 (not forwarded) | Passed to the kernel unchanged |
+| Messages from the external program | Recorded only, marked “Not forwarded” | Passed to the kernel unchanged |
 | Who answers requests | A person on the web page | The external program |
 | Control buttons | Available | Available |
 
@@ -473,12 +476,12 @@ The mode can be switched on the page at any time. After switching to external pr
 
 ### 6.4 Manual forwarding and preflight notes
 
-- **Manual forwarding:** in external program mode, select a kernel message of the current simulation link in the timeline and press 「转发给外部程序」 (Forward to external program) in the detail pane to resend it unchanged. The request awaiting a reply is marked 「当前待回复」 (currently pending) and earlier ones 「已过期」 (expired). Forwarding an expired request asks for confirmation, because the external program's reply only ever applies to the currently pending one.
-- **Preflight notes:** a message from the external program that is certain to be rejected by the kernel is marked 「预计被拒」 (expected rejection) with the reason. It is forwarded as usual and the kernel decides.
+- **Manual forwarding:** in external program mode, select a kernel message of the current simulation link in the timeline and press “Transfer to external program” in the detail pane to resend it unchanged. The request awaiting a reply is marked “Current pending request” and earlier ones “Expired”. Forwarding an expired request asks for confirmation, because the external program's reply only ever applies to the currently pending one.
+- **Preflight notes:** a message from the external program that is certain to be rejected by the kernel is marked “Predicted rejection” with the reason. It is forwarded as usual and the kernel decides.
 
 ### 6.5 External program port
 
-Enter a port on the 「外部程序」 card and press 「应用端口」 (Apply port). It can only be changed while no external program is connected; the change takes effect at once, is saved and is used on the next start. If the port is taken, the old port stays and the reason is shown.
+Enter a port on the “External program” card and press “Apply port”. It can only be changed while no external program is connected; the change takes effect at once, is saved and is used on the next start. If the port is taken, the old port stays and the reason is shown.
 
 ## 7. Common workflows
 
@@ -486,14 +489,14 @@ Enter a port on the 「外部程序」 card and press 「应用端口」 (Apply 
 
 1. Open a map with a formatInput character and press “Run / Resume”.
 2. The editor starts the panel and opens the browser; the “Simulation” tab shows “Attached to panel - Waiting for start” (attached to panel · waiting for start).
-3. Press 「开始」 on the panel. The pending request and the manual form appear.
-4. Choose actions and press 「提交动作」. The editor advances at 4 ticks per second to the next decision point and asks again.
-5. Finish with 「结束」 on the panel or “End” in the editor.
+3. Press “Start” on the panel. The pending request and the manual form appear.
+4. Choose actions and press “Submit actions”. The editor advances at 4 ticks per second to the next decision point and asks again.
+5. Finish with “End” on the panel or “End” in the editor.
 
 ### B. Let an external program control a run in the editor (watch it live)
 
-1. Press “Run / Resume” in the editor and wait for the panel to open and show “Attached to panel - Waiting for start”. Do not press 「开始」.
-2. Switch the panel mode to 「外部程序」.
+1. Press “Run / Resume” in the editor and wait for the panel to open and show “Attached to panel - Waiting for start”. Do not press “Start”.
+2. Switch the panel mode to “External program”.
 3. Start the external program and connect to 5578. It receives hello and sends start itself. The repository example:
 
    ```sh
@@ -529,9 +532,9 @@ python3 tools/sim_client_example.py --port 5578 --steps 10 --seed 0
 
 ### D. Start by hand, then hand over to an external program
 
-1. In manual input mode press 「开始」; answer a few steps by hand if you like.
-2. Switch the mode to 「外部程序」 and start the external program. It receives hello; the start it sends is absorbed by the panel and has no effect.
-3. In the timeline select the request marked 「当前待回复」 and press 「转发给外部程序」.
+1. In manual input mode press “Start”; answer a few steps by hand if you like.
+2. Switch the mode to “External program” and start the external program. It receives hello; the start it sends is absorbed by the panel and has no effect.
+3. In the timeline select the request marked “Current pending request” and press “Transfer to external program”.
 4. Once the external program replies with actions the kernel advances, and later requests are forwarded automatically.
 
 ### E. Run directly in Python, without the panel
@@ -566,9 +569,9 @@ godot --path .
 
 On the project manager page open the absolute path of `.godot/examples/key-door` and select the 「钥匙开门」 (key and door) map. Its uid is `ca800000-0000-4000-8000-000000000002`. The committed export [key_door.simscene.json](../../pysim/examples/key_door.simscene.json) can be loaded directly by pysim.
 
-**Run by hand using workflow A:** press “Run / Resume”, press 「开始」 on the panel, then submit right, up×5, pick, down×3, right×8, up×3, 21 decisions in all. When pick completes, the door opens with action, rule and open events in that order. At tick 21 the world events contain one 「到达目标」 signal with the field `目标=目标点`. Press 「结束」 on the panel to finish.
+**Run by hand using workflow A:** press “Run / Resume”, press “Start” on the panel, then submit right, up×5, pick, down×3, right×8, up×3, 21 decisions in all. When pick completes, the door opens with action, rule and open events in that order. At tick 21 the world events contain one 「到达目标」 signal with the field `目标=目标点`. Press “End” on the panel to finish.
 
-**Attach an external program using workflow B:** press “Run / Resume” again, switch the panel to 「外部程序」, and launch the example client:
+**Attach an external program using workflow B:** press “Run / Resume” again, switch the panel to “External program”, and launch the example client:
 
 ```sh
 python3 tools/sim_client_example.py --editor --port 5578 --steps 60
@@ -602,10 +605,10 @@ This client only demonstrates external control with random actions. A program th
 | Symptom | Cause and fix |
 | --- | --- |
 | Pressing “Run / Resume” reports “Cannot run: Monitoring panel did not start; cannot attach to 127.0.0.1:5577.” and Output mentions “uv path is not set” | The scene has a formatInput character and needs the panel, but the editor does not know where uv is. Choose uv under the Run settings category, or start the panel from the command line first and then press “Run / Resume” |
-| “Cannot run: A simulation is already attached to the panel.” | The panel serves one simulation process at a time. Press 「关闭」 on the panel, or stop the simulation process that is attached |
+| “Cannot run: A simulation is already attached to the panel.” | The panel serves one simulation process at a time. Press “Close” on the panel, or stop the simulation process that is attached |
 | “Monitoring panel failed to start: Cannot listen on 127.0.0.1:8765 (panel port): …” | The port is taken, most likely by a panel process left over from before. Find it with `pgrep -fl pysim.gateway` and stop it |
 | The panel fails to start because the external program port is taken | Stop the program using the port; or start with `--listen ANOTHER_PORT`, then change it back on the web page and save |
-| The external program receives hello and then no request | The panel is in manual input mode: switch to 「外部程序」. If the session has already started, forward the current request by hand as in workflow D |
+| The external program receives hello and then no request | The panel is in manual input mode: switch to “External program”. If the session has already started, forward the current request by hand as in workflow D |
 | The external program gets busy and is disconnected right after connecting | Another external program is already connected to the panel |
 | The external program cannot connect to 5577 | 5577 is where simulation processes connect to the panel. Connect the external program to the panel's external program port (5578 by default); the message format is the same |
 | “Cannot run: The editor's monitoring panel is still waiting on simulation port 5577. Stop it before using the new simulation port 5599.” | The simulation port was changed while the panel started by the editor is still on the old port. Run →“Stop Monitoring Panel”, then run again |

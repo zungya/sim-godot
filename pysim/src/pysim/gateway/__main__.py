@@ -19,7 +19,7 @@ def port(value):
 
 
 async def run(args):
-    gateway = Gateway(args.mode, Path(args.record).expanduser().resolve() if args.record else None, config=args.config)
+    gateway = Gateway(args.mode, Path(args.record).expanduser().resolve() if args.record else None, config=args.config, language=args.language)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for name in (signal.SIGINT, signal.SIGTERM): loop.add_signal_handler(name, stop.set)
@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--listen', type=port, help='Override the external program port for this run only')
     parser.add_argument('--config', default='~/.config/sim-front/gateway.json', help='Panel settings file (default: %(default)s)')
     parser.add_argument('--panel', type=port, default=8765, help='Panel web port (default: 8765)')
+    parser.add_argument('--language', choices=('en', 'zh_CN'), help='Interface language; overrides the saved choice (default: English)')
     parser.add_argument('--mode', choices=MODES, default='manual', help='Startup mode: manual input (default) or external program')
     parser.add_argument('--record', help='Append raw JSONL records continuously')
     args = parser.parse_args()

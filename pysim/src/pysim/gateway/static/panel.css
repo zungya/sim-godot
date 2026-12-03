@@ -10,3 +10,5 @@
 #transfer-controls { margin-bottom: 12px; }
 #transfer-hint { font-size: 12px; }
 #messages td.request-mark { color: var(--accent); }
+
+.language-control{display:flex;align-items:center;justify-content:flex-end;gap:8px}.language-control select{min-width:120px}

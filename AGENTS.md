@@ -95,6 +95,8 @@ BottomDock 独立于中心模式，Output、Validation、Map overview 常驻，T
 
 ## 界面 i18n
 
-界面源文一律英文，中文只写 editor/i18n/zh_CN.po；分类按 docs/i18n.md，登记标签、专业名、动作 / 节点 id、文件与协议固定英文，用户名称与数据不翻译。静态 .tscn 说明控件显式开启自动翻译，动态说明先 UiText.t 翻译模板再填参，不翻译节点路径 / 字典 key 或拼好的整句。应用根禁用自动翻译以保护用户数据。
+编辑器界面源文一律英文，中文只写 editor/i18n/zh_CN.po；分类按 docs/i18n.md，登记标签、专业名、动作 / 节点 id、文件与协议固定英文，用户名称与数据不翻译。静态 .tscn 说明控件显式开启自动翻译，动态说明先 UiText.t 翻译模板再填参，不翻译节点路径 / 字典 key 或拼好的整句。应用根禁用自动翻译以保护用户数据。
 
 语言启动时由 Interface / Language 确定，缺失为 en；更改重启后生效。UiText 只在主线程使用。分析与 core 不调用 tr / TranslationServer；线程说明用 TextMessage 的 id + args 交给主线程 UiText.render。Diagnostic.message 和机器输出始终英文，text 只供界面，协议 / 导出 / 保存不得使用翻译。新增文案补 PO 条目与 i18n / i18n_ui 覆盖；测试使用临时设置文件，重启以替身验证。
+
+监控网页源文同样使用英文，中文目录为 pysim/src/pysim/gateway/static/zh_CN.json。Python 只向展示层提供英文消息 id 与参数，浏览器翻译；用户名称、协议 JSON 和记录原文保持原样。面板 --language 覆盖保存的语言，网页切换独立保存到 gateway.json，不改编辑器设置。修改面板文字时同步目录与 gateway 测试，不把 CLI 或 Python f-string 条目复制进编辑器 PO。

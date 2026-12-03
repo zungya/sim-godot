@@ -7,10 +7,11 @@ from fractions import Fraction
 import json
 from ..protocol import ERROR_BUSY, client_message_error, encode, error
 from .preflight import Preflight
+from .i18n import text, joined, render, explain
 
 MANUAL, EXTERNAL = 'manual', 'external'
 MODES = (MANUAL, EXTERNAL)
-MODE_LABELS = {MANUAL: '人工输入', EXTERNAL: '外部程序'}
+MODE_LABELS = {MANUAL: 'Manual input', EXTERNAL: 'External program'}
 LINK_ACCEPTED = (json.dumps({'type': 'link', 'status': 'accepted'}, separators=(',', ':')) + '\n').encode()
 LINK_BUSY = (json.dumps({'type': 'link', 'status': 'busy', 'message': 'A simulation is already attached to the panel.'}, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
 EXTERNAL_BUSY = encode(error(ERROR_BUSY, 'A client is already connected.')).encode('utf-8')
@@ -135,7 +136,7 @@ class Hub:
         elif self.external is None: reason = 'There is no connected external program.'
         else: reason = ''
         return {'reason': reason, 'request_line': self.request_line if self.preflight.waiting else None,
-                'current_label': '当前待回复', 'previous_label': '已过期', 'confirmation': REQUEST_CONFIRMATION}
+                'current_label': 'Current pending request', 'previous_label': 'Expired', 'confirmation': REQUEST_CONFIRMATION}
 
     def transfer(self, session, line, kind, confirmed, view='live'):
         if view != 'live':
@@ -198,7 +199,8 @@ class Hub:
             agents.append({'character': id, 'name': self.names.get(id, id),
                            'actions': [{'name': row['name'], 'cost': row.get('cost'), 'enabled': row['enabled'], 'reason': row.get('reason', '')} for row in rows]})
         return {'episode': self.episode, 'tick': self.tick(self.time), 'agents': agents, 'answered': self.answered, 'rejection': self.rejection,
-                'available': self.mode == MANUAL and not self.answered}
+                'available': self.mode == MANUAL and not self.answered,
+                'rejection_text': joined([self.rejection.split(' · ', 1)[0], explain(self.rejection.split(' · ', 1)[1])]) if ' · ' in self.rejection else self.rejection}
 
     def tick(self, value):
         if type(value) is int and type(self.units) is int and self.units > 0: return str(Fraction(value, self.units))
@@ -206,17 +208,19 @@ class Hub:
 
     def status(self):
         waiting = [self.names.get(agent.get('character', ''), agent.get('character', '')) for agent in self.pending.get('agents', [])] if self.pending is not None else []
-        if self.sim is None: session = '等待仿真接入'
-        elif not self.started: session = '已接入 · 等待开始'
-        elif self.ended: session = f'回合 {self.episode} 已结束'
-        elif self.pending is None and self.episode == 0: session = '已发送开始'
-        else: session = f'回合 {self.episode} 进行中 · tick {self.tick(self.time)}'
-        # The session's actual world_state stays visible next to a pending request.
+        if self.sim is None: session = text('Waiting for a simulation')
+        elif not self.started: session = text('Waiting to start')
+        elif self.ended: session = text('Episode %s ended', self.episode)
+        elif self.pending is None and self.episode == 0: session = text('Start sent')
+        else: session = text('Episode %s in progress · tick %s', self.episode, self.tick(self.time))
         detail = [] if self.world_state is None else [f"world_state={'true' if self.world_state else 'false'}"]
-        if waiting: detail.append('等待回复：' + '、'.join(f'「{name}」' for name in waiting) + (' · 已回复，等待内核推进' if self.answered else ''))
-        return {'mode': self.mode, 'mode_label': MODE_LABELS[self.mode], 'sim': self.sim, 'scene': self.scene, 'session': session, 'session_detail': ' · '.join(detail) or '—',
+        if waiting:
+            detail.append(text('Waiting for replies: %s', ', '.join(f'"{name}"' for name in waiting)))
+            if self.answered: detail.append(text('Answered; waiting for the kernel'))
+        detail = joined(detail) if detail else '—'
+        return {'mode': self.mode, 'mode_label': MODE_LABELS[self.mode], 'sim': self.sim, 'scene': self.scene, 'session': render(session), 'session_detail': render(detail), 'texts': {'session': session, 'session_detail': detail},
                 'started': self.started, 'ended': self.ended, 'episode': self.episode, 'tick': self.tick(self.time), 'world_state': self.world_state,
                 'waiting': waiting, 'answered': self.answered, 'external': self.external, 'controls': self.controls(), 'form': self.form(), 'transfer': self.transfer_status()}
 
 
-CONTROL_LABELS = {'start': '开始', 'end': '结束', 'reset': '重置', 'close': '关闭'}
+CONTROL_LABELS = {'start': 'Start', 'end': 'End', 'reset': 'Reset', 'close': 'Close'}

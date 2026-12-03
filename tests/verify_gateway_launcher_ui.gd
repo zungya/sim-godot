@@ -119,10 +119,10 @@ func _launch(f: UIFixture, uv: String) -> void:
 	var menu := bar.run_menu
 	var controller := w.gateway_controller
 	await f.click(bar.gateway_button)
-	var expected := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(c.simulation_port)])
+	var expected := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(c.simulation_port), "--language", "en"])
 	check(_launches.size() == 1 and _launches[0][0] == uv and _launches[0][1] == expected and controller.state == GatewayController.State.STARTING
 		and bar.gateway_button.disabled and w.actions.is_enabled(&"gateway.stop") and _opened.is_empty() and _output(f).contains("Starting monitoring panel"),
-		"Clicking starts one panel with only the simulation port and waits for its ready line")
+		"Clicking starts one panel with the simulation port and active interface language and waits for its ready line")
 	_stand_in.ready_line(c.simulation_port)
 	await frames(3)
 	check(controller.state == GatewayController.State.READY and _opened == ["http://127.0.0.1:8765/"] and controller.notice() == "Panel http://127.0.0.1:8765/ - See the panel for the external program port"

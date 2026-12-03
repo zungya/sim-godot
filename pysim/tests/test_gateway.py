@@ -34,11 +34,11 @@ def readable(sock, timeout=0.15):
 
 
 class Host:
-    def __init__(self, mode='manual', record=None, memory_limit=2000, *, config=None):
+    def __init__(self, mode='manual', record=None, memory_limit=2000, *, config=None, language=None):
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
         self.thread.start()
-        self.gateway = Gateway(mode, record, memory_limit, config=config)
+        self.gateway = Gateway(mode, record, memory_limit, config=config, language=language)
         try:
             self.call(self.gateway.start(0, 0, 0))
             self.initial_port = self.gateway.port
@@ -204,14 +204,14 @@ def test_hub_session_detail_keeps_the_actual_world_state_while_a_request_waits()
     hub.kernel(REQUEST)
     assert hub.external_line({'type': 'start', 'world_state': False}) == ABSORBED
     status = hub.status()
-    assert status['world_state'] is True and status['waiting'] == ['角色'] and status['session_detail'] == 'world_state=true · 等待回复：「角色」'
+    assert status['world_state'] is True and status['waiting'] == ['角色'] and status['session_detail'] == 'world_state=true · Waiting for replies: "角色"'
     hub.external_line({'type': 'actions', 'actions': {'character': 'wait'}})
-    assert hub.status()['session_detail'] == 'world_state=true · 等待回复：「角色」 · 已回复，等待内核推进'
+    assert hub.status()['session_detail'] == 'world_state=true · Waiting for replies: "角色" · Answered; waiting for the kernel'
     hub.kernel({'type': 'ended', 'episode': 1, 'time': 60, 'reason': 'client'})
     assert hub.status()['session_detail'] == 'world_state=true'
     hub.control('reset')
     hub.kernel({**REQUEST, 'episode': 2})
-    assert hub.status()['session_detail'] == 'world_state=true · 等待回复：「角色」'
+    assert hub.status()['session_detail'] == 'world_state=true · Waiting for replies: "角色"'
     hub.detach()
     assert hub.status()['session_detail'] == '—'
 
@@ -304,7 +304,7 @@ def test_manual_mode_only_records_external_lines(hosts):
         lines = [row for row in host.records() if row['kind'] == 'line' and row['origin'] == 'external']
         assert [row['status'] for row in lines] == [UNFORWARDED, UNFORWARDED] and lines[1]['view']['type'] == 'unparseable'
         assert all('preflight' not in row for row in lines)
-        assert lines[0]['view']['status'] == '未转发'
+        assert lines[0]['view']['status'] == 'Not forwarded'
     sim.close()
 
 
@@ -321,7 +321,7 @@ def test_external_mode_forwards_batches_and_absorbs_repeated_start(hosts):
         assert not readable(sim.sock) and not readable(sock)
         host.wait(lambda status: any(row.get('status') == ABSORBED for row in host.records()))
         # The page only renders this text: the absorbed start leaves the actual world_state beside the pending request.
-        assert host.http()[1]['status']['session_detail'] == 'world_state=true · 等待回复：「角色」'
+        assert host.http()[1]['status']['session_detail'] == 'world_state=true · Waiting for replies: "角色"'
         # One external write stays one write to the kernel: its receive-then-advance turn is unchanged.
         batch = b'{"type":"actions","actions":{"character":"wait"}}\n{"type":"observe","characters":[]}\n'
         sock.sendall(batch)
@@ -333,7 +333,7 @@ def test_external_mode_forwards_batches_and_absorbs_repeated_start(hosts):
         assert sim.stream.readline() == part
         host.wait(lambda status: True)
         absorbed = [row for row in host.records() if row.get('status') == ABSORBED]
-        assert len(absorbed) == 1 and absorbed[0]['view']['summary'].startswith('已吸收的重复 start') and host.gateway.status()['world_state'] is True
+        assert len(absorbed) == 1 and absorbed[0]['view']['summary'].startswith('Absorbed duplicate start') and host.gateway.status()['world_state'] is True
     sim.close()
 
 
@@ -547,7 +547,7 @@ def test_real_pysim_process_controlled_from_the_panel(hosts, exported):
     assert [row['origin'] for row in rows if row['kind'] == 'line' and row['origin'] != 'kernel'] == ['panel', 'manual', 'panel', 'panel', 'panel']
     assert all(row['status'] == 'sent' for row in rows if row['kind'] == 'line' and row['origin'] in ('panel', 'manual'))
     replies = host.gateway.journal.snapshot()['sessions'][0]['replies']
-    assert replies and all(row['source'] == '人工' for row in replies)
+    assert replies and all(row['source'] == 'Manual' for row in replies)
 
 
 def test_record_v2_exports_and_replays_and_rejects_v1(hosts, exported, tmp_path):
@@ -603,7 +603,7 @@ def _launch_pysim(host, exported):
     assert host.gateway.status()['sim'] is None and host.gateway._pysim is None
     status, result = host.http('/api/pysim?name=scene.simscene.json', content, 'application/octet-stream')
     assert status == 200 and result['pysim']['running']
-    host.wait(lambda status: status['sim'] is not None and status['pysim']['message'] == '已接入面板')
+    host.wait(lambda status: status['sim'] is not None and status['pysim']['message'] == 'Attached to the panel')
     temp = host.gateway._temp
     assert temp.is_dir() and [path.read_bytes() for path in temp.iterdir()] == [content]
     assert host.http('/api/pysim?name=again.json', content, 'application/octet-stream')[0] == 409
@@ -616,7 +616,7 @@ def _launch_pysim(host, exported):
 def test_http_page_and_removed_source_interface(hosts):
     host = hosts()
     status, page = host.http('/')
-    assert status == 200 and '只读'.encode() not in page and '开始'.encode() in page and '人工输入'.encode() in page
+    assert status == 200 and b'lang="en"' in page and b'>Start</button>' in page and b'>Manual input</button>' in page
     assert b'<script src="/json_view.js" defer></script>' in page
     with urlopen(f'http://127.0.0.1:{host.gateway.panel_port}/json_view.js') as response:
         assert response.status == 200 and response.headers.get_content_type() == 'text/javascript'
@@ -764,7 +764,7 @@ def test_port_setting_shape_warnings_and_save_policy(hosts, tmp_path, capsys, co
     config = tmp_path / 'gateway.json'
     config.write_bytes(contents)
     configured, warnings = load(config)
-    assert configured == (4567 if contents.startswith(b'{"external_port":4567') else DEFAULT_EXTERNAL_PORT)
+    assert configured == {'external_port': (4567 if contents.startswith(b'{"external_port":4567') else DEFAULT_EXTERNAL_PORT), 'language': 'en'}
     host = hosts(config=config)
     assert host.http()[1]['status']['port_settings']['warnings'] == warnings
     assert bool(warnings) == bool(warning)

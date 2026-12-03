@@ -13,14 +13,15 @@ import queue
 import sys
 import threading
 from ..protocol import decode_client_line
+from .i18n import text, joined, render, explain
 
 RECORD_FORMAT, RECORD_VERSION = 'sim-gateway-record', 2
-ORIGINS = {'kernel': '仿真 → 面板', 'external': '外部 → 面板', 'panel': '面板 → 仿真', 'manual': '人工 → 仿真', 'transfer': '面板 → 外部'}
-STATUSES = {'forwarded': '已转发', 'unforwarded': '未转发', 'absorbed': '已吸收', 'sent': '已发送'}
+ORIGINS = {'kernel': 'Simulation → panel', 'external': 'External → panel', 'panel': 'Panel → simulation', 'manual': 'Manual → simulation', 'transfer': 'Panel → external'}
+STATUSES = {'forwarded': 'Forwarded', 'unforwarded': 'Not forwarded', 'absorbed': 'Absorbed', 'sent': 'Sent'}
 LIFECYCLE = {'ready', 'sim_attached', 'sim_rejected', 'sim_detached', 'external_connected', 'external_rejected', 'external_disconnected',
              'hello_sent', 'mode_changed', 'pysim_started', 'pysim_exited', 'pysim_rejected', 'record_error', 'io_error',
              'port_changed', 'port_saved', 'port_bind_error', 'port_save_error', 'config_warning'}
-REQUEST_MARKS = {'pending': '当前待回复', 'expired': '已过期', '': ''}
+REQUEST_MARKS = {'pending': 'Current pending request', 'expired': 'Expired', '': ''}
 PORT_EVENT_FIELDS = {'port_changed': ('port', 'previous_port'), 'port_saved': ('port',),
                      'port_bind_error': ('port',), 'port_save_error': ('port',), 'config_warning': ()}
 
@@ -52,6 +53,12 @@ def parse_external(raw):
     return message, issue['message'] if issue else ''
 
 
+def _summary(view, message):
+    view['summary'] = render(message)
+    if isinstance(message, dict): view['text'] = message
+    else: view.pop('text', None)
+
+
 class Projection:
     def __init__(self):
         self.sessions = {}
@@ -59,26 +66,29 @@ class Projection:
     def apply(self, row, line=None):
         key = row['session']
         if key not in self.sessions:
-            self.sessions[key] = {'id': key, 'status': '已接入' if key else '面板', 'protocol': '', 'scene': '', 'episode': 0, 'time': 0, 'tick': '0',
+            self.sessions[key] = {'id': key, 'status': 'Attached' if key else 'Panel', 'protocol': '', 'scene': '', 'episode': 0, 'time': 0, 'tick': '0',
                                   'units': 60, 'names': {}, 'agents': {}, 'replies': deque(maxlen=200), 'events': deque(maxlen=500), 'signals': {},
                                   'expected_close': False, 'prefix': [], 'state_rows': {}, 'active': bool(key)}
         context = self.sessions[key]
         kind = row['kind']
-        view = {'type': kind, 'summary': row.get('message', kind), 'level': 'info', 'json': '', 'origin': '面板事件', 'status': ''}
+        view = {'type': kind, 'summary': row.get('message', kind), 'level': 'info', 'json': '', 'origin': 'Panel event', 'status': ''}
+        _summary(view, explain(view['summary']))
         if kind == 'sim_attached':
             context['prefix'].append(row)
         elif kind in ('sim_rejected', 'external_rejected', 'config_warning'):
             view['level'] = 'warning'
         elif kind in ('pysim_rejected', 'record_error', 'io_error', 'port_bind_error', 'port_save_error'):
-            view.update(level='error', summary=error_summary(row['code'], row['message'], file=row.get('file', ''), path=row.get('path', '')))
+            view['level'] = 'error'
+            _summary(view, joined([part for part in [row['code'], row.get('file', ''), row.get('path', ''), explain(row['message'])] if part]))
         elif kind == 'pysim_exited' and row.get('code') != 0:
             view['level'] = 'error'
         elif kind == 'sim_detached':
             context['state_rows']['status'] = row
             context['active'] = False
-            context['status'] = '已断开'
+            context['status'] = 'Disconnected'
             if not context['expected_close']:
-                view.update(level='warning', summary='意外断开 · ' + row['message'])
+                view['level'] = 'warning'
+                _summary(view, text('Unexpected disconnect · %s', explain(row['message'])))
         elif kind == 'line':
             view.update(origin=ORIGINS[row['origin']], status=STATUSES[row['status']])
             if line is None:
@@ -88,7 +98,8 @@ class Projection:
                 raw, message, issue = line
             view['json'] = raw.decode('utf-8', errors='replace')
             if issue:
-                view.update(type='unparseable', level='error', summary='无法解析的行 · ' + issue)
+                view.update(type='unparseable', level='error')
+                _summary(view, text('Unparseable line · %s', issue))
             else:
                 # The page expands this text only when details are selected. Keep Python's number
                 # spelling and key order so browser parsing cannot round int64 or reorder keys.
@@ -100,25 +111,30 @@ class Projection:
                         else:
                             self._message(context, row, message, view)
                     except (KeyError, TypeError, ValueError) as issue:
-                        view.update(type='json', level='warning', summary='JSON 结构无法展示 · ' + str(issue))
+                        view.update(type='json', level='warning')
+                        _summary(view, text('Cannot display JSON structure · %s', str(issue)))
                 else:
-                    view.update(type='json', summary='JSON 值')
+                    view['type'] = 'json'
+                    _summary(view, text('JSON value'))
             if row['origin'] == 'transfer':
-                mark = REQUEST_MARKS[row['mark']] or '无标记'
-                confirmed = '已确认' if row['confirmed'] else '未经确认'
-                view['summary'] = f"手动转发 {view['type']} · 来源 #{row['source_seq']} · {mark} · {confirmed} · 目标 {row['external']}"
+                mark = REQUEST_MARKS[row['mark']] or 'No mark'
+                confirmed = 'Confirmed' if row['confirmed'] else 'Not confirmed'
+                _summary(view, text('Manual transfer %s · source #%s · %s · %s · target %s', view['type'], row['source_seq'], text(mark), text(confirmed), row['external']))
             if 'preflight' in row:
                 note = row['preflight']
-                view.update(level='warning', summary=f"预计被拒 · {note['code']} · {note['message']} · {view['summary']}")
+                view['level'] = 'warning'
+                _summary(view, text('Predicted rejection · %s · %s · %s', note['code'], note['message'], view.get('text', view['summary'])))
             if row['status'] == 'absorbed':
-                view['summary'] = '已吸收的重复 start · ' + view['summary']
+                _summary(view, text('Absorbed duplicate start · %s', view.get('text', view['summary'])))
             if row['partial']:
-                view.update(level='warning', summary='断开时未完成的行 · ' + view['summary'])
+                view['level'] = 'warning'
+                _summary(view, text('Incomplete line at disconnect · %s', view.get('text', view['summary'])))
         return view
 
     def _message(self, context, row, message, view):
         kind = message.get('type', 'json')
         view.update(type=kind if isinstance(kind, str) else 'json', summary=str(kind))
+        view.pop('text', None)
         if row['origin'] != 'kernel':
             reached = row['status'] in ('forwarded', 'sent')
             if kind == 'close' and reached:
@@ -129,10 +145,10 @@ class Projection:
                 for actor, action in message['actions'].items():
                     name = context['names'].get(actor, actor)
                     if reached:
-                        context['replies'].append({'character': actor, 'name': name, 'action': action, 'source': '人工' if row['origin'] == 'manual' else '外部程序',
+                        context['replies'].append({'character': actor, 'name': name, 'action': action, 'source': 'Manual' if row['origin'] == 'manual' else 'External program',
                                                    'tick': context['tick'], 'episode': context['episode'], '_record': row, '_clock': context['state_rows'].get('clock')})
                     labels.append(f'{name} → {action}')
-                view['summary'] = '动作 · ' + ', '.join(labels)
+                _summary(view, text('Actions · %s', ', '.join(labels)))
             elif kind == 'start' and isinstance(message.get('world_state'), bool):
                 view['summary'] = f"start · world_state={'true' if message['world_state'] else 'false'}"
             return
@@ -147,7 +163,7 @@ class Projection:
                 if node.get('type') == 'signalFormatOut':
                     context['signals'][id] = {'id': id, 'name': props.get('name', id),
                                              'fields': [field['key'] for field in props.get('fields', []) if isinstance(field, dict) and isinstance(field.get('key'), str)], 'rows': deque(maxlen=200)}
-            view['summary'] = f"hello · {context['scene']} · 协议 v{context['protocol']}"
+            _summary(view, text('hello · %s · protocol v%s', context['scene'], context['protocol']))
         elif kind == 'error':
             view.update(level='error', summary=f"{message.get('code', '')} · {message.get('message', '')}")
         elif kind in ('request', 'ended'):
@@ -158,7 +174,7 @@ class Projection:
             context['episode'] = message.get('episode', context['episode'])
             context['time'] = message.get('time', context['time'])
             context['tick'] = self._tick(context, context['time'])
-            view['summary'] = f"{kind} · 回合 {context['episode']} · tick {context['tick']}"
+            _summary(view, text('%s · episode %s · tick %s', kind, context['episode'], context['tick']))
             if kind == 'ended':
                 context['expected_close'] = True
                 context['state_rows']['closing'] = row

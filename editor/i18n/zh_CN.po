@@ -4,9 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "\n%d x %d - %s m per cell"
-msgstr "\n%d × %d · 每格 %s m"
-
 msgid "\n%d × %d - %s m per cell"
 msgstr "\n%d × %d - 每格 %s m"
 
@@ -193,12 +190,6 @@ msgstr "＋ 规则"
 msgid "-- Current diagnostics --\n"
 msgstr "── 当前诊断 ──\n"
 
-msgid "--config must not be empty."
-msgstr "--config 不能为空。"
-
-msgid "--record must not be empty."
-msgstr "--record 不能为空。"
-
 msgid "0 cells selected"
 msgstr "已选 0 格"
 
@@ -213,9 +204,6 @@ msgstr "2  设置长度"
 
 msgid "3  Preview and align"
 msgstr "3  预览与对齐"
-
-msgid ": {text}"
-msgstr "：{text}"
 
 msgid "; all routes differ"
 msgstr "，各类路线不同"
@@ -238,15 +226,6 @@ msgstr "Unicode 低代理项缺少对应的高代理项"
 msgid "A behavior tree can contain at most 200 nodes"
 msgstr "行为树最多 200 个节点"
 
-msgid "A behavior tree can contain at most 200 nodes and 16 levels"
-msgstr "行为树最多 200 节点、16 层"
-
-msgid "A behaviorTree-controlled character must reference a behaviorTree"
-msgstr "行为树角色必须引用行为树"
-
-msgid "A client is already connected."
-msgstr "已有客户端连接。"
-
 msgid "A decorator can have at most one child"
 msgstr "装饰节点最多一个子节点"
 
@@ -259,9 +238,6 @@ msgstr "场景已损坏，修复后才能保存项目。"
 msgid "A simulation is already attached to the panel."
 msgstr "已有仿真连接到面板。"
 
-msgid "A simulation is already attached; the new simulation received busy and was closed"
-msgstr "面板已有仿真接入，新的仿真进程收到 busy 后被关闭"
-
 msgid "A target can have only one rule of each type"
 msgstr "同一目标的同一种规则只能有一条"
 
@@ -273,9 +249,6 @@ msgstr "AVIF / HEIF 底图（系统兼容读取）"
 
 msgid "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
 msgstr "启动监控面板所用的 uv 可执行文件绝对路径，例如 /opt/homebrew/bin/uv；修改在下次启动面板时生效。"
-
-msgid "Absolute value must not exceed 1e15"
-msgstr "数值绝对值不能超过 1e15"
 
 msgid "Action Quota must be an integer"
 msgstr "Action Quota 必须为整数"
@@ -303,12 +276,6 @@ msgstr "Action 必须包含 wait"
 
 msgid "Action row must be an object"
 msgstr "动作行必须为对象"
-
-msgid "Action {choice} is currently unavailable for {actor}."
-msgstr "「{actor}」的动作 {choice} 当前不可用。"
-
-msgid "Action {choice} is not listed in the Action list for {actor}."
-msgstr "「{actor}」的动作 {choice} 不在 Action 栏中。"
 
 msgid "Add"
 msgstr "添加"
@@ -351,9 +318,6 @@ msgstr "已经开始，请使用 reset 开始新回合。"
 
 msgid "An asset with the same name has different contents; the original file was preserved."
 msgstr "同名资产内容不一致，已保留原文件。"
-
-msgid "An external program is already connected; the new connection received busy and was closed"
-msgstr "已有外部程序连接，新连接收到 busy 后被关闭"
 
 msgid "Analyse - Click to set points, drag route points, right-click to remove them - Esc cancels"
 msgstr "分析 · 点击选点，拖动路线点，右键删除路线点 · Esc 取消"
@@ -406,9 +370,6 @@ msgstr "动画帧必须为数组"
 msgid "Animation must contain 1 to 100 frames"
 msgstr "动画必须包含 1～100 帧"
 
-msgid "Append raw JSONL records continuously"
-msgstr "持续追加 JSONL 原始记录"
-
 msgid "Apply"
 msgstr "应用"
 
@@ -418,17 +379,11 @@ msgstr "应用节点文本"
 msgid "Apply text"
 msgstr "应用文本"
 
-msgid "Array must contain {low} to {high} items"
-msgstr "数组须包含 {low}–{high} 项"
-
 msgid "Asset path must be project-relative and named by its content hash"
 msgstr "资产路径必须为项目内按内容哈希命名的相对路径"
 
 msgid "Assets must not be written to unsafe paths."
 msgstr "资产不能写入不安全路径。"
-
-msgid "Attach a simulation to the panel's simulation port"
-msgstr "作为仿真进程接入面板的仿真端口"
 
 msgid "Attached to panel"
 msgstr "已接入面板"
@@ -508,9 +463,6 @@ msgstr "位 %d"
 msgid "Blocked by \"%s\""
 msgstr "被「%s」挡住"
 
-msgid "Breaks"
-msgstr "破"
-
 msgid "Brk"
 msgstr "破"
 
@@ -541,9 +493,6 @@ msgstr "无法连接面板 127.0.0.1:%d。"
 msgid "Cannot connect to panel 127.0.0.1:%d; the simulation port is not listening."
 msgstr "无法连接面板 127.0.0.1:%d，仿真端口没有监听。"
 
-msgid "Cannot connect to panel 127.0.0.1:{port} (simulation port): {issue}"
-msgstr "无法连接面板 127.0.0.1:{port}（仿真端口）：{issue}"
-
 msgid "Cannot create directory: %s."
 msgstr "无法创建目录：%s。"
 
@@ -562,20 +511,11 @@ msgstr "运行期间不能修改场景，请先结束运行。"
 msgid "Cannot export a broken scene: "
 msgstr "场景已损坏，无法导出："
 
-msgid "Cannot listen on 127.0.0.1:{panel_port} ({PORT_LABELS[\"panel\"]}): {issue}"
-msgstr "无法监听 127.0.0.1:{panel_port}（{PORT_LABELS[\"panel\"]}）：{issue}"
-
-msgid "Cannot listen on 127.0.0.1:{port} ({PORT_LABELS[kind]}): {issue}"
-msgstr "无法监听 127.0.0.1:{port}（{PORT_LABELS[kind]}）：{issue}"
-
 msgid "Cannot open browser (%s). Visit %s manually."
 msgstr "无法打开浏览器（%s），请手动访问 %s"
 
 msgid "Cannot open project directory: "
 msgstr "无法打开项目目录："
-
-msgid "Cannot open recording file {self.record}: {issue}"
-msgstr "无法打开记录文件 {self.record}：{issue}"
 
 msgid "Cannot open the basemap file; check that it exists and is readable."
 msgstr "无法打开底图文件，请检查文件是否存在以及读取权限。"
@@ -586,9 +526,6 @@ msgstr "无法打开预览项目目录。"
 msgid "Cannot read basemap asset."
 msgstr "无法读取底图资产。"
 
-msgid "Cannot read existing settings; repair or remove the settings file first: {issue}"
-msgstr "无法读取原设置，请先修复或删除设置文件：{issue}"
-
 msgid "Cannot read file: %s (%s)."
 msgstr "无法读取文件：%s（%s）。"
 
@@ -597,9 +534,6 @@ msgstr "无法读取本机设置 %s（%s），修改未保存。"
 
 msgid "Cannot read local settings %s: %s"
 msgstr "无法读取本机设置 %s：%s"
-
-msgid "Cannot read settings; using the default port: {issue}"
-msgstr "无法读取设置，使用默认端口：{issue}"
 
 msgid "Cannot run a broken scene: "
 msgstr "地图已损坏，无法运行："
@@ -659,9 +593,6 @@ msgstr "格子坐标必须包含两个分量"
 msgid "Cell count"
 msgstr "单元格数量"
 
-msgid "Cell is outside the current grid"
-msgstr "格子超出当前网格范围"
-
 msgid "Cell length"
 msgstr "单元格长度"
 
@@ -673,9 +604,6 @@ msgstr "格子必须为整数坐标"
 
 msgid "Cells must be an array"
 msgstr "格子集合必须为数组"
-
-msgid "Cells must be sorted by y, then x"
-msgstr "格子必须按 y、x 排序"
 
 msgid "Cells must map integer coordinates to boolean values"
 msgstr "格子集合必须以整数坐标为键、布尔值为值"
@@ -712,9 +640,6 @@ msgstr "修改显隐"
 
 msgid "Channel %s: %s"
 msgstr "通道「%s」：%s"
-
-msgid "Channel {channel['name']} has missing, extra or misordered fields"
-msgstr "通道「{channel['name']}」的字段缺少、多出或顺序不一致"
 
 msgid "Character has been eliminated: "
 msgstr "角色已出局："
@@ -791,12 +716,6 @@ msgstr "完成"
 
 msgid "Confirm"
 msgstr "确认"
-
-msgid "Control must be start, end, reset or close."
-msgstr "控制必须是 start、end、reset 或 close。"
-
-msgid "Control request may contain only type and, for start, world_state."
-msgstr "控制请求只能包含 type，以及开始时的 world_state。"
 
 msgid "Coordinate components must be from 0 to 2147483647"
 msgstr "坐标分量必须在 0～2147483647 范围内"
@@ -970,9 +889,6 @@ msgstr "放弃修改并继续"
 msgid "Discard text changes"
 msgstr "放弃文本修改"
 
-msgid "Disconnect the external program before changing its port."
-msgstr "外部程序已连接，断开后才能修改端口。"
-
 msgid "Distraction Free"
 msgstr "专注模式"
 
@@ -993,9 +909,6 @@ msgstr "格子坐标重复"
 
 msgid "Duplicate object key: "
 msgstr "对象键重复："
-
-msgid "Duplicate object name"
-msgstr "对象名称重复"
 
 msgid "Duplicate object name: "
 msgstr "对象名称重复："
@@ -1050,12 +963,6 @@ msgstr "启用"
 
 msgid "End"
 msgstr "结束"
-
-msgid "End the attached simulation before starting pysim."
-msgstr "面板已有仿真接入，结束后才能启动 pysim。"
-
-msgid "Endpoint not found."
-msgstr "找不到接口。"
 
 msgid "Enter a project name."
 msgstr "输入项目名称。"
@@ -1146,24 +1053,6 @@ msgstr "导出场景…"
 
 msgid "Export failed: %s (%s)"
 msgstr "导出失败：%s（%s）"
-
-msgid "External program connected"
-msgstr "外部程序已连接"
-
-msgid "External program connection IO failed"
-msgstr "外部程序连接 IO 失败"
-
-msgid "External program disconnected"
-msgstr "外部程序断开"
-
-msgid "External program port"
-msgstr "外部程序端口"
-
-msgid "External program port changed from {previous} to {port}."
-msgstr "外部程序端口已由 {previous} 改为 {port}。"
-
-msgid "External program port {port} saved."
-msgstr "外部程序端口 {port} 已保存。"
 
 msgid "Failed"
 msgstr "失败"
@@ -1267,9 +1156,6 @@ msgstr "高档保留条数已按 8000 万规模上限降为 %d。"
 msgid "High wide"
 msgstr "高档宽"
 
-msgid "Ignoring unregistered setting {json.dumps(key, ensure_ascii=True)}."
-msgstr "忽略未登记设置 {json.dumps(key, ensure_ascii=True)}。"
-
 msgid "Image offset"
 msgstr "图片偏移 Offset"
 
@@ -1297,23 +1183,14 @@ msgstr "增加 tick（按住连续调整）"
 msgid "Info"
 msgstr "信息"
 
-msgid "Input size must be from 1 byte to 64 MiB."
-msgstr "输入必须为 1 字节至 64 MiB。"
-
 msgid "Inspector updates only after text passes validation; saving writes all node documents."
 msgstr "文本通过校验后才会更新 Inspector；保存项目将写入全部节点文档。"
 
 msgid "Integer is outside the signed 64-bit range"
 msgstr "整数超出 64 位有符号整数范围"
 
-msgid "Integer must be from {low} to {high}"
-msgstr "整数必须在 {low}–{high} 范围内"
-
 msgid "Intruder"
 msgstr "入侵者"
-
-msgid "Invalid JSON constant: {value}"
-msgstr "无效 JSON 常量：{value}"
 
 msgid "Invalid JSON number"
 msgstr "JSON 数值格式无效"
@@ -1324,41 +1201,11 @@ msgstr "Unicode 转义无效"
 msgid "Invalid Unicode low surrogate"
 msgstr "Unicode 低代理项无效"
 
-msgid "Invalid Unicode surrogate"
-msgstr "Unicode 代理项无效"
-
 msgid "Invalid basemap dimensions."
 msgstr "底图尺寸无效。"
 
-msgid "Invalid event port"
-msgstr "事件端口无效"
-
-msgid "Invalid kernel message number"
-msgstr "内核消息编号无效"
-
-msgid "Invalid line origin, forwarding status or completion status"
-msgstr "行的来源、转发状态或完成状态无效"
-
-msgid "Invalid manual transfer record"
-msgstr "手动转发记录无效"
-
 msgid "Invalid node id"
 msgstr "节点 id 格式无效"
-
-msgid "Invalid or duplicate property key"
-msgstr "属性名格式无效或重复"
-
-msgid "Invalid port or settings event diagnostic"
-msgstr "端口或设置事件的诊断无效"
-
-msgid "Invalid port or settings event message"
-msgstr "端口或设置事件的说明无效"
-
-msgid "Invalid preflight annotation"
-msgstr "预检标注无效"
-
-msgid "Invalid recording field types"
-msgstr "记录字段类型错误"
 
 msgid "Invalid string escape"
 msgstr "字符串转义无效"
@@ -1387,14 +1234,8 @@ msgstr "上一个动作：%s · %s（tick %s）"
 msgid "Last action: -"
 msgstr "上一个动作：—"
 
-msgid "Line {line_number}: {issue}"
-msgstr "第 {line_number} 行：{issue}"
-
 msgid "Load character route"
 msgstr "从角色路线载入"
-
-msgid "Local monitoring panel: the shared connection point for simulations and external programs."
-msgstr "本地监控面板：仿真进程与外部程序唯一的交汇点。"
 
 msgid "Local projects   ·   No project open"
 msgstr "本机项目   ·   未打开项目"
@@ -1414,9 +1255,6 @@ msgstr "低档"
 
 msgid "Manifest must be a JSON object."
 msgstr "清单必须为 JSON 对象。"
-
-msgid "Manual submission is unavailable in external mode."
-msgstr "外部程序模式下不能人工提交。"
 
 msgid "Map changed. Please start an analysis."
 msgstr "地图已修改，请开始分析。"
@@ -1523,9 +1361,6 @@ msgstr "字符串缺少结束双引号"
 msgid "Missing field %s."
 msgstr "缺少字段「%s」。"
 
-msgid "Missing field referenced by requires"
-msgstr "缺少 requires 所指字段"
-
 msgid "Missing field: "
 msgstr "缺少字段："
 
@@ -1541,20 +1376,11 @@ msgstr "缺少属性名 key"
 msgid "Missing property: "
 msgstr "缺少属性："
 
-msgid "Missing required field"
-msgstr "缺少必需字段"
-
 msgid "Missing rule field"
 msgstr "缺少规则字段"
 
-msgid "Missing rule type"
-msgstr "缺少规则类型"
-
 msgid "Missing text value"
 msgstr "缺少文本值 value"
-
-msgid "Mode must be manual or external."
-msgstr "模式必须是 manual 或 external。"
 
 msgid "Modified"
 msgstr "已修改"
@@ -1616,29 +1442,8 @@ msgstr "移动路线点"
 msgid "Move up"
 msgstr "上移"
 
-msgid "Must be a boolean"
-msgstr "必须为布尔值"
-
-msgid "Must be an array"
-msgstr "必须为数组"
-
 msgid "Must be an integer from %d to %d."
 msgstr "必须是 %d–%d 的整数。"
-
-msgid "Must be an integer token"
-msgstr "必须为整数记号"
-
-msgid "Must be an integer token, not a boolean or float"
-msgstr "必须为整数记号，不能使用布尔值或浮点"
-
-msgid "Must be an object"
-msgstr "必须为对象"
-
-msgid "Must be numeric"
-msgstr "必须为数值"
-
-msgid "Must be text"
-msgstr "必须为文本"
 
 msgid "Name must be nonblank single-line text of at most 256 code points"
 msgstr "名称必须为非空白的单行文本，且不能超过 256 个字符"
@@ -1755,9 +1560,6 @@ msgstr "未加载地形 · 选择下方预设以编辑种类属性"
 msgid "Node \"%s\" has unapplied drafts. Apply or discard them before removal."
 msgstr "节点「%s」有未应用草稿，请先应用或放弃再移除。"
 
-msgid "Node count exceeds the limit for this type"
-msgstr "同类型节点超过数量上限"
-
 msgid "Node document - Not saved to disk"
 msgstr "节点文档 · 尚未保存到磁盘"
 
@@ -1824,32 +1626,14 @@ msgstr "对象「%s」与「%s」在坐标 [%d,%d] 的 Layer %d 重叠。"
 msgid "Objects must not use reserved fixed-node ids"
 msgstr "对象不能使用固定节点的保留 id"
 
-msgid "Occupying objects have overlapping collision_layer bits"
-msgstr "对象占位的 collision_layer 位交集非零"
-
-msgid "Offline replay does not support manual transfer."
-msgstr "离线回放不能手动转发。"
-
 msgid "Only registered object types can be added"
 msgstr "只能新增已登记的对象类型"
-
-msgid "Only retained complete kernel messages from the current simulation can be transferred."
-msgstr "只能转发当前仿真接入中仍保留的完整内核消息。"
 
 msgid "Only sim-node version %d is supported"
 msgstr "仅支持 sim-node 格式版本 %d"
 
 msgid "Only sim-project version %d is supported."
 msgstr "仅支持 sim-project 格式版本 %d。"
-
-msgid "Only sim-scene 8 is supported; pysim needs an update"
-msgstr "仅支持 sim-scene 8；pysim 需要更新"
-
-msgid "Only sim-scene is supported; pysim needs an update"
-msgstr "仅支持 sim-scene；pysim 需要更新"
-
-msgid "Only {RECORD_FORMAT} version {RECORD_VERSION} recordings are supported"
-msgstr "只支持 {RECORD_FORMAT} 版本 {RECORD_VERSION} 的记录"
 
 msgid "Open"
 msgstr "打开"
@@ -1887,9 +1671,6 @@ msgstr "输出文件必须是绝对路径；Godot --path 会切换工作目录�
 msgid "Outside the grid"
 msgstr "越出网格"
 
-msgid "Override the external program port for this run only"
-msgstr "只覆盖本次运行的外部程序端口"
-
 msgid "PD must be a finite number from 0 to 1"
 msgstr "PD 必须为 0–1 的有限数值"
 
@@ -1914,9 +1695,6 @@ msgstr "PD 规则必须是数组。"
 msgid "PD rules updated. Please start an analysis."
 msgstr "PD 规则已更新，请开始分析。"
 
-msgid "Page not found."
-msgstr "找不到页面。"
-
 msgid "Paint - Left drag to add cells"
 msgstr "涂选 · 左键拖动添加单元格"
 
@@ -1932,41 +1710,14 @@ msgstr "平移与缩放"
 msgid "Panel %s - See the panel for the external program port"
 msgstr "面板 %s · 外部程序端口请在面板中查看"
 
-msgid "Panel 127.0.0.1:{port} closed the connection before attachment."
-msgstr "面板 127.0.0.1:{port} 在接入前关闭了连接。"
-
-msgid "Panel 127.0.0.1:{port} disconnected before attachment: {issue}"
-msgstr "面板 127.0.0.1:{port} 在接入前断开：{issue}"
-
 msgid "Panel options"
 msgstr "面板选项"
-
-msgid "Panel ready"
-msgstr "面板已就绪"
-
-msgid "Panel settings file (default: %(default)s)"
-msgstr "面板设置文件（默认 %(default)s）"
-
-msgid "Panel simulation port (default: 5577)"
-msgstr "面板仿真端口，默认 5577"
-
-msgid "Panel stopped"
-msgstr "面板停止"
-
-msgid "Panel web port"
-msgstr "面板端口"
-
-msgid "Panel web port (default: 8765)"
-msgstr "面板网页端口，默认 8765"
 
 msgid "Parameter is outside the allowed range"
 msgstr "参数超出允许范围"
 
 msgid "Parameter must be an integer"
 msgstr "参数必须为整数"
-
-msgid "Parent does not match the registered type"
-msgstr "父节点不符合类型登记"
 
 msgid "Parent folder"
 msgstr "父文件夹"
@@ -2018,12 +1769,6 @@ msgstr "端口必须是 1–65535 的整数"
 
 msgid "Port must be an integer from 1 to 65535."
 msgstr "端口必须是 1–65535 的整数。"
-
-msgid "Port {port} is active but was not saved: {issue}"
-msgstr "端口 {port} 已生效，未保存：{issue}"
-
-msgid "Port {port} saved."
-msgstr "端口 {port} 已保存。"
 
 msgid "Preparing"
 msgstr "准备"
@@ -2124,17 +1869,11 @@ msgstr "属性行只能包含 key 和 value"
 msgid "Property value must be numeric"
 msgstr "属性值必须为数值"
 
-msgid "Property value must be single-line text of at most 256 code points"
-msgstr "属性值须为最多 256 码位的单行文本"
-
 msgid "Property value must be single-line text of at most 256 code points and may be empty"
 msgstr "属性值必须为不超过 256 个码位的单行文本，可以为空"
 
 msgid "Property value must contain %d components"
 msgstr "属性值必须包含 %d 个分量"
-
-msgid "Property values must be unique among nodes of the same type"
-msgstr "同类型属性值不能重复"
 
 msgid "Quit"
 msgstr "退出"
@@ -2157,15 +1896,6 @@ msgstr "测量线对应的真实长度"
 msgid "Recent Projects"
 msgstr "最近项目"
 
-msgid "Recording file is empty"
-msgstr "记录文件为空"
-
-msgid "Recording thread did not finish writing"
-msgstr "记录线程未完成写入"
-
-msgid "Recording thread did not stop"
-msgstr "记录线程未停止"
-
 msgid "Rectangle border"
 msgstr "矩形边缘"
 
@@ -2177,12 +1907,6 @@ msgstr "重做"
 
 msgid "Reference must point to an existing node of an allowed type: "
 msgstr "引用必须指向已存在的目标节点，允许的类型为："
-
-msgid "Reference must point to an existing object whose type matches targets"
-msgstr "引用必须精确指向已存在且类型符合 targets 的对象"
-
-msgid "Referenced terrain must be loaded"
-msgstr "引用的地形必须已加载"
 
 msgid "Referenced terrain must be loaded."
 msgstr "引用的地形必须已加载。"
@@ -2213,24 +1937,6 @@ msgstr "修正第 %d 轮"
 
 msgid "Replace with template..."
 msgstr "替换为模板…"
-
-msgid "Request may contain only actions."
-msgstr "请求只能包含 actions。"
-
-msgid "Request may contain only mode."
-msgstr "请求只能包含 mode。"
-
-msgid "Request may contain only port."
-msgstr "请求只能包含 port。"
-
-msgid "Request must be a JSON object."
-msgstr "请求必须是 JSON 对象。"
-
-msgid "Request must originate from the local panel."
-msgstr "请求必须来自本地面板。"
-
-msgid "Request must use JSON."
-msgstr "请求必须为 JSON。"
 
 msgid "Resize Grid"
 msgstr "重新自定义 Grid"
@@ -2346,9 +2052,6 @@ msgstr "规则列表最多 100 行"
 msgid "Rule must be an object"
 msgstr "规则必须为对象"
 
-msgid "Rule parameter reference must not be empty"
-msgstr "规则参数引用不能为空"
-
 msgid "Rule records:\n"
 msgstr "规则记录：\n"
 
@@ -2375,9 +2078,6 @@ msgstr "运行 / 继续"
 
 msgid "Run Settings..."
 msgstr "运行设置…"
-
-msgid "Run an episode using random available actions"
-msgstr "使用随机可用动作运行一个回合"
 
 msgid "Running"
 msgstr "运行中"
@@ -2442,9 +2142,6 @@ msgstr "地图名称不唯一，请使用 uid："
 msgid "Scene not found: "
 msgstr "找不到地图："
 
-msgid "Scene uid must be a lowercase UUID v4"
-msgstr "场景 uid 必须为小写 UUID v4"
-
 msgid "Scene uids must be unique."
 msgstr "场景 uid 不能重复。"
 
@@ -2505,9 +2202,6 @@ msgstr "选择时刻以设置断点"
 msgid "Select an animation frame to edit detection cells"
 msgstr "选择动画帧后编辑检测选区"
 
-msgid "Select an exported scene file."
-msgstr "请选择导出文件。"
-
 msgid "Select an intruder and goal, then set PD rules."
 msgstr "请选择入侵者、终点，并设置 PD 规则。"
 
@@ -2523,9 +2217,6 @@ msgstr "请选择…"
 msgid "Send start first."
 msgstr "请先发送 start。"
 
-msgid "Sent hello to the external program"
-msgstr "已向外部程序发送 hello"
-
 msgid "Set by jump"
 msgstr "由 jump 决定"
 
@@ -2540,9 +2231,6 @@ msgstr "选起点"
 
 msgid "Settings"
 msgstr "设置"
-
-msgid "Settings must be a JSON object; using the default port."
-msgstr "设置顶层必须是 JSON 对象，使用默认端口。"
 
 msgid "Settings updated. Please start an analysis."
 msgstr "设置已更新，请开始分析。"
@@ -2586,29 +2274,11 @@ msgstr "信号内容含未登记字段："
 msgid "Signal payload is missing field: "
 msgstr "信号内容缺少字段："
 
-msgid "Signal payload must be an object"
-msgstr "信号 payload 必须为对象"
-
 msgid "Simulation"
 msgstr "运行"
 
-msgid "Simulation attached"
-msgstr "仿真进程已接入"
-
-msgid "Simulation attachment port (default: 5577)"
-msgstr "仿真进程接入的端口，默认 5577"
-
-msgid "Simulation closed the link"
-msgstr "仿真进程关闭了链路"
-
-msgid "Simulation disconnected"
-msgstr "仿真进程断开"
-
 msgid "Simulation ended: "
 msgstr "运行已结束："
-
-msgid "Simulation link IO failed"
-msgstr "仿真链路 IO 失败"
 
 msgid "Simulation port changed to %d; the editor's panel is still waiting at %s:%d. Stop the panel before using the new port."
 msgstr "仿真端口已改为 %d；编辑器启动的监控面板仍在 %s:%d 等待接入，停止监控面板后才能按新端口运行。"
@@ -2637,14 +2307,8 @@ msgstr "起点无法到达终点"
 msgid "Start: %s  Goal: %s"
 msgstr "起点：%s  终点：%s"
 
-msgid "Started pysim simulation: {name}"
-msgstr "已启动 pysim 仿真进程：{name}"
-
 msgid "Starting monitoring panel: %s %s"
 msgstr "正在启动监控面板：%s %s"
-
-msgid "Startup mode: manual input (default) or external program"
-msgstr "启动时的模式：manual（人工输入，默认）或 external（外部程序）"
 
 msgid "Static route"
 msgstr "静态路线"
@@ -2669,9 +2333,6 @@ msgstr "停止监控面板"
 
 msgid "Stop simulation"
 msgstr "停止仿真"
-
-msgid "Strictly validate a sim-scene export"
-msgstr "严格校验 sim-scene 导出"
 
 msgid "Strings must not contain unescaped control characters"
 msgstr "字符串中不能包含未转义的控制字符"
@@ -2703,9 +2364,6 @@ msgstr "地形种类库"
 msgid "Text"
 msgstr "文本"
 
-msgid "Text contains an invalid Unicode surrogate"
-msgstr "文本含无效 Unicode 代理项"
-
 msgid "Text value (may be empty)"
 msgstr "文本值（可以为空）"
 
@@ -2727,9 +2385,6 @@ msgstr "编辑器启动的监控面板仍在仿真端口 %d 等待接入，请�
 msgid "The episode has ended; only reset or close is accepted."
 msgstr "回合已结束，只接受 reset 或 close。"
 
-msgid "The external program connection is closed."
-msgstr "外部程序连接已关闭。"
-
 msgid "The grid must not contain more than 10000 cells"
 msgstr "网格总单元格数不能超过 10000"
 
@@ -2742,26 +2397,14 @@ msgstr "面板在接入前关闭了连接。"
 msgid "The panel connection was closed."
 msgstr "面板连接已关闭。"
 
-msgid "The panel is stopping."
-msgstr "面板正在停止。"
-
 msgid "The panel provided no reason"
 msgstr "面板没有输出原因"
 
 msgid "The panel returned an unrecognized attachment result."
 msgstr "面板返回了无法识别的接入结果。"
 
-msgid "The panel returned an unrecognized attachment result: "
-msgstr "面板返回了无法识别的接入结果："
-
 msgid "The project manifest is damaged. Reload a valid manifest before saving."
 msgstr "项目清单已损坏，重新读取有效清单后才能保存。"
-
-msgid "The pysim simulation started by the panel is still running."
-msgstr "面板启动的 pysim 仿真进程仍在运行。"
-
-msgid "The scene has no formatInput character; a session cannot be created."
-msgstr "地图没有 formatInput 角色，无法建立会话。"
 
 msgid "The scene has no formatInput character; the command-line runner cannot start."
 msgstr "地图没有 formatInput 角色，无法启动命令行运行器。"
@@ -2814,9 +2457,6 @@ msgstr "时间上限必须为空或 1–100000 的整数 tick"
 msgid "Timeline"
 msgstr "时间链"
 
-msgid "Transfer request must contain valid session, seq, confirmed and view fields."
-msgstr "转发请求必须包含有效的 session、seq、confirmed 和 view。"
-
 msgid "Type: "
 msgstr "类型："
 
@@ -2844,17 +2484,11 @@ msgstr "未知分析设置字段："
 msgid "Unknown behavior tree node type"
 msgstr "未知行为树节点类型"
 
-msgid "Unknown behavior tree node type; pysim needs an update"
-msgstr "未知行为树节点类型，pysim 需要更新"
-
 msgid "Unknown character: "
 msgstr "未知角色："
 
 msgid "Unknown field: "
 msgstr "未知字段："
-
-msgid "Unknown field; pysim needs an update"
-msgstr "未知字段，pysim 需要更新"
 
 msgid "Unknown language option"
 msgstr "未知的 Language 选项"
@@ -2871,38 +2505,17 @@ msgstr "未知消息类型："
 msgid "Unknown node type: "
 msgstr "未知节点类型："
 
-msgid "Unknown object type; pysim needs an update"
-msgstr "未知对象类型，pysim 需要更新"
-
-msgid "Unknown option"
-msgstr "未知选项"
-
 msgid "Unknown option: "
 msgstr "未知选项："
 
-msgid "Unknown or duplicate action name"
-msgstr "动作名未知或重复"
-
-msgid "Unknown or unimplemented rule type; pysim needs an update"
-msgstr "未知或尚未实现的规则类型，pysim 需要更新"
-
-msgid "Unknown property kind; pysim needs an update"
-msgstr "未知属性 kind，pysim 需要更新"
-
 msgid "Unknown property: "
 msgstr "未知属性："
-
-msgid "Unknown recording kind: "
-msgstr "未知的记录类型："
 
 msgid "Unknown rule field"
 msgstr "未知规则字段"
 
 msgid "Unknown rule type: "
 msgstr "未知的规则类型："
-
-msgid "Unknown rule type; pysim needs an update"
-msgstr "未知规则类型，pysim 需要更新"
 
 msgid "Unregistered property: "
 msgstr "未登记的属性："
@@ -3021,9 +2634,6 @@ msgstr "放大"
 msgid "Zoom out"
 msgstr "缩小"
 
-msgid "actions must be an object."
-msgstr "actions 必须是对象。"
-
 msgid "actions must cover exactly all characters in the current request."
 msgstr "actions 必须恰好覆盖当前 request 的全部角色。"
 
@@ -3066,9 +2676,6 @@ msgstr "离开"
 msgid "exited with code %d"
 msgstr "以退出码 %d 结束"
 
-msgid "external_port must be an integer from 1 to 65535; using the default port."
-msgstr "external_port 必须是 1–65535 的整数，使用默认端口。"
-
 msgid "finishing the route"
 msgstr "结束路线"
 
@@ -3108,9 +2715,6 @@ msgstr "没有输出"
 msgid "no target"
 msgstr "无目标"
 
-msgid "nodes must be an array"
-msgstr "nodes 必须为数组"
-
 msgid "nodes must be an object of node paths."
 msgstr "nodes 必须为节点路径对象。"
 
@@ -3134,12 +2738,6 @@ msgstr "预演已生成"
 
 msgid "properties must be a JSON object"
 msgstr "properties 必须为 JSON 对象"
-
-msgid "properties must be an object"
-msgstr "properties 必须为对象"
-
-msgid "pysim simulation exited (exit code {code})"
-msgstr "pysim 仿真进程已退出（退出码 {code}）"
 
 msgid "revision must be a nonempty valid revision directory name."
 msgstr "revision 必须为非空的合法版本目录名。"
@@ -3185,24 +2783,6 @@ msgstr "wall_preset · 灰色；Layer 2，Mask 全不选，单元格地形可摧
 
 msgid "waypoints must be an array."
 msgstr "路线点必须是数组。"
-
-msgid "world_state must be a boolean."
-msgstr "world_state 必须是布尔值。"
-
-msgid "{kernel.properties(actor)['name']} was defeated by {kernel.properties(by)['name']} and is eliminated"
-msgstr "「{kernel.properties(actor)['name']}」被「{kernel.properties(by)['name']}」击倒，已出局"
-
-msgid "{moving['name']} captured {p['name']}; the target is eliminated"
-msgstr "「{moving['name']}」抓捕「{p['name']}」，后者已出局"
-
-msgid "{moving['name']} was captured by {p['name']} and is eliminated"
-msgstr "「{moving['name']}」被「{p['name']}」抓捕，已出局"
-
-msgid "{self.names.get(id, id)} cannot select action: {action}"
-msgstr "「{self.names.get(id, id)}」不能选择动作：{action}"
-
-msgid "{self.properties(actor)['name']} dropped {self.properties(item)['name']}"
-msgstr "「{self.properties(actor)['name']}」掉落「{self.properties(item)['name']}」"
 
 msgid "← Projects"
 msgstr "← 项目列表"

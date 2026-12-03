@@ -155,7 +155,7 @@ def test_stream_sends_only_changed_agents_and_bounded_list_tails():
         patch, = delta['sessions']
         assert patch['set'] == {'time': 12060, 'tick': '201'}
         assert list(patch['agents']) == ['actor'] and patch['agents']['actor']['observation'] == {'value': 201}
-        assert patch['replies'] == {'drop': 1, 'append': [{'character': 'actor', 'name': '角色', 'action': 'wait', 'source': '外部程序', 'tick': '200', 'episode': 1}]}
+        assert patch['replies'] == {'drop': 1, 'append': [{'character': 'actor', 'name': '角色', 'action': 'wait', 'source': 'External program', 'tick': '200', 'episode': 1}]}
         assert patch['events']['drop'] == 3 and len(patch['events']['append']) == 3
         assert all(event['tick'] == '201' for event in patch['events']['append'])
         channel, = patch['signals']

@@ -122,6 +122,9 @@ func _run() -> void:
 	_audit("res://editor", failures)
 	check(failures.is_empty(), "English editor source, only the language autonym is exempt: " + str(failures))
 	var translation: Translation = load("res://editor/i18n/zh_CN.po")
+	var impossible := RegEx.create_from_string("\\{[A-Za-z_][^{}]*\\}")
+	check(Array(translation.get_message_list()).all(func(id: String) -> bool: return impossible.search(id) == null), "N9 editor catalog has no unmatchable Python f-string entries")
+	check(translation.get_message("Open") == "打开" and translation.get_message("OK") == "确定", "N9 cleanup retains implicit Godot dialog translations")
 	var markers := RegEx.create_from_string("%[-+0-9.]*[sdfi]")
 	var bad_entries := PackedStringArray()
 	for id in translation.get_message_list():

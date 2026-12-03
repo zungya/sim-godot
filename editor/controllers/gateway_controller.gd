@@ -11,7 +11,7 @@ enum State { IDLE, STARTING, READY, STOPPING }
 const HOST := "127.0.0.1"
 const EXIT_WAIT_MSEC := 3000
 const ERROR_LIMIT := 8192
-## The editor only passes the simulation port; tests set these to free ports so no default port is taken.
+## Normal launches pass the simulation port and language; tests select free ports for every listener.
 var listen_port := 0
 var panel_port := 0
 ## Tests isolate the panel settings file as well as the listening ports.
@@ -53,6 +53,7 @@ func arguments() -> PackedStringArray:
 	if listen_port > 0: result.append_array(["--listen", str(listen_port)])
 	if panel_port > 0: result.append_array(["--panel", str(panel_port)])
 	if not config_path.is_empty(): result.append_array(["--config", config_path])
+	result.append_array(["--language", EditorLocale.current])
 	return result
 
 ## Run: a formatInput scene first tries the panel's simulation port; _process starts the panel when refused.

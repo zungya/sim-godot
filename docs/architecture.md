@@ -155,7 +155,7 @@ EditorApplication
 
 **GatewayController** 管理编辑器启动的监控面板，只依赖 context 与 core：
 
-- 读取设置中的 uv 路径和 simulation_port，经 ChildProcess 启动和停止 `pysim.gateway`（只传 `--sim-port`）。
+- 读取设置中的 uv 路径和 simulation_port，经 ChildProcess 启动和停止 `pysim.gateway`（传入 `--sim-port` 与当前界面语言 `--language`）。
 - 编排有 formatInput 角色时的「运行」：先通过注入的接口让 SimulationController 建会话并接入面板；连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪；面板启动失败或 uv 未设置时，经 refuse_simulation 拒绝运行。
 - 编辑器启动的面板用的是另一个仿真端口时，它把拒绝原因交给 start_simulation。SimulationController 通过 context 应用草稿并导出后，按 SimulationSession.uses_panel 只拒绝需要接入面板的 formatInput 运行，不建会话也不连接；其他场景照常在本地运行。
 - 它不引用面板。日志、提示与显示 Output 通过 context 信号；state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。
@@ -615,3 +615,9 @@ Application 禁用继承的自动翻译，静态文本控件显式开启，动�
 ViewportWorkspace 使用静态 MapTabs / MapTab 模板。MapTabs 按 session uid 保留页签实例，只在增删时调整结构；名称、tooltip、当前 / 修改状态更新固定布局。等宽 200–96 px，缩到下限才滚动；滚动不负责选择，已可见的当前地图不移动滚动位置。独立 + 在不溢出时跟随最后一页，溢出时固定右端；状态位在信息按钮与未保存圆点之间切换。
 
 NewMapDialog 发出 image_selected 或 black_requested，由 Workspace 组装到 GridInitWindow 或 ProjectController。纯黑表单先校验范围及登记数值，再生成 PNG，沿用 ProjectStorage.import_asset 的哈希资产导入和 create_map；结束后删除自己生成的临时源。格式和仿真导出不变。搜索强度说明是 analysis_panel.tscn 的常驻 PopupPanel，通过 ? 打开，风险换算例子仍在参数区。
+
+### 监控网页的展示语言
+
+GatewayController 在启动参数尾部加入当前 EditorLocale.current。gateway.settings 登记 external_port / language，共用设置事务锁，保留未知键并报告。Gateway.status 含有效语言及英文 UI 消息的 id / 参数，网页语言更新不进入 Journal。
+
+recording.Projection 的英文摘要与 UI text 元数据仅用于显示；Journal 写盘在投影之前，export 排除 view，所以原始记录与协议字节不受语言影响。Hub 的控制和转发判断不读取语言。浏览器 I18n 对静态 data-i18n 和显式消息渲染，切换时保留行实例、筛选、人工选择、未提交端口和离线 File。错误原因的模板识别仅在 UI 边界进行，不决定协议接受或拒绝。
