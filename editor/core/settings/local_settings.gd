@@ -28,7 +28,7 @@ static func _run_settings() -> Array[SettingSpec]:
 
 static func uv_hint(platform: String) -> String:
 	match platform:
-		"Windows": return "Absolute path to the uv executable used to start the monitoring panel, e.g. C:/tools/uv/uv.exe. Changes apply the next time the panel starts."
+		"Windows": return "Absolute path to the uv executable used to start the monitoring panel, e.g. C:/Users/<name>/.local/bin/uv.exe. Changes apply the next time the panel starts."
 		"macOS": return "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
 		_: return "Absolute path to the uv executable used to start the monitoring panel, e.g. /usr/local/bin/uv. Changes apply the next time the panel starts."
 

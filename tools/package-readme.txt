@@ -1,7 +1,7 @@
 sim-front
 =========
-Keep this directory together. On Windows run sim-front.exe (with sim-front.pck
-and the supplied runtime DLLs). On macOS open sim-front.app. Keep pysim beside
+Keep this directory together. On Windows run sim-front.exe and keep
+sim-front.pck beside it. On macOS open sim-front.app. Keep pysim beside
 the executable / .app, not inside the macOS application bundle.
 
 The editor runs without Python. To use Monitoring Panel, install uv:

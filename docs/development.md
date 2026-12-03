@@ -239,6 +239,7 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 | editor_state | 会话、保存点、undo / redo、合并、草稿 / 冲突、引用与选择回退 |
 | scene_export / scene_export_ui | sim / requires、浮点往返、schema、CLI 与原生导出流程 |
 | project / project_manager / workspace_preview | 资源加载 / 编译、打包、目录、项目导航与开发入口 |
+| portability | 源码与导出版本定位 pysim（Windows 为 exe 旁，macOS 为 .app 旁，含带空格的路径）、各平台停止面板的命令、默认目录的回退顺序、各平台的 uv 提示及中文条目；只在本机核对选择逻辑，不执行 Windows 命令 |
 | grid_calibration / grid_window_layout / display / map_tabs | 校准、窗口布局 / 模式、地图与视图保持 |
 | scene_layers / scene_context / terrain_panel | 真实树操作、显隐、右键、种类与条件页签 |
 | character_vision / character_vision_ui | 核心视野规则、独立几何对照 / 射线对称、100×100 全向性能、缓存复用、地形 / 移动的真实输入、原生填充 / 轮廓 / 显隐 / Script 与地图生命周期 |
@@ -447,13 +448,14 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 - 事件流先以 100 ms 的短窗口聚合，再用 Journal.wait 返回的发布游标计算新增条数：不足 16 条立即发送；突发时由 monitor_delay 等到距上次发送约 1 秒；空闲足够久则立即发送。HTTP 按记录分块编码，按 64 KiB 缓冲输出，协商了 gzip 时逐块压缩、每帧 flush。
 - 页面只渲染当前页签，时间线显示最近 2,000 条匹配行；状态区、控制按钮和人工表单只显示 Python 给出的状态，表单在 request 变化时才重建，保留未提交的选择。离线打开的原文件保留为 File，下载时不经服务端回传或重新编码。
 
-**测试：** 局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_updates.py pysim/tests/test_link.py pysim/tests/test_gateway_parity.py`；内部链路的对拍在 test_parity.py。
+**测试：** 局部运行 `uv run --project pysim --locked pytest pysim/tests/test_gateway.py pysim/tests/test_gateway_updates.py pysim/tests/test_gateway_signals.py pysim/tests/test_link.py pysim/tests/test_gateway_parity.py`；内部链路的对拍在 test_parity.py。
 
 | 测试 | 覆盖 |
 | --- | --- |
 | test_gateway | **纯 hub 单测：** 路由表、重复 start 的吸收、控制可用性、人工表单的校验与内核拒绝后重开。**手动驱动的链路：** 单仿真 / 单外部程序；hello 来自仿真，外部程序先连时等仿真接入后才发；人工模式只记录；外部模式双向转发与批量 / 分片；切换模式后只转发之后的输出；外部程序断开后仿真继续等待；仿真结束后先转发再关闭外部程序。**真实 `pysim connect`：** 面板控制与人工提交、记录 v2 的来源与转发状态、导出与回放、v1 记录被拒绝、网页启动 pysim 的校验 / 拒绝 / 退出与临时副本清理；真实内核下人工转外部程序的闭环、原始字节与窗口外的请求、过期确认、端口重绑 / 保存 / 重启和设置文件的诊断。**其他：** 页面、Origin 检查、已移除的 `/api/source` 不可访问，以及命令行参数、就绪行和端口占用时的用途说明 |
 | test_link | `pysim connect` 的接入顺序、批量与分片、busy / 无法识别 / 接入前断开、没有面板和文件错误 |
 | test_gateway_updates | 稀疏推送与突发合批、增量会话、有界尾部、删除与游标重置、快照所有权、压缩 / 普通事件流与重连、离线 API 以及关闭时的事件流 |
+| test_gateway_signals | 事件循环不支持 add_signal_handler 时（模拟 Windows），面板改用 signal.signal 响应 SIGINT / SIGTERM：输出就绪行、正常停止、释放端口并恢复原来的处理器；启动失败时移除已注册的处理器 |
 | test_gateway_parity | 外部程序模式下分别接入两种仿真进程，各 20 个随机和 35 个定点会话中外部程序收到的字节与 Session 一致；逐条核对预检标注对应真实的内核错误、被接受的消息没有标注；并覆盖多余连接被拒和仓库示例客户端。结果在 `.godot/pysim-gateway-parity/summary.json`，不与内核对拍的计数混在一起 |
 
 - 机器相关的打开、点击和吞吐计时放在单独的测量脚本里，默认测试不设机器时延门槛。

@@ -20,7 +20,7 @@ func _run() -> void:
 	check(RuntimePaths.first_directory(PackedStringArray(["", folder.path_join("missing"), folder])) == folder, "An absent Documents/HOME still has a usable profile fallback")
 	check(DirAccess.dir_exists_absolute(RuntimePaths.user_directory()), "The actual default directory exists")
 	var translation: Translation = load("res://editor/i18n/zh_CN.po")
-	for pair in [["Windows", "C:/tools/uv/uv.exe"], ["macOS", "/opt/homebrew/bin/uv"], ["Linux", "/usr/local/bin/uv"]]:
+	for pair in [["Windows", "C:/Users/<name>/.local/bin/uv.exe"], ["macOS", "/opt/homebrew/bin/uv"], ["Linux", "/usr/local/bin/uv"]]:
 		var hint := LocalSettings.uv_hint(pair[0])
 		check(hint.contains(pair[1]) and not translation.get_message(hint).is_empty(), "uv hint and Chinese catalog cover " + pair[0])
 	finish("Portability")

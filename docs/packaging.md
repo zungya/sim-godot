@@ -38,7 +38,7 @@ pysim 只复制 `pyproject.toml`、`uv.lock` 和 `src/`，排除 `.venv`、测�
 
 直接打开 `sim-front.exe` 或 `sim-front.app`，进入项目管理页，不需要 Python 或 Godot 编辑器。Windows 程序没有签名；检查来源后可在 SmartScreen 的 More info 中选择 Run anyway，组织策略可能禁止。macOS app 未公证；检查来源后可在 System Settings > Privacy & Security 中选择 Open Anyway。详见 Godot 的 [macOS 导出说明](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_macos.html)。
 
-使用 Monitoring Panel 时，先[安装 uv](https://docs.astral.sh/uv/getting-started/installation/)，再在 Settings > Run > uv path 选择其绝对路径，例如 Windows 的 `C:/tools/uv/uv.exe` 或 macOS 的 `/opt/homebrew/bin/uv`。首次使用时，如没有兼容的 Python，uv 会自动下载；需要网络，且 `pysim/` 可写以创建 `.venv`。编辑器启动 uv 时使用 `--no-dev --locked`，不安装测试依赖；不需要为面板安装 torch。
+使用 Monitoring Panel 时，先[安装 uv](https://docs.astral.sh/uv/getting-started/installation/)，再在 Settings > Run > uv path 选择其绝对路径，例如 Windows 的 `C:/Users/<用户名>/.local/bin/uv.exe`（uv 安装脚本的默认位置）或 macOS 的 `/opt/homebrew/bin/uv`。首次使用时，如没有兼容的 Python，uv 会自动下载；需要网络，且 `pysim/` 可写以创建 `.venv`。编辑器启动 uv 时使用 `--no-dev --locked`，不安装测试依赖；不需要为面板安装 torch。
 
 面板是 `pysim.gateway`，与 Python 仿真放在同一个包里。编辑器只用这个包启动面板，面板还可以启动 Python 仿真；Godot 仿真和 Python 仿真仍各自运行，通过面板接入外部程序。源码版从 `res://pysim` 定位；Windows 导出从 exe 旁定位；macOS 导出从 `.app` 旁定位，不能把它放进 `Contents/MacOS`。
 
