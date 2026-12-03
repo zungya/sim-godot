@@ -117,14 +117,12 @@ func build(document: SceneDocument, intruder: String, rules: Array, registry: An
 			if operations % 128 == 0 and checkpoint.is_valid() and not await checkpoint.call(): return
 			var waiting: Dictionary = blockers[location].duplicate()
 			var sequence: Array = []
-			var allowed := true
 			for target: Dictionary in destroyable.get(location, []):
 				sequence.append(target)
 				if waiting.has(target.source):
-					allowed = allowed and destroy_rules.has(target.source)
 					waiting.erase(target.source)
 					if waiting.is_empty(): break
-			if allowed and waiting.is_empty(): breach[location] = sequence
+			if waiting.is_empty(): breach[location] = sequence
 	if build_states: await _build(checkpoint)
 
 func _blocks(props: Dictionary) -> bool:

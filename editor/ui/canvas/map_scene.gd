@@ -398,18 +398,46 @@ func analysis_point_at(point: Vector2) -> int:
 func analysis_center(cell: Vector2i) -> Vector2:
 	return view.cam + (Vector2(cell) + Vector2(0.5, 0.5)) * document.cell_px() * view.zoom
 
+## One continuous round stroke: batch its segments, then fill round joins and caps.
+## Points are already in canvas pixels, so both portions stay four pixels wide at any zoom.
+func _draw_analysis_line(cells: Array, color: Color) -> void:
+	if cells.size() < 2: return
+	var corners: Array[Vector2i] = []
+	for cell: Vector2i in cells:
+		if not corners.is_empty() and cell == corners[-1]: continue
+		if corners.size() >= 2:
+			var before := corners[-1] - corners[-2]
+			var after := cell - corners[-1]
+			if before.x * after.y == before.y * after.x and before.x * after.x + before.y * after.y > 0:
+				corners[-1] = cell
+				continue
+		corners.append(cell)
+	var points := PackedVector2Array()
+	var segments := PackedVector2Array()
+	for cell in corners:
+		var point := analysis_center(cell)
+		if not points.is_empty(): segments.append_array(PackedVector2Array([points[-1], point]))
+		points.append(point)
+	if segments.is_empty(): return
+	draw_multiline(segments, color, 4.0, true)
+	for point in points: draw_circle(point, 2.0, color, true, -1.0, true)
+
 func _draw_analysis() -> void:
 	var geometry := analysis_geometry()
 	if geometry.is_empty(): return
 	var path: Dictionary = geometry.path
 	if not path.is_empty():
 		if geometry.frame.is_empty():
-			for index in range(1, path.cells.size()): draw_line(analysis_center(path.cells[index - 1]), analysis_center(path.cells[index]), Color("50e3d2"), 4, true)
+			_draw_analysis_line(path.cells, Color("50e3d2"))
 		else:
-			for completed in [false, true]:
-				for action: Dictionary in path.actions:
-					if action.from != action.to and (action.time <= geometry.frame.time) == completed:
-						draw_line(analysis_center(action.from), analysis_center(action.to), Color("50e3d2") if completed else Color("53727d"), 3 if completed else 6, true)
+			var completed: Array = [path.cells[0]]
+			var remaining: Array = [geometry.frame.position]
+			for action: Dictionary in path.actions:
+				if action.from == action.to: continue
+				if action.time <= geometry.frame.time: completed.append(action.to)
+				else: remaining.append(action.to)
+			_draw_analysis_line(remaining, Color("53727d"))
+			_draw_analysis_line(completed, Color("50e3d2"))
 			draw_arc(analysis_center(geometry.frame.position), 16, 0, TAU, 32, Color("f4f3a4"), 3, true)
 		var destroyed: Array = path.actions.filter(func(action: Dictionary) -> bool: return action.name == "destroy" and (geometry.frame.is_empty() or action.time <= geometry.frame.time))
 		if not geometry.frame.is_empty() and geometry.frame.dynamic: destroyed = geometry.frame.destroyed

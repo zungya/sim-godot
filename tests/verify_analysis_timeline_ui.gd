@@ -194,6 +194,8 @@ func _navigation() -> void:
 		var past := scene_view.global_position + (scene_view.analysis_center(Vector2i(2, 2)) + scene_view.analysis_center(Vector2i(3, 2))) / 2
 		var future := scene_view.global_position + (scene_view.analysis_center(Vector2i(4, 2)) + scene_view.analysis_center(Vector2i(5, 2))) / 2
 		check(_pixels(image, past, Color("50e3d2"), 1) and _pixels(image, future, Color("53727d"), 1), "Native past and future route segments use distinct colors")
+		check(_pixels(image, scene_view.global_position + scene_view.analysis_center(Vector2i(2, 2)), Color("72ef91"), 1) and _pixels(image, scene_view.global_position + scene_view.analysis_center(Vector2i(5, 2)), Color("ff7eae"), 1), "Start and goal markers remain above the route")
+		check(_pixels(image, scene_view.global_position + scene_view.analysis_center(Vector2i(3, 2)) + Vector2(0, 11), Color("4a91ff"), 1), "The wait ring remains above route and event strokes")
 		var door_at := scene_view.global_position + scene_view.analysis_center(Vector2i(7, 2))
 		door_pixel = image.get_pixelv(Vector2i(root.get_final_transform() * door_at))
 		check(_pixels(image, scene_view.global_position + scene_view.analysis_center(first.characters[ids.guard].position), c.active.document.node(ids.guard).props.color), "Native guard marker is painted at its recorded position")
@@ -261,6 +263,79 @@ func _states() -> void:
 	c.analysis_changed.emit()
 	check(panel.entries.is_empty() and panel.explanation.visible, "Empty results have no timeline selection")
 
+func _route_pixel(image: Image, point: Vector2, color: Color) -> bool:
+	var pixel := image.get_pixelv(Vector2i(root.get_final_transform() * point))
+	return Vector3(pixel.r, pixel.g, pixel.b).distance_to(Vector3(color.r, color.g, color.b)) < 0.16
+
+func _stroke_width(image: Image, center: Vector2, color: Color) -> int:
+	var width := 0
+	for offset in range(-5, 6):
+		if _route_pixel(image, center + Vector2(0, offset), color): width += 1
+	return width
+
+func _rounded_routes() -> void:
+	var w := f.workspace
+	var c := f.context
+	root.size = Vector2i(1440, 900)
+	await f.click(w.menu_bar.edit_tab)
+	f.add_map("Rounded route", Vector2i(160, 160))
+	c.edit("Rounded route fixture", func(tx: SceneTransaction) -> void:
+		var actor := SimulationFixture.node(tx, &"character")
+		tx.set_value(actor, "position", Vector2i(2, 3))
+		tx.set_value(actor, "actions", SimulationFixture.ACTIONS)
+		var jump := SimulationFixture.node(tx, &"jump")
+		tx.set_value(jump, "start", Vector2i(5, 6))
+		tx.set_value(jump, "end", Vector2i(8, 4)))
+	var options := {"goal": Vector2i(10, 7), "waypoints": [Vector2i(5, 3), Vector2i(5, 6), Vector2i(8, 4), Vector2i(8, 7)]}
+	var result := SceneAnalysis.new().custom_route(c.active.document, options)
+	check(result.ok and result.path.actions.any(func(action: Dictionary) -> bool: return action.name == "jump"), "Rounded route fixture has both right-angle turns and a straight jump")
+	var route: Dictionary = result.path
+	route.labels = ["selected"]
+	var state := c.active.analysis
+	state.options = AnalysisRequest.parse(c.active.document, options, [], AnalysisRules.new()).value
+	# Display the feasible route as a main result so waypoint discs do not cover its joins.
+	state.options.waypoints = []
+	state.paths = [route]
+	c.analysis_changed.emit()
+	await f.click(w.menu_bar.analyse_tab)
+	var before := _snapshot()
+	var breakpoint_time := 0
+	for action: Dictionary in route.actions:
+		if action.name == "jump": breakpoint_time = action.time
+	var panel := w.left_dock.timeline_panel
+	for zoom in [3.0, 5.0]:
+		var camera := w.map_view.capture_view()
+		camera.cam = Vector2(30, 10)
+		camera.zoom = zoom
+		camera.fit = false
+		w.map_view.restore_view(camera)
+		for with_breakpoint in [false, true]:
+			if with_breakpoint: panel.seek(breakpoint_time)
+			else:
+				state.cursor_time = null
+				c.analysis_changed.emit()
+			await frames()
+			if not f.native: continue
+			var image := root.get_texture().get_image()
+			var canvas := w.map_view.scene
+			var cyan := Color("50e3d2")
+			var future := Color("53727d") if with_breakpoint else cyan
+			var first := canvas.global_position + canvas.analysis_center(Vector2i(5, 3))
+			var last := canvas.global_position + canvas.analysis_center(Vector2i(8, 7))
+			check(_route_pixel(image, first + Vector2(1, -1), cyan) and _route_pixel(image, last + Vector2(-1, 1), future), "Round outer corners have no segment gap, zoom=%s breakpoint=%s" % [zoom, with_breakpoint])
+			check(not _route_pixel(image, first + Vector2(3, -3), cyan) and not _route_pixel(image, last + Vector2(-3, 3), future), "Round joins have no square or miter protrusion")
+			var past_center := canvas.global_position + (canvas.analysis_center(Vector2i(2, 3)) + canvas.analysis_center(Vector2i(5, 3))) / 2
+			var future_center := canvas.global_position + (canvas.analysis_center(Vector2i(8, 7)) + canvas.analysis_center(Vector2i(10, 7))) / 2
+			var past_width := _stroke_width(image, past_center, cyan)
+			var future_width := _stroke_width(image, future_center, future)
+			check(past_width == future_width and past_width >= 3 and past_width <= 5, "Both portions remain approximately four screen pixels at zoom %s: %s/%s" % [zoom, past_width, future_width])
+			var on_cell := image.get_pixelv(Vector2i(root.get_final_transform() * (canvas.global_position + canvas.analysis_center(Vector2i(3, 3)) + Vector2(0, 2))))
+			var between := image.get_pixelv(Vector2i(root.get_final_transform() * (past_center + Vector2(0, 2))))
+			check(Vector3(on_cell.r, on_cell.g, on_cell.b).distance_to(Vector3(between.r, between.g, between.b)) < 0.04, "Collinear cells do not add round-cap beads along a straight stroke")
+			var jump_center := canvas.global_position + (canvas.analysis_center(Vector2i(5, 6)) + canvas.analysis_center(Vector2i(8, 4))) / 2
+			check(_route_pixel(image, jump_center, cyan), "Jump is a straight continuous segment")
+	check(_snapshot() == before, "Route painting and breakpoints do not change model, history or analysis settings")
+
 func _run() -> void:
 	f = UIFixture.new(self)
 	await f.start(true, Vector2i(160, 120))
@@ -278,4 +353,5 @@ func _run() -> void:
 	f.workspace.actions.trigger(&"mode.analyse")
 	await frames()
 	check(f.context.selected_node().props.name == "Committed before Analyse" and not f.context.can_edit(), "Entering the read-only mode commits pending form input before locking")
+	await _rounded_routes()
 	await f.finish("Analysis timeline UI")

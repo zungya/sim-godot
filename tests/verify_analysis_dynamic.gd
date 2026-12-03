@@ -80,14 +80,22 @@ func _camera_permissions() -> void:
 		tx.set_value(guard, "faction", "blue")
 		tx.set_value(guard, "collision_layer", 4))
 	var baseline := AnalysisGraph.new(doc, "character", [], solver.registry)
-	check(not solver.analyse(doc, {"goal": Vector2i(2, 0)}, []).ok, "Static analysis cannot breach a camera without a destruction rule")
+	var unruled := solver.analyse(doc, {"goal": Vector2i(2, 0)}, [])
+	check(unruled.ok and unruled.paths[0].destructions == 1 and unruled.paths[0].pd == 0.0, "Scene permissions allow an unruled blocking camera in static analysis")
 	for rules: Array in [[F.rule("camera", "all", "camera_enter", 0.4)], [F.rule("character", "all", "vision_enter", 0.4)], [F.rule("camera", "all", "camera_enter", 0.4), F.rule("character", "all", "vision_enter", 0.4)]]:
 		var graph := AnalysisGraph.new(doc, "character", rules, solver.registry)
 		check(graph.blocked == baseline.blocked and graph.breach == baseline.breach and graph.destroy_rules == baseline.destroy_rules and graph.to == baseline.to, "Dynamic rules never change static traversal or destruction permission")
 		for strength in ["low", "medium", "high"]:
 			var task := solver.create_task(doc, {"goal": Vector2i(2, 0), "strength": strength}, rules)
 			var result := await _drive(task)
-			check(not result.ok and task.review_count == 0, "All strengths reject the blocking camera before preplay or review")
+			check(result.ok and task.review_count > 0 and result.paths.all(func(path: Dictionary) -> bool: return path.destructions == 1 and path.events.all(func(event: Dictionary) -> bool: return event.kind != "destroy")), "Every strength reviews the unruled camera breach without a destruction PD event")
+			for path: Dictionary in result.paths: _compare(doc, task.settings, path, rules)
+		var custom_task := solver.create_task(doc, {"goal": Vector2i(2, 0)}, rules, null, true)
+		var custom := await _drive(custom_task)
+		check(custom.ok and custom.path.destructions == 1, "Dynamic custom route also reviews an unruled breach")
+		_compare(doc, custom_task.settings, custom.path, rules)
+	_edit(doc, func(tx: SceneTransaction) -> void: tx.set_value("camera", "can_be_destroyed", false))
+	check(not solver.analyse(doc, {"goal": Vector2i(2, 0)}, []).ok, "An indestructible camera still blocks the only route")
 
 func _registry() -> void:
 	check(solver.registry.entries("character", true).map(func(type: AnalysisRuleType) -> String: return type.id) == ["vision_enter"], "Character has only the registered dynamic vision rule")
@@ -259,7 +267,7 @@ func _events_failures() -> void:
 	settings = _settings(doc, {"goal": Vector2i(2, 0), "time_limit": 8}, rules)
 	var result := await _drive(solver.create_task(doc, settings, rules, null, true))
 	check(result.ok and result.path.destructions == 2 and result.path.events.map(func(event: Dictionary) -> Array: return [event.kind, event.time]) == [["camera_enter", 60], ["destroy", 120]], "Native camera enter before destruction is retained and destroyed cameras stop producing events")
-	check(result.path.actions.filter(func(action: Dictionary) -> bool: return action.name == "destroy").map(func(action: Dictionary) -> String: return action.source) == ["camera", "terrain"], "Camera is only a prerequisite before destroying the blocking wall")
+	check(result.path.actions.filter(func(action: Dictionary) -> bool: return action.name == "destroy").map(func(action: Dictionary) -> String: return action.source) == ["camera", "terrain"], "Camera precedes the blocking wall in the kernel destruction order")
 	_compare(doc, settings, result.path, rules)
 
 	bad = result.path.actions.duplicate(true)

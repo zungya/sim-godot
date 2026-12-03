@@ -159,18 +159,28 @@ func _breach_and_geometry() -> void:
 	_reject(doc, {"goal": Vector2i(1, 0)}, rules, "goal")
 	_reject(doc, {"goal": Vector2i(2, 0), "start": Vector2i(1, 0)}, rules, "start")
 	_reject(doc, {"goal": Vector2i(2, 0), "waypoints": [Vector2i(1, 0)]}, rules, "waypoints[0]")
-	_reject(doc, {"goal": Vector2i(2, 0)}, [], "goal")
-	for change in ["action", "indestructible", "camera"]:
+	var unruled := solver.analyse(doc, {"goal": Vector2i(2, 0)}, [])
+	check(unruled.ok, "Scene destruction permission does not require a PD rule")
+	var free_breach := F.labelled(unruled, "fastest")
+	check(free_breach.destructions == 4 and free_breach.events.is_empty() and free_breach.pd == 0.0 and free_breach.time == 228, "Unruled destruction retains target order and exact quota time with zero PD")
+	check(F.kernel_replay(doc, "character", free_breach, []).ok, "Unruled destruction replays with exact kernel timing")
+	for change in ["action", "indestructible", "camera", "solid_camera"]:
 		var altered := doc.overlay({}, PackedStringArray())
 		_edit(altered, func(tx: SceneTransaction) -> void:
 			if change == "action": tx.set_value("character", "actions", [{"name": "right", "quota": 1}, {"name": "wait", "quota": 1}])
 			elif change == "indestructible": tx.set_value("terrain_2", "can_be_destroyed", false)
 			else:
 				tx.set_value("terrain_2", "independent_occupy", false)
-				tx.set_value("camera", "collision_layer", 2))
-		_reject(altered, {"goal": Vector2i(2, 0)}, rules, "goal")
+				tx.set_value("camera", "collision_layer", 2)
+				if change == "solid_camera": tx.set_value("camera", "can_be_destroyed", false))
+		if change == "camera":
+			var opened := solver.analyse(altered, {"goal": Vector2i(2, 0)}, rules)
+			check(opened.ok and F.labelled(opened, "fastest").destructions == 1, "A destructible blocking camera opens without a destruction rule")
+			check(F.kernel_replay(altered, "character", F.labelled(opened, "fastest"), rules).ok, "Blocking-camera destruction agrees with the kernel")
+		else: _reject(altered, {"goal": Vector2i(2, 0)}, rules, "goal")
 	for kind in ["wall_preset", "entrance_preset", "ground_preset", "floor_preset", ""]:
 		var simple := F.document(3, 1, func(tx: SceneTransaction) -> void:
+			tx.set_value("character", "actions", SimulationFixture.ACTIONS.filter(func(action: Dictionary) -> bool: return action.name != "destroy"))
 			if kind == "":
 				var terrain := SimulationFixture.node(tx, &"terrain")
 				tx.set_value(terrain, "cells", {Vector2i(1, 0): true})
@@ -196,9 +206,28 @@ func _breach_and_geometry() -> void:
 	_edit(jumps, func(tx: SceneTransaction) -> void: SimulationFixture.terrain(tx, "wall_preset", {Vector2i(3, 0): true}))
 	_reject(jumps, {"goal": Vector2i(1, 0)}, [], "goal")
 	var disconnected := F.document(4, 2, func(tx: SceneTransaction) -> void:
-		SimulationFixture.terrain(tx, "wall_preset", {Vector2i(2, 0): true, Vector2i(2, 1): true}))
+		var wall := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(2, 0): true, Vector2i(2, 1): true})
+		tx.set_value(wall, "can_be_destroyed", false))
 	var failed := solver.custom_route(disconnected, {"goal": Vector2i(3, 0), "waypoints": [Vector2i(1, 0)]})
 	check(not failed.ok and failed.diagnostics[0].field == "segments[1]", "Unreachable custom route locates its second segment")
+
+func _unruled_quota() -> void:
+	for quota in range(1, 6):
+		var doc := F.document(3, 1, func(tx: SceneTransaction) -> void:
+			tx.set_value("character", "quota", quota)
+			tx.set_value("character", "facing", "right")
+			SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 0): true}))
+		for pd in [0.0, 0.3]:
+			var rules: Array = [] if pd == 0.0 else [F.rule("terrain", "kind:wall_preset", "destroy", pd)]
+			var result := solver.analyse(doc, {"goal": Vector2i(2, 0)}, rules)
+			check(result.ok, "Default destroyable wall is reachable at quota " + str(quota))
+			var path := F.labelled(result, "fastest")
+			check(path.actions[0].name == "destroy" and path.actions[0].time == 300 / quota and path.time == 420 / quota, "QuotaCost / Quota controls destruction and movement completion to 1/60 tick")
+			check(absf(path.pd - pd) < 1e-12 and path.events.size() == rules.size(), "Destruction rule only changes risk, including zero risk without a rule")
+			check(F.kernel_replay(doc, "character", path, rules).ok, "Every quota and ruled/unruled breach matches the real kernel")
+		var custom := solver.custom_route(doc, {"goal": Vector2i(2, 0), "waypoints": [Vector2i(2, 0), Vector2i.ZERO]}, [])
+		check(custom.ok and custom.path.destructions == 1 and custom.path.time == 660 / quota and custom.path.pd == 0.0, "Unruled custom route preserves an opened cell on revisits")
+		check(F.kernel_replay(doc, "character", custom.path, []).ok, "Unruled custom route timing matches the kernel")
 
 func _opened_jump() -> void:
 	for extra in [false, true]:
@@ -251,7 +280,8 @@ func _opened_jump() -> void:
 func _risk_ties() -> void:
 	var doc := F.document(4, 4, func(tx: SceneTransaction) -> void:
 		tx.set_value("character", "position", Vector2i(0, 1))
-		SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 1): true, Vector2i(2, 1): true, Vector2i(1, 2): true, Vector2i(2, 2): true})
+		var wall := SimulationFixture.terrain(tx, "wall_preset", {Vector2i(1, 1): true, Vector2i(2, 1): true, Vector2i(1, 2): true, Vector2i(2, 2): true})
+		tx.set_value(wall, "can_be_destroyed", false)
 		for cells in [{Vector2i(0, 1): true}, {Vector2i(1, 0): true, Vector2i(2, 3): true}, {Vector2i(2, 0): true, Vector2i(1, 3): true}]:
 			var area := SimulationFixture.node(tx, &"area")
 			tx.set_value(area, "cells", cells))
@@ -277,6 +307,7 @@ func _random_oracles() -> void:
 		while exact < 100 and attempts < 2000:
 			attempts += 1
 			var data := F.random_scene(rng, 3 + attempts % 2, 3, 0.3)
+			if attempts % 4 == 0: data.rules = data.rules.filter(func(rule: Dictionary) -> bool: return rule.type != "destroy")
 			var tx := SceneTransaction.new(data.document, "Oracle action selection")
 			if not with_jump:
 				tx.set_value(data.intruder, "actions", data.document.node(data.intruder).props.actions.filter(func(row: Dictionary) -> bool: return row.name != "jump"))
@@ -355,6 +386,7 @@ func _run() -> void:
 	_registry()
 	_rules_and_metrics()
 	_breach_and_geometry()
+	_unruled_quota()
 	_opened_jump()
 	_risk_ties()
 	_random_oracles()

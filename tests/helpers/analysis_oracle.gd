@@ -154,10 +154,10 @@ func _blocked(t: Truth, at: int, mask: int) -> bool:
 		if item.blocks and not _down(item, mask): return true
 	return false
 
-## The next kernel target, only when every remaining blocker is destroyable and carries a destroy rule.
+## The next kernel target, only when every remaining blocker can be destroyed.
 func _target(t: Truth, at: int, mask: int) -> Dictionary:
 	for item: Dictionary in t.items.get(at, []):
-		if item.blocks and not _down(item, mask) and (not item.can or item.rule < 0): return {}
+		if item.blocks and not _down(item, mask) and not item.can: return {}
 	for item: Dictionary in t.items.get(at, []):
 		if item.can and not _down(item, mask): return item
 	return {}

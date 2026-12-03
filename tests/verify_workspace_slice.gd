@@ -16,6 +16,7 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1440, 900)
 	_application = load("res://editor/application.tscn").instantiate()
+	_application.settings_path = temp_dir("workspace_slice_settings").path_join("settings.cfg")
 	root.add_child(_application)
 	await frames()
 	_folder = temp_dir("workspace_slice")
