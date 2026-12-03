@@ -1,6 +1,7 @@
 """Local monitoring panel: the shared connection point for simulations and external programs."""
 import argparse
 import asyncio
+from contextlib import contextmanager
 from pathlib import Path
 import signal
 from .hub import MODES
@@ -18,17 +19,36 @@ def port(value):
     raise argparse.ArgumentTypeError('Port must be an integer from 1 to 65535.')
 
 
+@contextmanager
+def shutdown_signals(loop, stop):
+    """Proactor loops lack add_signal_handler; signal.signal still supports interrupts."""
+    installed = []
+    previous = {}
+    try:
+        for name in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(name, stop.set)
+                installed.append(name)
+            except NotImplementedError:
+                previous[name] = signal.getsignal(name)
+                signal.signal(name, lambda _signum, _frame: loop.call_soon_threadsafe(stop.set))
+        yield
+    finally:
+        for name in installed: loop.remove_signal_handler(name)
+        for name, handler in previous.items(): signal.signal(name, handler)
+
+
 async def run(args):
     gateway = Gateway(args.mode, Path(args.record).expanduser().resolve() if args.record else None, config=args.config, language=args.language)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
-    for name in (signal.SIGINT, signal.SIGTERM): loop.add_signal_handler(name, stop.set)
-    try:
-        await gateway.start(args.sim_port, args.listen, args.panel)
-        print(json_line({'type': 'ready', 'host': '127.0.0.1', 'sim_port': gateway.sim_port, 'port': gateway.port, 'panel': gateway.panel_url(), 'mode': gateway.hub.mode}), end='', flush=True)
-        await stop.wait()
-    finally:
-        if gateway.journal: await gateway.close()
+    with shutdown_signals(loop, stop):
+        try:
+            await gateway.start(args.sim_port, args.listen, args.panel)
+            print(json_line({'type': 'ready', 'host': '127.0.0.1', 'sim_port': gateway.sim_port, 'port': gateway.port, 'panel': gateway.panel_url(), 'mode': gateway.hub.mode}), end='', flush=True)
+            await stop.wait()
+        finally:
+            if gateway.journal: await gateway.close()
 
 
 def main():

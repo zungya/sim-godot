@@ -65,6 +65,6 @@ func _refresh() -> void:
 func _browse(source: SettingsRow) -> void:
 	_browsing = source
 	var current := source.stored_text()
-	program_dialog.current_dir = current.get_base_dir() if not current.is_empty() else OS.get_environment("HOME")
+	program_dialog.current_dir = current.get_base_dir() if not current.is_empty() else RuntimePaths.user_directory()
 	program_dialog.current_file = current.get_file()
 	program_dialog.popup_centered(program_dialog.size)

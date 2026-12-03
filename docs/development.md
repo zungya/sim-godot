@@ -6,6 +6,8 @@
 
 建议先读静态场景（`.tscn`），再从 EditorContext 和各 controller 找公开的操作入口。需求讨论、实现和审查的分工与记录方式见 [sim-front-workflow](../.agents/skills/sim-front-workflow/SKILL.md)，各任务的记录在[代理交接索引](agent/README.md)。
 
+Windows / macOS 导出预设、Mac 打包脚本、程序旁的 pysim 和 Windows 待验证清单见[打包与平台说明](packaging.md)。
+
 ## 启动与修改入口
 
 - **正式入口：** 用 Godot 4.7 打开 project.godot 按 F5，或运行 `godot --path .`，都从 `editor/application.tscn` 进入项目管理页。
@@ -476,12 +478,13 @@ SIM_FRONT_GODOT=/Applications/Godot.app/Contents/MacOS/Godot ./tools/verify.sh
 **监控面板进程：** [GatewayController](../editor/controllers/gateway_controller.gd) 管理一个 uv 子进程，状态为 IDLE / STARTING / READY / STOPPING。
 
 - 传 `--sim-port <仿真端口> --language <当前编辑器语言>`；测试另用 listen_port / panel_port 指向空闲端口，config_path 指向临时设置文件。
+- uv 使用 `--no-dev --locked`；RuntimePaths 定位源码的 `res://pysim` 或导出程序旁的 pysim（macOS 在 .app 旁）。包结构见[打包与平台说明](packaging.md)。
 - 启动前用 uv 设置项的 check_program 复查路径，失败时报告并请求打开「运行」分类。
 - 就绪行在文本边界用 StrictJson 校验：type=ready、与所传一致的整数 sim_port、整数 port，以及以 `http://127.0.0.1:` 开头的 panel；不符则停止进程。
 - run_simulation 编排「运行」：会话的链路被拒绝时，面板空闲就启动，正在启动就等待，就绪后重试一次接入；面板启动失败、uv 未设置或重试仍被拒绝时，经 refuse_simulation 拒绝运行。会话已经结束（取消、切换地图、关闭项目）时不再重试。
 - 编辑器启动的面板仍在另一个仿真端口上时，拒绝原因传给 start_simulation，由注入的 SimulationController 在应用草稿、导出之后按 SimulationSession.uses_panel 判断：只拒绝 formatInput 运行，不建会话、不发起连接；没有 formatInput 的地图照常在本地运行。
 - 每帧非阻塞读取 stdout / stderr，stderr 只保留末尾 8 KiB，用来说明退出原因。
-- 停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate 发送 SIGTERM，由 uv 转给 Python。不用 Godot 的 OS.kill：它对 uv 发 SIGKILL，会留下仍在监听的 Python 子进程。
+- 停止用 [ChildProcess](../editor/core/process/child_process.gd).terminate：macOS / Linux 发送 SIGTERM，由 uv 转给 Python；Windows 用 `taskkill /PID … /T /F` 结束整个进程树，强制 kill 也走这条分支。Windows asyncio 不支持 add_signal_handler 时，pysim.gateway 用 signal.signal 注册中断，再交回事件循环；退出时移除 / 恢复处理器。Windows 实际运行留待迁移验证。
 - Workspace 在关闭项目时 stop；控制器离开场景树（退出编辑器）时发出停止并最多等待 3 秒。节点的 process_mode 为 ALWAYS，在项目管理页也能收尾。
 - spawn 和 open_url 是可替换的 Callable；UI 测试用 FakeChildProcess 和记录 URL 的替身，不弹出浏览器。
 

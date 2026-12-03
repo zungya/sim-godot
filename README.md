@@ -34,6 +34,7 @@ uv sync --project pysim --locked
 | 查场景文件、导出格式和协议的精确定义 | [场景格式](docs/scene_format.md)、[仿真外部协议](docs/sim_protocol.md) |
 | 用 Python 运行仿真或训练 | [Python 仿真](docs/python_sim.md) |
 | 修改或扩展编辑器 | [开发与验证](docs/development.md)、[架构](docs/architecture.md) |
+| 生成 Windows / macOS 包、迁移到 Windows | [打包与平台说明](docs/packaging.md) |
 | 查看全部文档 | [文档导航](docs/README.md) |
 
 ## 开发

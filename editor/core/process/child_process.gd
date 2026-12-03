@@ -52,14 +52,23 @@ func running() -> bool:
 func exit_code() -> int:
 	return _exit_code
 
-## SIGTERM lets uv forward the stop to its Python child; OS.kill would orphan it on Unix.
+## SIGTERM lets uv forward the stop on Unix; Windows must terminate the entire uv/Python tree.
+static func stop_command(process_id: int, platform: String) -> Dictionary:
+	if platform == "Windows": return {"program": "taskkill", "arguments": PackedStringArray(["/PID", str(process_id), "/T", "/F"])}
+	return {"program": "kill", "arguments": PackedStringArray(["-TERM", str(process_id)])}
+
 func terminate() -> void:
 	if not _running: return
-	if OS.get_name() == "Windows": kill()
-	else: OS.execute("kill", ["-TERM", str(pid)])
+	var command := stop_command(pid, OS.get_name())
+	OS.execute(command.program, command.arguments)
 
 func kill() -> void:
 	if not _running: return
+	if OS.get_name() == "Windows":
+		terminate()
+		# taskkill is external: collect our own child's exit status through running().
+		running()
+		return
 	OS.kill(pid)
 	# OS.kill already reaps the child, so the process must not be queried again.
 	_running = false

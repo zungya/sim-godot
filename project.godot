@@ -25,6 +25,11 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor]
+
+; Preserve authored pages nested below instanced docks during export.
+export/convert_text_resources_to_binary=false
+
 [internationalization]
 
 locale/translations=PackedStringArray("res://editor/i18n/zh_CN.po")
@@ -36,5 +41,6 @@ locale/fallback="en"
 
 [rendering]
 
+textures/vram_compression/import_etc2_astc=true
 rendering_device/driver.windows="d3d12"
 rendering/environment/defaults/default_clear_color=Color(0.1255, 0.1373, 0.1765, 1)

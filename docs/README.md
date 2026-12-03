@@ -29,6 +29,7 @@
 | --- | --- |
 | [文字规范与术语](i18n.md) | 固定英文的对外文字和登记名称、中文界面的翻译范围、用户数据与两用诊断的边界 |
 | [开发与验证](development.md) | 从哪里改、如何扩展节点类型和规则、事务、测试与验证工具 |
+| [打包与平台说明](packaging.md) | 在 Mac 上生成 Windows / macOS 导出包、程序旁的 pysim、Windows 开发与待验证清单 |
 | [架构](architecture.md) | 模块划分与依赖、状态归属、场景组成、分析与仿真的运行方式 |
 | [后续规划](roadmap.md) | 尚未实现的产品方向 |
 | [AGENTS.md](../AGENTS.md) | 开发约定。Codex 和 Claude 都以它为准 |

@@ -2905,3 +2905,9 @@ msgstr "运行"
 
 msgid "Map information"
 msgstr "地图信息"
+
+msgid "Absolute path to the uv executable used to start the monitoring panel, e.g. C:/tools/uv/uv.exe. Changes apply the next time the panel starts."
+msgstr "用于启动监控面板的 uv 可执行文件的绝对路径，例如 C:/tools/uv/uv.exe。更改将在下次启动面板时生效。"
+
+msgid "Absolute path to the uv executable used to start the monitoring panel, e.g. /usr/local/bin/uv. Changes apply the next time the panel starts."
+msgstr "用于启动监控面板的 uv 可执行文件的绝对路径，例如 /usr/local/bin/uv。更改将在下次启动面板时生效。"

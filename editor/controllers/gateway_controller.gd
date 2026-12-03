@@ -49,7 +49,7 @@ func notice() -> String:
 	return UiText.t("Panel %s - See the panel for the external program port") % panel_url if state == State.READY else ""
 
 func arguments() -> PackedStringArray:
-	var result := PackedStringArray(["run", "--project", ProjectSettings.globalize_path("res://pysim"), "python", "-m", "pysim.gateway", "--sim-port", str(_context.simulation_port)])
+	var result := PackedStringArray(["run", "--no-dev", "--locked", "--project", RuntimePaths.pysim_directory(), "python", "-m", "pysim.gateway", "--sim-port", str(_context.simulation_port)])
 	if listen_port > 0: result.append_array(["--listen", str(listen_port)])
 	if panel_port > 0: result.append_array(["--panel", str(panel_port)])
 	if not config_path.is_empty(): result.append_array(["--config", config_path])
@@ -77,7 +77,7 @@ func open_panel() -> void:
 		_fail(UiText.t("Cannot start monitoring panel: %s. Select the uv executable in Settings > Run.") % issue.trim_suffix("."))
 		settings_requested.emit(&"run")
 		return
-	var pysim := ProjectSettings.globalize_path("res://pysim")
+	var pysim := RuntimePaths.pysim_directory()
 	if not DirAccess.dir_exists_absolute(pysim):
 		_fail(UiText.t("Cannot start monitoring panel: pysim directory not found: ") + pysim)
 		return

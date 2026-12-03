@@ -156,6 +156,7 @@ EditorApplication
 **GatewayController** 管理编辑器启动的监控面板，只依赖 context 与 core：
 
 - 读取设置中的 uv 路径和 simulation_port，经 ChildProcess 启动和停止 `pysim.gateway`（传入 `--sim-port` 与当前界面语言 `--language`）。
+- RuntimePaths 定位源码的 `res://pysim` 或导出程序旁的 pysim（macOS 为 .app 旁）；uv 以 `--no-dev --locked` 启动。ChildProcess 在 macOS / Linux 发 SIGTERM，在 Windows 结束整个 uv / Python 进程树。包结构与待验证的平台限制见[打包与平台说明](packaging.md)。
 - 编排有 formatInput 角色时的「运行」：先通过注入的接口让 SimulationController 建会话并接入面板；连接被拒绝时启动面板，就绪后再接入一次；面板正在启动时等它就绪；面板启动失败或 uv 未设置时，经 refuse_simulation 拒绝运行。
 - 编辑器启动的面板用的是另一个仿真端口时，它把拒绝原因交给 start_simulation。SimulationController 通过 context 应用草稿并导出后，按 SimulationSession.uses_panel 只拒绝需要接入面板的 formatInput 运行，不建会话也不连接；其他场景照常在本地运行。
 - 它不引用面板。日志、提示与显示 Output 通过 context 信号；state_changed 由 Workspace 转给 SimulationPanel 的连接提示和动作刷新，settings_requested 由 Workspace 转给 Application 的 SettingsWindow。

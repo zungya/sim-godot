@@ -92,5 +92,4 @@ func dismiss_dialogs() -> void:
 	error_dialog.hide()
 
 func _default_directory() -> String:
-	var documents := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-	return documents if DirAccess.dir_exists_absolute(documents) else OS.get_environment("HOME")
+	return RuntimePaths.user_directory()

@@ -23,8 +23,14 @@ static func _run_settings() -> Array[SettingSpec]:
 	port.locked_while_running = true
 	var uv := SettingSpec.new(&"uv_path", &"program", "", "uv path")
 	uv.program = "uv"
-	uv.hint = "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
+	uv.hint = uv_hint(OS.get_name())
 	return [port, uv]
+
+static func uv_hint(platform: String) -> String:
+	match platform:
+		"Windows": return "Absolute path to the uv executable used to start the monitoring panel, e.g. C:/tools/uv/uv.exe. Changes apply the next time the panel starts."
+		"macOS": return "Absolute path to the uv executable used to start the monitoring panel, e.g. /opt/homebrew/bin/uv. Changes apply the next time the panel starts."
+		_: return "Absolute path to the uv executable used to start the monitoring panel, e.g. /usr/local/bin/uv. Changes apply the next time the panel starts."
 
 static func categories() -> Array[StringName]:
 	var result: Array[StringName] = []
